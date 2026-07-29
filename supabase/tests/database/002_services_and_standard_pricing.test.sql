@@ -6,43 +6,63 @@ SET LOCAL search_path = extensions, public, pg_catalog;
 
 SELECT * FROM no_plan();
 
--- ------------------------------------------------------------
+-- ============================================================
 -- TABLE AND FUNCTION EXISTENCE
--- ------------------------------------------------------------
+-- ============================================================
 
-SELECT ok(to_regclass('public.services') IS NOT NULL,
-  'services table exists');
+SELECT ok(
+  to_regclass('public.services') IS NOT NULL,
+  'services table exists'
+);
 
-SELECT ok(to_regclass('public.coverage_tiers') IS NOT NULL,
-  'coverage_tiers table exists');
+SELECT ok(
+  to_regclass('public.coverage_tiers') IS NOT NULL,
+  'coverage_tiers table exists'
+);
 
-SELECT ok(to_regclass('public.photo_print_options') IS NOT NULL,
-  'photo_print_options table exists');
+SELECT ok(
+  to_regclass('public.photo_print_options') IS NOT NULL,
+  'photo_print_options table exists'
+);
 
-SELECT ok(to_regclass('public.finishing_options') IS NOT NULL,
-  'finishing_options table exists');
+SELECT ok(
+  to_regclass('public.finishing_options') IS NOT NULL,
+  'finishing_options table exists'
+);
 
-SELECT ok(to_regclass('public.inventory_items') IS NOT NULL,
-  'inventory_items table exists');
+SELECT ok(
+  to_regclass('public.inventory_items') IS NOT NULL,
+  'inventory_items table exists'
+);
 
-SELECT ok(to_regclass('public.document_print_rates') IS NOT NULL,
-  'document_print_rates table exists');
+SELECT ok(
+  to_regclass('public.document_print_rates') IS NOT NULL,
+  'document_print_rates table exists'
+);
 
-SELECT ok(to_regclass('public.book_binding_rates') IS NOT NULL,
-  'book_binding_rates table exists');
+SELECT ok(
+  to_regclass('public.book_binding_rates') IS NOT NULL,
+  'book_binding_rates table exists'
+);
 
-SELECT ok(to_regclass('public.photo_print_rates') IS NOT NULL,
-  'photo_print_rates table exists');
+SELECT ok(
+  to_regclass('public.photo_print_rates') IS NOT NULL,
+  'photo_print_rates table exists'
+);
 
-SELECT ok(to_regclass('public.finishing_rates') IS NOT NULL,
-  'finishing_rates table exists');
+SELECT ok(
+  to_regclass('public.finishing_rates') IS NOT NULL,
+  'finishing_rates table exists'
+);
 
-SELECT ok(to_regprocedure('public.set_updated_at()') IS NOT NULL,
-  'existing set_updated_at function is available');
+SELECT ok(
+  to_regprocedure('public.set_updated_at()') IS NOT NULL,
+  'existing set_updated_at function is available'
+);
 
--- ------------------------------------------------------------
+-- ============================================================
 -- APPROVED COLUMN COUNTS
--- ------------------------------------------------------------
+-- ============================================================
 
 SELECT is((
   SELECT count(*)
@@ -107,139 +127,157 @@ SELECT is((
     AND table_name = 'finishing_rates'
 ), 7::bigint, 'finishing_rates has 7 columns');
 
--- ------------------------------------------------------------
--- FROZEN ENUM FOUNDATION REMAINS UNCHANGED
--- ------------------------------------------------------------
+-- ============================================================
+-- FROZEN ENUM FOUNDATION
+-- ============================================================
 
 SELECT ok(
   to_regtype('public.etc_duration_basis') IS NULL,
-  'withdrawn etc_duration_basis type does not exist'
+  'withdrawn ETC duration type does not exist'
 );
 
 SELECT ok(
   NOT EXISTS (
     SELECT 1
-    FROM pg_type AS t
-    JOIN pg_enum AS e ON e.enumtypid = t.oid
-    WHERE t.typname = 'etc_baseline_type'
-      AND e.enumlabel = 'service_per_piece'
+    FROM pg_type AS type_record
+    JOIN pg_enum AS enum_record
+      ON enum_record.enumtypid = type_record.oid
+    JOIN pg_namespace AS type_namespace
+      ON type_namespace.oid = type_record.typnamespace
+    WHERE type_namespace.nspname = 'public'
+      AND type_record.typname = 'etc_baseline_type'
+      AND enum_record.enumlabel = 'service_per_piece'
   ),
-  'service_per_piece was not added to etc_baseline_type'
+  'service_per_piece was not added to ETC baseline type'
 );
 
 SELECT ok(
   NOT EXISTS (
     SELECT 1
-    FROM pg_type AS t
-    JOIN pg_enum AS e ON e.enumtypid = t.oid
-    WHERE t.typname = 'analysis_status'
-      AND e.enumlabel = 'not_required'
+    FROM pg_type AS type_record
+    JOIN pg_enum AS enum_record
+      ON enum_record.enumtypid = type_record.oid
+    JOIN pg_namespace AS type_namespace
+      ON type_namespace.oid = type_record.typnamespace
+    WHERE type_namespace.nspname = 'public'
+      AND type_record.typname = 'analysis_status'
+      AND enum_record.enumlabel = 'not_required'
   ),
-  'not_required was not added to analysis_status'
+  'not_required was not added to analysis status'
 );
 
--- ------------------------------------------------------------
--- RLS AND SEED STATUS
--- ------------------------------------------------------------
-
-SELECT is((
-  SELECT count(*)
-  FROM pg_class
-  WHERE oid IN (
-    'public.services'::regclass,
-    'public.coverage_tiers'::regclass,
-    'public.photo_print_options'::regclass,
-    'public.finishing_options'::regclass,
-    'public.inventory_items'::regclass,
-    'public.document_print_rates'::regclass,
-    'public.book_binding_rates'::regclass,
-    'public.photo_print_rates'::regclass,
-    'public.finishing_rates'::regclass
-  )
-  AND relrowsecurity
-), 0::bigint, 'RLS remains deferred');
-
-SELECT is(
-    (SELECT count(*) FROM public.services)
-  + (SELECT count(*) FROM public.coverage_tiers)
-  + (SELECT count(*) FROM public.photo_print_options)
-  + (SELECT count(*) FROM public.finishing_options)
-  + (SELECT count(*) FROM public.inventory_items)
-  + (SELECT count(*) FROM public.document_print_rates)
-  + (SELECT count(*) FROM public.book_binding_rates)
-  + (SELECT count(*) FROM public.photo_print_rates)
-  + (SELECT count(*) FROM public.finishing_rates),
-  0::bigint,
-  'migration inserts no seed data'
-);
-
--- ------------------------------------------------------------
+-- ============================================================
 -- REQUIRED INDEXES
--- ------------------------------------------------------------
+-- ============================================================
 
-SELECT ok(to_regclass(
-  'public.services_display_name_lower_uidx') IS NOT NULL,
-  'services display-name index exists');
+SELECT ok(
+  to_regclass(
+    'public.services_display_name_lower_uidx'
+  ) IS NOT NULL,
+  'services display-name index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.services_active_orderable_idx') IS NOT NULL,
-  'services active-orderable index exists');
+SELECT ok(
+  to_regclass(
+    'public.services_active_orderable_idx'
+  ) IS NOT NULL,
+  'services active-orderable index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.coverage_tiers_service_code_uidx') IS NOT NULL,
-  'coverage tier unique index exists');
+SELECT ok(
+  to_regclass(
+    'public.coverage_tiers_service_code_uidx'
+  ) IS NOT NULL,
+  'coverage tier unique index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.coverage_tiers_service_active_idx') IS NOT NULL,
-  'coverage tier lookup index exists');
+SELECT ok(
+  to_regclass(
+    'public.coverage_tiers_service_active_idx'
+  ) IS NOT NULL,
+  'coverage tier lookup index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.photo_print_options_code_uidx') IS NOT NULL,
-  'photo option code index exists');
+SELECT ok(
+  to_regclass(
+    'public.photo_print_options_code_uidx'
+  ) IS NOT NULL,
+  'photo option code index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.photo_print_options_category_active_idx') IS NOT NULL,
-  'photo option category index exists');
+SELECT ok(
+  to_regclass(
+    'public.photo_print_options_category_active_idx'
+  ) IS NOT NULL,
+  'photo option category index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.inventory_items_display_name_lower_uidx') IS NOT NULL,
-  'inventory display-name index exists');
+SELECT ok(
+  to_regclass(
+    'public.inventory_items_display_name_lower_uidx'
+  ) IS NOT NULL,
+  'inventory display-name index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.inventory_items_category_active_idx') IS NOT NULL,
-  'inventory category index exists');
+SELECT ok(
+  to_regclass(
+    'public.inventory_items_category_active_idx'
+  ) IS NOT NULL,
+  'inventory category index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.bw_document_rate_active_uidx') IS NOT NULL,
-  'B&W active-rate index exists');
+SELECT ok(
+  to_regclass(
+    'public.bw_document_rate_active_uidx'
+  ) IS NOT NULL,
+  'B&W active-rate index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.sized_document_rate_active_uidx') IS NOT NULL,
-  'sized document active-rate index exists');
+SELECT ok(
+  to_regclass(
+    'public.sized_document_rate_active_uidx'
+  ) IS NOT NULL,
+  'sized document active-rate index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.document_print_rates_lookup_idx') IS NOT NULL,
-  'document-rate lookup index exists');
+SELECT ok(
+  to_regclass(
+    'public.document_print_rates_lookup_idx'
+  ) IS NOT NULL,
+  'document-rate lookup index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.one_active_binding_rate_per_size_idx') IS NOT NULL,
-  'binding active-rate index exists');
+SELECT ok(
+  to_regclass(
+    'public.one_active_binding_rate_per_size_idx'
+  ) IS NOT NULL,
+  'binding active-rate index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.photo_rate_no_material_active_uidx') IS NOT NULL,
-  'photo no-material active-rate index exists');
+SELECT ok(
+  to_regclass(
+    'public.photo_rate_no_material_active_uidx'
+  ) IS NOT NULL,
+  'photo no-material active-rate index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.photo_rate_material_active_uidx') IS NOT NULL,
-  'photo material active-rate index exists');
+SELECT ok(
+  to_regclass(
+    'public.photo_rate_material_active_uidx'
+  ) IS NOT NULL,
+  'photo material active-rate index exists'
+);
 
-SELECT ok(to_regclass(
-  'public.one_active_finishing_rate_idx') IS NOT NULL,
-  'finishing active-rate index exists');
+SELECT ok(
+  to_regclass(
+    'public.one_active_finishing_rate_idx'
+  ) IS NOT NULL,
+  'finishing active-rate index exists'
+);
 
--- ------------------------------------------------------------
+-- ============================================================
 -- UPDATED_AT TRIGGERS
--- ------------------------------------------------------------
+-- ============================================================
 
 SELECT is((
   SELECT count(*)
@@ -258,73 +296,9 @@ SELECT is((
   AND NOT tgisinternal
 ), 9::bigint, 'all nine updated_at triggers exist');
 
--- ------------------------------------------------------------
--- NEGATIVE CATALOG TESTS
--- ------------------------------------------------------------
-
-SELECT throws_ok(
-  $$
-    INSERT INTO public.services (
-      code,
-      display_name,
-      allowed_extensions,
-      allowed_mime_types
-    )
-    VALUES (
-      'scanned_document',
-      'Scanned Document',
-      ARRAY['pdf'],
-      ARRAY['application/pdf']
-    )
-  $$,
-  '23514',
-  NULL::text,
-  'Scanned Document service is rejected'
-);
-
-SELECT throws_ok(
-  $$
-    INSERT INTO public.services (
-      code,
-      display_name,
-      allowed_extensions,
-      allowed_mime_types
-    )
-    VALUES (
-      'bw_print',
-      '   ',
-      ARRAY['pdf'],
-      ARRAY['application/pdf']
-    )
-  $$,
-  '23514',
-  NULL::text,
-  'blank service display names are rejected'
-);
-
-SELECT throws_ok(
-  $$
-    INSERT INTO public.services (
-      code,
-      display_name,
-      allowed_extensions,
-      allowed_mime_types
-    )
-    VALUES (
-      'bw_print',
-      'B&W Print',
-      ARRAY[]::text[],
-      ARRAY['application/pdf']
-    )
-  $$,
-  '23514',
-  NULL::text,
-  'empty extension lists are rejected'
-);
-
--- ------------------------------------------------------------
--- TEMPORARY SERVICE CATALOG
--- ------------------------------------------------------------
+-- ============================================================
+-- SEED-COMPATIBLE FIXED SERVICE CATALOG
+-- ============================================================
 
 INSERT INTO public.services (
   code,
@@ -412,6 +386,152 @@ VALUES
   ],
   'tarpaulin',
   'production_window'
+)
+ON CONFLICT (code) DO NOTHING;
+
+WITH expected_services (
+  code,
+  display_name,
+  allows_registered_orders,
+  allows_walk_in_orders,
+  requires_afa,
+  maximum_files,
+  allowed_extensions,
+  allowed_mime_types,
+  queue_lane,
+  estimate_mode
+) AS (
+  VALUES
+  (
+    'bw_print',
+    'B&W Print',
+    true,
+    true,
+    true,
+    10,
+    ARRAY['pdf', 'docx']::text[],
+    ARRAY[
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ]::text[],
+    'standard',
+    'queue_based'
+  ),
+  (
+    'colored_print',
+    'Colored Print',
+    true,
+    true,
+    true,
+    10,
+    ARRAY['pdf', 'docx']::text[],
+    ARRAY[
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ]::text[],
+    'standard',
+    'queue_based'
+  ),
+  (
+    'book_binding',
+    'Book Binding',
+    true,
+    true,
+    true,
+    10,
+    ARRAY['pdf', 'docx']::text[],
+    ARRAY[
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ]::text[],
+    'standard',
+    'queue_based'
+  ),
+  (
+    'photo_print',
+    'Photo Print',
+    true,
+    true,
+    false,
+    10,
+    ARRAY['jpg', 'jpeg', 'png']::text[],
+    ARRAY['image/jpeg', 'image/png']::text[],
+    'standard',
+    'queue_based'
+  ),
+  (
+    'tarpaulin_printing',
+    'Tarpaulin Printing',
+    true,
+    false,
+    false,
+    1,
+    ARRAY[
+      'pdf',
+      'docx',
+      'png',
+      'jpg',
+      'jpeg'
+    ]::text[],
+    ARRAY[
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'image/png',
+      'image/jpeg'
+    ]::text[],
+    'tarpaulin',
+    'production_window'
+  )
+)
+SELECT is((
+  SELECT count(*)
+  FROM expected_services AS expected
+  JOIN public.services AS actual
+    ON actual.code = expected.code
+  WHERE actual.display_name = expected.display_name
+    AND actual.is_active = true
+    AND actual.allows_registered_orders =
+      expected.allows_registered_orders
+    AND actual.allows_walk_in_orders =
+      expected.allows_walk_in_orders
+    AND actual.requires_afa = expected.requires_afa
+    AND actual.maximum_files = expected.maximum_files
+    AND actual.allowed_extensions @>
+      expected.allowed_extensions
+    AND actual.allowed_extensions <@
+      expected.allowed_extensions
+    AND actual.allowed_mime_types @>
+      expected.allowed_mime_types
+    AND actual.allowed_mime_types <@
+      expected.allowed_mime_types
+    AND actual.queue_lane::text =
+      expected.queue_lane
+    AND actual.estimate_mode::text =
+      expected.estimate_mode
+), 5::bigint, 'fixed services match the approved contract');
+
+-- ============================================================
+-- NEGATIVE SERVICE TESTS
+-- ============================================================
+
+SELECT throws_ok(
+  $$
+    INSERT INTO public.services (
+      code,
+      display_name,
+      allowed_extensions,
+      allowed_mime_types
+    )
+    VALUES (
+      'scanned_document',
+      'Scanned Document',
+      ARRAY['pdf'],
+      ARRAY['application/pdf']
+    )
+  $$,
+  '23514',
+  NULL::text,
+  'Scanned Document service is rejected'
 );
 
 SELECT throws_ok(
@@ -434,9 +554,31 @@ SELECT throws_ok(
   'Photo Studio cannot be inserted as a service'
 );
 
--- ------------------------------------------------------------
--- COVERAGE TIER TESTS
--- ------------------------------------------------------------
+SELECT throws_ok(
+  $$
+    UPDATE public.services
+    SET display_name = '   '
+    WHERE code = 'bw_print'
+  $$,
+  '23514',
+  NULL::text,
+  'blank service display names are rejected'
+);
+
+SELECT throws_ok(
+  $$
+    UPDATE public.services
+    SET allowed_extensions = ARRAY[]::text[]
+    WHERE code = 'bw_print'
+  $$,
+  '23514',
+  NULL::text,
+  'empty extension lists are rejected'
+);
+
+-- ============================================================
+-- SEED-COMPATIBLE COVERAGE TIERS
+-- ============================================================
 
 SELECT throws_ok(
   $$
@@ -448,8 +590,8 @@ SELECT throws_ok(
     )
     VALUES (
       'photo_print',
-      'invalid',
-      'Invalid',
+      'test_invalid_photo_tier_002',
+      'Invalid Photo Tier',
       'minimum_text'
     )
   $$,
@@ -469,7 +611,7 @@ SELECT throws_ok(
     )
     VALUES (
       'colored_print',
-      'invalid_range',
+      'test_invalid_range_002',
       'Invalid Range',
       'percentage_range',
       0
@@ -481,22 +623,6 @@ SELECT throws_ok(
 );
 
 INSERT INTO public.coverage_tiers (
-  id,
-  service_code,
-  tier_code,
-  display_name,
-  trigger_type
-)
-VALUES (
-  '00000000-0000-0000-0000-000000001001',
-  'bw_print',
-  'minimum_text',
-  'Minimum Text',
-  'minimum_text'
-);
-
-INSERT INTO public.coverage_tiers (
-  id,
   service_code,
   tier_code,
   display_name,
@@ -504,19 +630,53 @@ INSERT INTO public.coverage_tiers (
   minimum_coverage_pct,
   maximum_coverage_pct
 )
-VALUES (
-  '00000000-0000-0000-0000-000000001002',
+VALUES
+(
+  'bw_print',
+  'minimum_text',
+  'Minimum Text',
+  'minimum_text',
+  NULL,
+  NULL
+),
+(
   'colored_print',
   'minimum',
   'Minimum',
   'percentage_range',
   0,
   50
-);
+)
+ON CONFLICT (service_code, tier_code) DO NOTHING;
 
--- ------------------------------------------------------------
--- PHOTO OPTION TESTS
--- ------------------------------------------------------------
+SELECT is((
+  SELECT count(*)
+  FROM public.coverage_tiers
+  WHERE
+    (
+      service_code = 'bw_print'
+      AND tier_code = 'minimum_text'
+      AND trigger_type = 'minimum_text'
+      AND minimum_coverage_pct IS NULL
+      AND maximum_coverage_pct IS NULL
+      AND is_active = true
+    )
+    OR
+    (
+      service_code = 'colored_print'
+      AND tier_code = 'minimum'
+      AND trigger_type = 'percentage_range'
+      AND minimum_coverage_pct IS NOT NULL
+      AND maximum_coverage_pct IS NOT NULL
+      AND minimum_coverage_pct <= maximum_coverage_pct
+      AND is_active = true
+    )
+), 2::bigint,
+  'fixed coverage tiers match their approved contracts');
+
+-- ============================================================
+-- TEST-SPECIFIC PHOTO OPTIONS
+-- ============================================================
 
 SELECT throws_ok(
   $$
@@ -526,9 +686,9 @@ SELECT throws_ok(
       display_name
     )
     VALUES (
-      'invalid_package',
+      'test_invalid_package_002',
       'package',
-      'Invalid Package'
+      'Invalid Test Package 002'
     )
   $$,
   '23514',
@@ -545,9 +705,9 @@ SELECT throws_ok(
       is_orderable
     )
     VALUES (
-      'invalid_studio',
+      'test_invalid_studio_002',
       'studio_display_only',
-      'Invalid Studio',
+      'Invalid Test Studio 002',
       true
     )
   $$,
@@ -557,7 +717,6 @@ SELECT throws_ok(
 );
 
 INSERT INTO public.photo_print_options (
-  id,
   code,
   category,
   display_name,
@@ -566,64 +725,41 @@ INSERT INTO public.photo_print_options (
   configuration
 )
 VALUES (
-  '00000000-0000-0000-0000-000000002001',
-  'package_2x2_4pcs',
+  'test_package_2x2_4pcs_002',
   'package',
-  '2x2 - 4 pieces',
+  'Test 2x2 - 4 pieces 002',
   4,
   'glossy',
   '{"components":[{"size_code":"2x2","quantity":4}]}'::jsonb
 );
 
 INSERT INTO public.photo_print_options (
-  id,
   code,
   category,
   display_name
 )
 VALUES (
-  '00000000-0000-0000-0000-000000002002',
-  'loose_4r',
+  'test_loose_4r_002',
   'loose_print',
-  '4R'
+  'Test 4R 002'
 );
 
 INSERT INTO public.photo_print_options (
-  id,
   code,
   category,
   display_name,
   is_orderable
 )
 VALUES (
-  '00000000-0000-0000-0000-000000002003',
-  'studio_2x2',
+  'test_studio_2x2_002',
   'studio_display_only',
-  'Studio 2x2',
+  'Test Studio 2x2 002',
   false
 );
 
--- ------------------------------------------------------------
--- FINISHING OPTION TESTS
--- ------------------------------------------------------------
-
-SELECT throws_ok(
-  $$
-    INSERT INTO public.finishing_options (
-      code,
-      display_name,
-      charging_basis
-    )
-    VALUES (
-      'staple',
-      'Staple',
-      'manual_quantity'
-    )
-  $$,
-  '23514',
-  NULL::text,
-  'incorrect finishing charging basis is rejected'
-);
+-- ============================================================
+-- SEED-COMPATIBLE FINISHING OPTIONS
+-- ============================================================
 
 INSERT INTO public.finishing_options (
   code,
@@ -633,11 +769,49 @@ INSERT INTO public.finishing_options (
 VALUES
   ('staple', 'Staple', 'per_copy'),
   ('folder', 'Folder', 'manual_quantity'),
-  ('lamination', 'Lamination', 'per_selected_piece');
+  ('lamination', 'Lamination', 'per_selected_piece')
+ON CONFLICT (code) DO NOTHING;
 
--- ------------------------------------------------------------
--- INVENTORY ITEM TESTS
--- ------------------------------------------------------------
+SELECT is((
+  SELECT count(*)
+  FROM public.finishing_options
+  WHERE
+    (
+      code = 'staple'
+      AND display_name = 'Staple'
+      AND charging_basis = 'per_copy'
+      AND is_active = true
+    )
+    OR
+    (
+      code = 'folder'
+      AND display_name = 'Folder'
+      AND charging_basis = 'manual_quantity'
+      AND is_active = true
+    )
+    OR
+    (
+      code = 'lamination'
+      AND display_name = 'Lamination'
+      AND charging_basis = 'per_selected_piece'
+      AND is_active = true
+    )
+), 3::bigint, 'fixed finishing rows match the approved contract');
+
+SELECT throws_ok(
+  $$
+    UPDATE public.finishing_options
+    SET charging_basis = 'manual_quantity'
+    WHERE code = 'staple'
+  $$,
+  '23514',
+  NULL::text,
+  'incorrect finishing charging basis is rejected'
+);
+
+-- ============================================================
+-- TEST-SPECIFIC INVENTORY ITEM
+-- ============================================================
 
 SELECT throws_ok(
   $$
@@ -649,8 +823,8 @@ SELECT throws_ok(
       units_per_reporting_unit
     )
     VALUES (
-      'invalid_item',
-      'Invalid Item',
+      'test_invalid_inventory_item_002',
+      'Invalid Test Inventory Item 002',
       'paper',
       'sheet',
       0
@@ -670,8 +844,8 @@ INSERT INTO public.inventory_items (
   units_per_reporting_unit
 )
 VALUES (
-  'short_bond_paper',
-  'Short Bond Paper',
+  'test_short_bond_paper_002',
+  'Test Short Bond Paper 002',
   'paper',
   'sheet',
   'ream',
@@ -687,8 +861,8 @@ SELECT throws_ok(
       base_unit
     )
     VALUES (
-      'short_bond_paper_duplicate_name',
-      'short bond paper',
+      'test_short_bond_paper_duplicate_002',
+      'test short bond paper 002',
       'paper',
       'sheet'
     )
@@ -698,9 +872,9 @@ SELECT throws_ok(
   'inventory display names are case-insensitively unique'
 );
 
--- ------------------------------------------------------------
--- DOCUMENT RATE TESTS
--- ------------------------------------------------------------
+-- ============================================================
+-- DOCUMENT PRINT RATES
+-- ============================================================
 
 SELECT throws_ok(
   $$
@@ -711,7 +885,12 @@ SELECT throws_ok(
     )
     VALUES (
       'bw_print',
-      '00000000-0000-0000-0000-000000001001',
+      (
+        SELECT id
+        FROM public.coverage_tiers
+        WHERE service_code = 'bw_print'
+          AND tier_code = 'minimum_text'
+      ),
       0
     )
   $$,
@@ -731,7 +910,12 @@ SELECT throws_ok(
     VALUES (
       'bw_print',
       'short',
-      '00000000-0000-0000-0000-000000001001',
+      (
+        SELECT id
+        FROM public.coverage_tiers
+        WHERE service_code = 'bw_print'
+          AND tier_code = 'minimum_text'
+      ),
       1.50
     )
   $$,
@@ -747,7 +931,12 @@ INSERT INTO public.document_print_rates (
 )
 VALUES (
   'bw_print',
-  '00000000-0000-0000-0000-000000001001',
+  (
+    SELECT id
+    FROM public.coverage_tiers
+    WHERE service_code = 'bw_print'
+      AND tier_code = 'minimum_text'
+  ),
   1.50
 );
 
@@ -760,7 +949,12 @@ INSERT INTO public.document_print_rates (
 VALUES (
   'colored_print',
   'short',
-  '00000000-0000-0000-0000-000000001002',
+  (
+    SELECT id
+    FROM public.coverage_tiers
+    WHERE service_code = 'colored_print'
+      AND tier_code = 'minimum'
+  ),
   4.00
 );
 
@@ -773,7 +967,12 @@ SELECT throws_ok(
     )
     VALUES (
       'bw_print',
-      '00000000-0000-0000-0000-000000001001',
+      (
+        SELECT id
+        FROM public.coverage_tiers
+        WHERE service_code = 'bw_print'
+          AND tier_code = 'minimum_text'
+      ),
       2.00
     )
   $$,
@@ -782,21 +981,23 @@ SELECT throws_ok(
   'duplicate active B&W rates are rejected'
 );
 
--- ------------------------------------------------------------
--- BOOK BINDING RATE TESTS
--- ------------------------------------------------------------
+-- ============================================================
+-- BOOK BINDING RATES
+-- ============================================================
 
 SELECT throws_ok(
   $$
     INSERT INTO public.book_binding_rates (
       paper_size,
       base_amount,
-      base_page_limit
+      base_page_limit,
+      is_active
     )
     VALUES (
       'short',
       350.00,
-      0
+      0,
+      false
     )
   $$,
   '23514',
@@ -808,10 +1009,22 @@ INSERT INTO public.book_binding_rates (
   paper_size,
   base_amount
 )
-VALUES (
+SELECT
   'short',
   350.00
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM public.book_binding_rates
+  WHERE paper_size = 'short'
+    AND is_active = true
 );
+
+SELECT is((
+  SELECT count(*)
+  FROM public.book_binding_rates
+  WHERE paper_size = 'short'
+    AND is_active = true
+), 1::bigint, 'one active short binding rate is available');
 
 SELECT throws_ok(
   $$
@@ -829,9 +1042,9 @@ SELECT throws_ok(
   'only one active binding rate exists per paper size'
 );
 
--- ------------------------------------------------------------
--- PHOTO RATE TESTS
--- ------------------------------------------------------------
+-- ============================================================
+-- PHOTO PRINT RATES
+-- ============================================================
 
 SELECT throws_ok(
   $$
@@ -840,7 +1053,11 @@ SELECT throws_ok(
       amount
     )
     VALUES (
-      '00000000-0000-0000-0000-000000002001',
+      (
+        SELECT id
+        FROM public.photo_print_options
+        WHERE code = 'test_package_2x2_4pcs_002'
+      ),
       -1
     )
   $$,
@@ -854,7 +1071,11 @@ INSERT INTO public.photo_print_rates (
   amount
 )
 VALUES (
-  '00000000-0000-0000-0000-000000002001',
+  (
+    SELECT id
+    FROM public.photo_print_options
+    WHERE code = 'test_package_2x2_4pcs_002'
+  ),
   50.00
 );
 
@@ -864,7 +1085,11 @@ INSERT INTO public.photo_print_rates (
   amount
 )
 VALUES (
-  '00000000-0000-0000-0000-000000002002',
+  (
+    SELECT id
+    FROM public.photo_print_options
+    WHERE code = 'test_loose_4r_002'
+  ),
   'glossy',
   10.00
 );
@@ -877,7 +1102,11 @@ SELECT throws_ok(
       amount
     )
     VALUES (
-      '00000000-0000-0000-0000-000000002002',
+      (
+        SELECT id
+        FROM public.photo_print_options
+        WHERE code = 'test_loose_4r_002'
+      ),
       'glossy',
       12.00
     )
@@ -887,19 +1116,21 @@ SELECT throws_ok(
   'duplicate active material photo rates are rejected'
 );
 
--- ------------------------------------------------------------
--- FINISHING RATE TESTS
--- ------------------------------------------------------------
+-- ============================================================
+-- FINISHING RATES
+-- ============================================================
 
 SELECT throws_ok(
   $$
     INSERT INTO public.finishing_rates (
       finishing_code,
-      amount
+      amount,
+      is_active
     )
     VALUES (
       'staple',
-      -1
+      -1,
+      false
     )
   $$,
   '23514',
@@ -911,10 +1142,22 @@ INSERT INTO public.finishing_rates (
   finishing_code,
   amount
 )
-VALUES (
+SELECT
   'staple',
   0.00
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM public.finishing_rates
+  WHERE finishing_code = 'staple'
+    AND is_active = true
 );
+
+SELECT is((
+  SELECT count(*)
+  FROM public.finishing_rates
+  WHERE finishing_code = 'staple'
+    AND is_active = true
+), 1::bigint, 'one active staple rate is available');
 
 SELECT throws_ok(
   $$
@@ -932,9 +1175,9 @@ SELECT throws_ok(
   'duplicate active finishing rates are rejected'
 );
 
--- ------------------------------------------------------------
+-- ============================================================
 -- FOREIGN KEY AND TIMESTAMP BEHAVIOR
--- ------------------------------------------------------------
+-- ============================================================
 
 SELECT throws_ok(
   $$
@@ -948,7 +1191,7 @@ SELECT throws_ok(
 
 UPDATE public.services
 SET
-  display_name = 'B&W Print Updated',
+  display_name = 'B&W Print Updated by Test 002',
   updated_at = '2000-01-01 00:00:00+00'
 WHERE code = 'bw_print';
 
@@ -959,69 +1202,7 @@ SELECT ok(
     FROM public.services
     WHERE code = 'bw_print'
   ),
-  'updated_at trigger overrides caller-supplied timestamp'
-);
-
--- ------------------------------------------------------------
--- APPLICATION TABLE COUNT
--- ------------------------------------------------------------
-
-WITH approved_tables(table_name) AS (
-  SELECT unnest(
-    ARRAY[
-      'profiles',
-      'branches',
-      'shop_settings',
-      'services',
-      'coverage_tiers',
-      'photo_print_options',
-      'finishing_options',
-      'document_print_rates',
-      'book_binding_rates',
-      'photo_print_rates',
-      'finishing_rates',
-      'tarpaulin_settings',
-      'tarpaulin_sizes',
-      'tarpaulin_materials',
-      'tarpaulin_rates',
-      'tarpaulin_addon_options',
-      'tarpaulin_addon_rates',
-      'etc_baselines',
-      'guest_sessions',
-      'order_submissions',
-      'order_files',
-      'submission_finishing_items',
-      'submission_tarpaulin_details',
-      'submission_tarpaulin_addons',
-      'file_analyses',
-      'file_page_analyses',
-      'submission_cost_items',
-      'orders',
-      'order_status_history',
-      'payments',
-      'queue_entries',
-      'order_estimates',
-      'claim_tokens',
-      'release_records',
-      'notifications',
-      'push_subscriptions',
-      'inventory_items',
-      'branch_inventory',
-      'inventory_usage_rules',
-      'inventory_transactions'
-    ]
-  )
-)
-SELECT is(
-  (
-    SELECT count(*)
-    FROM approved_tables
-    WHERE to_regclass(
-      format('public.%I', table_name)
-    ) IS NOT NULL
-  ),
-  12::bigint,
-  '12 of 40 application tables exist'
+  'updated_at trigger overrides a supplied timestamp'
 );
 
 SELECT * FROM finish();

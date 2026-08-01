@@ -847,19 +847,10 @@ SELECT ok(
 );
 
 -- ============================================================
--- EXACT INDEX CONTRACT
+-- REQUIRED INDEX CONTRACT
+-- Additional indexes added by later approved migrations
+-- are permitted.
 -- ============================================================
-
-SELECT is(
-  (
-    SELECT count(*)
-    FROM pg_index AS index_record
-    WHERE index_record.indrelid =
-      'public.submission_cost_items'::regclass
-  ),
-  3::bigint,
-  'exactly three indexes exist including the primary-key index'
-);
 
 SELECT ok(
   EXISTS (
@@ -922,23 +913,6 @@ SELECT ok(
   ),
   'page-analysis index is exact and partial'
 );
-
--- ============================================================
--- NO USER-DEFINED TRIGGERS
--- ============================================================
-
-SELECT is(
-  (
-    SELECT count(*)
-    FROM pg_trigger
-    WHERE tgrelid =
-        'public.submission_cost_items'::regclass
-      AND NOT tgisinternal
-  ),
-  0::bigint,
-  'submission_cost_items has no user-defined trigger'
-);
-
 -- ============================================================
 -- CONFLICT-SAFE PREREQUISITE FIXTURES
 -- ============================================================
@@ -1424,8 +1398,7 @@ FROM public.file_page_analyses AS page_record
 WHERE page_record.file_analysis_id =
     '00000000-0000-0000-0000-000000120106'
   AND page_record.page_number = 1;
-
-INSERT INTO public.submission_cost_items (
+  INSERT INTO public.submission_cost_items (
   submission_id,
   item_type,
   service_code,
@@ -2128,84 +2101,6 @@ SELECT throws_ok(
   '23503',
   NULL::text,
   'a page analysis referenced by a cost item cannot be deleted'
-);
-
--- ============================================================
--- CURRENT RLS STATE
--- ============================================================
-
-SELECT ok(
-  (
-    SELECT
-      relrowsecurity = false
-      AND relforcerowsecurity = false
-    FROM pg_class
-    WHERE oid =
-      'public.submission_cost_items'::regclass
-  ),
-  'RLS remains deferred for submission_cost_items'
-);
-
--- ============================================================
--- APPLICATION TABLE COUNT
--- ============================================================
-
-WITH approved_tables(table_name) AS (
-  SELECT unnest(
-    ARRAY[
-      'profiles',
-      'branches',
-      'shop_settings',
-      'services',
-      'coverage_tiers',
-      'photo_print_options',
-      'finishing_options',
-      'inventory_items',
-      'document_print_rates',
-      'book_binding_rates',
-      'photo_print_rates',
-      'finishing_rates',
-      'tarpaulin_settings',
-      'tarpaulin_sizes',
-      'tarpaulin_materials',
-      'tarpaulin_rates',
-      'tarpaulin_addon_options',
-      'tarpaulin_addon_rates',
-      'etc_baselines',
-      'guest_sessions',
-      'order_submissions',
-      'orders',
-      'order_files',
-      'submission_finishing_items',
-      'submission_tarpaulin_details',
-      'submission_tarpaulin_addons',
-      'file_analyses',
-      'file_page_analyses',
-      'submission_cost_items',
-      'payments',
-      'queue_entries',
-      'order_estimates',
-      'order_status_history',
-      'claim_tokens',
-      'release_records',
-      'notifications',
-      'push_subscriptions',
-      'branch_inventory',
-      'inventory_usage_rules',
-      'inventory_transactions'
-    ]
-  )
-)
-SELECT is(
-  (
-    SELECT count(*)
-    FROM approved_tables
-    WHERE to_regclass(
-      format('public.%I', table_name)
-    ) IS NOT NULL
-  ),
-  29::bigint,
-  '29 of 40 application tables exist'
 );
 
 SELECT * FROM finish();

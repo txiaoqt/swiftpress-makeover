@@ -56,6 +56,38 @@ When sources appear inconsistent:
 Always inspect current repository evidence before relying only on this progress
 summary.
 
+### Architecture Artifact Handling
+
+The canonical current physical database schema is:
+
+`docs/architecture/physical-database-schema.md`
+
+Current physical-schema version:
+
+`3.2`
+
+The Git-tracked Markdown document is the canonical editable source for the
+current physical database design.
+
+The corresponding generated PDF is stored locally at:
+
+`project-reference/SwiftPress_Final_Physical_Database_Schema_Design_v3.2.pdf`
+
+Files under `project-reference/` are local archival and visual references.
+They are not tracked in Git and must not override newer Git-tracked Markdown
+architecture documents.
+
+If the Markdown and PDF differ:
+
+1. Stop.
+2. Treat the Git-tracked Markdown as the current canonical project artifact.
+3. Report the difference.
+4. Regenerate or replace the PDF from the canonical Markdown.
+5. Do not implement against conflicting documents.
+
+The Final Consolidated System Specification remains Version 3.1.
+The Final Physical Database Schema Design is Version 3.2.
+
 ## 3. Current Verified Project State
 
 - Project: SwiftPress

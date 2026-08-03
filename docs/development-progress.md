@@ -453,3 +453,42 @@ Application-table position: 38 of 40.
 
 A separate read-only repository and architecture review is required before its
 implementation package is prepared.
+
+
+## Architecture Document Update — Physical Schema Version 3.2
+
+The canonical physical database schema is now:
+
+`docs/architecture/physical-database-schema.md`
+
+Version 3.2 supersedes Version 3.1 of the physical database schema.
+
+Version 3.2:
+
+- Corrects the `inventory_usage_rules_active_selector_uidx` definition.
+- Replaces non-immutable enum-to-text index expressions with typed enum
+  expressions and explicit enum-null flags.
+- Preserves null-normalized uniqueness for active inventory usage rules.
+- Keeps service-family compatibility and irrelevant-selector null enforcement
+  as mandatory final requirements.
+- Assigns cross-table selector validation to the later protected validation
+  function and trigger phase.
+- Does not invent an unsupported row-local selector truth table.
+- Does not implement Migration 25.
+- Does not modify any completed migration or permanent test.
+
+Verified implementation totals remain unchanged:
+
+- Completed migrations: 24
+- Implemented application tables: 38 of 40
+- Permanent database tests: 21
+- Passing assertions: 1,266
+- Latest completed table:
+  `public.branch_inventory`
+- Next dependency-safe candidate:
+  `public.inventory_usage_rules`
+- Remote Supabase deployment:
+  Not performed
+
+A fresh read-only repository and architecture review is required before the
+Migration 25 implementation package is reissued.

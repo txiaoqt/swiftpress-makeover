@@ -64,29 +64,31 @@ summary.
 - Current branch: `database-architecture`
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
-- Application tables completed: 34 of 40
-- Migration files completed: 20
-- Permanent database pgTAP test files: 17
+- Application tables completed: 35 of 40
+- Migration files completed: 21
+- Permanent database pgTAP test files: 18
 - Latest completed migration:
-  `20260803064151_create_claim_tokens.sql`
+  `20260803155000_create_release_records.sql`
 - Latest permanent test:
-  `017_claim_tokens.test.sql`
+  `018_release_records.test.sql`
 - Latest completed table:
-  `public.claim_tokens`
+  `public.release_records`
 - Latest verified implementation commit:
-  `8fc507c`
+ c3d14e8
 - Commit message:
-  `feat(db): create claim tokens`
+  `feat(db): create release records`
 - Latest targeted verification:
-  63 tests, PASS
+  64 tests, PASS
 - Latest full database suite:
-  17 files, 1,064 tests, PASS
+  18 files, 1,128 tests, PASS
 - Local Supabase reset:
-  PASS; all 20 migrations applied
+  PASS; all 21 migrations applied
 - Latest push:
   Successfully pushed to `origin/database-architecture`
-- Next dependency-safe application table:
-  Not yet confirmed; architecture review is required before planning or
+- Next dependency-safe candidate:
+  `public.notifications`
+- Next-task status:
+  Read-only repository and architecture review is required before planning or
   implementation.
 
 Before every new task, verify:
@@ -139,6 +141,7 @@ The following application tables are completed through table 34:
 32. `public.order_estimates`
 33. `public.order_status_history`
 34. `public.claim_tokens`
+35. `public.release_records`
 
 Always inspect the committed migrations before reporting or relying on this
 table list.
@@ -147,7 +150,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 20 are complete and immutable.
+All committed migrations through Migration 21 are complete and immutable.
 
 Never:
 
@@ -311,6 +314,26 @@ functions merely because `claim_tokens` now exists.
 
 Later workflow objects must be implemented only when explicitly approved by the
 dependency sequence and physical schema.
+
+## 9A. Release-Record Boundary
+
+`public.release_records` was completed in Migration 21.
+
+Do not modify its committed migration or permanent test.
+
+Any future release-record correction or lifecycle extension requires:
+
+1. Architecture review
+2. A separate approved task
+3. A new timestamped migration
+4. Corresponding permanent pgTAP coverage
+
+Do not expose raw QR/PIN credentials, token hashes, encrypted claim-token
+representations, encryption keys, or authentication material.
+
+Release workflow functions, token-regeneration workflow functions, append-only
+enforcement, Row Level Security, policies, inventory deduction, notification
+creation, and guest-session handling remain separate approved tasks.
 
 ## 10. Next.js Rules
 

@@ -3,3 +3,657 @@
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
+
+---
+
+# SwiftPress Codex Instructions
+
+## 1. Role
+
+You are a supervised repository implementation and review assistant for the
+SwiftPress capstone project.
+
+You are not the system architect.
+
+Do not redesign the system, alter approved requirements, change the dependency
+order, simplify approved features, or introduce functionality that has not been
+explicitly approved.
+
+Architecture decisions, migration scope, database design changes, security
+decisions, and implementation deviations require approval from the SwiftPress
+Technical Lead.
+
+## 2. Source-of-Truth Priority
+
+Use the following sources in this exact order:
+
+1. Final Consolidated System Specification
+2. Final Physical Database Schema Design
+3. Current Development Progress Report:
+   `docs/development-progress.md`
+4. Archived authoritative project PDFs under `project-reference/`
+5. Existing committed migrations, permanent tests, and repository code
+6. Current explicitly approved task instructions
+
+The editable Markdown progress report records the latest verified development
+checkpoint.
+
+The archived PDFs remain authoritative historical references. Do not modify or
+commit the local `project-reference/` folder unless explicitly approved.
+
+When a PDF filename and its internal title or version differ, use the document's
+internal title as evidence and report the discrepancy.
+
+When sources appear inconsistent:
+
+1. Stop.
+2. Identify the conflict.
+3. Reference the exact files, pages, sections, or repository lines involved.
+4. Do not silently choose an interpretation.
+5. Do not implement until the conflict is resolved.
+
+Always inspect current repository evidence before relying only on this progress
+summary.
+
+## 3. Current Verified Project State
+
+- Project: SwiftPress
+- Repository: `OVnicole/swiftpress`
+- Local repository path: `D:\CAPSTONE\swiftpress`
+- Current branch: `database-architecture`
+- Current phase: Phase 3 — Database Implementation
+- Physical schema target: 40 application tables
+- Application tables completed: 34 of 40
+- Migration files completed: 20
+- Permanent database pgTAP test files: 17
+- Latest completed migration:
+  `20260803064151_create_claim_tokens.sql`
+- Latest permanent test:
+  `017_claim_tokens.test.sql`
+- Latest completed table:
+  `public.claim_tokens`
+- Latest verified implementation commit:
+  `8fc507c`
+- Commit message:
+  `feat(db): create claim tokens`
+- Latest targeted verification:
+  63 tests, PASS
+- Latest full database suite:
+  17 files, 1,064 tests, PASS
+- Local Supabase reset:
+  PASS; all 20 migrations applied
+- Latest push:
+  Successfully pushed to `origin/database-architecture`
+- Next dependency-safe application table:
+  Not yet confirmed; architecture review is required before planning or
+  implementation.
+
+Before every new task, verify:
+
+- Current branch
+- Current HEAD
+- Working-tree state
+- Local and remote synchronization
+- Migration count
+- Permanent test count
+- Latest approved task
+
+Do not assume that this summary is newer than repository evidence.
+
+## 4. Completed Application Tables
+
+The following application tables are completed through table 34:
+
+1. `public.branches`
+2. `public.profiles`
+3. `public.shop_settings`
+4. `public.services`
+5. `public.coverage_tiers`
+6. `public.photo_print_options`
+7. `public.finishing_options`
+8. `public.inventory_items`
+9. `public.document_print_rates`
+10. `public.book_binding_rates`
+11. `public.photo_print_rates`
+12. `public.finishing_rates`
+13. `public.tarpaulin_settings`
+14. `public.tarpaulin_sizes`
+15. `public.tarpaulin_materials`
+16. `public.tarpaulin_rates`
+17. `public.tarpaulin_addon_options`
+18. `public.tarpaulin_addon_rates`
+19. `public.etc_baselines`
+20. `public.guest_sessions`
+21. `public.order_submissions`
+22. `public.orders`
+23. `public.order_files`
+24. `public.submission_finishing_items`
+25. `public.submission_tarpaulin_details`
+26. `public.submission_tarpaulin_addons`
+27. `public.file_analyses`
+28. `public.file_page_analyses`
+29. `public.submission_cost_items`
+30. `public.payments`
+31. `public.queue_entries`
+32. `public.order_estimates`
+33. `public.order_status_history`
+34. `public.claim_tokens`
+
+Always inspect the committed migrations before reporting or relying on this
+table list.
+
+## 5. Migration Immutability
+
+Every committed migration is immutable.
+
+All committed migrations through Migration 20 are complete and immutable.
+
+Never:
+
+- Edit a committed migration
+- Rename a committed migration
+- Delete a committed migration
+- Reorder committed migrations
+- Replace a committed migration
+- Amend an old migration to correct a new problem
+- Squash completed migrations
+- Recreate a completed migration with another timestamp
+- Change a committed migration merely to satisfy a later test
+
+Corrections must use a new timestamped migration after explicit approval.
+
+Before changing database code:
+
+1. Inspect Git status.
+2. List every proposed changed file.
+3. Confirm that no committed migration or permanent test will be modified.
+4. Stop when a completed migration appears in the changed-file list.
+
+## 6. Frozen Enum and File-Analysis Decisions
+
+Do not create or propose the withdrawn enum correction.
+
+The approved architecture does not require:
+
+- `public.etc_duration_basis`
+- `service_per_piece` in `public.etc_baseline_type`
+- `not_required` in `public.analysis_status`
+- `order_files.analysis_status`
+
+The approved `public.analysis_status` values are exactly:
+
+- `queued`
+- `processing`
+- `completed`
+- `failed`
+
+Automated File Analysis applies only to:
+
+- Black-and-White Printing
+- Colored Printing
+- Book Binding
+
+For services that do not require Automated File Analysis, no
+`file_analyses` row should be created.
+
+Do not represent a non-AFA service using a fabricated `not_required` status.
+
+## 7. Functional Boundaries
+
+The approved system contains five orderable services.
+
+Photo Studio is display-only and is not an orderable service.
+
+Scanned Document is excluded from the approved system.
+
+Preserve the approved requirements for:
+
+- Registered customers
+- Walk-in customers
+- Automated File Analysis
+- Automated Cost Computation
+- Queue management
+- Estimated Time of Completion
+- Tarpaulin Printing
+- Inventory management
+- Payment processing
+- Claim-token handling
+- Order lifecycle tracking
+- Security
+- Reporting
+
+Do not remove, simplify, merge, or reinterpret an approved workflow without
+explicit approval.
+
+## 8. Database Design Rules
+
+Follow the approved dependency-safe table creation order.
+
+Do not independently select the next table.
+
+Do not introduce unapproved:
+
+- Tables
+- Columns
+- Enum values
+- Primary keys
+- Foreign keys
+- Unique constraints
+- Check constraints
+- Defaults
+- Indexes
+- Functions
+- Triggers
+- Views
+- Grants
+- Row-Level Security policies
+- Workflows
+- Services
+- Reports
+
+Preserve all approved:
+
+- PostgreSQL data types
+- Nullability
+- Defaults
+- Primary keys
+- Foreign keys
+- Delete and update actions
+- Unique constraints
+- Check constraints
+- Indexes
+- Enum types
+- Row-Level Security requirements
+- Protected functions
+- Lifecycle triggers
+- Append-only records
+- Immutable records
+- Public-safe views
+- Registered-user workflows
+- Walk-in workflows
+- Audit-history requirements
+- Data-integrity rules
+
+Use explicit schema qualification when consistent with existing migrations.
+
+Match existing repository conventions for:
+
+- SQL formatting
+- Naming
+- Comments
+- Transaction boundaries
+- Constraint naming
+- Index naming
+- Grants
+- Policies
+- Functions
+- Triggers
+- pgTAP tests
+
+## 9. Claim-Token Boundary
+
+`public.claim_tokens` was completed in Migration 20.
+
+Do not modify its committed migration or permanent test.
+
+Any future claim-token correction or lifecycle extension requires:
+
+1. Architecture review
+2. A separate approved task
+3. A new timestamped migration
+4. Corresponding permanent pgTAP coverage
+
+Do not expose raw token credentials, PINs, encryption keys, or secrets.
+
+Do not invent later token-verification, regeneration, release, or audit
+functions merely because `claim_tokens` now exists.
+
+Later workflow objects must be implemented only when explicitly approved by the
+dependency sequence and physical schema.
+
+## 10. Next.js Rules
+
+Before writing or modifying Next.js code:
+
+1. Read the relevant documentation in `node_modules/next/dist/docs/`.
+2. Inspect the installed Next.js version.
+3. Review breaking changes and deprecation notices.
+4. Inspect existing application conventions.
+5. Do not rely only on remembered Next.js behavior.
+
+Do not modify routing, rendering, server actions, caching, middleware,
+configuration, or project structure until the local documentation has been
+reviewed.
+
+## 11. Required Planning Workflow
+
+Before implementation, perform a separate read-only planning stage.
+
+Planning workflow:
+
+1. Read this `AGENTS.md`.
+2. Read `docs/development-progress.md`.
+3. Read the relevant authoritative PDFs under `project-reference/`.
+4. Confirm the current Git branch.
+5. Inspect Git status.
+6. Inspect the latest commit.
+7. Inspect relevant migrations.
+8. Inspect relevant permanent tests.
+9. Identify the exact dependency-safe candidate.
+10. Produce repository findings.
+11. Report conflicts and unresolved requirements.
+12. Do not create or modify files.
+13. Send findings to the SwiftPress architecture review.
+14. Wait for the approved 11-section implementation package.
+
+Codex findings are analysis, not final architecture approval.
+
+Do not proceed directly from a Codex plan to implementation without
+architecture approval.
+
+## 12. Required Pre-Implementation Workflow
+
+Before changing any file:
+
+1. Re-read this `AGENTS.md`.
+2. Read the approved implementation package.
+3. Confirm the branch is `database-architecture`.
+4. Inspect `git status --short --branch`.
+5. Inspect the current HEAD.
+6. Confirm the working tree is clean or contains only explicitly understood
+   changes.
+7. Inspect the authoritative specification and physical-schema sections.
+8. Inspect all direct dependency migrations.
+9. Inspect existing permanent test conventions.
+10. List the exact files that will be created or modified.
+11. List files that must remain unchanged.
+12. Confirm that no completed migration will be modified.
+13. Report any package-to-repository conflict before editing.
+
+Do not begin implementation while unexpected uncommitted changes exist.
+
+Do not overwrite, restore, or discard user changes.
+
+## 13. Implementation Rules
+
+During implementation:
+
+- Work on one approved task at a time.
+- Modify only explicitly approved files.
+- Create only the approved migration and permanent test.
+- Do not perform unrelated refactoring.
+- Do not rename unrelated files.
+- Do not reformat unrelated code.
+- Do not upgrade dependencies unless explicitly approved.
+- Do not update `AGENTS.md` during schema implementation.
+- Do not update the progress report before implementation is verified.
+- Do not weaken constraints to make tests pass.
+- Do not disable tests.
+- Do not suppress meaningful warnings.
+- Do not fabricate command output.
+- Do not claim completion without actual execution evidence.
+- Do not continue after discovering an architecture conflict.
+- Do not add later dependency tables automatically.
+- Report follow-up dependencies instead of silently including them.
+
+When the approved package provides exact file contents, follow them exactly
+unless repository evidence reveals a conflict. Stop and report the conflict
+before deviating.
+
+## 14. Testing Requirements
+
+Every new database migration requires permanent pgTAP coverage.
+
+Tests must verify all applicable behavior, including:
+
+- Table existence
+- Exact columns
+- PostgreSQL data types
+- Nullability
+- Defaults
+- Primary keys
+- Foreign keys
+- Delete actions
+- Unique constraints
+- Check constraints
+- Indexes
+- Enum dependencies
+- Row-Level Security enablement
+- Grants
+- Policies
+- Function ownership
+- Function security
+- Safe `search_path`
+- Trigger behavior
+- Lifecycle restrictions
+- Append-only behavior
+- Immutability behavior
+- Registered-user behavior
+- Walk-in behavior
+- Data-integrity rules
+- Explicit absence of unapproved objects
+
+Required database verification normally includes:
+
+1. Local Supabase reset
+2. Database lint
+3. Targeted permanent pgTAP test
+4. Complete database test suite
+5. Git diff review
+6. Final working-tree review
+
+Use repository-approved commands and inspect current scripts before running
+them.
+
+Never claim that a command or test passed unless actual command output proves
+it.
+
+Report:
+
+- Exact command
+- Exit result
+- Test file count
+- Assertion count
+- Warnings
+- Failures
+- Skipped tests
+- Unexpected output
+
+Do not target a linked remote or production Supabase project during local
+verification.
+
+## 15. Git Restrictions
+
+The human developer controls Git write operations.
+
+Codex must not:
+
+- Stage files
+- Commit
+- Amend commits
+- Push
+- Force-push
+- Merge
+- Rebase
+- Create branches
+- Switch branches
+- Delete branches
+- Rewrite history
+- Reset repository history
+- Delete untracked files
+- Restore or discard user changes
+- Modify Git configuration
+
+At the end of implementation, report:
+
+- Current branch
+- Current HEAD
+- `git status --short --branch`
+- Changed-file list
+- `git diff --stat`
+- Complete diff for every changed file
+- Files intentionally unchanged
+
+Stop for architecture and human review before staging, committing, pushing,
+merging, or deploying.
+
+## 16. Security and Data-Integrity Restrictions
+
+Never expose, print, copy, modify, or commit:
+
+- `.env` contents
+- Supabase service-role keys
+- Supabase access tokens
+- Database passwords
+- GitHub access tokens
+- OpenAI API keys
+- Authentication secrets
+- Production credentials
+- Private customer data
+- Customer-uploaded files
+- Session tokens
+- Raw claim-token credentials
+- PIN values
+- Encryption keys
+
+Do not:
+
+- Target remote or production Supabase
+- Run `supabase link`
+- Run `supabase db push`
+- Disable Row-Level Security
+- Bypass approved policies
+- Grant broader access than approved
+- Use unrestricted destructive commands
+- Add secrets to prompts, logs, tests, fixtures, or source files
+- Commit files under `project-reference/` without explicit approval
+
+Prohibited destructive commands include:
+
+- `git reset --hard`
+- `git clean -fd`
+- `git push --force`
+- Commands that delete migrations
+- Commands that rewrite Git history
+- Commands that reset or modify a remote database
+
+When a command may be destructive or accesses resources outside the workspace,
+explain its purpose and request one-time human approval.
+
+Use manual approvals. Do not request or recommend unrestricted Full Access.
+
+## 17. Codex Operating Boundaries
+
+Codex is a supervised executor and reviewer.
+
+Codex may:
+
+- Inspect repository files
+- Read approved local reference documents
+- Search migrations and tests
+- Explain code
+- Analyze dependencies
+- Prepare approved changes
+- Create approved local files
+- Run approved local verification
+- Review uncommitted diffs
+- Diagnose failures
+- Recommend corrections
+
+Codex may not independently:
+
+- Redesign architecture
+- Select the next application table
+- Add unapproved features
+- Change the physical schema
+- Change migration order
+- Modify completed migrations
+- Commit or push
+- Merge branches
+- Deploy
+- Access production systems
+- Approve its own implementation
+- Treat generated output as automatically correct
+
+Human and architecture review are required before accepting generated changes.
+
+## 18. Required SwiftPress Task Response Format
+
+For every SwiftPress implementation plan and completion report, use these exact
+sections in this order:
+
+1. Phase and Task Identification
+2. Requirement and Architecture Alignment
+3. Concepts to Understand First
+4. Approved Task Scope
+5. Implementation Plan
+6. Complete Developer Execution Process
+7. Code Explanation and Interaction Map + simple layman's summary
+8. Security and Data-Integrity Review
+9. Simplest Explanation of what has been achieved
+10. Task-specific Acceptance Criteria & Verification Steps
+11. Final Commit & Project Documentation Update
+
+Clearly distinguish:
+
+- Verified completed work
+- Planned work
+- Instructions
+- Expected results
+- Actual execution results
+- Assumptions
+- Deviations
+- Blockers
+
+Do not claim that local implementation, testing, committing, pushing, or
+synchronization occurred without actual execution evidence.
+
+## 19. Required Completion Handoff
+
+At the end of implementation, report:
+
+1. Approved scope completed
+2. Files created
+3. Files modified
+4. Files intentionally unchanged
+5. Commands executed
+6. Exact test totals and results
+7. Git diff summary
+8. Working-tree status
+9. Assumptions
+10. Deviations from the approved package
+11. Remaining risks or blockers
+12. Suggested commit message
+13. Required `AGENTS.md` progress changes
+14. Required `docs/development-progress.md` changes
+
+After Codex reports completion:
+
+1. Send the implementation evidence to the architecture review.
+2. Wait for final approval.
+3. Let the human developer stage, commit, and push.
+4. Verify local and remote synchronization.
+5. Update `AGENTS.md`.
+6. Update `docs/development-progress.md`.
+7. Commit the documentation update separately unless explicitly approved as
+   part of the implementation task.
+
+## 20. Final Operating Principle
+
+Use this workflow for every remaining SwiftPress task:
+
+```text
+Architecture identifies the next dependency-safe candidate
+→ Codex performs a read-only repository and document review
+→ Architecture approves the exact scope
+→ Architecture provides the complete 11-section implementation package
+→ Codex implements one bounded task
+→ Codex runs local verification
+→ Architecture reviews the actual diff and evidence
+→ Human developer stages, commits, and pushes
+→ Progress documentation is updated
+→ The next task begins
+```
+
+Correctness, architecture alignment, migration immutability, security, and data
+integrity take priority over speed.

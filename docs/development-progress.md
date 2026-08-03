@@ -4,23 +4,23 @@
 
 - Phase: Phase 3 — Database Implementation
 - Branch: `database-architecture`
-- Application tables completed: 37 of 40
-- Migration files completed: 23
-- Permanent pgTAP test files: 20
+- Application tables completed: 38 of 40
+- Migration files completed: 24
+- Permanent pgTAP test files: 21
 - Latest migration:
-  `supabase/migrations/20260803193800_create_push_subscriptions.sql`
+  `supabase/migrations/20260803215500_create_branch_inventory.sql`
 - Latest permanent test:
-  `supabase/tests/database/020_push_subscriptions.test.sql`
+  `supabase/tests/database/021_branch_inventory.test.sql`
 - Latest completed table:
-  `push_subscriptions`
+  `branch_inventory`
 - Latest commit:
-  `010d0a8`
+  `99a92c4`
 - Commit message:
-  `feat(db): create push subscriptions`
+  `feat(db): create branch inventory`
 - Targeted permanent test:
-  1 file, 43 assertions, PASS
+  1 file, 48 assertions, PASS
 - Full database suite:
-  20 files, 1,218 assertions, PASS
+  21 files, 1,266 assertions, PASS
 - Push:
   Successfully pushed to `origin/database-architecture`
 
@@ -349,6 +349,107 @@ Application-table position: 37 of 40.
 ### Next Dependency-Safe Candidate
 
 `public.branch_inventory`
+
+A separate read-only repository and architecture review is required before its
+implementation package is prepared.
+
+## Migration 24 — Branch Inventory
+
+### Status
+
+Completed, locally verified, architecture-reviewed, committed, pushed, and
+synchronized.
+
+### Files
+
+- Migration:
+  `supabase/migrations/20260803215500_create_branch_inventory.sql`
+- Permanent pgTAP test:
+  `supabase/tests/database/021_branch_inventory.test.sql`
+
+### Implemented Table
+
+`public.branch_inventory`
+
+Application-table position: 38 of 40.
+
+### Structural Contract
+
+- Exactly six approved columns
+- Composite primary key:
+  - `branch_id`
+  - `inventory_item_id`
+- Two `ON DELETE RESTRICT` foreign keys:
+  - `branch_id -> branches.id`
+  - `inventory_item_id -> inventory_items.id`
+- Zero separate UNIQUE constraints
+- Two nonnegative CHECK constraints:
+  - `quantity_on_hand >= 0`
+  - `minimum_threshold >= 0`
+- `quantity_on_hand numeric(14,4) NOT NULL DEFAULT 0.0000`
+- `minimum_threshold numeric(14,4) NOT NULL`
+- Required index:
+  - `branch_inventory_branch_idx`
+- Required partial index:
+  - `branch_inventory_low_stock_idx`
+  - `WHERE quantity_on_hand <= minimum_threshold`
+- Required basic timestamp trigger:
+  - `set_branch_inventory_updated_at`
+  - executes `public.set_updated_at()`
+- No surrogate identifier
+- No permanent low-stock-alert table
+- No seed data
+
+### Verification
+
+- Local reset:
+  PASS; all 24 migrations applied
+- Database lint:
+  PASS
+- Targeted permanent test:
+  1 file, 48 assertions, PASS
+- Complete permanent database suite:
+  21 files, 1,266 assertions, PASS
+- Implemented application tables:
+  38 of 40
+- Permanent database tests:
+  21
+- Initial branch-inventory rows:
+  0
+
+### Git
+
+- Implementation commit:
+  `99a92c4`
+- Commit message:
+  `feat(db): create branch inventory`
+- Local and remote hashes:
+  Matching
+- Final implementation working tree:
+  Clean before the separate documentation update
+- Remote Supabase database deployment:
+  Not performed
+
+### Deferred Mandatory Work
+
+- New-branch inventory initialization
+- New-inventory-item initialization
+- Inventory-usage calculation
+- Release-time deductions
+- Restock workflow
+- Manual adjustment workflow
+- Inventory transaction ledger
+- Row locking
+- Idempotency enforcement
+- Atomic balance and transaction writes
+- Direct-write prevention
+- Branch-scoped RLS
+- Policies, grants, and revokes
+- Inventory reporting views
+
+### Next Dependency-Safe Candidate
+
+`public.inventory_usage_rules`
 
 A separate read-only repository and architecture review is required before its
 implementation package is prepared.

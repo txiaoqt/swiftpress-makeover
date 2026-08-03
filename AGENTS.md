@@ -64,29 +64,29 @@ summary.
 - Current branch: `database-architecture`
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
-- Application tables completed: 37 of 40
-- Migration files completed: 23
-- Permanent database pgTAP test files: 20
+- Application tables completed: 38 of 40
+- Migration files completed: 24
+- Permanent database pgTAP test files: 21
 - Latest completed migration:
-  `20260803193800_create_push_subscriptions.sql`
+  `20260803215500_create_branch_inventory.sql`
 - Latest permanent test:
-  `020_push_subscriptions.test.sql`
+  `021_branch_inventory.test.sql`
 - Latest completed table:
-  `public.push_subscriptions`
+  `public.branch_inventory`
 - Latest verified implementation commit:
-  `<ACTUAL_SHORT_IMPLEMENTATION_HASH>`
+  `99a92c4`
 - Commit message:
-  `feat(db): create push subscriptions`
+  `feat(db): create branch inventory`
 - Latest targeted verification:
-  43 tests, PASS
+  48 tests, PASS
 - Latest full database suite:
-  20 files, 1,218 tests, PASS
+  21 files, 1,266 tests, PASS
 - Local Supabase reset:
-  PASS; all 23 migrations applied
+  PASS; all 24 migrations applied
 - Latest push:
   Successfully pushed to `origin/database-architecture`
 - Next dependency-safe application table:
-  `public.branch_inventory`
+  `public.inventory_usage_rules`
 - Next-task status:
   Read-only repository and architecture review is required before planning or
   implementation.
@@ -102,10 +102,9 @@ Before every new task, verify:
 - Latest approved task
 
 Do not assume that this summary is newer than repository evidence.
-
 ## 4. Completed Application Tables
 
-The following application tables are completed through table 37:
+The following application tables are completed through table 38:
 
 1. `public.branches`
 2. `public.profiles`
@@ -144,6 +143,7 @@ The following application tables are completed through table 37:
 35. `public.release_records`
 36. `public.notifications`
 37. `public.push_subscriptions`
+38. `public.branch_inventory`
 
 Always inspect the committed migrations before reporting or relying on this
 table list.
@@ -152,7 +152,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 23 are complete and immutable.
+All committed migrations through Migration 24 are complete and immutable.
 
 Never:
 
@@ -395,6 +395,56 @@ backend credential access, Row Level Security, policies, grants, and
 administrative access remain separate approved tasks.
 
 `public.branch_inventory` was not included in Migration 23.
+
+## 9D. Branch-Inventory Boundary
+
+`public.branch_inventory` was completed in Migration 24.
+
+Do not modify its committed migration or permanent pgTAP test.
+
+Any future branch-inventory correction, initialization workflow, stock-changing
+workflow, lifecycle rule, direct-write restriction, or access-control change
+requires:
+
+1. Architecture review
+2. A separate approved task
+3. A new timestamped migration when database objects change
+4. Corresponding permanent pgTAP coverage
+
+The table stores one current balance for each branch and inventory-item pair.
+
+Its composite primary key is:
+
+- `branch_id`
+- `inventory_item_id`
+
+The structural table currently enforces:
+
+- Existing branch
+- Existing inventory item
+- Unique branch/item pair
+- Nonnegative quantity
+- Nonnegative minimum threshold
+- Restricted parent deletion
+- Basic `updated_at` maintenance
+
+Low-stock state is derived from:
+
+`quantity_on_hand <= minimum_threshold`
+
+SwiftPress does not use a permanent low-stock-alert table.
+
+Migration 24 does not implement branch/item initialization, inventory-usage
+calculation, release deductions, restocking, manual adjustment, inventory
+transaction insertion, row locking, idempotency, atomic balance-ledger
+reconciliation, direct-write prevention, Row Level Security, policies, grants,
+revokes, or reporting views.
+
+Those remain separate approved tasks.
+
+The canonical future initialization helper is:
+
+`initialize_new_inventory_item_for_branches()`
 
 ## 10. Next.js Rules
 

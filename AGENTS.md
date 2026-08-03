@@ -64,31 +64,29 @@ summary.
 - Current branch: `database-architecture`
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
-- Application tables completed: 35 of 40
-- Migration files completed: 21
-- Permanent database pgTAP test files: 18
+- Application tables completed: 36 of 40
+- Migration files completed: 22
+- Permanent database pgTAP test files: 19
 - Latest completed migration:
-  `20260803155000_create_release_records.sql`
+  `20260803183000_create_notifications.sql`
 - Latest permanent test:
-  `018_release_records.test.sql`
+  `019_notifications.test.sql`
 - Latest completed table:
-  `public.release_records`
+  `public.notifications`
 - Latest verified implementation commit:
- c3d14e8
+  `<ACTUAL_SHORT_IMPLEMENTATION_HASH>`
 - Commit message:
-  `feat(db): create release records`
+  `feat(db): create notifications`
 - Latest targeted verification:
-  64 tests, PASS
+  47 tests, PASS
 - Latest full database suite:
-  18 files, 1,128 tests, PASS
+  19 files, 1,175 tests, PASS
 - Local Supabase reset:
-  PASS; all 21 migrations applied
+  PASS; all 22 migrations applied
 - Latest push:
   Successfully pushed to `origin/database-architecture`
-- Next dependency-safe candidate:
-  `public.notifications`
-- Next-task status:
-  Read-only repository and architecture review is required before planning or
+- Next dependency-safe application table:
+  Not yet confirmed; architecture review is required before planning or
   implementation.
 
 Before every new task, verify:
@@ -142,6 +140,7 @@ The following application tables are completed through table 34:
 33. `public.order_status_history`
 34. `public.claim_tokens`
 35. `public.release_records`
+36. `public.notifications`
 
 Always inspect the committed migrations before reporting or relying on this
 table list.
@@ -150,7 +149,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 21 are complete and immutable.
+All committed migrations through Migration 22 are complete and immutable.
 
 Never:
 
@@ -334,6 +333,32 @@ representations, encryption keys, or authentication material.
 Release workflow functions, token-regeneration workflow functions, append-only
 enforcement, Row Level Security, policies, inventory deduction, notification
 creation, and guest-session handling remain separate approved tasks.
+
+## 9B. Notification Boundary
+
+`public.notifications` was completed in Migration 22.
+
+Do not modify its committed migration or permanent test.
+
+Any future notification correction, workflow extension, lifecycle protection,
+or access-control change requires:
+
+1. Architecture review
+2. A separate approved task
+3. A new timestamped migration when database objects change
+4. Corresponding permanent pgTAP coverage
+
+Persistent notification rows belong to registered customers.
+
+Guest customers receive temporary Realtime updates and must not be represented
+through fabricated notification profiles or broad anonymous table access.
+
+Only `read_at` may eventually change after insertion. The exact customer
+mark-read mechanism, mutation-protection trigger, Row Level Security policies,
+Branch Admin access, notification-producing functions, Web Push integration,
+and delivery behavior remain separate approved tasks.
+
+`public.push_subscriptions` was not included in Migration 22.
 
 ## 10. Next.js Rules
 

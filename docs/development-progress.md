@@ -4,23 +4,23 @@
 
 - Phase: Phase 3 — Database Implementation
 - Branch: `database-architecture`
-- Application tables completed: 35 of 40
-- Migration files completed: 21
-- Permanent pgTAP test files: 17
+- Application tables completed: 36 of 40
+- Migration files completed: 22
+- Permanent pgTAP test files: 19
 - Latest migration:
-  `supabase/migrations/20260803155000_create_release_records.sql`
+  `supabase/migrations/20260803183000_create_notifications.sql`
 - Latest permanent test:
-  `supabase/tests/database/018_release_records.test.sql`
+  `supabase/tests/database/019_notifications.test.sql`
 - Latest completed table:
-  `public.release_records`
+  `notifications`
 - Latest commit:
-  `c3d14e8`
+  `4a80df1`
 - Commit message:
-  `feat(db): create release records`
+  `feat(db): create notifications`
 - Targeted permanent test:
-  1 file, 64 assertions
+  1 file, 47 assertions, PASS
 - Full database suite:
-  18 files, 1,128 assertions, PASS
+  19 files, 1,175 assertions, PASS
 - Push:
   Successfully pushed to `origin/database-architecture`
 
@@ -152,6 +152,110 @@ Application-table position: 35 of 40.
 ### Next Dependency-Safe Candidate
 
 `public.notifications`
+
+A separate read-only repository and architecture review is required before its
+implementation package is prepared.
+
+## Migration 22 — Notifications
+
+### Status
+
+Completed, locally verified, architecture-reviewed, committed, pushed, and
+synchronized.
+
+### Developer and Review
+
+- Developer: Nicole
+- Implementation support: Codex
+- Reviewer: Nicole
+- Review method: Structured self-review and architecture evidence review
+
+### Files
+
+- Migration:
+  `supabase/migrations/20260803183000_create_notifications.sql`
+- Permanent pgTAP test:
+  `supabase/tests/database/019_notifications.test.sql`
+
+### Implemented Table
+
+`public.notifications`
+
+Application-table position: 36 of 40.
+
+### Structural Contract
+
+- Exactly nine approved columns
+- UUID primary key with `gen_random_uuid()`
+- Two `ON DELETE RESTRICT` foreign keys:
+  - `customer_id -> profiles.id`
+  - `order_id -> orders.id`
+- Nullable `order_id`
+- Existing `public.notification_type` enum:
+  - `confirmed`
+  - `ready_for_claiming`
+  - `completed`
+- Zero separate UNIQUE constraints
+- Zero CHECK constraints
+- Required index:
+  - `notifications_customer_unread_idx`
+  - `(customer_id, read_at, created_at DESC)`
+  - nonunique and nonpartial
+- No `updated_at`
+- No guest notification storage
+- No Web Push subscription or delivery storage
+- Only-`read_at` mutation protection deferred to the approved lifecycle layer
+
+### Verification
+
+- Local reset:
+  PASS; all 22 migrations applied
+- Database lint:
+  PASS
+- Targeted permanent test:
+  1 file, 47 assertions, PASS
+- Complete permanent database suite:
+  19 files, 1,175 assertions, PASS
+- Implemented application tables:
+  36 of 40
+- Permanent database tests:
+  19
+- Initial notification rows:
+  0
+
+### Git
+
+- Implementation commit:
+  `<ACTUAL_FULL_IMPLEMENTATION_HASH>`
+- Commit message:
+  `feat(db): create notifications`
+- Local and remote hashes:
+  Matching
+- Final implementation working tree:
+  Clean before the separate documentation update
+- Remote Supabase database deployment:
+  Not performed
+
+### Deferred Mandatory Work
+
+- Atomic notification creation during registered payment success
+- Ready-for-claiming notification creation
+- Completion notification creation
+- Notification title, body, and JSON payload construction
+- Customer ownership enforcement
+- Only-`read_at` mutation protection
+- Customer mark-read mechanism
+- Branch Admin access decision
+- Super Admin access policy
+- Row Level Security
+- Policies, grants, and revokes
+- Protected function ownership and safe `search_path`
+- Web Push subscriptions and delivery
+- Guest Realtime notification behavior
+
+### Next Dependency-Safe Candidate
+
+`public.push_subscriptions`
 
 A separate read-only repository and architecture review is required before its
 implementation package is prepared.

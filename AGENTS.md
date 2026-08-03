@@ -64,29 +64,31 @@ summary.
 - Current branch: `database-architecture`
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
-- Application tables completed: 36 of 40
-- Migration files completed: 22
-- Permanent database pgTAP test files: 19
+- Application tables completed: 37 of 40
+- Migration files completed: 23
+- Permanent database pgTAP test files: 20
 - Latest completed migration:
-  `20260803183000_create_notifications.sql`
+  `20260803193800_create_push_subscriptions.sql`
 - Latest permanent test:
-  `019_notifications.test.sql`
+  `020_push_subscriptions.test.sql`
 - Latest completed table:
-  `public.notifications`
+  `public.push_subscriptions`
 - Latest verified implementation commit:
   `<ACTUAL_SHORT_IMPLEMENTATION_HASH>`
 - Commit message:
-  `feat(db): create notifications`
+  `feat(db): create push subscriptions`
 - Latest targeted verification:
-  47 tests, PASS
+  43 tests, PASS
 - Latest full database suite:
-  19 files, 1,175 tests, PASS
+  20 files, 1,218 tests, PASS
 - Local Supabase reset:
-  PASS; all 22 migrations applied
+  PASS; all 23 migrations applied
 - Latest push:
   Successfully pushed to `origin/database-architecture`
 - Next dependency-safe application table:
-  Not yet confirmed; architecture review is required before planning or
+  `public.branch_inventory`
+- Next-task status:
+  Read-only repository and architecture review is required before planning or
   implementation.
 
 Before every new task, verify:
@@ -103,7 +105,7 @@ Do not assume that this summary is newer than repository evidence.
 
 ## 4. Completed Application Tables
 
-The following application tables are completed through table 34:
+The following application tables are completed through table 37:
 
 1. `public.branches`
 2. `public.profiles`
@@ -141,6 +143,7 @@ The following application tables are completed through table 34:
 34. `public.claim_tokens`
 35. `public.release_records`
 36. `public.notifications`
+37. `public.push_subscriptions`
 
 Always inspect the committed migrations before reporting or relying on this
 table list.
@@ -149,7 +152,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 22 are complete and immutable.
+All committed migrations through Migration 23 are complete and immutable.
 
 Never:
 
@@ -359,6 +362,39 @@ Branch Admin access, notification-producing functions, Web Push integration,
 and delivery behavior remain separate approved tasks.
 
 `public.push_subscriptions` was not included in Migration 22.
+
+## 9C. Push-Subscription Boundary
+
+`public.push_subscriptions` was completed in Migration 23.
+
+Do not modify its committed migration or permanent test.
+
+Any future subscription correction, management workflow, delivery workflow,
+lifecycle extension, credential-access rule, or access-control change requires:
+
+1. Architecture review
+2. A separate approved task
+3. A new timestamped migration when database objects change
+4. Corresponding permanent pgTAP coverage
+
+Persistent Web Push subscriptions belong to registered customer profiles.
+
+Guest customers receive temporary Realtime updates and must not create
+persistent push-subscription rows or fabricated permanent profiles.
+
+The endpoint, P-256 key, and authentication key are restricted operational
+subscription material. They must not be exposed through broad anonymous
+access, public-safe views, routine logs, analytics payloads, or real test
+fixtures.
+
+Migration 23 includes only the required basic updated_at trigger.
+
+Customer-management policies, endpoint refresh and reactivation, key rotation,
+deactivation and deletion behavior, last_used_at semantics, Web Push delivery,
+backend credential access, Row Level Security, policies, grants, and
+administrative access remain separate approved tasks.
+
+`public.branch_inventory` was not included in Migration 23.
 
 ## 10. Next.js Rules
 

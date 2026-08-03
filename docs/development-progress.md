@@ -4,23 +4,23 @@
 
 - Phase: Phase 3 — Database Implementation
 - Branch: `database-architecture`
-- Application tables completed: 36 of 40
-- Migration files completed: 22
-- Permanent pgTAP test files: 19
+- Application tables completed: 37 of 40
+- Migration files completed: 23
+- Permanent pgTAP test files: 20
 - Latest migration:
-  `supabase/migrations/20260803183000_create_notifications.sql`
+  `supabase/migrations/20260803193800_create_push_subscriptions.sql`
 - Latest permanent test:
-  `supabase/tests/database/019_notifications.test.sql`
+  `supabase/tests/database/020_push_subscriptions.test.sql`
 - Latest completed table:
-  `notifications`
+  `push_subscriptions`
 - Latest commit:
-  `4a80df1`
+  `010d0a8`
 - Commit message:
-  `feat(db): create notifications`
+  `feat(db): create push subscriptions`
 - Targeted permanent test:
-  1 file, 47 assertions, PASS
+  1 file, 43 assertions, PASS
 - Full database suite:
-  19 files, 1,175 assertions, PASS
+  20 files, 1,218 assertions, PASS
 - Push:
   Successfully pushed to `origin/database-architecture`
 
@@ -120,8 +120,6 @@ Application-table position: 35 of 40.
 
 ### Git
 
-- Implementation commit:
-  `<ACTUAL_FULL_IMPLEMENTATION_HASH>`
 - Commit message:
   `feat(db): create release records`
 - Local and remote hashes:
@@ -225,8 +223,7 @@ Application-table position: 36 of 40.
 
 ### Git
 
-- Implementation commit:
-  `<ACTUAL_FULL_IMPLEMENTATION_HASH>`
+
 - Commit message:
   `feat(db): create notifications`
 - Local and remote hashes:
@@ -256,6 +253,102 @@ Application-table position: 36 of 40.
 ### Next Dependency-Safe Candidate
 
 `public.push_subscriptions`
+
+A separate read-only repository and architecture review is required before its
+implementation package is prepared.
+
+## Migration 23 — Push Subscriptions
+
+### Status
+
+Completed, locally verified, architecture-reviewed, committed, pushed, and
+synchronized.
+
+### Files
+
+- Migration:
+  `supabase/migrations/20260803193800_create_push_subscriptions.sql`
+- Permanent pgTAP test:
+  `supabase/tests/database/020_push_subscriptions.test.sql`
+
+### Implemented Table
+
+`public.push_subscriptions`
+
+Application-table position: 37 of 40.
+
+### Structural Contract
+
+- Exactly ten approved columns
+- UUID primary key with `gen_random_uuid()`
+- One `ON DELETE RESTRICT` foreign key:
+  - `customer_id -> profiles.id`
+- Global `UNIQUE(endpoint)`
+- Zero CHECK constraints
+- Zero separately declared indexes
+- Constraint-backed indexes:
+  - `push_subscriptions_pkey`
+  - `push_subscriptions_endpoint_key`
+- Required basic timestamp trigger:
+  - `set_push_subscriptions_updated_at`
+  - executes `public.set_updated_at()`
+- Nullable `user_agent`
+- Nullable `last_used_at`
+- `is_active NOT NULL DEFAULT true`
+- `created_at NOT NULL DEFAULT now()`
+- `updated_at NOT NULL DEFAULT now()`
+- No notification-delivery, retry, error, or deletion fields
+- No real subscription credentials in fixtures
+
+### Verification
+
+- Local reset:
+  PASS; all 23 migrations applied
+- Database lint:
+  PASS
+- Targeted permanent test:
+  1 file, 43 assertions, PASS
+- Complete permanent database suite:
+  20 files, 1,218 assertions, PASS
+- Implemented application tables:
+  37 of 40
+- Permanent database tests:
+  20
+- Initial push-subscription rows:
+  0
+
+### Git
+
+- Implementation commit:
+  `010d0a8`
+- Commit message:
+  `feat(db): create push subscriptions`
+- Local and remote hashes:
+  Matching
+- Final implementation working tree:
+  Clean before the separate documentation update
+- Remote Supabase database deployment:
+  Not performed
+
+### Deferred Mandatory Work
+
+- Customer subscription ownership policies
+- Customer insert, refresh, deactivate, and deletion rules
+- Endpoint reuse and reactivation
+- Key rotation and replacement
+- `last_used_at` workflow semantics
+- Web Push delivery
+- Delivery authorization
+- Backend credential-access restrictions
+- Branch Admin access decision
+- Super Admin access decision
+- Row Level Security
+- Policies, grants, and revokes
+- Frontend and service-worker integration
+
+### Next Dependency-Safe Candidate
+
+`public.branch_inventory`
 
 A separate read-only repository and architecture review is required before its
 implementation package is prepared.

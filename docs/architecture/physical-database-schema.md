@@ -1,0 +1,3035 @@
+# SwiftPress Final Physical Database Schema Design v3.1
+
+> **Status:** Searchable Markdown companion to the authoritative PDF. The source PDF remains authoritative.
+>
+> **Source PDF filename:** `SwiftPress_Final_Physical_Database_Schema_Design_v3.1.pdf`
+>
+> **Internal title/version:** Version 3.1
+>
+> **Filename/version mismatch:** None detected.
+>
+> **Conversion method and reliability:** Extracted from the PDF text layer with page layout preserved. No OCR was used. Running headers, footers, page numbers, line wrapping, table-cell wrapping, bullet glyphs, and source numbering are retained. Where the PDF visually wraps a logical identifier across lines, this companion preserves that source-page wrap rather than silently joining or correcting it. Consult the PDF for authoritative visual interpretation.
+
+---
+
+## Source PDF Page 1
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+
+
+                                                  SWIFTPRESS
+
+     FINAL PHYSICAL DATABASE SCHEMA DESIGN
+                                            Clean Consolidated Revision
+
+
+        Version                       3.1
+
+        Document Status               Final Database Design Contract
+
+        Platform                      Supabase PostgreSQL
+
+        Architecture                  Single-Shop, Multi-Branch
+
+        Application Tables            40
+
+        Revision Date                 August 3, 2026
+
+        Supersedes                    Version 3.0 and all earlier physical-schema text
+
+
+
+        This is a clean consolidated database contract. Current approved structures are integrated directly, and
+                                      superseded schema statements are omitted.
+
+
+
+
+                                                                                SwiftPress | Clean Consolidated Revision | Page 1
+~~~
+
+## Source PDF Page 2
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+
+Contents
+ Section                                                Title
+
+ 1                                                      Document Purpose And Authority
+
+ 2                                                      Postgresql Type Standards
+
+ 3                                                      Enum Type Contract
+
+ 4                                                      Identity And Organization Tables
+
+ 5                                                      Services And Standard Pricing Tables
+
+ 6                                                      Tarpaulin Configuration Tables
+
+ 7                                                      Sessions, Submissions, Files, And Cost Tables
+
+ 8                                                      Orders And Operational Tables
+
+ 9                                                      Notification Tables
+
+ 10                                                     Inventory Tables
+
+ 11                                                     Immutable And Append-Only Records
+
+ 12                                                     Required Public-Safe And Reporting Views
+
+ 13                                                     Required Database Functions
+
+ 14                                                     Required Triggers
+
+ 15                                                     Row Level Security Requirements
+
+ 16                                                     Foreign-Key Delete Policy
+
+ 17                                                     Dependency-Safe Table Creation Order
+
+ 18                                                     Migration Plan And Current Implementation State
+
+ 19                                                     Final Database Contract
+
+
+
+
+                                                                       SwiftPress | Clean Consolidated Revision | Page 2
+~~~
+
+## Source PDF Page 3
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+
+1. DOCUMENT PURPOSE AND AUTHORITY
+This document translates the SwiftPress Final Consolidated System Specification Version 3.1 into the complete PostgreSQL
+physical database design. It defines the approved 40-table architecture, columns, types, nullability, defaults, keys, constraints,
+indexes, protected functions, triggers, RLS requirements, views, append-only rules, and dependency-safe implementation
+sequence.
+Supabase-managed auth.users is not counted among the 40 application tables. An object is implemented only when it appears
+in a locally tested and committed migration.
+
+1.1 Consolidation Status
+Version 3.1 fully replaces Version 3.0 and all earlier physical-schema text. It does not append an older baseline. Superseded
+definitions have been removed and current approved definitions are integrated in place.
+
+1.2 Authority Order
+1.    Committed migrations govern already implemented objects.
+2.    This Version 3.1 physical design governs structures not yet implemented and the intended final database contract.
+3.    The Final Consolidated System Specification Version 3.1 governs functional behavior.
+4.    The Development Progress Report dated August 3, 2026 governs verified implementation status.
+
+1.3 Implemented Migration Authority
+ No.                                         Migration                                         Implemented scope
+
+ 1                                           20260724124422_extensions.sql                     pgcrypto extension
+
+
+ 2                                           20260727103139_create_enum_types.sql              27 base enum types
+
+
+ 3                                           20260727184706_add_tarpaulin_enum_support.sq      Tarpaulin, queue, estimate, actor, cost, and
+                                             l                                                 inventory enum support
+
+
+ 4                                           20260728190402_create_foundational_identity_ta    branches, profiles, shop_settings
+                                             bles.sql
+
+
+ 5                                           20260728214641_create_services_and_standard_      services and Standard configuration/rates
+                                             pricing.sql
+
+
+ 6                                           20260729120001_create_tarpaulin_configuration.s   Tarpaulin configuration and etc_baselines
+                                             ql
+
+
+ 7                                           20260729165453_create_sessions_and_submissi       guest_sessions and order_submissions
+                                             ons.sql
+
+
+ 8                                           20260729210435_create_orders.sql                  orders
+
+
+ 9                                           20260730092146_create_order_files.sql             order_files
+
+
+ 10                                          20260730151919_create_submission_finishing_ite    submission_finishing_items
+                                             ms.sql
+
+
+ 11                                          20260730174215_create_submission_tarpaulin_de     submission_tarpaulin_details
+                                             tails.sql
+
+
+ 12                                          20260731131408_create_submission_tarpaulin_ad     submission_tarpaulin_addons
+                                             dons.sql
+
+
+ 13                                          20260731170934_create_file_analyses.sql           file_analyses
+
+
+ 14                                          20260731194609_create_file_page_analyses.sql      file_page_analyses
+
+
+ 15                                          20260731221510_create_submission_cost_items.      submission_cost_items
+
+
+
+
+                                                                                        SwiftPress | Clean Consolidated Revision | Page 3
+~~~
+
+## Source PDF Page 4
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+ No.                                        Migration                                         Implemented scope
+
+                                            sql
+
+
+ 16                                         20260731231801_create_payments.sql                payments
+
+
+ 17                                         20260801192556_create_queue_entries.sql           queue_entries
+
+
+ 18                                         20260802132445_create_order_estimates.sql         order_estimates
+
+
+ 19                                         20260802150543_create_order_status_history.sql    order_status_history
+
+
+
+
+All 19 completed migrations are immutable. Corrections require new timestamped migrations.
+
+1.4 Table Numbering
+Logical table numbers in the detailed design may differ from dependency-safe implementation positions. Section 17 provides
+the authoritative dependency-safe order used by migration tasks and progress reporting.
+
+
+2. POSTGRESQL TYPE STANDARDS
+Data Category PostgreSQL Type
+Business primary keys uuid
+High-volume audit keys bigint generated always as identity
+Money numeric(12,2)
+Percentages numeric(5,2)
+Inventory quantities numeric(14,4)
+Tarpaulin dimensions numeric(8,2)
+Tarpaulin area or perimeter numeric(12,2)
+Durations integer, stored in seconds
+File size bigint, stored in bytes
+Timestamps timestamptz
+Calculation snapshots jsonb
+Flags boolean
+
+
+
+
+                                                                                        SwiftPress | Clean Consolidated Revision | Page 4
+~~~
+
+## Source PDF Page 5
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+2.1 General Rules ● UUID defaults use gen_random_uuid(). ● Monetary values must never use
+real, float, or double precision. ● All application timestamps use timestamptz. ● Mutable tables
+use created_at and updated_at. ● Append-only tables do not require updated_at. ● Public
+customer-file URLs must not be stored. ● Permanent signed Storage URLs must not be stored. ●
+Configuration records are normally deactivated rather than deleted. ● Historical transaction
+snapshots preserve the rates and configuration originally used. ● The frontend must not
+authoritatively control: ○ Payment success ○ Final totals ○ Queue positions ○ Order statuses ○
+Estimates ○ Claim-token validity ○ Inventory deductions ● Historical orders, payments, audit
+rows, release rows, and inventory transactions are not deleted through ordinary application
+operations.
+
+3. ENUM TYPE CONTRACT
+3.1 Enum Types Already Implemented The following enum types already exist in: ●
+20260727103139_create_enum_types.sql
+They must not be renamed or recreated.
+  public.user_role
+     ● customer
+     ● super_admin
+     ● branch_admin
+  public.paper_size
+    ● short
+    ● long
+    ● a4
+  public.order_type
+    ● registered
+    ● walk_in
+  public.order_status
+    ●   pending
+    ●   confirmed
+    ●   processing
+    ●   ready_for_claiming
+    ●   completed
+  public.guest_session_status
+    ● open
+    ● anchored
+    ● terminated
+  public.guest_session_termination_reason
+    ● submission_timeout
+    ● order_completed
+    ● fallback_timeout
+  public.submission_status
+    ●   draft
+    ●   processing
+    ●   ready_for_review
+    ●   payment_pending
+    ●   converted
+    ●   expired
+  public.photo_option_category
+     ● package
+     ● loose_print
+     ● studio_display_only
+  public.photo_material
+     ● glossy
+     ● matte
+  public.finishing_charging_basis
+     ● per_copy
+     ● manual_quantity
+     ● per_selected_piece
+
+
+
+
+                                                             SwiftPress | Clean Consolidated Revision | Page 5
+~~~
+
+## Source PDF Page 6
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+    public.etc_baseline_type
+    Existing values:
+       ● service_per_page
+       ● service_setup
+       ● finishing
+       ● production_window
+    public.book_binding_block_policy
+       ● started_block
+       ● completed_block
+    public.storage_scope
+       ● registered
+       ● walk_in_temporary
+    public.file_validation_status
+       ● pending
+       ● valid
+
+    invalid
+    public.analysis_status
+    Existing values:
+       ● queued
+       ● processing
+       ● completed
+       ● failed
+    public.cost_item_type
+    Existing values:
+       ● document_page
+       ● book_binding_base
+       ● book_binding_additional_pages
+       ● book_binding_cover_surcharge
+       ● photo_package
+       ● photo_loose_print
+       ● staple
+       ● folder
+       ● lamination
+       ● tarpaulin_print
+       ● tarpaulin_eyelets
+       ● tarpaulin_hemming
+       ● tarpaulin_layout_design
+    public.payment_method
+       ● cash
+       ● gcash_counter
+       ● gcash_online
+    public.payment_status
+       ●   pending
+       ●   successful
+       ●   failed
+       ●   expired
+    public.estimate_status
+       ● available
+       ● unavailable
+    public.claim_token_status
+       ● active
+       ● invalidated
+    public.claim_token_invalidation_reason
+       ● regenerated
+       ● order_completed
+    public.release_action_type
+       ● order_released
+       ● token_regenerated
+    public.verification_method
+       ● qr_scan
+       ● pin_entry
+    public.notification_type
+       ● confirmed
+       ● ready_for_claiming
+       ● completed
+    public.inventory_unit
+       ●   sheet
+       ●   ream
+       ●   piece
+       ●   set
+       ●   page_yield_unit
+
+
+
+                                                        SwiftPress | Clean Consolidated Revision | Page 6
+~~~
+
+## Source PDF Page 7
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+       ●    unit
+       ●    square_foot
+       ●    linear_foot
+
+    milliliter
+    roll
+    public.inventory_consumption_basis
+       ●   per_printed_page
+       ●   per_printed_piece
+       ●   per_copy
+       ●   per_order
+       ●   per_selected_item
+       ●   per_package
+       ●   per_square_foot
+       ●   per_linear_foot
+       ●   per_eyelet
+    public.inventory_transaction_type
+       ● automatic_deduction
+       ● manual_restock
+       ● manual_adjustment
+
+
+3.2 Additional Enum Types Already Implemented The following were added through: ●
+20260727184706_add_tarpaulin_enum_support.sql
+    public.queue_lane
+       ● standard
+       ● tarpaulin
+    public.estimate_mode
+       ● queue_based
+       ● production_window
+    public.coverage_trigger
+       ● minimum_text
+       ● graphic_presence
+
+    percentage_range
+    public.tarpaulin_addon_charging_basis
+          ●   included_in_base
+          ●   per_submission
+          ●   per_piece
+          ●   per_eyelet
+          ●   per_linear_foot
+    public.day_basis
+          ● calendar_days
+          ● business_days
+    public.status_change_actor
+          ●   system
+          ●   customer
+          ●   admin
+          ●   payment_gateway
+
+
+
+4. IDENTITY AND ORGANIZATION TABLES
+Table 1 - profiles
+Extends Supabase Authentication with SwiftPress-specific identity and authorization data.
+     Column               Type       Null    Default          Key or Rule
+     id                   uuid       No      —                PK; FK to auth.users.id
+
+full_name text No — Must not be blank
+role user_role No 'customer'
+branch_id uuid Yes NULL FK to branches.id
+is_active boolean No true
+created_at timestamptz No now()
+updated_at timestamptz No now()
+
+
+
+
+                                                                               SwiftPress | Clean Consolidated Revision | Page 7
+~~~
+
+## Source PDF Page 8
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+       Foreign Keys ● profiles.id ● → auth.users.id ● ON DELETE RESTRICT ● ● profiles.branch_id ● →
+                                     branches.id ● ON DELETE RESTRICT
+    Check Constraints ● trim(full_name) <> '' ● ● role = 'branch_admin' ● → branch_id IS NOT NULL ● ● role
+                              IN ('customer', 'super_admin') ● → branch_id IS NULL
+  Required Indexes
+    ●   CREATE INDEX profiles_role_idx
+    ●   ON public.profiles(role);
+    ●
+    ●   CREATE INDEX profiles_branch_idx
+    ●   ON public.profiles(branch_id);
+    ●
+    ●   CREATE UNIQUE INDEX one_active_super_admin_idx
+    ●   ON public.profiles(role)
+    ●   WHERE role = 'super_admin'
+    ●    AND is_active = true;
+    ●
+    ●   CREATE UNIQUE INDEX at_most_one_active_branch_admin_idx
+    ●   ON public.profiles(branch_id)
+    ●   WHERE role = 'branch_admin'
+    ●    AND is_active = true;
+
+The partial unique index enforces at most one active Branch Admin. The requirement for exactly one active Branch Admin per
+active branch must also be enforced by protected branch-activation and staff-replacement functions.
+  Lifecycle Rules
+        ●   Customer and Super Admin profiles cannot have branch_id.
+        ●   Branch Admin profiles require branch_id.
+        ●   A staff account is deactivated rather than deleted.
+        ●   Email addresses and passwords remain in Supabase Authentication.
+        ●   Role and branch assignment changes occur only through protected administrative
+             functions.
+
+
+Table 2 - branches
+Stores physical shop branches and branch-level Queue Pause state.
+   Column                    Type             Null      Default             Key or Rule
+   id                        uuid             No        gen_random_uuid()   PK
+
+name text No — Must not be blank
+address text No — Must not be blank
+   is_active                 boolean          No        false               Activated only after
+                                                                            admin assignment
+
+queue_paused boolean No false
+queue_paused_at timestamptz Yes NULL
+queue_paused_by uuid Yes NULL FK to profiles.id
+queue_resumed_at timestamptz Yes NULL
+queue_resumed_by uuid Yes NULL FK to profiles.id
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Foreign Keys The actor foreign keys are added after profiles is created. ● queue_paused_by ● → profiles.id ●
+              ON DELETE RESTRICT ● ● queue_resumed_by ● → profiles.id ● ON DELETE RESTRICT
+  Check Constraints
+     ●   trim(name) <> ''
+     ●   trim(address) <> ''
+     ●
+     ●   queue_paused = true
+     ●   → queue_paused_at IS NOT NULL
+     ●    AND queue_paused_by IS NOT NULL
+  Required Indexes
+     ●   CREATE UNIQUE INDEX branches_name_lower_uidx
+     ●   ON public.branches(lower(name));
+     ●
+     ●   CREATE INDEX branches_active_idx
+     ●   ON public.branches(is_active);
+
+
+
+
+                                                                              SwiftPress | Clean Consolidated Revision | Page 8
+~~~
+
+## Source PDF Page 9
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+  Lifecycle Rules
+     ●   A new branch starts inactive.
+     ●   activate_branch() must verify that exactly one active Branch Admin is assigned.
+     ●   An inactive branch cannot accept new submissions.
+     ●   An inactive branch cannot receive a new active customer order.
+     ●   Deactivating a branch does not delete historical data.
+     ●   Queue Pause is changed only through a protected function.
+     ●   A pause or resume actor must be:
+              ○ The Super Admin, or
+              ○ The branch’s active Branch Admin.
+
+
+Table 3 - shop_settings
+Global singleton for branding and shop-wide display settings.
+   Column                      Type              Null    Default             Key or Rule
+   id                          smallint          No      1                   PK; must equal 1
+
+shop_name text No 'SwiftPress'
+tagline text Yes NULL
+logo_bucket text Yes NULL Storage bucket reference
+logo_object_path text Yes NULL Never a signed URL
+show_pricing boolean No true
+currency_code text No 'PHP' Must equal PHP
+created_at timestamptz No now()
+updated_at timestamptz No now()
+  Check Constraints
+        ●   id = 1
+        ●   trim(shop_name) <> ''
+        ●   currency_code = 'PHP'
+        ●
+        ●   logo_bucket IS NULL
+        ●   ↔ logo_object_path IS NULL
+
+Only one row may exist.
+
+
+5. SERVICES AND STANDARD PRICING TABLES
+Table 4 - services
+Stores the five orderable services and their operational contracts.
+   Column                                     Type                    Null   Default
+   code                                       text                    No     —
+
+display_name text No —
+is_active boolean No true
+allows_registered_orders boolean No true
+allows_walk_in_orders boolean No true
+requires_afa boolean No false
+maximum_files smallint No 10
+maximum_file_size_bytes bigint No 104857600
+allowed_extensions text[] No '{}'
+allowed_mime_types text[] No '{}'
+queue_lane queue_lane No 'standard'
+estimate_mode estimate_mode No 'queue_based'
+is_provisional boolean No false
+provisional_note text Yes NULL
+
+
+
+                                                                                SwiftPress | Clean Consolidated Revision | Page 9
+~~~
+
+## Source PDF Page 10
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+sort_order smallint No 0
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Primary Key
+    code
+    Check Constraints
+       ●   code ~ '^[a-z0-9_]+$'
+       ●   trim(display_name) <> ''
+       ●   maximum_files > 0
+       ●   maximum_file_size_bytes > 0
+       ●   cardinality(allowed_extensions) > 0
+       ●   cardinality(allowed_mime_types) > 0
+
+
+The service code must be one of
+    bw_print
+    colored_print
+    book_binding
+    photo_print
+    tarpaulin_printing
+     The following codes are prohibited:
+        ● scanned_document
+        ● photo_studio
+     Tarpaulin Contract
+     For tarpaulin_printing:
+        ● allows_registered_orders = true
+        ● allows_walk_in_orders = false
+        ● requires_afa = false
+        ● maximum_files = 1
+        ● queue_lane = 'tarpaulin'
+        ● estimate_mode = 'production_window'
+     Required Indexes
+         ●    CREATE UNIQUE INDEX services_display_name_lower_uidx
+         ●    ON public.services(lower(display_name));
+         ●
+         ●    CREATE INDEX services_active_orderable_idx
+         ●    ON public.services(
+         ●       is_active,
+         ●       allows_registered_orders,
+         ●       allows_walk_in_orders
+         ●    );
+
+Seed Configuration Code Registered Walk-in AFA Max Files Lane Estimate
+    bw_print                Yes              Yes   Yes         10            Standard    Queue-based
+                                                               provisional
+    colored_print          Yes         Yes              Yes   10                Standard     Queue-based
+                                                              provisional
+    book_binding           Yes         Yes              Yes   10                Standard     Queue-based
+                                                              provisional
+    photo_print            Yes         Yes              No    10                Standard     Queue-based
+                                                              provisional
+
+tarpaulin_printing Yes No No 1 Tarpaulin Production window
+
+Table 5 - coverage_tiers
+Stores B&W and Colored Print page classifications.
+       Column                         Type                        Null       Default
+       id                             uuid                        No         gen_random_uuid()
+
+service_code text No —
+tier_code text No —
+display_name text No —
+trigger_type coverage_trigger No —
+minimum_coverage_pct numeric(5,2) Yes NULL
+
+
+
+                                                                                SwiftPress | Clean Consolidated Revision | Page 10
+~~~
+
+## Source PDF Page 11
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+maximum_coverage_pct numeric(5,2) Yes NULL
+sort_order smallint No 0
+is_active boolean No true
+is_provisional boolean No false
+created_at timestamptz No now()
+updated_at timestamptz No now()
+     Foreign Key
+            ● service_code
+            ● → services.code
+
+    ON DELETE RESTRICT
+          Constraints ● UNIQUE(service_code, tier_code) ● ● service_code IN ('bw_print', 'colored_print') ● ●
+           minimum_coverage_pct BETWEEN 0 AND 100 ● maximum_coverage_pct BETWEEN 0 AND 100 ● ●
+                 trigger_type = 'percentage_range' ● → minimum_coverage_pct IS NOT NULL ● AND
+         maximum_coverage_pct IS NOT NULL ● AND minimum_coverage_pct <= maximum_coverage_pct ● ●
+     trigger_type <> 'percentage_range' ● → minimum_coverage_pct IS NULL ● AND maximum_coverage_pct IS
+                                                       NULL
+    A validation trigger must prevent overlapping active percentage ranges for the same service.
+    Classification priority is:
+       1. Graphic-presence rule
+       2. Percentage-range rule
+       3. Minimum-text fallback
+    Required Indexes
+          ●   CREATE UNIQUE INDEX coverage_tiers_service_code_uidx
+          ●   ON public.coverage_tiers(service_code, tier_code);
+          ●
+          ●   CREATE INDEX coverage_tiers_service_active_idx
+          ●   ON public.coverage_tiers(service_code, is_active, sort_order);
+
+
+Table 6 - photo_print_options
+Stores orderable Photo Print options and display-only Photo Studio entries.
+     Column                          Type                             Null        Default
+     id                              uuid                             No          gen_random_uuid()
+
+code text No —
+category photo_option_category No —
+display_name text No —
+description text Yes NULL
+included_quantity integer Yes NULL
+default_material photo_material Yes NULL
+configuration jsonb No '{}'::jsonb
+is_orderable boolean No true
+is_active boolean No true
+is_provisional boolean No false
+sort_order smallint No 0
+created_at timestamptz No now()
+updated_at timestamptz No now()
+       Constraints ● UNIQUE(code) ● trim(display_name) <> '' ● ● category IN ('package', 'loose_print') ● →
+     is_orderable = true ● ● category = 'studio_display_only' ● → is_orderable = false ● ● category = 'package'
+         ● → included_quantity > 0 ● AND default_material IS NOT NULL ● ● category = 'loose_print' ● →
+                                              included_quantity IS NULL
+The provisional package material is glossy.
+    Package JSON Contract
+    Package configuration uses:
+
+
+
+                                                                               SwiftPress | Clean Consolidated Revision | Page 11
+~~~
+
+## Source PDF Page 12
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+       ● {
+       ● "components": [
+       ●   {
+       ●      "size_code": "2x2",
+       ●      "quantity": 2
+       ●   },
+       ●   {
+       ●      "size_code": "1x1",
+       ●      "quantity": 6
+       ●   }
+       ● ]
+       ● }
+
+A validation function must verify the expected JSON shape.
+    Required Indexes
+       ●   CREATE UNIQUE INDEX photo_print_options_code_uidx
+       ●   ON public.photo_print_options(code);
+       ●
+       ●   CREATE INDEX photo_print_options_category_active_idx
+       ●   ON public.photo_print_options(category, is_active, sort_order);
+
+
+Table 7 - finishing_options
+Defines standard finishing selections.
+     Column                 Type                                Null    Default
+     code                   text                                No      —
+
+display_name text No —
+charging_basis finishing_charging_basis No —
+is_active boolean No true
+sort_order smallint No 0
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Primary Key
+    code
+    Constraints
+    Code must be one of:
+       ● staple
+       ● folder
+       ● lamination
+
+Charging bases: Code Basis
+staple per_copy
+folder manual_quantity
+lamination per_selected_piece “No finishing” is represented by no row in submission_finishing_items.
+
+Table 8 - document_print_rates
+Stores B&W and Colored Print page prices.
+     Column                        Type                 Null   Default
+     id                            uuid                 No     gen_random_uuid()
+
+service_code text No —
+paper_size paper_size Yes NULL
+coverage_tier_id uuid No —
+amount numeric(12,2) No —
+is_active boolean No true
+is_provisional boolean No false
+created_at timestamptz No now()
+updated_at timestamptz No now()
+
+
+
+                                                                              SwiftPress | Clean Consolidated Revision | Page 12
+~~~
+
+## Source PDF Page 13
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+       Foreign Keys ● service_code ● → services.code ● ON DELETE RESTRICT ● ● coverage_tier_id ● →
+                                   coverage_tiers.id ● ON DELETE RESTRICT
+        Constraints ● amount > 0 ● ● service_code = 'bw_print' ● → paper_size IS NULL ● ● service_code =
+             'colored_print' ● → paper_size IS NOT NULL ● ● service_code IN ('bw_print', 'colored_print')
+A trigger must verify that the coverage tier belongs to the same service.
+    Required Indexes
+       ●   CREATE UNIQUE INDEX bw_document_rate_active_uidx
+       ●   ON public.document_print_rates(service_code, coverage_tier_id)
+       ●   WHERE is_active = true
+       ●     AND paper_size IS NULL;
+       ●
+       ●   CREATE UNIQUE INDEX sized_document_rate_active_uidx
+       ●   ON public.document_print_rates(
+       ●      service_code,
+       ●      paper_size,
+       ●      coverage_tier_id
+       ●   )
+       ●   WHERE is_active = true
+
+    AND paper_size IS NOT NULL;
+
+    CREATE INDEX document_print_rates_lookup_idx
+    ON public.document_print_rates(
+    service_code,
+    paper_size,
+    coverage_tier_id,
+    is_active
+    );
+
+Table 9 - book_binding_rates
+Stores Book Binding pricing rules by paper size.
+     Column                          Type                           Null Default
+     id                              uuid                           No   gen_random_uuid()
+
+paper_size paper_size No —
+base_page_limit integer No 200
+base_amount numeric(12,2) No —
+additional_block_pages integer No 50
+additional_block_amount numeric(12,2) No 50.00
+partial_block_policy book_binding_block_policy No 'started_block'
+title_line_threshold smallint No 2
+name_count_threshold smallint No 5
+cover_surcharge_amount numeric(12,2) No 20.00
+is_active boolean No true
+is_provisional boolean No true
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Constraints
+          ●   base_page_limit > 0
+          ●   base_amount > 0
+          ●   additional_block_pages > 0
+          ●   additional_block_amount >= 0
+          ●   title_line_threshold > 0
+          ●   name_count_threshold > 0
+          ●   cover_surcharge_amount >= 0
+    Required Index
+          ● CREATE UNIQUE INDEX one_active_binding_rate_per_size_idx
+          ● ON public.book_binding_rates(paper_size)
+          ● WHERE is_active = true;
+
+
+
+                                                                                SwiftPress | Clean Consolidated Revision | Page 13
+~~~
+
+## Source PDF Page 14
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+Table 10 - photo_print_rates
+Stores Photo Print and display-only Photo Studio prices.
+     Column                        Type               Null         Default
+     id                            uuid               No           gen_random_uuid()
+
+photo_option_id uuid No —
+material photo_material Yes NULL
+amount numeric(12,2) No —
+is_active boolean No true
+is_provisional boolean No false
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Foreign Key
+          ● photo_option_id
+          ● → photo_print_options.id
+          ● ON DELETE RESTRICT
+    Rules
+            ●   amount >= 0
+            ●
+            ●   Package:
+            ●   material IS NULL
+            ●
+            ●   Studio display-only:
+            ●   material IS NULL
+            ●
+            ●   Loose Print:
+            ●   material IS NOT NULL
+
+A trigger verifies that the material rule matches the option category.
+    Required Indexes
+          ●   CREATE UNIQUE INDEX photo_rate_no_material_active_uidx
+          ●   ON public.photo_print_rates(photo_option_id)
+          ●   WHERE material IS NULL
+          ●    AND is_active = true;
+          ●
+          ●   CREATE UNIQUE INDEX photo_rate_material_active_uidx
+          ●   ON public.photo_print_rates(photo_option_id, material)
+          ●   WHERE material IS NOT NULL
+          ●    AND is_active = true;
+
+
+Table 11 - finishing_rates
+Stores active standard-finishing prices.
+     Column                    Type               Null     Default
+     id                        uuid               No       gen_random_uuid()
+
+finishing_code text No —
+amount numeric(12,2) No —
+is_active boolean No true
+is_provisional boolean No false
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Foreign Key
+          ● finishing_code
+          ● → finishing_options.code
+          ● ON DELETE RESTRICT
+
+    Constraints
+    amount >= 0
+    Required Index
+          ● CREATE UNIQUE INDEX one_active_finishing_rate_idx
+          ● ON public.finishing_rates(finishing_code)
+          ● WHERE is_active = true;
+
+
+
+                                                                                SwiftPress | Clean Consolidated Revision | Page 14
+~~~
+
+## Source PDF Page 15
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+
+6. TARPAULIN CONFIGURATION TABLES
+Table 12 - tarpaulin_settings
+Singleton containing global Tarpaulin operational limits.
+   Column                                   Type                   Null Default
+   id                                       smallint               No   1
+
+measurement_unit text No 'ft'
+minimum_short_side_ft numeric(8,2) No 1.00
+minimum_long_side_ft numeric(8,2) No 1.00
+maximum_short_side_ft numeric(8,2) No 6.00
+maximum_long_side_ft numeric(8,2) No 25.00
+minimum_billable_area_sq_ft numeric(10,2) No 1.00
+dimension_increment_ft numeric(6,2) No 1.00
+maximum_quantity integer No 10
+recommended_resolution_dpi integer No 150
+production_day_basis day_basis No 'calendar_days'
+is_provisional boolean No true
+created_at timestamptz No now()
+updated_at timestamptz No now()
+  Constraints
+        ●   id = 1
+        ●   measurement_unit = 'ft'
+        ●
+        ●   minimum_short_side_ft > 0
+        ●   minimum_long_side_ft > 0
+        ●   maximum_short_side_ft >= minimum_short_side_ft
+        ●   maximum_long_side_ft >= minimum_long_side_ft
+        ●   maximum_short_side_ft <= maximum_long_side_ft
+        ●
+        ●   minimum_billable_area_sq_ft > 0
+        ●   dimension_increment_ft > 0
+        ●   maximum_quantity > 0
+        ●   recommended_resolution_dpi > 0
+
+The file-size limit is stored in services.maximum_file_size_bytes, not duplicated here.
+
+Table 13 - tarpaulin_sizes
+Stores normalized Tarpaulin size combinations.
+   Column                    Type                  Null           Default
+   id                        uuid                  No             gen_random_uuid()
+
+code text No —
+short_side_ft numeric(8,2) No —
+long_side_ft numeric(8,2) No —
+area_sq_ft numeric(12,2) Generated short_side_ft * long_side_ft
+display_label text No —
+is_active boolean No true
+is_provisional boolean No false
+sort_order smallint No 0
+created_at timestamptz No now()
+updated_at timestamptz No now()
+
+
+
+
+                                                                                  SwiftPress | Clean Consolidated Revision | Page 15
+~~~
+
+## Source PDF Page 16
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+    Constraints
+          ●   UNIQUE(code)
+          ●   UNIQUE(short_side_ft, long_side_ft)
+          ●
+          ●   short_side_ft > 0
+          ●   long_side_ft > 0
+          ●   short_side_ft <= long_side_ft
+
+A trigger verifies the normalized sides against tarpaulin_settings.
+
+Table 14 - tarpaulin_materials
+Stores available Tarpaulin material types.
+     Column                            Type                     Null     Default
+     id                                uuid                     No       gen_random_uuid()
+
+code text No —
+display_name text No —
+weight_oz numeric(6,2) No —
+description text Yes NULL
+inventory_item_id uuid Yes NULL
+is_default boolean No false
+is_active boolean No true
+is_provisional boolean No false
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Foreign Key
+          ● inventory_item_id
+          ● → inventory_items.id
+          ● ON DELETE RESTRICT
+    Constraints
+          ● UNIQUE(code)
+          ● weight_oz > 0
+    Required Index
+          ● CREATE UNIQUE INDEX one_active_default_tarpaulin_material_idx
+          ● ON public.tarpaulin_materials(is_default)
+          ● WHERE is_default = true
+          ● AND is_active = true;
+
+
+Table 15 - tarpaulin_rates
+Stores explicit fixed prices per Tarpaulin size and material.
+     Column                                  Type                      Null       Default
+     id                                      uuid                      No         gen_random_uuid()
+
+tarpaulin_size_id uuid No —
+tarpaulin_material_id uuid No —
+amount numeric(12,2) No —
+is_active boolean No true
+is_provisional boolean No false
+provisional_note text Yes NULL
+created_at timestamptz No now()
+updated_at timestamptz No now()
+                 Foreign Keys ● tarpaulin_size_id ● → tarpaulin_sizes.id ● ON DELETE RESTRICT ● ●
+                        tarpaulin_material_id ● → tarpaulin_materials.id ● ON DELETE RESTRICT
+    Constraints
+    amount > 0
+A trigger verifies that both size and material are active when a rate is activated.
+
+
+                                                                                      SwiftPress | Clean Consolidated Revision | Page 16
+~~~
+
+## Source PDF Page 17
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+    Required Index
+       ●   CREATE UNIQUE INDEX active_tarpaulin_size_material_rate_idx
+       ●   ON public.tarpaulin_rates(
+       ●     tarpaulin_size_id,
+       ●     tarpaulin_material_id
+       ●   )
+       ●   WHERE is_active = true;
+
+Checkout must use a stored rate. It must never interpolate a missing price.
+
+Table 16 - tarpaulin_addon_options
+Defines Tarpaulin-specific options.
+     Column                 Type                             Null   Default
+     code                   text                             No     —
+
+display_name text No —
+description text Yes NULL
+charging_basis tarpaulin_addon_charging_basis No —
+is_default boolean No false
+is_active boolean No true
+is_provisional boolean No false
+sort_order smallint No 0
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Primary Key
+    code
+    Seed Codes
+       ●   four_corner_eyelets
+       ●   perimeter_eyelets
+       ●   hemming_all_sides
+       ●   layout_design
+    Only one eyelet mode may be selected:
+       ● four_corner_eyelets
+       ● OR
+       ● perimeter_eyelets
+
+
+Table 17 - tarpaulin_addon_rates
+Stores add-on rates and additional processing durations.
+     Column                           Type                   Null   Default
+     id                               uuid                   No     gen_random_uuid()
+
+addon_code text No —
+amount numeric(12,2) No 0.00
+minimum_extra_seconds integer No 0
+maximum_extra_seconds integer No 0
+is_active boolean No true
+is_provisional boolean No false
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Foreign Key
+          ● addon_code
+          ● → tarpaulin_addon_options.code
+          ● ON DELETE RESTRICT
+    Constraints
+          ● amount >= 0
+          ● minimum_extra_seconds >= 0
+          ● maximum_extra_seconds >= minimum_extra_seconds
+
+
+
+
+                                                                              SwiftPress | Clean Consolidated Revision | Page 17
+~~~
+
+## Source PDF Page 18
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+    Required Index
+          ● CREATE UNIQUE INDEX one_active_tarpaulin_addon_rate_idx
+          ● ON public.tarpaulin_addon_rates(addon_code)
+          ● WHERE is_active = true;
+
+
+Table 18 - etc_baselines
+Stores Standard ETC durations and Tarpaulin production windows.
+    Column Type Null Default
+    id uuid No gen_random_uuid()
+    baseline_code text No -
+    branch_id uuid Yes NULL
+    baseline_type etc_baseline_type No -
+    service_code text Yes NULL
+    finishing_code text Yes NULL
+    queue_lane queue_lane No standard
+    calculation_mode estimate_mode No queue_based
+    calculation_basis text No -
+    minimum_duration_seconds integer No 0
+    maximum_duration_seconds integer No 0
+    is_active boolean No true
+    is_provisional boolean No true
+    created_at timestamptz No now()
+    updated_at timestamptz No now()
+
+    Foreign keys:
+    branch_id -> branches.id, ON DELETE RESTRICT
+    service_code -> services.code, ON DELETE RESTRICT
+    finishing_code -> finishing_options.code, ON DELETE RESTRICT
+    Constraints:
+    baseline_code must not be blank.
+    calculation_basis must be one of per_page, per_piece, per_order, per_selected_piece, production_window.
+    minimum_duration_seconds >= 0.
+    maximum_duration_seconds >= minimum_duration_seconds.
+    service_per_page with per_page applies to B&W Print, Colored Print, and Book Binding.
+    service_per_page with per_piece applies to Photo Print.
+    service_setup uses per_order for Standard services.
+    finishing uses per_order or per_selected_piece.
+    production_window applies only to Tarpaulin with the tarpaulin lane and production_window mode.
+    Required index:
+    etc_baselines_active_selector_uidx is an expression-based partial unique index over branch, baseline selector, lane,
+     mode, and calculation basis where is_active = true.
+    Required trigger:
+    set_etc_baselines_updated_at executes public.set_updated_at().
+
+
+7. SESSIONS, SUBMISSIONS, FILES, AND COST TABLES
+Table 19 - guest_sessions
+Stores temporary walk-in access.
+     Column                   Type                                 Null   Default
+     id                       uuid                                 No     gen_random_uuid()
+
+branch_id uuid No —
+access_token_hash text No —
+status guest_session_status No 'open'
+submission_expires_at timestamptz No now() + interval '30 minutes'
+anchored_at timestamptz Yes NULL
+fallback_expires_at timestamptz Yes NULL
+terminated_at timestamptz Yes NULL
+termination_reason guest_session_termination_reason Yes NULL
+
+
+
+                                                                               SwiftPress | Clean Consolidated Revision | Page 18
+~~~
+
+## Source PDF Page 19
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+sanitized_at timestamptz Yes NULL
+created_at timestamptz No now()
+updated_at timestamptz No now()
+  Foreign Key
+    ● branch_id
+    ● → branches.id
+    ● ON DELETE RESTRICT
+
+        Constraints ● UNIQUE(access_token_hash) ● ● status = open ● → anchored_at IS NULL ● AND
+    terminated_at IS NULL ● AND termination_reason IS NULL ● ● status = anchored ● → anchored_at IS NOT
+      NULL ● AND fallback_expires_at IS NOT NULL ● AND terminated_at IS NULL ● ● status = terminated ●
+                       → terminated_at IS NOT NULL ● AND termination_reason IS NOT NULL
+  Required Indexes
+    ●   CREATE INDEX guest_sessions_submission_expiry_idx
+    ●   ON public.guest_sessions(status, submission_expires_at);
+    ●
+    ●   CREATE INDEX guest_sessions_fallback_expiry_idx
+    ●   ON public.guest_sessions(status, fallback_expires_at);
+    ●
+    ●   CREATE INDEX guest_sessions_branch_status_idx
+    ●   ON public.guest_sessions(branch_id, status);
+
+
+Table 20 - order_submissions
+Stores pre-order configuration before final order creation.
+   Column                                     Type              Null Default
+   id                                         uuid              No    gen_random_uuid()
+
+branch_id uuid No —
+customer_id uuid Yes NULL
+guest_session_id uuid Yes NULL
+service_code text No —
+order_type order_type No —
+status submission_status No 'draft'
+paper_size paper_size Yes NULL
+photo_option_id uuid Yes NULL
+photo_material photo_material Yes NULL
+book_title_line_count smallint No 0
+book_name_count smallint No 0
+quantity integer No 1
+total_pages integer Yes NULL
+subtotal_amount numeric(12,2) No 0.00
+finishing_amount numeric(12,2) No 0.00
+addon_amount numeric(12,2) No 0.00
+total_amount numeric(12,2) No 0.00
+calculation_snapshot jsonb No '{}'::jsonb
+uses_provisional_configuration boolean No false
+branch_locked_at timestamptz Yes NULL
+configuration_locked_at timestamptz Yes NULL
+expires_at timestamptz Yes NULL
+created_at timestamptz No now()
+updated_at timestamptz No now()
+
+
+
+                                                                          SwiftPress | Clean Consolidated Revision | Page 19
+~~~
+
+## Source PDF Page 20
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+     Foreign Keys ● branch_id ● → branches.id ● ON DELETE RESTRICT ● ● customer_id ● → profiles.id ●
+        ON DELETE RESTRICT ● ● guest_session_id ● → guest_sessions.id ● ON DELETE RESTRICT ● ●
+               service_code ● → services.code ● ON DELETE RESTRICT ● ● photo_option_id ● →
+                                photo_print_options.id ● ON DELETE RESTRICT
+    Ownership Constraints
+    Registered:
+       ● order_type = registered
+       ● customer_id IS NOT NULL
+       ● guest_session_id IS NULL
+    Walk-in:
+       ● order_type = walk_in
+       ● guest_session_id IS NOT NULL
+       ● customer_id IS NULL
+    Other Constraints
+       ●   quantity > 0
+       ●   book_title_line_count >= 0
+       ●   book_name_count >= 0
+       ●   total_pages > 0 when non-null
+       ●
+       ●   subtotal_amount >= 0
+       ●   finishing_amount >= 0
+       ●   addon_amount >= 0
+       ●   total_amount >= 0
+       ●
+       ●   total_amount =
+       ●   subtotal_amount +
+       ●   finishing_amount +
+       ●   addon_amount
+    Other lifecycle rules:
+       ● Guest submissions cannot use tarpaulin_printing.
+       ● Photo Studio options cannot be selected.
+       ● Service-specific fields must match the service.
+       ● branch_locked_at is set upon the first active file upload.
+       ● configuration_locked_at is set when Proceed is selected.
+       ● Locked submissions cannot be modified.
+       ● One converted submission creates only one order.
+    Required Indexes
+       ●   CREATE INDEX submissions_customer_status_idx
+       ●   ON public.order_submissions(
+       ●      customer_id,
+       ●      status,
+       ●      created_at DESC
+       ●   );
+       ●
+       ●   CREATE INDEX submissions_guest_session_idx
+       ●   ON public.order_submissions(guest_session_id);
+       ●
+       ●   CREATE INDEX submissions_branch_status_idx
+       ●   ON public.order_submissions(
+       ●      branch_id,
+       ●      status,
+       ●      created_at DESC
+       ●   );
+
+
+    CREATE INDEX submissions_service_idx
+    ON public.order_submissions(
+    service_code,
+    created_at DESC
+    );
+
+Table 21 - order_files
+Stores private original-file and preview-file metadata. Validation state belongs here; AFA lifecycle state belongs only to
+file_analyses.
+    Column Type Null Default
+    id uuid No gen_random_uuid()
+    submission_id uuid No -
+    order_id uuid Yes NULL
+    file_sequence integer No 1
+    storage_scope storage_scope No      -
+
+
+
+                                                                                 SwiftPress | Clean Consolidated Revision | Page 20
+~~~
+
+## Source PDF Page 21
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+    original_file_name text No -
+    mime_type text No -
+    extension text No -
+    size_bytes bigint No -
+    sha256_hex text Yes NULL
+    original_bucket text Yes NULL
+    original_object_path text Yes NULL
+    preview_bucket text Yes NULL
+    preview_object_path text Yes NULL
+    page_count integer Yes NULL
+    validation_status file_validation_status No       pending
+    validation_message text Yes NULL
+    preview_generated_at timestamptz Yes NULL
+    retention_delete_at timestamptz Yes NULL
+    deleted_at timestamptz Yes NULL
+    deletion_reason text Yes NULL
+    created_at timestamptz No now()
+    updated_at timestamptz No now()
+
+    Foreign keys:
+    submission_id -> order_submissions.id, ON DELETE RESTRICT
+    order_id -> orders.id, ON DELETE RESTRICT
+    Constraints:
+    UNIQUE(submission_id, file_sequence).
+    file_sequence > 0; size_bytes > 0; extension must be lowercase.
+    page_count is null or positive; sha256 is null or 64 lowercase hexadecimal characters.
+    Original and preview bucket/path values must appear as complete pairs.
+    An active nondeleted file requires original storage metadata.
+    A deleted file requires a deletion reason.
+    Required indexes:
+    order_files_submission_idx(submission_id)
+    order_files_order_idx(order_id)
+    unique original and preview object indexes where paths are present
+    order_files_cleanup_idx(retention_delete_at) for undeleted cleanup candidates
+    order_files_validation_idx(validation_status)
+    AFA contract:
+    B&W Print, Colored Print, and Book Binding files receive file_analyses rows.
+    Photo Print and Tarpaulin files do not receive file_analyses rows.
+    order_files does not duplicate AFA state.
+    Required trigger:
+    set_order_files_updated_at executes public.set_updated_at().
+
+Table 22 - submission_finishing_items
+Stores Staple, Folder, and Lamination selections.
+    Column                        Type              Null   Default
+    id                            uuid              No     gen_random_uuid()
+
+submission_id uuid No —
+finishing_code text No —
+quantity integer No 1
+target_file_id uuid Yes NULL
+target_page_number integer Yes NULL
+created_at timestamptz No now()
+updated_at timestamptz No now()
+     Foreign Keys ● submission_id ● → order_submissions.id ● ON DELETE RESTRICT ● ● finishing_code ●
+      → finishing_options.code ● ON DELETE RESTRICT ● ● target_file_id ● → order_files.id ● ON DELETE
+                                                RESTRICT
+    Rules
+         ● quantity > 0
+         ● target_page_number > 0 when non-null
+
+    Staple:
+
+
+
+                                                                               SwiftPress | Clean Consolidated Revision | Page 21
+~~~
+
+## Source PDF Page 22
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+         One row per submission
+         Quantity equals submission quantity
+         Target file and page must be null
+    Folder:
+         One row per submission
+         Target file and page must be null
+    Lamination:
+         Target file required
+         Page required unless the target is one standalone JPG or PNG
+         Target file must belong to the same submission
+         Page must not exceed file page count
+    Tarpaulin does not use this table.
+    Rows become immutable after Proceed.
+    Required Indexes
+       ●   CREATE UNIQUE INDEX submission_single_finishing_uidx
+       ●   ON public.submission_finishing_items(
+       ●     submission_id,
+       ●     finishing_code
+       ●   )
+       ●   WHERE finishing_code IN ('staple', 'folder');
+       ●
+       ●   CREATE UNIQUE INDEX submission_lamination_target_uidx
+       ●   ON public.submission_finishing_items(
+       ●     submission_id,
+       ●     target_file_id,
+       ●     COALESCE(target_page_number, 0)
+       ●   )
+       ●   WHERE finishing_code = 'lamination';
+
+
+Table 23 - submission_tarpaulin_details
+Stores one Tarpaulin configuration per Tarpaulin submission.
+     Column                           Type              Null         Default
+     submission_id                    uuid              No           —
+
+tarpaulin_size_id uuid No —
+tarpaulin_material_id uuid No —
+requested_width_ft numeric(8,2) No —
+requested_height_ft numeric(8,2) No —
+     area_sq_ft                       numeric(12,2)     Generate     requested_width_ft *
+                                                        d            requested_height_ft
+    perimeter_ft                       numeric(12,2)     Generate   2 * (requested_width_ft +
+                                                         d          requested_height_ft)
+
+size_label_snapshot text No —
+material_name_snapshot text No —
+material_weight_oz_snapshot numeric(6,2) No —
+is_provisional_snapshot boolean No false
+created_at timestamptz No now()
+updated_at timestamptz No now()
+      Primary Key and Foreign Keys ● submission_id ● → order_submissions.id ● ON DELETE RESTRICT ● ●
+         tarpaulin_size_id ● → tarpaulin_sizes.id ● ON DELETE RESTRICT ● ● tarpaulin_material_id ● →
+                                  tarpaulin_materials.id ● ON DELETE RESTRICT
+    Rules
+      ●   Parent submission must use tarpaulin_printing.
+      ●   Parent submission must be registered.
+      ●   Requested dimensions must match the selected normalized size in either orientation.
+      ●   Validation uses:
+      ●   LEAST(requested_width_ft, requested_height_ft)
+      ●   GREATEST(requested_width_ft, requested_height_ft)
+
+    Dimensions must remain within tarpaulin_settings.
+
+
+                                                                               SwiftPress | Clean Consolidated Revision | Page 22
+~~~
+
+## Source PDF Page 23
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+    Exactly one active file must exist before Proceed.
+    Quantity remains in order_submissions.
+
+Table 24 - submission_tarpaulin_addons
+Stores selected Tarpaulin add-ons and operational snapshots.
+     Column                              Type                             Null    Default
+     id                                  uuid                             No      gen_random_uuid()
+
+submission_id uuid No —
+addon_code text No —
+selected_units numeric(14,4) No 1.0000
+display_name_snapshot text No —
+charging_basis_snapshot tarpaulin_addon_charging_basis No —
+minimum_extra_seconds_sna integer No 0 pshot
+maximum_extra_seconds_sna integer No 0 pshot
+is_provisional_snapshot boolean No false
+created_at timestamptz No now()
+updated_at timestamptz No now()
+      Foreign Keys ● submission_id ● → order_submissions.id ● ON DELETE RESTRICT ● ● addon_code ●
+                           → tarpaulin_addon_options.code ● ON DELETE RESTRICT
+    Constraints
+          ● UNIQUE(submission_id, addon_code)
+          ● selected_units > 0
+          ● maximum_extra_seconds_snapshot >= minimum_extra_seconds_snapshot
+
+Authoritative Unit Calculations The backend calculates selected_units.
+    Four-Corner Eyelets
+    selected_units = 4 × submission quantity
+    Perimeter Eyelets
+          ●   eyelets per Tarpaulin =
+          ●   GREATEST(4, CEIL(perimeter_ft / 2))
+          ●
+          ●   selected_units =
+          ●   eyelets per Tarpaulin × submission quantity
+
+Perimeter eyelets replace the default four-corner mode.
+    Hemming
+          ● selected_units =
+          ● perimeter_ft × submission quantity
+
+    Layout and Design
+    selected_units = 1
+Rows become immutable after Proceed.
+
+Table 25 - file_analyses
+Stores file-level validation and AFA processing results.
+     Column                      Type                      Null   Default
+     id                          uuid                      No     gen_random_uuid()
+
+file_id uuid No —
+service_code text No —
+status analysis_status No 'queued'
+engine_version text Yes NULL
+total_pages integer Yes NULL
+summary jsonb No '{}'::jsonb
+error_code text Yes NULL
+
+
+
+                                                                               SwiftPress | Clean Consolidated Revision | Page 23
+~~~
+
+## Source PDF Page 24
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+error_message text Yes NULL
+started_at timestamptz Yes NULL
+completed_at timestamptz Yes NULL
+created_at timestamptz No now()
+updated_at timestamptz No now()
+     Foreign Keys ● file_id ● → order_files.id ● ON DELETE RESTRICT ● ● service_code ● → services.code
+                                             ● ON DELETE RESTRICT
+     Constraints ● UNIQUE(file_id) ● total_pages > 0 when non-null ● ● status = completed ● → completed_at
+        IS NOT NULL ● ● status = failed ● → error_code IS NOT NULL ● OR error_message IS NOT NULL
+A completed document-service analysis requires an engine version. Completed results become immutable after submission
+lock.
+    Required Index
+          ● CREATE UNIQUE INDEX file_analyses_file_uidx
+          ● ON public.file_analyses(file_id);
+
+    AFA scope rule:
+    file_analyses rows exist only for B&W Print, Colored Print, and Book Binding files.
+    Photo Print and Tarpaulin files do not receive file_analyses rows. Table 26 — file_page_analyses Stores page-level AFA
+     output. Column                  Type                       Null Default
+id bigint generated always as identity No —
+file_analysis_id uuid No —
+page_number integer No —
+coverage_tier_id uuid Yes NULL
+tier_code_snapshot text Yes NULL
+tier_name_snapshot text Yes NULL
+has_graphic boolean No false
+black_coverage_pct numeric(5,2) Yes NULL
+colored_coverage_pct numeric(5,2) Yes NULL
+analysis_payload jsonb No '{}'::jsonb
+created_at timestamptz No now()
+     Foreign Keys ● file_analysis_id ● → file_analyses.id ● ON DELETE RESTRICT ● ● coverage_tier_id ● →
+                                     coverage_tiers.id ● ON DELETE RESTRICT
+    Constraints
+          ●   UNIQUE(file_analysis_id, page_number)
+          ●   page_number > 0
+          ●
+          ●   black_coverage_pct BETWEEN 0 AND 100
+          ●   colored_coverage_pct BETWEEN 0 AND 100
+
+This table stores analysis output only. Monetary page charges are stored in submission_cost_items, not here.
+    Required Index
+          ● CREATE INDEX file_page_analyses_tier_idx
+          ● ON public.file_page_analyses(coverage_tier_id);
+
+
+Table 27 - submission_cost_items
+Stores authoritative itemized pricing.
+     Column                       Type                          Null   Default
+     id                           bigint generated always as    No     —
+                                  identity
+
+submission_id uuid No —
+item_type cost_item_type No —
+service_code text No —
+file_page_analysis_id bigint Yes NULL
+
+
+                                                                              SwiftPress | Clean Consolidated Revision | Page 24
+~~~
+
+## Source PDF Page 25
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+document_print_rate_id uuid Yes NULL
+book_binding_rate_id uuid Yes NULL
+photo_print_rate_id uuid Yes NULL
+finishing_rate_id uuid Yes NULL
+tarpaulin_rate_id uuid Yes NULL
+tarpaulin_addon_rate_id uuid Yes NULL
+description text No —
+quantity numeric(14,4) No 1.0000
+unit_amount numeric(12,2) No 0.00
+     line_amount                  numeric(12,2)              Generate      round(quantity *
+                                                             d             unit_amount, 2)
+
+is_provisional_snapshot boolean No false
+metadata jsonb No '{}'::jsonb
+created_at timestamptz No now()
+       Foreign Keys All use ON DELETE RESTRICT. ● submission_id → order_submissions.id ● service_code →
+              services.code ● file_page_analysis_id → file_page_analyses.id ● document_print_rate_id →
+          document_print_rates.id ● book_binding_rate_id → book_binding_rates.id ● photo_print_rate_id →
+        photo_print_rates.id ● finishing_rate_id → finishing_rates.id ● tarpaulin_rate_id → tarpaulin_rates.id ●
+                                  tarpaulin_addon_rate_id → tarpaulin_addon_rates.id
+    Constraints
+       ● quantity > 0
+       ● unit_amount >= 0
+       ● trim(description) <> ''
+    A validation trigger enforces the appropriate source references for each item_type.
+    Examples:
+       ● document_page:
+       ● file_page_analysis_id required
+       ● document_print_rate_id required
+       ●
+       ● book_binding_base:
+       ● book_binding_rate_id required
+       ●
+       ● photo_package:
+
+    photo_print_rate_id required
+
+    lamination:
+    finishing_rate_id required
+
+    tarpaulin_print:
+    tarpaulin_rate_id required
+
+    tarpaulin_layout_design:
+    tarpaulin_addon_rate_id required
+Rows are written only by calculate_submission_cost(). They become immutable after Proceed.
+    Required Indexes
+          ●   CREATE INDEX submission_cost_items_submission_idx
+          ●   ON public.submission_cost_items(submission_id, item_type);
+          ●
+          ●   CREATE INDEX submission_cost_items_page_analysis_idx
+          ●   ON public.submission_cost_items(file_page_analysis_id)
+          ●   WHERE file_page_analysis_id IS NOT NULL;
+
+
+
+
+                                                                             SwiftPress | Clean Consolidated Revision | Page 25
+~~~
+
+## Source PDF Page 26
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+
+8. ORDERS AND OPERATIONAL TABLES
+Table 28 - orders
+Stores finalized registered and walk-in orders. Structural checks validate the current row; protected functions validate creation
+and authorized transitions.
+    Column Type Null Default
+    id uuid No gen_random_uuid()
+    order_reference text No -
+    submission_id uuid No -
+    branch_id uuid No -
+    customer_id uuid Yes NULL
+    guest_session_id uuid Yes NULL
+    service_code text No -
+    order_type order_type No -
+    status order_status No -
+    queue_lane queue_lane No -
+    quantity integer No 1
+    paper_size paper_size Yes NULL
+    total_pages integer Yes NULL
+    total_amount numeric(12,2) No -
+    uses_provisional_configuration boolean No false
+    customer_display_name_snapshot text No Walk-in Customer
+    service_display_name_snapshot text No -
+    pricing_snapshot jsonb No {}
+    created_at timestamptz No now()
+    confirmed_at timestamptz Yes NULL
+    processing_started_at timestamptz Yes NULL
+    ready_at timestamptz Yes NULL
+    completed_at timestamptz Yes NULL
+    updated_at timestamptz No now()
+
+    Core constraints:
+    order_reference and submission_id are unique.
+    Registered orders require customer_id and prohibit guest_session_id.
+    Walk-in orders require guest_session_id and prohibit customer_id.
+    Registered orders cannot be Pending.
+    Walk-in orders cannot use Tarpaulin Printing.
+    Tarpaulin orders use the tarpaulin lane; all other services use the standard lane.
+    quantity > 0; total_pages is null or positive; total_amount > 0.
+    Snapshot display names must not be blank; pricing_snapshot must be a JSON object.
+    Status timestamps follow the approved Pending, Confirmed, Processing, Ready for Claiming, and Completed matrix and
+     chronological order.
+    Unresolved decision:
+    The approved contract does not yet define a dedicated status or timestamp for an unpaid Pending walk-in order whose
+     payment window has expired. No such state or column may be invented without approval.
+Required indexes and trigger are defined by the committed migration.
+
+Table 29 - order_status_history
+Stores the permanent audit timeline of order-status transitions.
+    Column Type Null Default or generation
+    id bigint No GENERATED ALWAYS AS IDENTITY
+    order_id uuid No -
+    from_status order_status Yes NULL
+    to_status order_status No -
+    actor_type status_change_actor No -
+    changed_by uuid Yes NULL
+    reason text Yes NULL
+    changed_at timestamptz No now()
+
+    Foreign keys:
+    order_id -> orders.id, ON DELETE RESTRICT
+    changed_by -> profiles.id, ON DELETE RESTRICT
+    Constraint totals:
+    one primary key on id
+    zero separate UNIQUE constraints
+
+
+
+                                                                                 SwiftPress | Clean Consolidated Revision | Page 26
+~~~
+
+## Source PDF Page 27
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+    two foreign keys
+    zero CHECK constraints
+    Required index:
+    order_status_history_order_changed_idx(order_id, changed_at), ascending, nonunique, and nonpartial.
+    Lifecycle contract:
+    Initial history rows may use null from_status.
+    Every protected status change must insert one history row atomically with the order update.
+    Actor authorization, previous-state validation, forward-transition validation, direct-write prevention, and append-only
+     UPDATE/DELETE protection are mandatory later controls.
+    Identity values are unique audit identifiers and are not required to be gapless.
+
+Table 30 - payments
+Stores online and counter payment attempts.
+     Column                      Type                 Null    Default
+     id                          uuid                 No      gen_random_uuid()
+
+submission_id uuid No —
+order_id uuid Yes NULL
+branch_id uuid No —
+method payment_method No —
+status payment_status No 'pending'
+amount numeric(12,2) No —
+provider text Yes NULL
+provider_reference text Yes NULL
+idempotency_key text No —
+paid_at timestamptz Yes NULL
+failed_at timestamptz Yes NULL
+expires_at timestamptz Yes NULL
+metadata jsonb No '{}'::jsonb
+created_at timestamptz No now()
+updated_at timestamptz No now()
+     Foreign Keys All use ON DELETE RESTRICT. ● submission_id → order_submissions.id ● order_id → orders.id
+                                          ● branch_id → branches.id
+     Constraints ● amount > 0 ● UNIQUE(idempotency_key) ● ● successful → paid_at IS NOT NULL ● failed →
+      failed_at IS NOT NULL ● expired → expires_at IS NOT NULL ● pending → paid_at IS NULL AND failed_at IS
+                                                       NULL
+     Method rules: ● gcash_online ● → registered submission ● ● cash or gcash_counter ● → walk-in submission
+Branch and order must match the submission. The successful amount must equal the locked submission total.
+    Required Indexes
+       ●   CREATE UNIQUE INDEX one_successful_payment_per_submission_idx
+       ●   ON public.payments(submission_id)
+       ●   WHERE status = 'successful';
+       ●
+       ●   CREATE UNIQUE INDEX one_successful_payment_per_order_idx
+       ●   ON public.payments(order_id)
+       ●   WHERE status = 'successful'
+       ●    AND order_id IS NOT NULL;
+       ●
+       ●   CREATE UNIQUE INDEX payments_provider_reference_uidx
+       ●   ON public.payments(provider, provider_reference)
+       ●   WHERE provider_reference IS NOT NULL;
+       ●
+       ●   CREATE INDEX payments_branch_paid_idx
+
+    ON public.payments(branch_id, paid_at DESC)
+    WHERE status = 'successful';
+
+
+                                                                                  SwiftPress | Clean Consolidated Revision | Page 27
+~~~
+
+## Source PDF Page 28
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+Terminal payment rows are immutable except for order linking inside the same protected transaction.
+
+Table 31 - queue_entries
+Stores active and historical queue-entry records.
+    Column Type Null Default
+    id uuid No gen_random_uuid()
+    order_id uuid No -
+    branch_id uuid No -
+    queue_lane queue_lane No -
+    position integer No -
+    enqueued_at timestamptz No now()
+    removed_at timestamptz Yes NULL
+    removal_reason text Yes NULL
+    created_at timestamptz No now()
+    updated_at timestamptz No now()
+
+    Core constraints:
+    order_id -> orders.id, ON DELETE RESTRICT
+    branch_id -> branches.id, ON DELETE RESTRICT
+    UNIQUE(order_id)
+    position > 0
+    Required indexes:
+    queue_active_branch_lane_position_uidx(branch_id, queue_lane, position) WHERE removed_at IS NULL
+    queue_entries_branch_lane_active_idx(branch_id, queue_lane, position) WHERE removed_at IS NULL
+    Required trigger:
+    set_queue_entries_updated_at executes public.set_updated_at().
+Protected functions must enforce confirmed-order eligibility, branch/lane matching, row-locked position assignment, separate
+Standard and Tarpaulin lanes, five-walk-in fairness, active-row removal, lane normalization, affected estimate recalculation, and
+direct-mutation prevention.
+
+Table 32 - order_estimates
+Stores one current Standard ETC or Tarpaulin production-window record per active order.
+    Column Type Null Default
+    order_id uuid No -; primary key
+    branch_id uuid No -
+    queue_lane queue_lane No -
+    calculation_mode estimate_mode No -
+    status estimate_status No available
+    queue_wait_seconds integer No 0
+    job_duration_seconds integer No 0
+    earliest_ready_at timestamptz Yes NULL
+    latest_ready_at timestamptz Yes NULL
+    unavailable_reason text Yes NULL
+    calculation_snapshot jsonb No {}
+    calculated_at timestamptz No now()
+    created_at timestamptz No now()
+    updated_at timestamptz No now()
+
+    Foreign keys:
+    order_id -> orders.id, ON DELETE RESTRICT
+    branch_id -> branches.id, ON DELETE RESTRICT
+    Approved CHECK constraints:
+    queue_wait_seconds >= 0
+    job_duration_seconds >= 0
+    latest_ready_at >= earliest_ready_at
+    Available rows require both ready timestamps and no unavailable reason; unavailable rows require a reason and no ready
+     timestamps.
+    Required indexes:
+    order_estimates_branch_lane_idx(branch_id, queue_lane, status)
+    order_estimates_earliest_idx(earliest_ready_at) WHERE status = available
+    Required trigger:
+    set_order_estimates_updated_at executes public.set_updated_at().
+
+
+
+
+                                                                                SwiftPress | Clean Consolidated Revision | Page 28
+~~~
+
+## Source PDF Page 29
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+Trusted functions validate Standard queue_based and Tarpaulin production_window behavior against the referenced order and
+service. The table does not use an additional row-local lane/mode constraint. Tarpaulin duration never contributes to Standard
+ETC.
+
+Table 33 - claim_tokens
+Stores claim-token generations.
+     Column                    Type                               Null Default
+     id                        uuid                               No    gen_random_uuid()
+
+order_id uuid No —
+generation_number smallint No —
+status claim_token_status No 'active'
+token_hash text No —
+encrypted_token text Yes —
+token_fingerprint text No —
+generated_by uuid Yes NULL
+created_at timestamptz No now()
+invalidated_at timestamptz Yes NULL
+invalidation_reason claim_token_invalidation_reason Yes NULL
+invalidated_by uuid Yes NULL
+          Foreign Keys All use ON DELETE RESTRICT. ● order_id → orders.id ● generated_by → profiles.id ●
+                                           invalidated_by → profiles.id
+    Constraints
+          ● UNIQUE(order_id, generation_number)
+          ● generation_number > 0
+    Active:
+        ● encrypted_token IS NOT NULL
+        ● invalidated_at IS NULL
+        ● invalidation_reason IS NULL
+
+    Invalidated:
+    encrypted_token IS NULL
+    invalidated_at IS NOT NULL
+    invalidation_reason IS NOT NULL
+    Only one active token per order:
+       ● CREATE UNIQUE INDEX one_active_claim_token_per_order_idx
+       ● ON public.claim_tokens(order_id)
+       ● WHERE status = 'active';
+    Required Index
+          ● CREATE INDEX claim_tokens_order_generation_idx
+          ● ON public.claim_tokens(order_id, generation_number DESC);
+
+There is no direct customer table access. get_active_claim_token() returns the display representation only after ownership and
+status verification. PIN verification must also be rate-limited by the backend/API layer.
+
+Table 34 - release_records
+Append-only release and token-regeneration audit.
+     Column                             Type                                   Null     Default
+     id                                 bigint generated always as identity    No       —
+
+order_id uuid No —
+branch_id uuid No —
+action_type release_action_type No —
+verification_method verification_method Yes NULL
+performed_by uuid No —
+order_reference_snapshot text No —
+
+
+
+                                                                              SwiftPress | Clean Consolidated Revision | Page 29
+~~~
+
+## Source PDF Page 30
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+customer_display_name_snaps text No — hot
+order_type_snapshot order_type No —
+token_fingerprint text No —
+metadata jsonb No '{}'::jsonb
+occurred_at timestamptz No now()
+            Foreign Keys All use ON DELETE RESTRICT. ● order_id → orders.id ● branch_id → branches.id ●
+                                            performed_by → profiles.id
+        Constraints ● action_type = order_released ● → verification_method IS NOT NULL ● ● action_type =
+                               token_regenerated ● → verification_method IS NULL
+Release records do not have an automatic 90-day purge. They remain append-only unless a formal retention policy is approved
+later.
+  Required Indexes
+        ●   CREATE INDEX release_records_branch_occurred_idx
+        ●   ON public.release_records(branch_id, occurred_at DESC);
+        ●
+        ●   CREATE INDEX release_records_order_idx
+        ●   ON public.release_records(order_id);
+
+
+
+9. NOTIFICATION TABLES
+Table 35 - notifications
+Stores registered-customer in-app notifications.
+   Column                    Type                   Null    Default
+   id                        uuid                   No      gen_random_uuid()
+
+customer_id uuid No —
+order_id uuid Yes NULL
+type notification_type No —
+title text No —
+body text No —
+data jsonb No '{}'::jsonb
+read_at timestamptz Yes NULL
+created_at timestamptz No now()
+          Foreign Keys ● customer_id → profiles.id ON DELETE RESTRICT ● order_id → orders.id ON DELETE
+                                                     RESTRICT
+Only read_at may be changed after insertion.
+  Required Index
+        ● CREATE INDEX notifications_customer_unread_idx
+        ● ON public.notifications(
+        ● customer_id,
+        ● read_at,
+        ● created_at DESC
+        ● );
+
+
+Table 36 - push_subscriptions
+Stores Web Push subscription details.
+   Column                   Type             Null      Default
+   id                       uuid             No        gen_random_uuid()
+
+customer_id uuid No —
+endpoint text No —
+p256dh_key text No —
+auth_key text No —
+
+
+                                                                                SwiftPress | Clean Consolidated Revision | Page 30
+~~~
+
+## Source PDF Page 31
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+user_agent text Yes NULL
+is_active boolean No true
+last_used_at timestamptz Yes NULL
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Foreign Key
+          ● customer_id
+          ● → profiles.id
+          ● ON DELETE RESTRICT
+
+    Constraint
+    UNIQUE(endpoint)
+Customers may manage only their own subscriptions.
+
+
+10. INVENTORY TABLES
+Table 37 - inventory_items
+Defines trackable consumables.
+     Column                           Type               Null   Default
+     id                               uuid               No     gen_random_uuid()
+
+code text No —
+display_name text No —
+category text No —
+base_unit inventory_unit No —
+reporting_unit inventory_unit Yes NULL
+units_per_reporting_unit numeric(14,4) No 1.0000
+default_minimum_threshold numeric(14,4) No 1.0000
+is_active boolean No true
+is_provisional boolean No false
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Constraints
+       ●   UNIQUE(code)
+       ●   UNIQUE(lower(display_name))
+       ●
+       ●   units_per_reporting_unit > 0
+       ●   default_minimum_threshold >= 0
+    Bond paper uses:
+       ● base_unit = sheet
+       ● reporting_unit = ream
+       ● units_per_reporting_unit = 500
+    Required Index
+       ● CREATE INDEX inventory_items_category_active_idx
+       ● ON public.inventory_items(category, is_active);
+
+
+Table 38 - branch_inventory
+Stores branch stock balances.
+     Column                       Type                   Null      Default
+     branch_id                    uuid                   No        —
+
+inventory_item_id uuid No —
+quantity_on_hand numeric(14,4) No 0.0000
+minimum_threshold numeric(14,4) No —
+
+
+
+                                                                             SwiftPress | Clean Consolidated Revision | Page 31
+~~~
+
+## Source PDF Page 32
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+created_at timestamptz No now()
+updated_at timestamptz No now()
+    Composite Primary Key
+    (branch_id, inventory_item_id)
+     Foreign Keys ● branch_id → branches.id ON DELETE RESTRICT ● inventory_item_id → inventory_items.id ON
+                                               DELETE RESTRICT
+    Constraints
+       ● quantity_on_hand >= 0
+       ● minimum_threshold >= 0
+    Required Indexes
+       ●   CREATE INDEX branch_inventory_branch_idx
+       ●   ON public.branch_inventory(branch_id);
+       ●
+       ●   CREATE INDEX branch_inventory_low_stock_idx
+       ●   ON public.branch_inventory(branch_id)
+       ●   WHERE quantity_on_hand <= minimum_threshold;
+
+
+Table 39 - inventory_usage_rules
+Maps service output to consumable use.
+
+Column              Type                  Null Default
+id uuid No gen_random_uuid()
+service_code text No —
+inventory_item_id uuid No —
+paper_size paper_size Yes NULL
+coverage_tier_id uuid Yes NULL
+photo_option_id uuid Yes NULL
+photo_material photo_material Yes NULL
+finishing_code text Yes NULL
+tarpaulin_material_id uuid Yes NULL
+tarpaulin_addon_code text Yes NULL
+consumption_basis inventory_consumption_basis No —
+quantity_per_unit numeric(14,4) No 1.0000
+formula_parameters jsonb No '{}'::jsonb
+is_active boolean No true
+is_provisional boolean No true
+created_at timestamptz No now()
+updated_at timestamptz No now()
+          Foreign Keys All use ON DELETE RESTRICT. ● service_code → services.code ● inventory_item_id →
+        inventory_items.id ● coverage_tier_id → coverage_tiers.id ● photo_option_id → photo_print_options.id ●
+               finishing_code → finishing_options.code ● tarpaulin_material_id → tarpaulin_materials.id ●
+                                tarpaulin_addon_code → tarpaulin_addon_options.code
+    Constraints
+    quantity_per_unit > 0
+    Service-selector rules:
+       ● Document services may use:
+               ○ Paper size
+               ○ Coverage tier
+       ● Photo Print may use:
+               ○ Photo option
+               ○ Photo material
+       ● Standard finishing may use:
+               ○ finishing_code
+
+
+
+                                                                       SwiftPress | Clean Consolidated Revision | Page 32
+~~~
+
+## Source PDF Page 33
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+     ● Tarpaulin may use:
+             ○ Tarpaulin material
+             ○ Tarpaulin add-on
+     ● Irrelevant selector fields must be null.
+  Active Uniqueness
+     ●   CREATE UNIQUE INDEX inventory_usage_rules_active_selector_uidx
+     ●   ON public.inventory_usage_rules(
+     ●     service_code,
+     ●     inventory_item_id,
+     ●     COALESCE(paper_size::text, ''),
+     ●     COALESCE(coverage_tier_id, '00000000-0000-0000-0000-000000000000'::uuid),
+     ●     COALESCE(photo_option_id, '00000000-0000-0000-0000-000000000000'::uuid),
+     ●     COALESCE(photo_material::text, ''),
+     ●     COALESCE(finishing_code, ''),
+     ●     COALESCE(tarpaulin_material_id, '00000000-0000-0000-0000-000000000000'::uuid),
+     ●     COALESCE(tarpaulin_addon_code, ''),
+     ●     consumption_basis
+     ●   )
+     ●   WHERE is_active = true;
+  Required Indexes
+     ●   CREATE INDEX inventory_usage_rules_service_idx
+     ●   ON public.inventory_usage_rules(service_code, is_active);
+     ●
+     ●   CREATE INDEX inventory_usage_rules_item_idx
+     ●   ON public.inventory_usage_rules(inventory_item_id, is_active);
+
+
+Table 40 - inventory_transactions
+Append-only inventory ledger.
+   Column                   Type                                  Null   Default
+   id                       bigint generated always as identity   No     —
+
+branch_id uuid No —
+inventory_item_id uuid No —
+order_id uuid Yes NULL
+release_record_id bigint Yes NULL
+transaction_type inventory_transaction_type No —
+quantity_delta numeric(14,4) No —
+quantity_before numeric(14,4) No —
+quantity_after numeric(14,4) No —
+performed_by uuid Yes NULL
+idempotency_key text No —
+reason text Yes NULL
+metadata jsonb No '{}'::jsonb
+created_at timestamptz No now()
+            Foreign Keys All use ON DELETE RESTRICT. ● branch_id → branches.id ● inventory_item_id →
+        inventory_items.id ● order_id → orders.id ● release_record_id → release_records.id ● performed_by →
+                                                      profiles.id
+  Constraints
+     ●   UNIQUE(idempotency_key)
+     ●
+     ●   quantity_delta <> 0
+     ●   quantity_before >= 0
+     ●   quantity_after >= 0
+     ●   quantity_after = quantity_before + quantity_delta
+  Transaction-type rules:
+     ● automatic_deduction:
+     ● quantity_delta < 0
+     ● order_id required
+     ● release_record_id required
+     ●
+     ● manual_restock:
+     ● quantity_delta > 0
+
+
+
+                                                                            SwiftPress | Clean Consolidated Revision | Page 33
+~~~
+
+## Source PDF Page 34
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+       ● performed_by required
+       ●
+       ● manual_adjustment:
+       ● performed_by required
+       ● quantity_delta may be positive or negative
+
+Branch, order, and release record must match.
+    Required Indexes
+       ●   CREATE INDEX inventory_transactions_branch_created_idx
+       ●   ON public.inventory_transactions(branch_id, created_at DESC);
+       ●
+       ●   CREATE INDEX inventory_transactions_item_created_idx
+       ●   ON public.inventory_transactions(inventory_item_id, created_at DESC);
+       ●
+       ●   CREATE INDEX inventory_transactions_order_idx
+       ●   ON public.inventory_transactions(order_id);
+
+
+
+11. IMMUTABLE AND APPEND-ONLY RECORDS
+    Table                               Required Behavior
+     order_status_history                Fully append-only
+
+file_page_analyses Immutable after submission lock
+submission_cost_items Immutable after submission lock
+     orders                          Identity, owner, branch, service, amount, and snapshots
+                                     immutable
+
+payments Terminal payment states immutable
+queue_entries Changed only through queue functions
+order_estimates Changed only through estimate functions
+claim_tokens Existing generation may only be invalidated
+release_records Fully append-only
+notifications Only read_at may change
+inventory_transactions Fully append-only
+     order_files                     File identity immutable; processing and retention fields may
+                                     change
+
+submission_tarpaulin_details Immutable after Proceed
+     submission_tarpaulin_addons     Immutable after Proceed
+    Required generic functions:
+       ● prevent_update_delete()
+       ● prevent_locked_submission_mutation()
+       ● prevent_order_snapshot_mutation()
+       ● prevent_terminal_payment_mutation()
+
+
+
+12. REQUIRED PUBLIC-SAFE AND REPORTING VIEWS
+Anonymous and ordinary public users must not receive direct access to base configuration tables. RLS controls rows, not
+individual columns. Safe public views must expose only approved fields. Required views include:
+    public_active_branches
+       ● id
+       ● name
+
+    address
+    Filters:
+    is_active = true
+    public_shop_branding
+       ●   shop_name
+       ●   tagline
+       ●   logo_bucket
+       ●   logo_object_path
+       ●   show_pricing
+       ●   currency_code
+    public_service_catalog
+       ●   code
+
+
+
+                                                                             SwiftPress | Clean Consolidated Revision | Page 34
+~~~
+
+## Source PDF Page 35
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+       ●   display_name
+       ●   allows_registered_orders
+       ●   allows_walk_in_orders
+       ●   maximum_files
+       ●   maximum_file_size_bytes
+       ●   allowed_extensions
+       ●   allowed_mime_types
+       ●   sort_order
+
+    Filters:
+    is_active = true
+public_document_price_catalog Displays active document rates and coverage labels.
+public_photo_price_catalog Displays active Photo Print and Photo Studio menu prices.
+public_finishing_price_catalog Displays active finishing rates.
+    public_tarpaulin_catalog
+    Displays:
+       ● Active sizes
+       ● Active materials
+       ● Active fixed rates
+       ● Active add-ons
+       ● Safe production-window information
+    Base configuration tables must not be granted directly to anon.
+
+
+12.1 REPORTING LAYER VIEWS SwiftPress reporting does not use permanent reporting tables.
+All reports must be generated through read-only database views derived from authoritative transactional tables.
+
+Reporting views
+    Do not store duplicate transactional data.
+    Do not replace operational tables.
+    Do not modify records.
+    Maintain a single source of truth.
+    Must follow existing Row Level Security rules.
+The reporting layer does not increase the approved application table count.
+Required Reporting Views vw_daily_sales
+Purpose: Provides daily revenue summaries.
+
+Source Tables
+    payments
+    orders
+    branches
+
+Provides
+    Successful payment count
+    Total collected revenue
+    Revenue by branch
+    Payment method summary
+vw_service_performance
+Purpose: Measures service demand and operational performance.
+
+Source Tables
+    services
+    orders
+    payments
+    order_status_history
+
+Includes
+    B&W Printing
+    Colored Printing
+    Book Binding
+
+
+
+                                                                               SwiftPress | Clean Consolidated Revision | Page 35
+~~~
+
+## Source PDF Page 36
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+   Photo Printing
+   Tarpaulin Printing
+
+Provides
+   Total orders
+   Completed orders
+   Revenue contribution
+   Processing performance
+vw_branch_performance
+Purpose: Provides branch-level operational comparison.
+
+Source Tables
+   branches
+   orders
+   payments
+   inventory_transactions
+
+Access
+Super Admin only.
+vw_inventory_status
+Purpose: Displays current inventory condition.
+
+Source Tables
+   inventory_items
+   branch_inventory
+
+Provides
+   Current quantity
+   Minimum stock threshold
+   Stock availability status
+vw_inventory_movement
+Purpose: Tracks inventory increases and deductions.
+
+Source Tables
+   inventory_transactions
+   inventory_items
+   branches
+
+Provides
+   Restocking
+   Automatic deduction
+   Manual adjustment history
+vw_tarpaulin_production
+Purpose: Provides separate Tarpaulin Printing production monitoring.
+
+Tarpaulin Printing requires separate reporting because
+   Production takes 2–5 days.
+   It uses a production window instead of the standard queue.
+   It must not affect the ETC of standard services.
+
+Source Tables
+   orders
+   submission_tarpaulin_details
+   order_status_history
+   order_estimates
+
+
+
+                                                                       SwiftPress | Clean Consolidated Revision | Page 36
+~~~
+
+## Source PDF Page 37
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+Provides
+    Tarpaulin order status
+    Dimensions
+    Material
+    Add-ons
+    Expected production completion
+vw_queue_performance
+Purpose: Measures standard queue efficiency.
+
+Source Tables
+    queue_entries
+    orders
+    order_estimates
+
+Important Rule
+Tarpaulin Printing is excluded from Standard Queue calculations.
+
+Tarpaulin performance is measured separately through
+vw_tarpaulin_production
+
+Security Rules
+
+Reporting views must follow
+
+Super Admin
+    Can access all branches and consolidated reports.
+
+Branch Admin
+    Can access only assigned branch records.
+
+Customer
+    Cannot access administrative reporting views.
+
+
+13. REQUIRED DATABASE FUNCTIONS
+    All protected functions must:
+        ● Use SECURITY DEFINER only when required.
+        ● Be owned by a dedicated non-login role.
+        ● Set an explicit safe search_path.
+        ● Revoke default execution from PUBLIC.
+        ● Receive only the privileges needed.
+        ● Never trust frontend totals or state values.
+
+
+13.1 Authorization Helpers ● current_profile_id() ● current_user_role() ● current_branch_id()
+● is_super_admin() ● is_branch_admin_for(branch_id) ● can_access_branch(branch_id)
+
+13.2 Maintenance Helpers ● set_updated_at() ● generate_order_reference()
+    initialize_branch_inventory()
+    initialize_new_inventory_item_for_branches()
+
+13.3 Branch and Staff Management ● create_branch_with_admin(...) ●
+activate_branch(branch_id) ● deactivate_branch(branch_id) ● replace_branch_admin(...) ●
+set_branch_queue_pause(branch_id, paused)
+activate_branch() refuses activation unless exactly one active Branch Admin exists.
+
+
+
+
+                                                                              SwiftPress | Clean Consolidated Revision | Page 37
+~~~
+
+## Source PDF Page 38
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+13.4 Submission and Costing ● validate_submission_configuration(submission_id) ●
+validate_coverage_tier_ranges(service_code) ● calculate_submission_cost(submission_id) ●
+proceed_submission(submission_id) ● lock_branch_on_first_file() ●
+validate_service_file_limit() ● validate_tarpaulin_configuration(submission_id) ●
+calculate_tarpaulin_addon_units(submission_id)
+  calculate_submission_cost() must:
+      ● Read current active rates
+      ● Recalculate from trusted database records
+      ● Replace unlocked cost items
+      ● Mark provisional configuration use
+      ● Produce authoritative totals
+      ● Reject unsupported or incomplete configurations
+
+
+13.5 Guest Functions ● create_guest_session(branch_id) ●
+validate_guest_access_token(session_id, token) ● anchor_guest_session(session_id) ●
+terminate_expired_guest_sessions() ● sanitize_guest_session(session_id, reason)
+
+13.6 Payment and Order Functions ● create_pending_walk_in_order(submission_id) ●
+confirm_registered_payment(...) ● confirm_walk_in_payment(...)
+
+13.7 Queue and Estimate Functions ● enqueue_confirmed_order(order_id) ●
+start_next_order(order_id) ● normalize_queue_positions(branch_id, queue_lane) ●
+recalculate_standard_estimates(branch_id) ● recalculate_tarpaulin_estimate(order_id)
+Tarpaulin duration must never enter Standard calculations.
+
+13.8 Claiming and Release ● mark_order_ready(order_id) ● generate_claim_token(order_id) ●
+regenerate_claim_token(order_id) ● get_active_claim_token(order_id) ●
+verify_claim_token(order_id, token) ● release_order(order_id, token, verification_method)
+
+13.9 Inventory ● calculate_inventory_usage(order_id) ●
+apply_release_inventory_deductions(order_id, release_record_id) ● restock_inventory(...) ●
+adjust_inventory(...)
+All stock-changing functions use row locks and idempotency keys.
+
+13.10 Retention ● schedule_file_retention(order_id) ● cleanup_due_files()
+There is no automatic release-record purge function.
+
+
+14. REQUIRED TRIGGERS
+Trigger                     Purpose
+set_updated_at Maintains updated_at
+validate_profile_role_branch Enforces profile role/branch rules
+validate_branch_pause_actor Verifies pause/resume actor
+validate_service_contract Enforces service-specific rules
+validate_coverage_range Prevents overlapping coverage ranges
+validate_photo_option Enforces package/loose/studio behavior
+validate_photo_rate Verifies material/category relationship
+
+
+
+                                                                   SwiftPress | Clean Consolidated Revision | Page 38
+~~~
+
+## Source PDF Page 39
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+validate_document_rate Verifies service/tier relationship
+validate_tarpaulin_size Verifies normalized dimensions
+validate_tarpaulin_rate Verifies active size/material
+validate_submission_owner_and_service Enforces ownership and eligibility
+lock_submission_branch_after_first_file Locks branch after first upload
+validate_service_file_limit Enforces max files and size
+validate_finishing_selection Enforces finishing rules
+validate_tarpaulin_details Enforces Tarpaulin configuration
+validate_tarpaulin_addon Enforces add-on exclusivity and units
+prevent_locked_submission_mutation Protects locked data
+prevent_order_snapshot_mutation Protects historical order data
+prevent_direct_order_status_update Requires workflow functions
+prevent_terminal_payment_mutation Protects terminal payment rows
+prevent_direct_queue_mutation Requires queue functions
+prevent_direct_estimate_mutation Requires estimate functions
+validate_claim_token_state Enforces active/invalidated states
+prevent_append_only_mutation Protects audit ledgers
+initialize_branch_inventory Creates stock rows for a new branch
+     initialize_item_for_branches                  Creates stock rows for a new inventory
+                                                   item
+    Direct table privileges, function ownership, and RLS are the primary security boundary.
+    A user-settable transaction flag must not be the only mechanism that identifies a trusted
+    operation.
+
+
+
+15. ROW LEVEL SECURITY REQUIREMENTS
+RLS must be enabled on all 40 application tables.
+
+15.1 Anonymous Users Anonymous users receive: ● No direct access to base tables ● Read access
+only to approved public-safe views ● Guest access only through token-validating protected
+functions
+
+15.2 Registered Customers Customers may read their own: ● profiles ● order_submissions ●
+order_files ● submission_finishing_items ● submission_tarpaulin_details ●
+submission_tarpaulin_addons ● file_analyses ● file_page_analyses ● submission_cost_items ●
+orders ● payments ● order_estimates ● notifications ● push_subscriptions
+    Customers cannot directly:
+       ● Create finalized orders
+       ● Mark payments successful
+       ● Set queue positions
+       ● Change order status
+
+    Create claim tokens
+    Read token hashes
+    Deduct inventory
+
+
+
+
+                                                                            SwiftPress | Clean Consolidated Revision | Page 39
+~~~
+
+## Source PDF Page 40
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+15.3 Guest Customers Guest access occurs only through SECURITY DEFINER functions that
+validate: ● Session ID ● Presented token ● Token hash ● Session status ● Expiration ● Branch ●
+Submission or order ownership No broad anonymous table policy is permitted.
+
+15.4 Branch Admin A Branch Admin may access only records belonging to the assigned branch.
+The effective rule is: ● record.branch_id = current_branch_id()
+A Branch Admin cannot modify global configuration. Workflow writes occur through protected functions.
+
+15.5 Super Admin The Super Admin may: ● Read all branches ● Read all branch-scoped
+operational records ● Manage global configuration ● Manage branches and staff ● Restock and
+adjust inventory ● Run protected workflow functions
+
+15.6 Protected Tables Direct application INSERT, UPDATE, and DELETE must be denied for: ●
+order_status_history ● submission_cost_items ● queue_entries ● order_estimates ●
+claim_tokens ● release_records
+        inventory_transactions
+
+
+16. FOREIGN-KEY DELETE POLICY
+        The default historical policy is:
+        ON DELETE RESTRICT
+        SwiftPress normally deactivates records instead of deleting them.
+        Use RESTRICT for:
+           ● Branches
+           ● Profiles
+           ● Services
+           ● Pricing records
+           ● Orders
+           ● Payments
+           ● Files
+           ● Status history
+           ● Queue records
+           ● Estimates
+           ● Claim tokens
+           ● Release records
+           ● Inventory transactions
+        Temporary draft cleanup must be performed by an approved cleanup function in the correct
+        dependency order rather than broad cascade deletion.
+
+
+
+17. DEPENDENCY-SAFE TABLE CREATION ORDER
+The authoritative dependency-safe creation order is:
+    Position                                                       Application table
+
+    1                                                              branches
+
+    2                                                              profiles
+
+    3                                                              shop_settings
+
+    4                                                              services
+
+    5                                                              coverage_tiers
+
+    6                                                              photo_print_options
+
+
+
+
+                                                                                    SwiftPress | Clean Consolidated Revision | Page 40
+~~~
+
+## Source PDF Page 41
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+ Position                                               Application table
+
+ 7                                                      finishing_options
+
+ 8                                                      inventory_items
+
+ 9                                                      document_print_rates
+
+ 10                                                     book_binding_rates
+
+ 11                                                     photo_print_rates
+
+ 12                                                     finishing_rates
+
+ 13                                                     tarpaulin_settings
+
+ 14                                                     tarpaulin_sizes
+
+ 15                                                     tarpaulin_materials
+
+ 16                                                     tarpaulin_rates
+
+ 17                                                     tarpaulin_addon_options
+
+ 18                                                     tarpaulin_addon_rates
+
+ 19                                                     etc_baselines
+
+ 20                                                     guest_sessions
+
+ 21                                                     order_submissions
+
+ 22                                                     orders
+
+ 23                                                     order_files
+
+ 24                                                     submission_finishing_items
+
+ 25                                                     submission_tarpaulin_details
+
+ 26                                                     submission_tarpaulin_addons
+
+ 27                                                     file_analyses
+
+ 28                                                     file_page_analyses
+
+ 29                                                     submission_cost_items
+
+ 30                                                     payments
+
+ 31                                                     queue_entries
+
+ 32                                                     order_estimates
+
+ 33                                                     order_status_history
+
+ 34                                                     claim_tokens
+
+
+
+
+                                                                          SwiftPress | Clean Consolidated Revision | Page 41
+~~~
+
+## Source PDF Page 42
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+ Position                                                           Application table
+
+ 35                                                                 release_records
+
+ 36                                                                 notifications
+
+ 37                                                                 push_subscriptions
+
+ 38                                                                 branch_inventory
+
+ 39                                                                 inventory_usage_rules
+
+ 40                                                                 inventory_transactions
+
+
+
+
+18. MIGRATION PLAN AND CURRENT IMPLEMENTATION STATE
+18.1 Completed Structural Migrations
+ No.                                       Migration                                         Scope
+
+ 1                                         20260724124422_extensions.sql                     pgcrypto extension
+
+
+ 2                                         20260727103139_create_enum_types.sql              27 base enum types
+
+
+ 3                                         20260727184706_add_tarpaulin_enum_support.sq      Tarpaulin, queue, estimate, actor, cost, and
+                                           l                                                 inventory enum support
+
+
+ 4                                         20260728190402_create_foundational_identity_ta    branches, profiles, shop_settings
+                                           bles.sql
+
+
+ 5                                         20260728214641_create_services_and_standard_      services and Standard configuration/rates
+                                           pricing.sql
+
+
+ 6                                         20260729120001_create_tarpaulin_configuration.s   Tarpaulin configuration and etc_baselines
+                                           ql
+
+
+ 7                                         20260729165453_create_sessions_and_submissi       guest_sessions and order_submissions
+                                           ons.sql
+
+
+ 8                                         20260729210435_create_orders.sql                  orders
+
+
+ 9                                         20260730092146_create_order_files.sql             order_files
+
+
+ 10                                        20260730151919_create_submission_finishing_ite    submission_finishing_items
+                                           ms.sql
+
+
+ 11                                        20260730174215_create_submission_tarpaulin_de     submission_tarpaulin_details
+                                           tails.sql
+
+
+ 12                                        20260731131408_create_submission_tarpaulin_ad     submission_tarpaulin_addons
+                                           dons.sql
+
+
+ 13                                        20260731170934_create_file_analyses.sql           file_analyses
+
+
+ 14                                        20260731194609_create_file_page_analyses.sql      file_page_analyses
+
+
+ 15                                        20260731221510_create_submission_cost_items.      submission_cost_items
+                                           sql
+
+
+
+
+                                                                                     SwiftPress | Clean Consolidated Revision | Page 42
+~~~
+
+## Source PDF Page 43
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+    No.                                         Migration                                        Scope
+
+    16                                          20260731231801_create_payments.sql               payments
+
+
+    17                                          20260801192556_create_queue_entries.sql          queue_entries
+
+
+    18                                          20260802132445_create_order_estimates.sql        order_estimates
+
+
+    19                                          20260802150543_create_order_status_history.sql   order_status_history
+
+
+
+
+18.2 Current Verified State
+    Metric                                                               Verified value
+
+    Completed migration files                                            19
+
+    Implemented application tables                                       33 of 40
+
+    Permanent database tests                                             16
+
+    Passing permanent assertions                                         1,001
+
+    Latest commit                                                        2fa9ab570d6ba9ff4736fbf380b7cfd2085eaa6b
+
+    Next table                                                           claim_tokens
+
+    Remote Supabase deployment                                           Not performed
+
+
+
+
+18.3 Remaining Dependency-Safe Work
+5. Create claim_tokens.
+6. Create release_records.
+7. Create notifications and push_subscriptions.
+8. Create branch_inventory, inventory_usage_rules, and inventory_transactions.
+9. Implement helper and protected workflow functions.
+10. Implement lifecycle, validation, immutability, and append-only triggers.
+11. Create public-safe and reporting views.
+12. Enable RLS and create policies.
+13. Insert approved seed and provisional configuration data.
+14. Generate database types after schema stabilization.
+15. Deploy remotely only after explicit approval.
+
+18.4 Durable Test Governance
+        Permanent tests verify stable object contracts and required named objects.
+        Permanent tests must not freeze temporary table counts, test-file counts, empty-table state, disabled RLS, or the
+         permanent absence of future approved indexes, triggers, functions, or policies.
+        Fixture data must be isolated, conflict-safe, explicitly validated, and rolled back.
+        User-defined triggers may be disabled only inside the test transaction when necessary to keep structural tests durable;
+         PostgreSQL internal foreign-key triggers remain active.
+
+
+19. FINAL DATABASE CONTRACT
+This Version 3.1 document is the single clean consolidated physical database contract for SwiftPress. It fully replaces earlier
+schema text and contains no appended superseded baseline.
+        The architecture contains exactly 40 application tables, excluding auth.users.
+        Completed migrations are immutable.
+
+                                                                                          SwiftPress | Clean Consolidated Revision | Page 43
+~~~
+
+## Source PDF Page 44
+
+~~~text
+SwiftPress Final Physical Database Schema Design v3.1
+
+
+   Current implemented structures follow their committed migrations.
+   Unimplemented structures must follow this design and the functional specification.
+   Cross-table business rules must be enforced through protected functions and triggers where row-local constraints are
+    insufficient.
+   Payment success, totals, queue positions, order statuses, estimates, claim-token validity, and inventory deductions must
+    never be trusted to the frontend.
+   Historical and audit records must follow the approved immutable or append-only rules.
+   RLS, policies, safe function ownership, and restricted execution remain mandatory before production deployment.
+
+
+
+
+                                                                              SwiftPress | Clean Consolidated Revision | Page 44
+~~~

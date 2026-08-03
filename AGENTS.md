@@ -27,29 +27,30 @@ Technical Lead.
 
 Use the following sources in this exact order:
 
-1. Final Consolidated System Specification
-2. Final Physical Database Schema Design
+1. Final Consolidated System Specification:
+   `docs/architecture/system-specification.md`
+2. Final Physical Database Schema Design:
+   `docs/architecture/physical-database-schema.md`
 3. Current Development Progress Report:
    `docs/development-progress.md`
-4. Archived authoritative project PDFs under `project-reference/`
-5. Existing committed migrations, permanent tests, and repository code
-6. Current explicitly approved task instructions
+4. Existing committed migrations, permanent tests, and repository code
+5. Current explicitly approved task instructions
 
-The editable Markdown progress report records the latest verified development
-checkpoint.
+Use the tracked Markdown documents for normal repository analysis.
 
-The archived PDFs remain authoritative historical references. Do not modify or
-commit the local `project-reference/` folder unless explicitly approved.
+The original PDFs under `project-reference/` remain archival source copies.
+Consult them only when the Markdown content is incomplete, unclear, or
+inconsistent.
 
-When a PDF filename and its internal title or version differ, use the document's
-internal title as evidence and report the discrepancy.
+Do not launch Microsoft Word, install PDF-reading libraries, or convert PDFs
+during normal Codex tasks unless explicitly approved.
 
 When sources appear inconsistent:
 
 1. Stop.
 2. Identify the conflict.
-3. Reference the exact files, pages, sections, or repository lines involved.
-4. Do not silently choose an interpretation.
+3. Reference the exact files and sections involved.
+4. Do not silently select an interpretation.
 5. Do not implement until the conflict is resolved.
 
 Always inspect current repository evidence before relying only on this progress

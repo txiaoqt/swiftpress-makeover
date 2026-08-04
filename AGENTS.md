@@ -96,31 +96,38 @@ The Final Physical Database Schema Design is Version 3.2.
 - Current branch: `database-architecture`
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
-- Application tables completed: 39 of 40
-- Migration files completed: 25
-- Permanent database pgTAP test files: 22
+- Application tables completed: 40 of 40
+- Migration files completed: 26
+- Permanent database pgTAP test files: 23
 - Latest completed migration:
-  `20260804071500_create_inventory_usage_rules.sql`
+  `20260804153220_create_inventory_transactions.sql`
 - Latest permanent test:
-  `022_inventory_usage_rules.test.sql`
+  `023_inventory_transactions.test.sql`
 - Latest completed table:
-  `public.inventory_usage_rules`
+  `public.inventory_transactions`
 - Latest verified implementation commit:
-  `e133878`
+  `3fc606e`
 - Commit message:
-  `feat(db): create inventory usage rules`
+  `feat(db): create inventory transactions`
 - Latest targeted verification:
-  1 file, 87 assertions, PASS
+  1 file, 84 assertions, PASS
 - Latest full database suite:
-  22 files, 1,353 assertions, PASS
+  23 files, 1,437 assertions, PASS
 - Local Supabase reset:
-  PASS; all 25 migrations applied
+  PASS; all 26 migrations applied
+- Database lint:
+  PASS; no schema errors
 - Latest push:
   Successfully pushed to `origin/database-architecture`
-- Next dependency-safe application table:
-  `public.inventory_transactions`
+- Local and remote synchronization:
+  `0 / 0` ahead/behind
+- Remaining application tables:
+  None; all 40 approved application tables are complete.
+- Next dependency-safe workstream:
+  Maintenance helpers and protected workflow functions.
 - Next-task status:
-  Pending a separate read-only repository and architecture review.
+  Pending a fresh read-only repository and architecture review to identify the
+  first exact object and approve its implementation package.
 
 Before every new task, verify:
 
@@ -133,9 +140,10 @@ Before every new task, verify:
 - Latest approved task
 
 Do not assume that this summary is newer than repository evidence.
+
 ## 4. Completed Application Tables
 
-The following application tables are completed through table 39:
+The following application tables are completed through table 40:
 
 1. `public.branches`
 2. `public.profiles`
@@ -176,6 +184,7 @@ The following application tables are completed through table 39:
 37. `public.push_subscriptions`
 38. `public.branch_inventory`
 39. `public.inventory_usage_rules`
+40. `public.inventory_transactions`
 
 Always inspect the committed migrations before reporting or relying on this
 table list.
@@ -184,7 +193,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 25 are complete and immutable.
+All committed migrations through Migration 26 are complete and immutable.
 
 Never:
 
@@ -505,6 +514,48 @@ Those remain separate approved tasks.
 The canonical future initialization helper is:
 
 `initialize_new_inventory_item_for_branches()`
+
+## 9E. Inventory-Transaction Boundary
+
+`public.inventory_transactions` was completed in Migration 26.
+
+Do not modify its committed migration or permanent pgTAP test.
+
+Any future inventory-transaction correction, stock-changing workflow,
+lifecycle protection, reconciliation rule, direct-write restriction, or
+access-control change requires:
+
+1. Architecture review
+2. A separate approved task
+3. A new timestamped migration when database objects change
+4. Corresponding permanent pgTAP coverage
+
+The table is the historical inventory-movement ledger.
+
+Its structural migration currently enforces:
+
+- Existing branch
+- Existing inventory item
+- Existing order when supplied
+- Existing release record when supplied
+- Existing actor profile when supplied
+- Globally unique idempotency keys
+- Nonzero quantity changes
+- Nonnegative before and after balances
+- Exact before-plus-delta reconciliation
+- Approved transaction-type requirements
+- Restricted deletion of referenced parents
+
+Migration 26 does not implement stock-changing functions, branch-inventory row
+locking, actor authorization, cross-table branch/order/release validation,
+automatic balance mutation, append-only enforcement, direct-write protection,
+Row Level Security, policies, grants, revokes, or reporting views.
+
+Those remain mandatory separate approved tasks.
+
+All future stock-changing functions must use row locking and idempotency keys
+and must update `public.branch_inventory` atomically with insertion into
+`public.inventory_transactions`.
 
 ## 10. Next.js Rules
 

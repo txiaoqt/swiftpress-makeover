@@ -4,25 +4,35 @@
 
 - Phase: Phase 3 — Database Implementation
 - Branch: `database-architecture`
-- Application tables completed: 39 of 40
-- Migration files completed: 25
-- Permanent pgTAP test files: 22
+- Application tables completed: 40 of 40
+- Migration files completed: 26
+- Permanent pgTAP test files: 23
 - Latest migration:
-  `20260804071500_create_inventory_usage_rules.sql`
+  `20260804153220_create_inventory_transactions.sql`
 - Latest permanent test:
-  `022_inventory_usage_rules.test.sql`
+  `023_inventory_transactions.test.sql`
 - Latest completed table:
-  `public.inventory_usage_rules`
+  `public.inventory_transactions`
 - Latest commit:
-  `e133878`
+  `3fc606e`
 - Commit message:
-  `feat(db): create inventory usage rules`
+  `feat(db): create inventory transactions`
+- Local Supabase reset:
+  PASS; all 26 migrations applied
+- Database lint:
+  PASS; no schema errors
 - Targeted permanent test:
-  1 file, 87 assertions, PASS
+  1 file, 84 assertions, PASS
 - Full database suite:
-  22 files, 1,353 assertions, PASS
+  23 files, 1,437 assertions, PASS
 - Push:
   Successfully pushed to `origin/database-architecture`
+- Local and remote synchronization:
+  `0 / 0` ahead/behind
+- Working tree:
+  Clean
+- Remaining application tables:
+  None; all 40 approved application tables are complete.
 
 ## Migration 20 — Claim Tokens
 
@@ -582,5 +592,118 @@ Dependency-safe application-table position: 39 of 40.
 
 `public.inventory_transactions`
 
-A separate read-only repository and architecture review is required before
-Migration 26 is implemented.
+A separate read-only repository and architecture review is required before Migration 26 is implemented.
+
+## Migration 26 — Inventory Transactions
+
+### Status
+
+Completed, locally verified, architecture-reviewed, committed, pushed, and
+synchronized.
+
+### Files
+
+- Migration:
+  `supabase/migrations/20260804153220_create_inventory_transactions.sql`
+- Permanent pgTAP test:
+  `supabase/tests/database/023_inventory_transactions.test.sql`
+
+### Implemented Table
+
+`public.inventory_transactions`
+
+Dependency-safe application-table position: 40 of 40.
+
+This completes the approved 40-table SwiftPress application database
+architecture.
+
+### Structural Contract
+
+- Exactly 14 approved columns
+- `bigint GENERATED ALWAYS AS IDENTITY` primary key
+- Five `ON DELETE RESTRICT` foreign keys
+- Globally unique `idempotency_key`
+- Five approved check constraints
+- Nonzero quantity delta
+- Nonnegative before and after quantities
+- Exact quantity reconciliation
+- Approved automatic-deduction requirements
+- Approved manual-restock requirements
+- Approved manual-adjustment requirements
+- Three required lookup indexes
+- No unapproved functions, triggers, policies, views, enum changes, privileges,
+  or seed data
+
+### Verification
+
+- Local Supabase reset:
+  PASS; all 26 migrations applied
+- Database lint:
+  PASS; no schema errors
+- Targeted permanent test:
+  1 file, 84 assertions, PASS
+- Complete permanent database suite:
+  23 files, 1,437 assertions, PASS
+- Failures:
+  0
+- Skipped tests:
+  0
+- Catalog column count:
+  14
+- Catalog primary-key count:
+  1
+- Catalog foreign-key count:
+  5
+- Catalog unique-constraint count:
+  1
+- Catalog check-constraint count:
+  5
+- Catalog index count:
+  5
+- Row Level Security:
+  Disabled as approved for this structural migration
+- User-defined trigger count:
+  0
+- Initial `inventory_transactions` rows after reset:
+  0
+
+### Git
+
+- Implementation commit:
+  `3fc606e`
+- Commit message:
+  `feat(db): create inventory transactions`
+- Local and remote hashes:
+  Matching
+- Ahead/behind:
+  `0 / 0`
+- Working tree:
+  Clean
+- Remote Supabase database deployment:
+  Not performed
+
+### Deferred Mandatory Work
+
+- Protected inventory calculation
+- Release-time inventory deduction
+- Manual restocking
+- Manual inventory adjustment
+- Branch-inventory row locking
+- Actor authorization
+- Cross-table branch, order, and release-record validation
+- Atomic balance and ledger reconciliation
+- Append-only enforcement
+- Direct-write protection
+- Row Level Security
+- Policies, grants, and revokes
+- Inventory reporting views
+
+### Next Dependency-Safe Workstream
+
+Maintenance helpers and protected workflow functions.
+
+All 40 approved application tables are now complete. A fresh read-only
+repository and architecture review is required to identify the first exact
+function or helper, confirm its dependencies, and prepare the next approved
+implementation package. No exact function should be selected or implemented
+without that review.

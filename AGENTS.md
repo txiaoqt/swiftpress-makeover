@@ -96,32 +96,31 @@ The Final Physical Database Schema Design is Version 3.2.
 - Current branch: `database-architecture`
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
-- Application tables completed: 38 of 40
-- Migration files completed: 24
-- Permanent database pgTAP test files: 21
+- Application tables completed: 39 of 40
+- Migration files completed: 25
+- Permanent database pgTAP test files: 22
 - Latest completed migration:
-  `20260803215500_create_branch_inventory.sql`
+  `20260804071500_create_inventory_usage_rules.sql`
 - Latest permanent test:
-  `021_branch_inventory.test.sql`
+  `022_inventory_usage_rules.test.sql`
 - Latest completed table:
-  `public.branch_inventory`
+  `public.inventory_usage_rules`
 - Latest verified implementation commit:
-  `99a92c4`
+  `e133878`
 - Commit message:
-  `feat(db): create branch inventory`
+  `feat(db): create inventory usage rules`
 - Latest targeted verification:
-  48 tests, PASS
+  1 file, 87 assertions, PASS
 - Latest full database suite:
-  21 files, 1,266 tests, PASS
+  22 files, 1,353 assertions, PASS
 - Local Supabase reset:
-  PASS; all 24 migrations applied
+  PASS; all 25 migrations applied
 - Latest push:
   Successfully pushed to `origin/database-architecture`
 - Next dependency-safe application table:
-  `public.inventory_usage_rules`
+  `public.inventory_transactions`
 - Next-task status:
-  Read-only repository and architecture review is required before planning or
-  implementation.
+  Pending a separate read-only repository and architecture review.
 
 Before every new task, verify:
 
@@ -136,7 +135,7 @@ Before every new task, verify:
 Do not assume that this summary is newer than repository evidence.
 ## 4. Completed Application Tables
 
-The following application tables are completed through table 38:
+The following application tables are completed through table 39:
 
 1. `public.branches`
 2. `public.profiles`
@@ -176,6 +175,7 @@ The following application tables are completed through table 38:
 36. `public.notifications`
 37. `public.push_subscriptions`
 38. `public.branch_inventory`
+39. `public.inventory_usage_rules`
 
 Always inspect the committed migrations before reporting or relying on this
 table list.
@@ -184,7 +184,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 24 are complete and immutable.
+All committed migrations through Migration 25 are complete and immutable.
 
 Never:
 
@@ -327,6 +327,34 @@ Match existing repository conventions for:
 - Functions
 - Triggers
 - pgTAP tests
+
+## 8. Inventory Usage Rules Boundary
+
+`public.inventory_usage_rules` is the global configuration table that maps
+service output and applicable selectors to inventory consumption.
+
+The table:
+
+- Uses the corrected immutable active-selector uniqueness definition.
+- Distinguishes null enum selectors from real enum fallback values.
+- Stores `quantity_per_unit` and `formula_parameters` as configuration inputs.
+- Does not store branch balances or inventory movement history.
+- Does not authoritatively calculate or apply deductions.
+- Does not permit the frontend to determine final inventory consumption.
+
+The following remain mandatory later work:
+
+- Service-family selector compatibility
+- Irrelevant-selector rejection
+- Selector ownership validation
+- Active-parent validation
+- Protected inventory calculation
+- Release-time stock deduction
+- Row locking
+- Idempotency
+- Inventory transaction reconciliation
+- Direct-write protection
+- RLS, policies, and grants
 
 ## 9. Claim-Token Boundary
 

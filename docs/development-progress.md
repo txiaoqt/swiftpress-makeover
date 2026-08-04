@@ -4,23 +4,23 @@
 
 - Phase: Phase 3 — Database Implementation
 - Branch: `database-architecture`
-- Application tables completed: 38 of 40
-- Migration files completed: 24
-- Permanent pgTAP test files: 21
+- Application tables completed: 39 of 40
+- Migration files completed: 25
+- Permanent pgTAP test files: 22
 - Latest migration:
-  `supabase/migrations/20260803215500_create_branch_inventory.sql`
+  `20260804071500_create_inventory_usage_rules.sql`
 - Latest permanent test:
-  `supabase/tests/database/021_branch_inventory.test.sql`
+  `022_inventory_usage_rules.test.sql`
 - Latest completed table:
-  `branch_inventory`
+  `public.inventory_usage_rules`
 - Latest commit:
-  `99a92c4`
+  `e133878`
 - Commit message:
-  `feat(db): create branch inventory`
+  `feat(db): create inventory usage rules`
 - Targeted permanent test:
-  1 file, 48 assertions, PASS
+  1 file, 87 assertions, PASS
 - Full database suite:
-  21 files, 1,266 assertions, PASS
+  22 files, 1,353 assertions, PASS
 - Push:
   Successfully pushed to `origin/database-architecture`
 
@@ -492,3 +492,95 @@ Verified implementation totals remain unchanged:
 
 A fresh read-only repository and architecture review is required before the
 Migration 25 implementation package is reissued.
+
+
+## Migration 25 — Inventory Usage Rules
+
+### Status
+
+Completed, locally verified, architecture-reviewed, committed, pushed, and
+synchronized.
+
+### Files
+
+- Migration:
+  `supabase/migrations/20260804071500_create_inventory_usage_rules.sql`
+- Permanent pgTAP test:
+  `supabase/tests/database/022_inventory_usage_rules.test.sql`
+
+### Implemented Table
+
+`public.inventory_usage_rules`
+
+Dependency-safe application-table position: 39 of 40.
+
+### Structural Contract
+
+- Exactly 17 approved columns
+- UUID primary key on `id`
+- Seven `ON DELETE RESTRICT` foreign keys
+- Zero separate table UNIQUE constraints
+- `quantity_per_unit > 0`
+- Corrected immutable active-selector partial unique index
+- Explicit enum-null flags for `paper_size` and `photo_material`
+- Required service lookup index
+- Required inventory-item lookup index
+- Required basic `updated_at` trigger
+- No selector-family truth table invented
+- No inventory calculation or stock-changing behavior
+- No RLS, policies, grants, revokes, views, reports, or seed data
+
+### Verification
+
+- Local Supabase reset:
+  PASS; all 25 migrations applied
+- Database lint:
+  PASS
+- Targeted permanent test:
+  1 file, 87 assertions, PASS
+- Complete permanent database suite:
+  22 files, 1,353 assertions, PASS
+- Failures:
+  0
+- Skipped tests:
+  0
+- Initial `inventory_usage_rules` rows after reset:
+  0
+
+### Git
+
+- Implementation commit:
+  `e133878`
+- Commit message:
+  `feat(db): create inventory usage rules`
+- Local and remote hashes:
+  Matching
+- Ahead/behind:
+  `0 / 0`
+- Working tree:
+  Clean
+- Remote Supabase database deployment:
+  Not performed
+
+### Deferred Mandatory Work
+
+- Service-family selector compatibility
+- Rejection of irrelevant selectors
+- Selector/service ownership validation
+- Active-parent validation
+- Provisional-rule lifecycle and approval
+- `calculate_inventory_usage(order_id)`
+- Release-time inventory deduction
+- Branch-inventory row locking
+- Inventory-operation idempotency
+- Inventory transaction reconciliation
+- Direct-write protection
+- RLS
+- Policies, grants, and revokes
+
+### Next Dependency-Safe Candidate
+
+`public.inventory_transactions`
+
+A separate read-only repository and architecture review is required before
+Migration 26 is implemented.

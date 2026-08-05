@@ -97,38 +97,40 @@ The Final Physical Database Schema Design is Version 3.2.
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
 - Application tables completed: 40 of 40
-- Migration files completed: 29
-- Permanent database pgTAP test files: 26
+- Migration files completed: 30
+- Permanent database pgTAP test files: 27
 - Latest completed migration:
-  `20260805141604_create_initialize_new_inventory_item_for_branches.sql`
+  `20260805181432_create_append_only_audit_integrity.sql`
 - Latest permanent test:
-  `026_initialize_new_inventory_item_for_branches.test.sql`
+  `027_append_only_audit_integrity.test.sql`
 - Latest completed application table:
   `public.inventory_transactions`
 - Latest completed protected database function:
-  `public.initialize_new_inventory_item_for_branches()`
+  `public.prevent_update_delete()`
 - Latest verified implementation commit:
-  `f38eaf4`
+  `170dda8`
 - Full verified implementation commit:
-  `f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
+  `170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
 - Commit message:
-  `feat(db): initialize new inventory items across branches`
+  `feat(db): enforce append-only audit integrity`
 - Latest targeted verification:
-  1 file, 38 assertions, PASS
+  1 file, 41 assertions, PASS
 - Latest full database suite:
-  26 files, 1,519 assertions, PASS
+  27 files, 1,560 assertions, PASS
 - Local Supabase reset:
-  PASS; all 29 migrations applied
+  PASS; all 30 migrations applied
 - Database lint:
   PASS; no schema errors found
 - Latest catalog verification:
-  Function ownership, security mode, safe search path, trigger attachment, and
-  protected-role membership all passed
-- Latest push:
+  Function ownership, security mode, safe search path, trigger attachment,
+  trigger configuration, and protected-role membership all passed
+- Latest implementation push:
   Successfully pushed to `origin/database-architecture`
-- Local and remote synchronization:
-  Local HEAD and `origin/database-architecture` both resolve to
-  `f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
+- Implementation synchronization checkpoint:
+  Local HEAD and `origin/database-architecture` both resolved to
+  `170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
+- Implementation ahead and behind comparison:
+  0 ahead and 0 behind
 - Working-tree state after implementation synchronization:
   Clean
 - Database structural milestone:
@@ -136,6 +138,12 @@ The Final Physical Database Schema Design is Version 3.2.
 - Inventory-initialization milestone:
   Both approved reciprocal branch-inventory initialization directions are
   implemented
+- Append-only integrity milestone:
+  `public.order_status_history`, `public.release_records`, and
+  `public.inventory_transactions` reject all row-level `UPDATE` and `DELETE`
+  operations while continuing to allow valid inserts
+- Remote Supabase deployment:
+  Not performed
 - Next dependency-safe task:
   Not yet approved
 - Next-task status:
@@ -209,7 +217,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 29 are complete and immutable.
+All committed migrations through Migration 30 are complete and immutable.
 
 Never:
 
@@ -653,6 +661,128 @@ The completed initialization workflows do not implement:
 - Remote Supabase deployment
 
 Those remain separate dependency-safe tasks.
+
+## 9G. Append-Only Audit and Inventory-Ledger Integrity Boundary
+
+Migration 30 implemented the shared append-only protection function:
+
+`public.prevent_update_delete()`
+
+The function is attached through a trigger named:
+
+`prevent_append_only_mutation`
+
+to exactly these fully append-only tables:
+
+- `public.order_status_history`
+- `public.release_records`
+- `public.inventory_transactions`
+
+The trigger configuration on every protected table is:
+
+- Timing: `BEFORE`
+- Events: `UPDATE OR DELETE`
+- Scope: `FOR EACH ROW`
+- Enabled state: normal
+- PostgreSQL catalog `tgtype`: `27`
+- Trigger arguments: none
+- Row-filtering `WHEN` clause: none
+
+The append-only contract means:
+
+- New rows may still be inserted.
+- Existing rows cannot be updated.
+- Existing rows cannot be deleted.
+- A failed multi-row mutation leaves every affected row unchanged.
+- A correction must be represented by a later audit or ledger row instead of
+  modifying historical evidence.
+
+The protection applies to:
+
+### Order status history
+
+`public.order_status_history` preserves permanent evidence of order-lifecycle
+transitions.
+
+Completed status-history rows cannot be rewritten or removed.
+
+### Release records
+
+`public.release_records` preserves permanent evidence of order releases and
+claim-token regeneration events.
+
+Completed release records cannot be rewritten or removed.
+
+### Inventory transactions
+
+`public.inventory_transactions` preserves the permanent stock-movement ledger.
+
+Inventory transaction rows cannot be rewritten or removed after insertion.
+
+The shared function:
+
+- Has no formal arguments.
+- Returns `trigger`.
+- Uses `plpgsql`.
+- Uses `SECURITY INVOKER`.
+- Is owned by `swiftpress_function_owner`.
+- Uses the explicit safe `search_path` value `pg_catalog`.
+- Raises SQLSTATE `55000` for protected mutations.
+- Does not read from or write to any application table.
+- Does not use a caller-controlled bypass parameter.
+- Does not use `current_setting(...)` or a session-variable bypass.
+- Does not require elevated table privileges.
+
+Direct execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+- `service_role`
+
+The protected-function owner:
+
+- Retains the function-owner execution privilege.
+- Does not retain `CREATE` on the `public` schema.
+- Has no unsafe persistent role membership.
+- Is not inherited by `postgres`.
+- Cannot be assumed through `SET ROLE` by `postgres`.
+
+Migration 30 intentionally does not implement:
+
+- Direct-insert denial
+- Row Level Security
+- RLS policies
+- Branch-scoped authorization
+- Protected status-history insertion
+- Protected release-record insertion
+- Protected inventory-transaction insertion
+- Order-transition validation
+- Release authorization
+- Inventory deduction
+- Inventory calculation
+- Restocking
+- Manual adjustment workflows
+- Stock-operation idempotency
+- Balance-ledger reconciliation
+- `TRUNCATE` privilege governance
+- Application code
+- Remote Supabase deployment
+
+Do not modify:
+
+- Migration 30
+- Test 027
+- Any earlier committed migration
+- Any earlier permanent test
+
+Any correction or extension requires:
+
+1. Architecture review
+2. A separately approved task
+3. A new timestamped migration when database changes are required
+4. Corresponding permanent pgTAP coverage
+5. Complete local verification before staging
 
 ## 10. Next.js Rules
 

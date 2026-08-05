@@ -2,30 +2,30 @@
 
 ## Current Verified Project Checkpoint
 
-As of August 5, 2026:
+As of August 6, 2026:
 
 - Project phase: Phase 3 — Database Implementation
 - Current branch: `database-architecture`
 - All 40 of 40 approved application tables are implemented
-- 29 database migrations are committed
-- 26 permanent database pgTAP test files are committed
-- 1,519 database assertions are passing
+- 30 database migrations are committed
+- 27 permanent database pgTAP test files are committed
+- 1,560 database assertions are passing
 - Latest completed migration:
-  `20260805141604_create_initialize_new_inventory_item_for_branches.sql`
+  `20260805181432_create_append_only_audit_integrity.sql`
 - Latest permanent database test:
-  `026_initialize_new_inventory_item_for_branches.test.sql`
+  `027_append_only_audit_integrity.test.sql`
 - Latest completed protected function:
-  `public.initialize_new_inventory_item_for_branches()`
+  `public.prevent_update_delete()`
 - Latest implementation commit:
-  `f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
+  `170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
 - Latest implementation commit message:
-  `feat(db): initialize new inventory items across branches`
+  `feat(db): enforce append-only audit integrity`
 - Latest targeted verification:
-  1 file, 38 assertions, PASS
+  1 file, 41 assertions, PASS
 - Latest complete database suite:
-  26 files, 1,519 assertions, PASS
+  27 files, 1,560 assertions, PASS
 - Local Supabase reset:
-  PASS; all 29 migrations applied
+  PASS; all 30 migrations applied
 - Database lint:
   PASS; no schema errors found
 - Catalog and protected-function security review:
@@ -36,11 +36,14 @@ As of August 5, 2026:
 - Final implementation working tree:
   Clean
 - Both reciprocal branch-inventory initialization directions are implemented
+- The three fully append-only audit and ledger tables reject row-level
+  `UPDATE` and `DELETE` operations
+- Valid inserts into the append-only tables remain supported
 - No remote Supabase database operation was performed
-- Migration 29 is complete and immutable
+- Migration 30 is complete and immutable
+- Test 027 is complete and immutable
 - The next dependency-safe task is not yet approved
 - Do not assume that the next task requires another database migration
-
 
 ## Migration 20 — Claim Tokens
 
@@ -1176,3 +1179,485 @@ Migration 29 did not implement:
 - Remote Supabase deployment
 
 Migration 29 and Test 026 are now committed and immutable.
+
+## Migration 30 — Append-Only Audit and Inventory-Ledger Integrity
+
+**Status:** Completed, verified, committed, and pushed
+
+**Completion date:** August 6, 2026
+
+**Branch:** `database-architecture`
+
+**Implementation commit:** `170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
+
+**Commit message:** `feat(db): enforce append-only audit integrity`
+
+### Files added
+
+- `supabase/migrations/20260805181432_create_append_only_audit_integrity.sql`
+- `supabase/tests/database/027_append_only_audit_integrity.test.sql`
+
+### Implementation size
+
+- Migration: 92 lines
+- Permanent Test 027: 1,000 lines
+- Total implementation change: 1,092 insertions
+- Deletions: 0
+- Previously committed files modified: 0
+
+### Objects implemented
+
+Migration 30 implemented the shared trigger function:
+
+- `public.prevent_update_delete()`
+
+The migration also implemented a trigger named:
+
+- `prevent_append_only_mutation`
+
+on exactly these tables:
+
+- `public.order_status_history`
+- `public.release_records`
+- `public.inventory_transactions`
+
+Each trigger is configured as:
+
+- Timing: `BEFORE`
+- Events: `UPDATE OR DELETE`
+- Scope: `FOR EACH ROW`
+- Enabled state: normal
+- PostgreSQL catalog `tgtype`: `27`
+- Internal trigger: false
+- Trigger arguments: 0
+- Row-filtering `WHEN` clause: none
+
+### Functional behavior
+
+The three protected tables remain appendable.
+
+Valid `INSERT` operations continue to succeed.
+
+Existing rows cannot be:
+
+- Updated
+- Deleted
+
+When a prohibited mutation is attempted, the function raises:
+
+- SQLSTATE: `55000`
+- A table-specific message identifying the protected table
+- An operation-specific message identifying `UPDATE` or `DELETE`
+- A hint directing the caller to insert a later audit or ledger row
+
+A failed multi-row mutation aborts the complete SQL statement.
+
+No partially modified rows remain after the failure.
+
+New audit and ledger rows may still be inserted after a rejected mutation.
+
+### Protected tables
+
+#### `public.order_status_history`
+
+This table preserves permanent evidence of order-status transitions.
+
+Existing status-history entries cannot be rewritten or deleted.
+
+#### `public.release_records`
+
+This table preserves permanent evidence of:
+
+- Order release
+- Claim-token regeneration
+- Release verification
+- Actor and branch context
+- Release snapshots
+
+Existing release records cannot be rewritten or deleted.
+
+#### `public.inventory_transactions`
+
+This table preserves the permanent inventory-movement ledger.
+
+Existing transaction records cannot be rewritten or deleted.
+
+### Function contract
+
+The function is configured with:
+
+- Identity: `public.prevent_update_delete()`
+- Formal arguments: 0
+- Return type: `trigger`
+- Language: `plpgsql`
+- Owner: `swiftpress_function_owner`
+- Security mode: `SECURITY INVOKER`
+- Function search path: `pg_catalog`
+
+`SECURITY INVOKER` is intentional because the function does not read or write
+application-table data. It only raises an exception.
+
+### Function error contract
+
+The function raises SQLSTATE:
+
+`55000`
+
+The error-message structure is:
+
+`SwiftPress append-only table <schema>.<table> does not allow <operation> operations`
+
+The function also provides the hint:
+
+`Insert a new audit or ledger row instead of modifying or deleting an existing row.`
+
+### Execution-access security
+
+Direct function execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+- `service_role`
+
+The function owner retains its owner execution privilege.
+
+The protected-function owner does not retain `CREATE` on the `public` schema.
+
+### Protected-role membership
+
+The verified persistent administrative membership is:
+
+- Member role: `postgres`
+- Grantor role: `supabase_admin`
+- `admin_option = true`
+- `inherit_option = false`
+- `set_option = false`
+
+This membership cannot inherit the protected owner’s privileges and cannot use
+`SET ROLE` to become `swiftpress_function_owner`.
+
+No unsafe persistent role member was found.
+
+### Static verification
+
+The executable migration content contains:
+
+- Functions created: 1
+- Triggers created: 3
+- Tables created: 0
+- Types created: 0
+- Enum alterations: 0
+- Policies created: 0
+- RLS enablement operations: 0
+- `current_setting(...)` bypasses: 0
+- `set_config(...)` bypasses: 0
+- `TRUNCATE` operations: 0
+- Trigger-disable operations in the migration: 0
+- Permanent Test 027 assertions: 41
+- Merge-conflict markers: 0
+- Prohibited executable operations: 0
+
+Static review result:
+
+- PASS
+
+### Local database reset
+
+Command:
+
+`npx supabase db reset --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- All 30 migrations applied successfully
+- Migration 30 applied successfully
+
+### Database lint
+
+Command:
+
+`npx supabase db lint --local --fail-on error`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Schema errors: 0
+- Output: `No schema errors found`
+
+### Targeted permanent Test 027
+
+Command:
+
+`npx supabase test db .\supabase\tests\database\027_append_only_audit_integrity.test.sql --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Test files: 1
+- Assertions: 41
+
+Test 027 verifies:
+
+- Function existence
+- Function uniqueness
+- Zero formal arguments
+- Trigger return type
+- `plpgsql`
+- Dedicated function ownership
+- `SECURITY INVOKER`
+- Exact safe search path
+- Execution revocations
+- Owner execution
+- Removal of schema `CREATE`
+- Safe protected-role membership
+- Exact trigger count
+- Exact protected table set
+- Exact trigger function
+- Exact trigger timing and events
+- Row-level execution
+- Enabled state
+- Non-internal state
+- Non-constraint state
+- Zero trigger arguments
+- Absence of trigger `WHEN` clauses
+- Continued valid inserts
+- Multi-row update rejection
+- Multi-row delete rejection
+- SQLSTATE `55000`
+- Exact table-specific errors
+- Statement atomicity
+- Original-row preservation
+- Continued appends after rejected mutations
+- Transactional rollback of test fixtures
+
+### Complete permanent database suite
+
+Command:
+
+`npx supabase test db .\supabase\tests\database --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Test files: 27
+- Assertions: 1,560
+- Failed files: 0
+- Failed assertions: 0
+
+All permanent tests from Test 001 through Test 027 passed.
+
+### Live database catalog verification
+
+The live PostgreSQL catalog reported:
+
+#### Function
+
+- Function identity: `prevent_update_delete()`
+- Owner: `swiftpress_function_owner`
+- Language: `plpgsql`
+- Security definer: false
+- Search path: `{search_path=pg_catalog}`
+- Argument count: 0
+- Return type: `trigger`
+
+#### Triggers
+
+Three rows were returned:
+
+1. `prevent_append_only_mutation`
+   - Table: `inventory_transactions`
+   - Function: `prevent_update_delete()`
+   - `tgtype = 27`
+   - `tgenabled = O`
+   - `tgisinternal = false`
+   - `tgnargs = 0`
+   - `tgqual = NULL`
+
+2. `prevent_append_only_mutation`
+   - Table: `order_status_history`
+   - Function: `prevent_update_delete()`
+   - `tgtype = 27`
+   - `tgenabled = O`
+   - `tgisinternal = false`
+   - `tgnargs = 0`
+   - `tgqual = NULL`
+
+3. `prevent_append_only_mutation`
+   - Table: `release_records`
+   - Function: `prevent_update_delete()`
+   - `tgtype = 27`
+   - `tgenabled = O`
+   - `tgisinternal = false`
+   - `tgnargs = 0`
+   - `tgqual = NULL`
+
+#### Role membership
+
+- Member role: `postgres`
+- Grantor role: `supabase_admin`
+- `admin_option = true`
+- `inherit_option = false`
+- `set_option = false`
+
+Catalog verification result:
+
+- PASS
+
+### Git implementation verification
+
+Before staging:
+
+- Exactly two untracked implementation files existed
+- No tracked file was modified
+- No file was staged
+- No unrelated change existed
+
+Staged implementation:
+
+- `supabase/migrations/20260805181432_create_append_only_audit_integrity.sql`
+- `supabase/tests/database/027_append_only_audit_integrity.test.sql`
+
+Staged diff:
+
+- Files changed: 2
+- Insertions: 1,092
+- Deletions: 0
+
+Staged whitespace check:
+
+- PASS
+- Exit code: 0
+
+### Implementation commit
+
+Commit:
+
+`170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
+
+Commit message:
+
+`feat(db): enforce append-only audit integrity`
+
+Files committed:
+
+- Migration 30
+- Permanent Test 027
+
+No unrelated file was included.
+
+### Git push and synchronization
+
+The implementation commit was pushed to:
+
+`origin/database-architecture`
+
+Local HEAD after push:
+
+`170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
+
+Remote `origin/database-architecture` after push:
+
+`170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
+
+Synchronization result:
+
+- Ahead: 0
+- Behind: 0
+- Local and remote hashes matched
+- Final implementation working tree was clean
+
+### Warnings and non-blocking notices
+
+#### Missing seed file
+
+The reset reported:
+
+`WARN: no files matched pattern: supabase/seed.sql`
+
+Impact:
+
+- None
+- Migration 30 does not require seed data
+
+#### Supabase CLI update notice
+
+Installed CLI:
+
+`v2.109.1`
+
+Available CLI:
+
+`v2.111.0`
+
+Impact:
+
+- None demonstrated
+- Reset, lint, targeted testing, full-suite testing, and catalog review passed
+
+#### pgTAP notices
+
+The permanent tests reported:
+
+`extension "pgtap" already exists, skipping`
+
+Impact:
+
+- None
+- Expected defensive extension setup
+
+#### `git diff --no-index` exit code
+
+The untracked-file comparison against `NUL` returned exit code `1`.
+
+Impact:
+
+- None
+- Exit code `1` is expected when a new file differs from `NUL`
+- No whitespace error was reported
+- The definitive staged whitespace check later passed with exit code `0`
+
+#### Repeated untracked-file output
+
+The same two untracked files appeared twice because both of these commands were
+run:
+
+- `git status --short --branch`
+- `git status --short --untracked-files=all`
+
+This did not indicate duplicate files.
+
+### Intentionally excluded
+
+Migration 30 did not implement:
+
+- Direct-insert denial
+- RLS
+- RLS policies
+- Branch-scoped authorization
+- Protected insertion functions
+- Order-transition validation
+- Release authorization
+- Claim-token validation
+- Inventory usage calculation
+- Inventory deduction
+- Restocking
+- Manual inventory adjustment
+- Row-locking stock workflows
+- Stock-operation idempotency
+- Balance-ledger reconciliation
+- `TRUNCATE` privilege governance
+- Reporting views
+- Application code
+- Seed data
+- Remote Supabase deployment
+- Merge
+- Rebase
+- Application deployment
+
+Migration 30 and Test 027 are now committed and immutable.

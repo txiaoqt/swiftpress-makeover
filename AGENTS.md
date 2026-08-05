@@ -97,50 +97,63 @@ The Final Physical Database Schema Design is Version 3.2.
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
 - Application tables completed: 40 of 40
-- Migration files completed: 31
-- Permanent database pgTAP test files: 28
+- Migration files completed: 32
+- Permanent database pgTAP test files: 29
+- Passing database assertions: 1,708
 - Latest completed migration:
-  `20260805194452_create_authorization_helpers.sql`
+  `20260805214754_create_branch_lifecycle_functions.sql`
 - Latest permanent test:
-  `028_authorization_helpers.test.sql`
+  `029_branch_lifecycle_functions.test.sql`
 - Latest completed application table:
   `public.inventory_transactions`
-- Latest completed authorization helper foundation:
-  - `public.current_profile_id()`
-  - `public.current_user_role()`
-  - `public.current_branch_id()`
-  - `public.is_super_admin()`
-  - `public.is_branch_admin_for(uuid)`
-  - `public.can_access_branch(uuid)`
+- Latest completed protected branch-lifecycle foundation:
+  - `public.activate_branch(uuid)`
+  - `public.deactivate_branch(uuid)`
 - Latest verified implementation commit:
-  `8218608`
+  `3f027cf`
 - Full verified implementation commit:
-  `8218608cc53392b9c576a8e509a485c7962c16d9`
+  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
 - Commit message:
-  `feat(db): add authorization helpers`
+  `feat(db): add protected branch lifecycle functions`
 - Latest targeted verification:
-  1 file, 76 assertions, PASS
+  1 file, 72 assertions, PASS
 - Latest full database suite:
-  28 files, 1,636 assertions, PASS
+  29 files, 1,708 assertions, PASS
 - Local Supabase reset:
-  PASS; all 31 migrations applied
+  PASS; all 32 migrations applied successfully during the final debug reset
+- Initial reset attempt:
+  A transient local container initialization failure occurred before migration
+  application was shown; the required debug rerun later completed successfully
 - Database lint:
   PASS; no schema errors found
-- Latest catalog verification:
-  All six authorization helpers had the exact approved identities, return types,
-  owners, volatility, security modes, argument counts, and safe search paths
+- Latest function catalog verification:
+  `public.activate_branch(uuid)` and `public.deactivate_branch(uuid)` have the
+  exact approved identities, signatures, return types, language, owner,
+  security mode, volatility, argument count, and safe search path
+- Latest branch-lifecycle authorization verification:
+  Only the active Super Admin can successfully activate or deactivate a branch
+- Latest activation-integrity verification:
+  Activation requires exactly one active Branch Admin assigned to the target
+  branch
+- Latest deactivation-integrity verification:
+  Deactivation preserves the branch row, assigned Branch Admin profile, and
+  historical records
+- Latest concurrency verification:
+  Both protected functions lock the target branch row using `FOR UPDATE`
 - Latest least-privilege verification:
-  `swiftpress_function_owner` can read only `profiles.id`, `profiles.role`,
-  `profiles.branch_id`, and `profiles.is_active`
-- Latest authorization verification:
-  Active-profile enforcement, customer denial, exact Branch Admin branch
-  isolation, Super Admin branch access, inactive-profile denial, and
-  missing-profile denial all passed
+  `swiftpress_function_owner` can read `branches.id` and
+  `branches.is_active`, and can update only `branches.is_active`
+- Existing authorization-reader privileges preserved:
+  `swiftpress_function_owner` retains `SELECT` only on `profiles.id`,
+  `profiles.role`, `profiles.branch_id`, and `profiles.is_active`
+- Latest protected-role membership review:
+  No persistent membership can inherit or assume
+  `swiftpress_function_owner`
 - Latest implementation push:
   Successfully pushed to `origin/database-architecture`
 - Implementation synchronization checkpoint:
   Local HEAD and `origin/database-architecture` both resolved to
-  `8218608cc53392b9c576a8e509a485c7962c16d9`
+  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
 - Implementation ahead and behind comparison:
   0 ahead and 0 behind
 - Working-tree state after implementation synchronization:
@@ -150,10 +163,17 @@ The Final Physical Database Schema Design is Version 3.2.
 - Authorization-helper milestone:
   The six approved authenticated profile and branch authorization helpers are
   implemented
-- Authentication-subject resolution:
-  The three protected profile readers resolve the Supabase request subject from
-  `request.jwt.claim.sub` without requiring protected-owner access to schema
-  `auth`
+- Branch-lifecycle milestone:
+  Protected branch activation and deactivation are implemented
+- Branch activation rule:
+  A branch may be activated only when exactly one active Branch Admin is
+  assigned
+- Branch deactivation rule:
+  Deactivation changes only branch activation state and does not delete the
+  branch, assigned staff profile, or historical records
+- Application execution boundary:
+  Direct execution is granted to `authenticated`, but successful execution
+  requires an active Super Admin profile
 - Remote Supabase deployment:
   Not performed
 - Next dependency-safe task:
@@ -229,7 +249,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 31 are complete and immutable.
+All committed migrations through Migration 32 are complete and immutable.
 
 Never:
 
@@ -992,6 +1012,234 @@ authorization columns without granting broader access or `BYPASSRLS`.
 
 Do not modify:
 
+- Migration 31
+- Test 028
+- Any earlier committed migration
+- Any earlier permanent test
+
+Any correction or extension requires:
+
+1. Architecture review
+2. A separately approved task
+3. A new timestamped migration when database changes are required
+4. Corresponding permanent pgTAP coverage
+5. Complete local verification before staging
+
+## 9I. Protected Branch Lifecycle Boundary
+
+Migration 32 implemented the approved protected branch-lifecycle functions:
+
+- `public.activate_branch(uuid)`
+- `public.deactivate_branch(uuid)`
+
+These functions provide the trusted database write path for changing branch
+activation state.
+
+### Shared function contract
+
+Both functions have the following verified properties:
+
+- Language: `plpgsql`
+- Return type: `void`
+- Volatility: `VOLATILE`
+- Security mode: `SECURITY DEFINER`
+- Owner: `swiftpress_function_owner`
+- Safe search path: `pg_catalog`
+- Formal arguments: one `uuid`
+- Target-branch locking: `FOR UPDATE`
+
+Both functions reject:
+
+- Anonymous requests
+- Active customers
+- Active Branch Admins
+- Inactive Super Admin profiles
+- Authenticated accounts without a SwiftPress profile
+- Requests without an authenticated subject
+
+Only the active Super Admin may successfully perform a branch-lifecycle
+operation.
+
+### Branch activation
+
+`public.activate_branch(uuid)` activates an existing branch only when exactly
+one active Branch Admin is assigned to that branch.
+
+Activation rejects:
+
+- A `NULL` branch identifier
+- A nonexistent branch
+- A branch with no active Branch Admin
+- A branch whose assigned Branch Admin is inactive
+- Any state that does not contain exactly one active Branch Admin
+
+The existing partial unique profile index enforces at most one active Branch
+Admin per branch.
+
+`public.activate_branch(uuid)` adds the required complementary rule that an
+activated branch must have at least one active Branch Admin.
+
+Together, these controls enforce exactly one active Branch Admin before branch
+activation.
+
+Activation is idempotent for an already-active and correctly staffed branch.
+
+Activation does not:
+
+- Create a Branch Admin
+- Activate an inactive Branch Admin
+- Change profile roles
+- Change profile branch assignments
+- Delete or recreate the branch
+- Modify queue-pause state
+- Modify orders, estimates, payments, or inventory
+
+### Branch deactivation
+
+`public.deactivate_branch(uuid)` changes an existing branch to
+`is_active = false`.
+
+Deactivation rejects:
+
+- A `NULL` branch identifier
+- A nonexistent branch
+- Any caller who is not the active Super Admin
+
+Deactivation does not require an active Branch Admin.
+
+Deactivation is idempotent when the target branch is already inactive.
+
+Deactivation preserves:
+
+- The branch row
+- The assigned Branch Admin profile
+- Historical orders
+- Payments
+- Queue records
+- Order estimates
+- Status-history rows
+- Claim tokens
+- Release records
+- Notifications
+- Inventory balances
+- Inventory transactions
+
+Deactivation does not automatically deactivate or remove the Branch Admin.
+Staff lifecycle management remains a separate protected workflow.
+
+### Function execution access
+
+Direct function execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `service_role`
+
+Direct execution is granted to:
+
+- `authenticated`
+
+The protected function owner retains owner execution privileges.
+
+The application execution grant does not bypass authorization. Both functions
+internally require `public.is_super_admin()` to return true.
+
+### Protected-owner privileges
+
+`swiftpress_function_owner` has only the branch-column privileges required by
+the two lifecycle functions:
+
+- `SELECT` on `public.branches.id`
+- `SELECT` on `public.branches.is_active`
+- `UPDATE` on `public.branches.is_active`
+
+The protected owner cannot update:
+
+- `public.branches.name`
+- `public.branches.address`
+- `public.branches.queue_paused`
+- `public.branches.queue_paused_at`
+- `public.branches.queue_paused_by`
+- `public.branches.queue_resumed_at`
+- `public.branches.queue_resumed_by`
+
+The existing protected profile-reader grants remain limited to:
+
+- `SELECT` on `public.profiles.id`
+- `SELECT` on `public.profiles.role`
+- `SELECT` on `public.profiles.branch_id`
+- `SELECT` on `public.profiles.is_active`
+
+The protected owner does not retain:
+
+- Persistent `CREATE` on schema `public`
+- `BYPASSRLS`
+- Unsafe inherited role membership
+- Unsafe settable role membership
+
+### Error contract
+
+Authorization failure uses SQLSTATE:
+
+`42501`
+
+A `NULL` branch identifier uses SQLSTATE:
+
+`22004`
+
+A nonexistent branch uses SQLSTATE:
+
+`P0002`
+
+An invalid activation staffing state uses SQLSTATE:
+
+`55000`
+
+All rejected operations fail atomically and leave the branch state unchanged.
+
+### Concurrency and transaction boundary
+
+Both lifecycle functions lock the target branch row using `FOR UPDATE`.
+
+This serializes concurrent activation and deactivation attempts involving the
+same branch.
+
+Each function invocation is atomic within its database transaction.
+
+### Deferred branch-management work
+
+Migration 32 intentionally does not implement:
+
+- Branch creation
+- Supabase Authentication account creation
+- Branch Admin creation
+- Branch Admin replacement
+- Branch Admin activation or deactivation
+- Role reassignment
+- Branch reassignment
+- Queue Pause or resume
+- Estimate recalculation
+- Submission admission enforcement
+- Order-creation enforcement
+- Row Level Security
+- RLS policies
+- Reporting views
+- Application code
+- Remote Supabase deployment
+
+Branch creation and Branch Admin replacement require separately approved
+contracts because their complete function signatures and cross-system Auth
+behavior must not be invented.
+
+Queue Pause remains separate because estimate availability and recalculation
+must be implemented atomically with the pause and resume workflow.
+
+### Immutability
+
+Do not modify:
+
+- Migration 32
+- Test 029
 - Migration 31
 - Test 028
 - Any earlier committed migration

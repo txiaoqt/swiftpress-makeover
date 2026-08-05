@@ -7,53 +7,68 @@ As of August 6, 2026:
 - Project phase: Phase 3 — Database Implementation
 - Current branch: `database-architecture`
 - All 40 of 40 approved application tables are implemented
-- 31 database migrations are committed
-- 28 permanent database pgTAP test files are committed
-- 1,636 database assertions are passing
+- 32 database migrations are committed
+- 29 permanent database pgTAP test files are committed
+- 1,708 database assertions are passing
 - Latest completed migration:
-  `20260805194452_create_authorization_helpers.sql`
+  `20260805214754_create_branch_lifecycle_functions.sql`
 - Latest permanent database test:
-  `028_authorization_helpers.test.sql`
-- Latest completed authorization helper foundation:
-  - `public.current_profile_id()`
-  - `public.current_user_role()`
-  - `public.current_branch_id()`
-  - `public.is_super_admin()`
-  - `public.is_branch_admin_for(uuid)`
-  - `public.can_access_branch(uuid)`
+  `029_branch_lifecycle_functions.test.sql`
+- Latest completed protected branch-lifecycle foundation:
+  - `public.activate_branch(uuid)`
+  - `public.deactivate_branch(uuid)`
 - Latest implementation commit:
-  `8218608cc53392b9c576a8e509a485c7962c16d9`
+  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
 - Latest implementation commit message:
-  `feat(db): add authorization helpers`
+  `feat(db): add protected branch lifecycle functions`
 - Latest targeted verification:
-  1 file, 76 assertions, PASS
+  1 file, 72 assertions, PASS
 - Latest complete database suite:
-  28 files, 1,636 assertions, PASS
-- Local Supabase reset:
-  PASS; all 31 migrations applied
+  29 files, 1,708 assertions, PASS
+- Final local Supabase reset:
+  PASS; all 32 migrations applied
+- Initial reset attempt:
+  Failed transiently during local container schema initialization before
+  Migration 32 application was shown
+- Final debug reset:
+  PASS; Migration 32 applied and reset completed with exit code 0
 - Database lint:
   PASS; no schema errors found
-- Authorization-helper catalog review:
+- Branch-lifecycle function catalog review:
   PASS
-- Least-privilege profile-column review:
+- Branch-column least-privilege review:
+  PASS
+- Existing profile-reader privilege review:
   PASS
 - Protected-function-owner role-membership review:
   PASS
+- Active Super Admin authorization:
+  PASS
+- Customer authorization denial:
+  PASS
+- Branch Admin authorization denial:
+  PASS
+- Inactive Super Admin authorization denial:
+  PASS
+- Missing-profile authorization denial:
+  PASS
+- Branch activation staffing rule:
+  PASS; exactly one active Branch Admin is required
+- Branch deactivation preservation:
+  PASS
+- Branch row locking:
+  PASS; both functions use `FOR UPDATE`
 - Local implementation HEAD:
-  `8218608cc53392b9c576a8e509a485c7962c16d9`
+  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
 - Remote `origin/database-architecture`:
-  `8218608cc53392b9c576a8e509a485c7962c16d9`
+  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
 - Implementation synchronization:
   0 ahead and 0 behind
 - Final implementation working tree:
   Clean
-- Active-profile authorization fails closed for inactive or missing profiles
-- Branch Admin authorization is limited to the exact assigned branch
-- Super Admin authorization applies to all non-`NULL` branch identifiers
-- Customers receive no administrative branch access
 - No remote Supabase database operation was performed
-- Migration 31 is complete and immutable
-- Test 028 is complete and immutable
+- Migration 32 is complete and immutable
+- Test 029 is complete and immutable
 - The next dependency-safe task is not yet approved
 - Do not assume that the next task requires another database migration
 
@@ -2243,3 +2258,511 @@ Migration 31 did not implement:
 - Remote Supabase deployment
 
 Migration 31 and Test 028 are now committed and immutable.
+
+
+## Migration 32 — Protected Branch Lifecycle Functions
+
+**Status:** Completed, verified, architecture-approved, committed, pushed, and
+synchronized
+
+**Completion date:** August 6, 2026
+
+**Branch:** `database-architecture`
+
+**Implementation commit:** `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
+
+**Commit message:** `feat(db): add protected branch lifecycle functions`
+
+### Files added
+
+- `supabase/migrations/20260805214754_create_branch_lifecycle_functions.sql`
+- `supabase/tests/database/029_branch_lifecycle_functions.test.sql`
+
+### Implementation size
+
+- Migration: 200 lines
+- Permanent Test 029: 1,162 lines
+- Total implementation change: 1,362 insertions
+- Deletions: 0
+- Previously committed files modified: 0
+
+### Protected functions implemented
+
+Migration 32 implemented:
+
+1. `public.activate_branch(uuid)`
+2. `public.deactivate_branch(uuid)`
+
+These functions provide the protected database write path for changing branch
+activation state.
+
+### Verified function contracts
+
+Both functions have:
+
+- Return type: `void`
+- Language: `plpgsql`
+- Owner: `swiftpress_function_owner`
+- Security mode: `SECURITY DEFINER`
+- Volatility: `VOLATILE`
+- Formal arguments: 1
+- Argument type: `uuid`
+- Search path: `{search_path=pg_catalog}`
+- Target-row lock: `FOR UPDATE`
+
+### Authorization contract
+
+Only the active Super Admin may successfully invoke either lifecycle operation.
+
+The functions reject:
+
+- No authenticated request subject
+- Active customers
+- Active Branch Admins
+- Inactive Super Admin profiles
+- Authenticated users without a SwiftPress profile
+
+Authorization failures use SQLSTATE:
+
+`42501`
+
+The functions rely on the approved Migration 31 helper:
+
+`public.is_super_admin()`
+
+### Branch activation behavior
+
+`public.activate_branch(uuid)`:
+
+- Rejects a `NULL` branch identifier
+- Rejects a nonexistent branch
+- Locks the target branch row using `FOR UPDATE`
+- Counts active Branch Admin profiles assigned to the branch
+- Requires the count to equal exactly one
+- Rejects a branch with zero active Branch Admins
+- Does not count an inactive Branch Admin
+- Activates a valid inactive branch
+- Safely accepts repeated activation of a valid active branch
+- Preserves the assigned Branch Admin profile
+- Revalidates staffing even when the branch is already active
+- Leaves branch state unchanged after rejected activation
+
+A `NULL` branch identifier uses SQLSTATE:
+
+`22004`
+
+A nonexistent branch uses SQLSTATE:
+
+`P0002`
+
+An invalid Branch Admin staffing count uses SQLSTATE:
+
+`55000`
+
+### Branch deactivation behavior
+
+`public.deactivate_branch(uuid)`:
+
+- Rejects a `NULL` branch identifier
+- Rejects a nonexistent branch
+- Locks the target branch row using `FOR UPDATE`
+- Changes `branches.is_active` to false
+- Safely accepts repeated deactivation
+- Does not require an active Branch Admin
+- Preserves the branch row
+- Preserves the assigned Branch Admin profile
+- Preserves historical application records
+
+Deactivation does not automatically deactivate, replace, or remove the
+assigned Branch Admin.
+
+### Active-branch staffing invariant
+
+The existing partial unique profile index enforces at most one active Branch
+Admin for a branch.
+
+Migration 32 adds the complementary activation rule that a branch must have at
+least one active Branch Admin before activation.
+
+Together, these controls require exactly one active Branch Admin for branch
+activation.
+
+### Function execution access
+
+Direct function execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `service_role`
+
+Direct execution is granted to:
+
+- `authenticated`
+
+The protected owner retains function-owner execution.
+
+The `authenticated` execution grant does not grant business authorization.
+Both functions separately require an active Super Admin profile.
+
+### Least-privilege branch access
+
+The protected owner has exactly these branch-column privileges:
+
+- `SELECT` on `public.branches.id`
+- `SELECT` on `public.branches.is_active`
+- `UPDATE` on `public.branches.is_active`
+
+The protected owner cannot update:
+
+- `public.branches.name`
+- `public.branches.address`
+- `public.branches.queue_paused`
+- `public.branches.queue_paused_at`
+- `public.branches.queue_paused_by`
+- `public.branches.queue_resumed_at`
+- `public.branches.queue_resumed_by`
+
+### Existing profile-reader privileges preserved
+
+The protected owner retains only:
+
+- `SELECT` on `public.profiles.id`
+- `SELECT` on `public.profiles.role`
+- `SELECT` on `public.profiles.branch_id`
+- `SELECT` on `public.profiles.is_active`
+
+Migration 32 added no profile mutation privilege.
+
+### Protected-role membership
+
+The verified persistent administrative membership is:
+
+- Member role: `postgres`
+- Grantor role: `supabase_admin`
+- `admin_option = true`
+- `inherit_option = false`
+- `set_option = false`
+
+This membership cannot inherit the protected owner's privileges and cannot use
+`SET ROLE` to become `swiftpress_function_owner`.
+
+### Static verification
+
+Final executable-content counts were:
+
+- Functions created: 2
+- Triggers created: 0
+- Tables created: 0
+- Policies created: 0
+- Executable RLS enablement operations: 0
+- `SECURITY DEFINER` functions: 2
+- `SECURITY INVOKER` functions: 0
+- Permanent Test 029 assertions: 72
+
+The first raw static count reported one RLS occurrence because an explanatory
+SQL comment contained the words `enable Row Level Security`.
+
+The comment-aware executable scan confirmed:
+
+- Executable RLS enablement: 0
+
+No migration change was required.
+
+### Initial local reset failure
+
+The first non-debug reset command was:
+
+`npx supabase db reset --local`
+
+Initial result:
+
+- FAIL
+- Exit code: 1
+- Failure point: `Initialising schema...`
+- CLI message: `error running container: exit 1`
+- No migration was shown as being applied
+- Migration 32 was not identified as the failure source
+
+This was treated as a local-container initialization failure rather than a
+migration-content failure.
+
+### Final debug reset
+
+Command:
+
+`npx supabase db reset --local --debug`
+
+Final result:
+
+- PASS
+- Exit code: 0
+- All 32 migrations applied
+- Migration 32 applied successfully
+- Both functions were created
+- Function ownership transfers completed
+- Temporary schema `CREATE` was revoked
+- Temporary role membership was revoked
+- The migration transaction committed
+- Supabase migration history insertion completed
+- Containers restarted successfully
+
+### Database lint
+
+Command:
+
+`npx supabase db lint --local --fail-on error`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Schema errors: 0
+- Output: `No schema errors found`
+
+### Targeted Test 029
+
+Command:
+
+`npx supabase test db .\supabase\tests\database\029_branch_lifecycle_functions.test.sql --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Test files: 1
+- Assertions: 72
+- Failed assertions: 0
+
+### Complete permanent database suite
+
+Command:
+
+`npx supabase test db .\supabase\tests\database --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Test files: 29
+- Assertions: 1,708
+- Failed files: 0
+- Failed assertions: 0
+
+All permanent tests from Test 001 through Test 029 passed.
+
+### Live function catalog verification
+
+The PostgreSQL catalog returned exactly two functions.
+
+#### `public.activate_branch(uuid)`
+
+- Return type: `void`
+- Language: `plpgsql`
+- Owner: `swiftpress_function_owner`
+- `SECURITY DEFINER`: true
+- Volatility: `VOLATILE`
+- Arguments: 1
+- Search path: `{search_path=pg_catalog}`
+
+#### `public.deactivate_branch(uuid)`
+
+- Return type: `void`
+- Language: `plpgsql`
+- Owner: `swiftpress_function_owner`
+- `SECURITY DEFINER`: true
+- Volatility: `VOLATILE`
+- Arguments: 1
+- Search path: `{search_path=pg_catalog}`
+
+Catalog verification result:
+
+- PASS
+
+### Live privilege verification
+
+The live catalog returned these branch privileges:
+
+- `branches.id` — `SELECT`
+- `branches.is_active` — `SELECT`
+- `branches.is_active` — `UPDATE`
+
+It also returned the four approved profile-reader privileges:
+
+- `profiles.id` — `SELECT`
+- `profiles.role` — `SELECT`
+- `profiles.branch_id` — `SELECT`
+- `profiles.is_active` — `SELECT`
+
+No additional branch or profile privilege appeared.
+
+Privilege verification result:
+
+- PASS
+
+### Git implementation verification
+
+Before staging:
+
+- Exactly two untracked implementation files existed
+- No tracked file was modified
+- No file was staged
+- No unrelated file existed
+
+Staged files:
+
+- `supabase/migrations/20260805214754_create_branch_lifecycle_functions.sql`
+- `supabase/tests/database/029_branch_lifecycle_functions.test.sql`
+
+Staged diff:
+
+- Files changed: 2
+- Insertions: 1,362
+- Deletions: 0
+
+Staged whitespace check:
+
+- PASS
+- Exit code: 0
+
+### Implementation commit
+
+Commit:
+
+`3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
+
+Commit message:
+
+`feat(db): add protected branch lifecycle functions`
+
+Files committed:
+
+- Migration 32
+- Permanent Test 029
+
+No unrelated file was included.
+
+### Git push and synchronization
+
+The implementation commit was pushed to:
+
+`origin/database-architecture`
+
+The first push advanced the remote branch.
+
+A repeated push reported:
+
+`Everything up-to-date`
+
+Local HEAD after push:
+
+`3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
+
+Remote `origin/database-architecture` after push:
+
+`3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
+
+Synchronization result:
+
+- Ahead: 0
+- Behind: 0
+- Local and remote hashes matched
+- Final implementation working tree was clean
+
+### Warnings and notices
+
+#### Initial local reset failure
+
+The first reset failed during container/schema initialization.
+
+Impact:
+
+- Temporarily blocked verification
+- Did not identify Migration 32 as defective
+- Resolved by the successful debug reset
+
+#### Missing seed file
+
+The reset reported:
+
+`WARN: no files matched pattern: supabase/seed.sql`
+
+Impact:
+
+- None
+- Migration 32 requires no seed data
+
+#### Supabase CLI update notice
+
+Installed CLI:
+
+`v2.109.1`
+
+Available CLI:
+
+`v2.111.0`
+
+Impact:
+
+- None demonstrated
+- Reset, lint, targeted testing, complete-suite testing, and catalog review
+  passed
+
+#### pgTAP notices
+
+The tests reported:
+
+`extension "pgtap" already exists, skipping`
+
+Impact:
+
+- None
+- Expected defensive test setup
+
+#### Raw RLS static count
+
+The first static count reported one RLS occurrence because it scanned an
+explanatory comment.
+
+The executable comment-aware scan confirmed zero RLS operations.
+
+#### Repeated untracked-file output
+
+The two implementation paths appeared twice because two Git status commands
+were executed consecutively.
+
+This did not indicate duplicate files.
+
+#### Large diff rendering
+
+The complete staged diff command was executed, but the pasted terminal output
+displayed only its beginning because the two new files were large.
+
+The exact staged path list, diff stat, commit output, test results, and catalog
+review independently confirmed the bounded implementation scope.
+
+### Intentionally excluded
+
+Migration 32 did not implement:
+
+- Branch creation
+- Supabase Auth account creation
+- Branch Admin creation
+- Branch Admin replacement
+- Branch Admin activation or deactivation
+- Role reassignment
+- Branch reassignment
+- Queue Pause
+- Queue resume
+- Estimate recalculation
+- Submission admission enforcement
+- Order-creation enforcement
+- Row Level Security
+- RLS policies
+- Reporting views
+- Application code
+- API code
+- UI code
+- Seed data
+- Remote Supabase deployment
+
+Migration 32 and Test 029 are now committed and immutable.

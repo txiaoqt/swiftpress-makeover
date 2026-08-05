@@ -97,51 +97,63 @@ The Final Physical Database Schema Design is Version 3.2.
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
 - Application tables completed: 40 of 40
-- Migration files completed: 30
-- Permanent database pgTAP test files: 27
+- Migration files completed: 31
+- Permanent database pgTAP test files: 28
 - Latest completed migration:
-  `20260805181432_create_append_only_audit_integrity.sql`
+  `20260805194452_create_authorization_helpers.sql`
 - Latest permanent test:
-  `027_append_only_audit_integrity.test.sql`
+  `028_authorization_helpers.test.sql`
 - Latest completed application table:
   `public.inventory_transactions`
-- Latest completed protected database function:
-  `public.prevent_update_delete()`
+- Latest completed authorization helper foundation:
+  - `public.current_profile_id()`
+  - `public.current_user_role()`
+  - `public.current_branch_id()`
+  - `public.is_super_admin()`
+  - `public.is_branch_admin_for(uuid)`
+  - `public.can_access_branch(uuid)`
 - Latest verified implementation commit:
-  `170dda8`
+  `8218608`
 - Full verified implementation commit:
-  `170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
+  `8218608cc53392b9c576a8e509a485c7962c16d9`
 - Commit message:
-  `feat(db): enforce append-only audit integrity`
+  `feat(db): add authorization helpers`
 - Latest targeted verification:
-  1 file, 41 assertions, PASS
+  1 file, 76 assertions, PASS
 - Latest full database suite:
-  27 files, 1,560 assertions, PASS
+  28 files, 1,636 assertions, PASS
 - Local Supabase reset:
-  PASS; all 30 migrations applied
+  PASS; all 31 migrations applied
 - Database lint:
   PASS; no schema errors found
 - Latest catalog verification:
-  Function ownership, security mode, safe search path, trigger attachment,
-  trigger configuration, and protected-role membership all passed
+  All six authorization helpers had the exact approved identities, return types,
+  owners, volatility, security modes, argument counts, and safe search paths
+- Latest least-privilege verification:
+  `swiftpress_function_owner` can read only `profiles.id`, `profiles.role`,
+  `profiles.branch_id`, and `profiles.is_active`
+- Latest authorization verification:
+  Active-profile enforcement, customer denial, exact Branch Admin branch
+  isolation, Super Admin branch access, inactive-profile denial, and
+  missing-profile denial all passed
 - Latest implementation push:
   Successfully pushed to `origin/database-architecture`
 - Implementation synchronization checkpoint:
   Local HEAD and `origin/database-architecture` both resolved to
-  `170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
+  `8218608cc53392b9c576a8e509a485c7962c16d9`
 - Implementation ahead and behind comparison:
   0 ahead and 0 behind
 - Working-tree state after implementation synchronization:
   Clean
 - Database structural milestone:
   All 40 of 40 approved application tables are implemented
-- Inventory-initialization milestone:
-  Both approved reciprocal branch-inventory initialization directions are
+- Authorization-helper milestone:
+  The six approved authenticated profile and branch authorization helpers are
   implemented
-- Append-only integrity milestone:
-  `public.order_status_history`, `public.release_records`, and
-  `public.inventory_transactions` reject all row-level `UPDATE` and `DELETE`
-  operations while continuing to allow valid inserts
+- Authentication-subject resolution:
+  The three protected profile readers resolve the Supabase request subject from
+  `request.jwt.claim.sub` without requiring protected-owner access to schema
+  `auth`
 - Remote Supabase deployment:
   Not performed
 - Next dependency-safe task:
@@ -217,7 +229,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 30 are complete and immutable.
+All committed migrations through Migration 31 are complete and immutable.
 
 Never:
 
@@ -773,6 +785,215 @@ Do not modify:
 
 - Migration 30
 - Test 027
+- Any earlier committed migration
+- Any earlier permanent test
+
+Any correction or extension requires:
+
+1. Architecture review
+2. A separately approved task
+3. A new timestamped migration when database changes are required
+4. Corresponding permanent pgTAP coverage
+5. Complete local verification before staging
+
+## 9H. Authenticated Profile and Branch Authorization Helper Boundary
+
+Migration 31 implemented the complete approved authorization-helper family:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.current_branch_id()`
+- `public.is_super_admin()`
+- `public.is_branch_admin_for(uuid)`
+- `public.can_access_branch(uuid)`
+
+These functions form the trusted authenticated profile and administrative
+branch-authorization foundation for later protected workflows and Row Level
+Security policies.
+
+### Active-profile readers
+
+The following functions read the authenticated SwiftPress profile:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.current_branch_id()`
+
+Their shared contract is:
+
+- Language: `sql`
+- Volatility: `STABLE`
+- Security mode: `SECURITY DEFINER`
+- Owner: `swiftpress_function_owner`
+- Safe search path: `pg_catalog`
+- Formal arguments: none
+
+They return authorization information only when:
+
+- A Supabase request subject exists.
+- A matching `public.profiles` row exists.
+- The matching profile has `is_active = true`.
+
+They fail closed when:
+
+- No authenticated request subject exists.
+- The request-subject value is empty.
+- No matching SwiftPress profile exists.
+- The matching profile is inactive.
+
+Fail-closed results are:
+
+- `current_profile_id()` returns `NULL`.
+- `current_user_role()` returns `NULL`.
+- `current_branch_id()` returns `NULL`.
+
+The readers resolve the request identity through:
+
+`pg_catalog.current_setting('request.jwt.claim.sub', true)`
+
+They do not call `auth.uid()` and do not require the protected function owner
+to receive `USAGE` on schema `auth`.
+
+### Authorization decision helpers
+
+The following functions make authorization decisions:
+
+- `public.is_super_admin()`
+- `public.is_branch_admin_for(uuid)`
+- `public.can_access_branch(uuid)`
+
+Their shared contract is:
+
+- Language: `sql`
+- Volatility: `STABLE`
+- Security mode: `SECURITY INVOKER`
+- Owner: `swiftpress_function_owner`
+- Safe search path: `pg_catalog`
+- Boolean fail-closed result
+
+`public.is_super_admin()` returns true only when the current active profile has
+the `super_admin` role.
+
+`public.is_branch_admin_for(uuid)` returns true only when:
+
+- The supplied branch identifier is not `NULL`.
+- The current active profile has the `branch_admin` role.
+- The current profile's assigned branch exactly matches the supplied branch.
+
+`public.can_access_branch(uuid)` returns true only when:
+
+- The supplied branch identifier is not `NULL`.
+- The current active profile is the Super Admin, or
+- The current active profile is the Branch Admin assigned to that branch.
+
+### Role behavior
+
+An active customer:
+
+- Resolves to the customer's active profile.
+- Resolves to the `customer` role.
+- Has no administrative branch assignment.
+- Is not a Super Admin.
+- Is not a Branch Admin.
+- Receives no administrative branch access.
+
+An active Branch Admin:
+
+- Resolves to the Branch Admin profile.
+- Resolves to the `branch_admin` role.
+- Resolves to exactly one assigned branch.
+- Can access only that assigned branch.
+- Cannot access another branch.
+- Cannot access a `NULL` branch identifier.
+
+An active Super Admin:
+
+- Resolves to the Super Admin profile.
+- Resolves to the `super_admin` role.
+- Has no permanent branch assignment.
+- Can access any non-`NULL` branch identifier.
+- Is not misclassified as a Branch Admin.
+
+An inactive profile or authenticated account without a profile:
+
+- Resolves to no active profile.
+- Resolves to no active role.
+- Resolves to no branch.
+- Receives no administrative branch access.
+
+### Branch activation boundary
+
+The authorization helpers validate administrative identity and assignment.
+
+They do not determine whether a branch may accept new submissions or orders.
+
+An active Branch Admin may be assigned to an inactive branch in preparation for
+activation. Operational workflows must separately enforce branch activation
+where the system specification requires it.
+
+### Function execution access
+
+Direct execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `service_role`
+
+Direct execution is granted to:
+
+- `authenticated`
+
+The function owner retains owner execution privileges.
+
+### Protected-owner privileges
+
+`swiftpress_function_owner` has only the profile-column access required by the
+three protected readers:
+
+- `SELECT` on `public.profiles.id`
+- `SELECT` on `public.profiles.role`
+- `SELECT` on `public.profiles.branch_id`
+- `SELECT` on `public.profiles.is_active`
+
+The protected owner does not receive:
+
+- `SELECT` on `public.profiles.full_name`
+- `INSERT` on `public.profiles`
+- `UPDATE` on `public.profiles`
+- `DELETE` on `public.profiles`
+- Persistent `CREATE` on schema `public`
+- `USAGE` on schema `auth`
+- `BYPASSRLS`
+- Unsafe inherited or settable role membership
+
+### Future RLS dependency
+
+These helpers are approved prerequisites for later RLS and protected workflow
+packages.
+
+Migration 31 intentionally does not:
+
+- Enable Row Level Security
+- Create RLS policies
+- Create reporting views
+- Implement customer ownership policies
+- Implement branch-management functions
+- Create or replace staff profiles
+- Activate or deactivate branches
+- Change profile roles
+- Change profile branch assignments
+- Implement queue, payment, release, claiming, or inventory workflows
+- Modify application code
+- Deploy to remote Supabase
+
+When RLS is later enabled on `public.profiles`, the approved RLS package must
+preserve the protected owner's narrow ability to read exactly the four
+authorization columns without granting broader access or `BYPASSRLS`.
+
+Do not modify:
+
+- Migration 31
+- Test 028
 - Any earlier committed migration
 - Any earlier permanent test
 

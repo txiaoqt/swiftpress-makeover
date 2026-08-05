@@ -7,41 +7,53 @@ As of August 6, 2026:
 - Project phase: Phase 3 — Database Implementation
 - Current branch: `database-architecture`
 - All 40 of 40 approved application tables are implemented
-- 30 database migrations are committed
-- 27 permanent database pgTAP test files are committed
-- 1,560 database assertions are passing
+- 31 database migrations are committed
+- 28 permanent database pgTAP test files are committed
+- 1,636 database assertions are passing
 - Latest completed migration:
-  `20260805181432_create_append_only_audit_integrity.sql`
+  `20260805194452_create_authorization_helpers.sql`
 - Latest permanent database test:
-  `027_append_only_audit_integrity.test.sql`
-- Latest completed protected function:
-  `public.prevent_update_delete()`
+  `028_authorization_helpers.test.sql`
+- Latest completed authorization helper foundation:
+  - `public.current_profile_id()`
+  - `public.current_user_role()`
+  - `public.current_branch_id()`
+  - `public.is_super_admin()`
+  - `public.is_branch_admin_for(uuid)`
+  - `public.can_access_branch(uuid)`
 - Latest implementation commit:
-  `170dda8dd2997ec2ac2e5cd4dc7ee8d1667b9098`
+  `8218608cc53392b9c576a8e509a485c7962c16d9`
 - Latest implementation commit message:
-  `feat(db): enforce append-only audit integrity`
+  `feat(db): add authorization helpers`
 - Latest targeted verification:
-  1 file, 41 assertions, PASS
+  1 file, 76 assertions, PASS
 - Latest complete database suite:
-  27 files, 1,560 assertions, PASS
+  28 files, 1,636 assertions, PASS
 - Local Supabase reset:
-  PASS; all 30 migrations applied
+  PASS; all 31 migrations applied
 - Database lint:
   PASS; no schema errors found
-- Catalog and protected-function security review:
+- Authorization-helper catalog review:
   PASS
-- Local and remote implementation hashes matched
+- Least-privilege profile-column review:
+  PASS
+- Protected-function-owner role-membership review:
+  PASS
+- Local implementation HEAD:
+  `8218608cc53392b9c576a8e509a485c7962c16d9`
+- Remote `origin/database-architecture`:
+  `8218608cc53392b9c576a8e509a485c7962c16d9`
 - Implementation synchronization:
   0 ahead and 0 behind
 - Final implementation working tree:
   Clean
-- Both reciprocal branch-inventory initialization directions are implemented
-- The three fully append-only audit and ledger tables reject row-level
-  `UPDATE` and `DELETE` operations
-- Valid inserts into the append-only tables remain supported
+- Active-profile authorization fails closed for inactive or missing profiles
+- Branch Admin authorization is limited to the exact assigned branch
+- Super Admin authorization applies to all non-`NULL` branch identifiers
+- Customers receive no administrative branch access
 - No remote Supabase database operation was performed
-- Migration 30 is complete and immutable
-- Test 027 is complete and immutable
+- Migration 31 is complete and immutable
+- Test 028 is complete and immutable
 - The next dependency-safe task is not yet approved
 - Do not assume that the next task requires another database migration
 
@@ -1661,3 +1673,573 @@ Migration 30 did not implement:
 - Application deployment
 
 Migration 30 and Test 027 are now committed and immutable.
+
+## Migration 31 — Authenticated Profile and Branch Authorization Helper Foundation
+
+**Status:** Completed, corrected, verified, committed, and pushed
+
+**Completion date:** August 6, 2026
+
+**Branch:** `database-architecture`
+
+**Implementation commit:** `8218608cc53392b9c576a8e509a485c7962c16d9`
+
+**Commit message:** `feat(db): add authorization helpers`
+
+### Files added
+
+- `supabase/migrations/20260805194452_create_authorization_helpers.sql`
+- `supabase/tests/database/028_authorization_helpers.test.sql`
+
+### Implementation size
+
+- Migration: 262 lines
+- Permanent Test 028: 1,077 lines
+- Total implementation change: 1,339 insertions
+- Deletions: 0
+- Previously committed files modified: 0
+
+### Authorization helpers implemented
+
+Migration 31 implemented the complete six-function authorization-helper family:
+
+1. `public.current_profile_id()`
+2. `public.current_user_role()`
+3. `public.current_branch_id()`
+4. `public.is_super_admin()`
+5. `public.is_branch_admin_for(uuid)`
+6. `public.can_access_branch(uuid)`
+
+### Active-profile reader contracts
+
+The following three functions read the current active SwiftPress profile:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.current_branch_id()`
+
+Their verified shared properties are:
+
+- Language: `sql`
+- Volatility: `STABLE`
+- Security mode: `SECURITY DEFINER`
+- Owner: `swiftpress_function_owner`
+- Search path: `{search_path=pg_catalog}`
+- Formal arguments: 0
+
+Return types are:
+
+- `current_profile_id()` returns `uuid`
+- `current_user_role()` returns `public.user_role`
+- `current_branch_id()` returns `uuid`
+
+The readers return data only when the request subject matches an active
+`public.profiles` row.
+
+They return `NULL` when:
+
+- No authenticated request subject exists
+- The request subject is empty
+- No matching SwiftPress profile exists
+- The matching profile is inactive
+
+### Authentication-subject resolution
+
+The final approved implementation resolves the request subject through:
+
+`pg_catalog.current_setting('request.jwt.claim.sub', true)`
+
+The migration contains:
+
+- Three approved `current_setting(...)` calls
+- Zero `set_config(...)` calls
+- Zero `auth.uid()` calls
+
+The protected function owner does not require access to schema `auth`.
+
+### Authorization decision contracts
+
+The following three functions make authorization decisions:
+
+- `public.is_super_admin()`
+- `public.is_branch_admin_for(uuid)`
+- `public.can_access_branch(uuid)`
+
+Their verified shared properties are:
+
+- Language: `sql`
+- Volatility: `STABLE`
+- Security mode: `SECURITY INVOKER`
+- Owner: `swiftpress_function_owner`
+- Search path: `{search_path=pg_catalog}`
+
+`public.is_super_admin()` returns true only for the active Super Admin profile.
+
+`public.is_branch_admin_for(uuid)` returns true only when the current active
+profile is a Branch Admin whose assigned branch exactly matches the supplied
+non-`NULL` branch identifier.
+
+`public.can_access_branch(uuid)` returns true only when the current active
+profile is:
+
+- The Super Admin, or
+- The Branch Admin assigned to the supplied branch
+
+All boolean helpers fail closed and return false when authorization data is
+missing or invalid.
+
+### Verified role behavior
+
+#### No authenticated subject
+
+- No current profile
+- No current role
+- No current branch
+- Not Super Admin
+- Not Branch Admin
+- No branch access
+
+#### Active customer
+
+- Resolves to the customer's active profile
+- Resolves to role `customer`
+- Has no administrative branch assignment
+- Is not Super Admin
+- Is not Branch Admin
+- Receives no administrative branch access
+
+#### Active Branch Admin
+
+- Resolves to the Branch Admin profile
+- Resolves to role `branch_admin`
+- Resolves to the exact assigned branch
+- Can access only the assigned branch
+- Cannot access another branch
+- Cannot access a `NULL` branch identifier
+- May retain authorization identity for an assigned inactive branch
+
+#### Inactive Branch Admin
+
+- Resolves to no current profile
+- Resolves to no role
+- Resolves to no branch
+- Receives no Branch Admin authority
+- Receives no branch access
+
+#### Active Super Admin
+
+- Resolves to the Super Admin profile
+- Resolves to role `super_admin`
+- Has no permanent branch assignment
+- Is recognized as Super Admin
+- Is not misclassified as Branch Admin
+- Can access active and inactive branch identifiers
+- Cannot access a `NULL` branch identifier
+
+#### Inactive Super Admin
+
+- Resolves to no active profile
+- Is not recognized as Super Admin
+- Cannot access branches
+
+#### Authenticated account without a profile
+
+- Resolves to no profile
+- Resolves to no role
+- Resolves to no branch
+- Cannot access branches
+
+### Execution-access security
+
+Direct function execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `service_role`
+
+Direct execution is granted to:
+
+- `authenticated`
+
+The function owner retains owner execution on all six helpers.
+
+### Least-privilege profile access
+
+The protected owner has `SELECT` on exactly:
+
+- `public.profiles.id`
+- `public.profiles.role`
+- `public.profiles.branch_id`
+- `public.profiles.is_active`
+
+The protected owner does not have:
+
+- `SELECT` on `public.profiles.full_name`
+- `INSERT` on `public.profiles`
+- `UPDATE` on `public.profiles`
+- `DELETE` on `public.profiles`
+- Persistent `CREATE` on schema `public`
+- Required access to schema `auth`
+- `BYPASSRLS`
+
+### Protected-role membership
+
+The verified persistent administrative membership is:
+
+- Member role: `postgres`
+- Grantor role: `supabase_admin`
+- `admin_option = true`
+- `inherit_option = false`
+- `set_option = false`
+
+The membership does not allow `postgres` to inherit the protected owner's
+privileges or use `SET ROLE` to become `swiftpress_function_owner`.
+
+### Static verification
+
+Final executable-content counts were:
+
+- Functions created: 6
+- Triggers created: 0
+- Tables created: 0
+- Policies created: 0
+- RLS enablement operations: 0
+- `SECURITY DEFINER` functions: 3
+- `SECURITY INVOKER` functions: 3
+- Approved `current_setting(...)` calls: 3
+- `set_config(...)` calls in the migration: 0
+- `auth.uid()` calls in the migration: 0
+- Permanent Test 028 assertions: 76
+- Merge-conflict markers: 0
+
+Static verification result:
+
+- PASS
+
+### Initial targeted-test failure
+
+The first targeted Test 028 execution failed.
+
+Result:
+
+- Exit code: 1
+- TAP assertions reached before abort: 34
+- Failed assertion: function owner has `USAGE` on schema `auth`
+- PostgreSQL error: `permission denied for schema auth`
+- Failing dependency: `auth.uid()`
+- Test output also reported no final plan because PostgreSQL aborted before
+  `finish()`
+
+The original uncommitted implementation attempted to:
+
+- Grant `USAGE` on schema `auth`
+- Grant `EXECUTE` on `auth.uid()`
+- Call `auth.uid()` from the three `SECURITY DEFINER` readers
+
+The local Supabase environment did not grant those privileges to the protected
+function owner.
+
+### Corrective implementation
+
+Because Migration 31 and Test 028 were still uncommitted, the existing task
+files were corrected before staging.
+
+The correction:
+
+- Removed the schema `auth` usage grant
+- Removed the `auth.uid()` execution grant
+- Removed all three `auth.uid()` calls
+- Replaced them with exact reads of `request.jwt.claim.sub`
+- Added fail-safe handling for missing or empty request-subject values
+- Replaced the two obsolete auth-schema privilege assertions
+- Preserved the six-function scope
+- Preserved the 76-assertion test total
+- Required no correction migration because the files were not yet committed
+
+After correction:
+
+- `auth.uid()` occurrences: 0
+- `request.jwt.claim.sub` occurrences: 3
+
+### Corrected local database reset
+
+Command:
+
+`npx supabase db reset --local`
+
+Final result:
+
+- PASS
+- Exit code: 0
+- All 31 migrations applied successfully
+- Migration 31 applied successfully
+- The earlier auth-schema and `auth.uid()` privilege warnings did not recur
+
+### Database lint
+
+Command:
+
+`npx supabase db lint --local --fail-on error`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Schema errors: 0
+- Output: `No schema errors found`
+
+### Corrected targeted Test 028
+
+Command:
+
+`npx supabase test db .\supabase\tests\database\028_authorization_helpers.test.sql --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Test files: 1
+- Assertions: 76
+- Failed assertions: 0
+
+### Complete permanent database suite
+
+Command:
+
+`npx supabase test db .\supabase\tests\database --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Test files: 28
+- Assertions: 1,636
+- Failed files: 0
+- Failed assertions: 0
+
+All permanent tests from Test 001 through Test 028 passed.
+
+### Live function catalog verification
+
+The catalog returned exactly six functions.
+
+#### `public.current_profile_id()`
+
+- Return type: `uuid`
+- Language: `sql`
+- Owner: `swiftpress_function_owner`
+- `SECURITY DEFINER`: true
+- Volatility: `STABLE`
+- Arguments: 0
+- Search path: `{search_path=pg_catalog}`
+
+#### `public.current_user_role()`
+
+- Return type: `public.user_role`
+- Language: `sql`
+- Owner: `swiftpress_function_owner`
+- `SECURITY DEFINER`: true
+- Volatility: `STABLE`
+- Arguments: 0
+- Search path: `{search_path=pg_catalog}`
+
+#### `public.current_branch_id()`
+
+- Return type: `uuid`
+- Language: `sql`
+- Owner: `swiftpress_function_owner`
+- `SECURITY DEFINER`: true
+- Volatility: `STABLE`
+- Arguments: 0
+- Search path: `{search_path=pg_catalog}`
+
+#### `public.is_super_admin()`
+
+- Return type: `boolean`
+- Language: `sql`
+- Owner: `swiftpress_function_owner`
+- `SECURITY DEFINER`: false
+- Volatility: `STABLE`
+- Arguments: 0
+- Search path: `{search_path=pg_catalog}`
+
+#### `public.is_branch_admin_for(uuid)`
+
+- Return type: `boolean`
+- Language: `sql`
+- Owner: `swiftpress_function_owner`
+- `SECURITY DEFINER`: false
+- Volatility: `STABLE`
+- Arguments: 1
+- Search path: `{search_path=pg_catalog}`
+
+#### `public.can_access_branch(uuid)`
+
+- Return type: `boolean`
+- Language: `sql`
+- Owner: `swiftpress_function_owner`
+- `SECURITY DEFINER`: false
+- Volatility: `STABLE`
+- Arguments: 1
+- Search path: `{search_path=pg_catalog}`
+
+Catalog verification result:
+
+- PASS
+
+### Git implementation verification
+
+Before staging:
+
+- Exactly two untracked implementation files existed
+- No tracked file was modified
+- No file was staged
+- No unrelated change existed
+
+Staged files:
+
+- `supabase/migrations/20260805194452_create_authorization_helpers.sql`
+- `supabase/tests/database/028_authorization_helpers.test.sql`
+
+Staged diff:
+
+- Files changed: 2
+- Insertions: 1,339
+- Deletions: 0
+
+Staged whitespace check:
+
+- PASS
+- Exit code: 0
+
+### Implementation commit
+
+Commit:
+
+`8218608cc53392b9c576a8e509a485c7962c16d9`
+
+Commit message:
+
+`feat(db): add authorization helpers`
+
+Files committed:
+
+- Migration 31
+- Permanent Test 028
+
+No unrelated file was included.
+
+### Git push and synchronization
+
+The implementation commit was pushed to:
+
+`origin/database-architecture`
+
+Local HEAD after push:
+
+`8218608cc53392b9c576a8e509a485c7962c16d9`
+
+Remote `origin/database-architecture` after push:
+
+`8218608cc53392b9c576a8e509a485c7962c16d9`
+
+Synchronization result:
+
+- Ahead: 0
+- Behind: 0
+- Local and remote hashes matched
+- Final implementation working tree was clean
+
+### Warnings and notices
+
+#### Initial auth-schema privilege warnings
+
+The first local reset reported:
+
+- `no privileges were granted for "auth"`
+- `no privileges were granted for "uid"`
+
+These warnings corresponded to the original uncommitted `auth.uid()` approach.
+
+They were resolved by the approved correction and did not recur after the
+corrected reset.
+
+#### Missing seed file
+
+The reset reported:
+
+`WARN: no files matched pattern: supabase/seed.sql`
+
+Impact:
+
+- None
+- Migration 31 does not require seed data
+
+#### Supabase CLI update notice
+
+Installed CLI:
+
+`v2.109.1`
+
+Available CLI:
+
+`v2.111.0`
+
+Impact:
+
+- None demonstrated
+- Reset, lint, targeted testing, full-suite testing, and catalog verification
+  passed
+
+#### pgTAP notices
+
+The tests reported:
+
+`extension "pgtap" already exists, skipping`
+
+Impact:
+
+- None
+- This is expected defensive pgTAP setup
+
+#### Repeated untracked-file output
+
+The same two implementation paths appeared twice because both Git status
+commands were run consecutively.
+
+This did not indicate duplicate files.
+
+#### Large diff rendering
+
+The complete staged diff command was executed, but the pasted terminal output
+displayed only the beginning of the large new-file diff.
+
+The final commit stat and exact staged path list independently confirmed the
+complete bounded implementation scope.
+
+### Intentionally excluded
+
+Migration 31 did not implement:
+
+- Row Level Security
+- RLS policies
+- Customer record-ownership policies
+- Branch-management workflows
+- Branch activation or deactivation
+- Staff creation or replacement
+- Role reassignment
+- Branch reassignment
+- Submission workflows
+- Payment workflows
+- Queue workflows
+- Claim-token workflows
+- Release workflows
+- Inventory workflows
+- Reporting views
+- Application code
+- API code
+- UI code
+- Seed data
+- Remote Supabase deployment
+
+Migration 31 and Test 028 are now committed and immutable.

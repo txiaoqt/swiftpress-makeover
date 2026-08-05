@@ -97,39 +97,45 @@ The Final Physical Database Schema Design is Version 3.2.
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
 - Application tables completed: 40 of 40
-- Migration files completed: 28
-- Permanent database pgTAP test files: 25
+- Migration files completed: 29
+- Permanent database pgTAP test files: 26
 - Latest completed migration:
-  `20260805105331_create_initialize_branch_inventory.sql`
+  `20260805141604_create_initialize_new_inventory_item_for_branches.sql`
 - Latest permanent test:
-  `025_initialize_branch_inventory.test.sql`
+  `026_initialize_new_inventory_item_for_branches.test.sql`
 - Latest completed application table:
   `public.inventory_transactions`
 - Latest completed protected database function:
-  `public.initialize_branch_inventory()`
+  `public.initialize_new_inventory_item_for_branches()`
 - Latest verified implementation commit:
-  `dccf2d0`
+  `f38eaf4`
 - Full verified implementation commit:
-  `dccf2d0dcd7074da07551b5be88205fc50f5cb48`
+  `f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
 - Commit message:
-  `feat(db): initialize branch inventory`
+  `feat(db): initialize new inventory items across branches`
 - Latest targeted verification:
-  1 file, 36 assertions, PASS
+  1 file, 38 assertions, PASS
 - Latest full database suite:
-  25 files, 1,481 assertions, PASS
+  26 files, 1,519 assertions, PASS
 - Local Supabase reset:
-  PASS; all 28 migrations applied
+  PASS; all 29 migrations applied
 - Database lint:
   PASS; no schema errors found
+- Latest catalog verification:
+  Function ownership, security mode, safe search path, trigger attachment, and
+  protected-role membership all passed
 - Latest push:
   Successfully pushed to `origin/database-architecture`
 - Local and remote synchronization:
   Local HEAD and `origin/database-architecture` both resolve to
-  `dccf2d0dcd7074da07551b5be88205fc50f5cb48`
+  `f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
 - Working-tree state after implementation synchronization:
   Clean
 - Database structural milestone:
   All 40 of 40 approved application tables are implemented
+- Inventory-initialization milestone:
+  Both approved reciprocal branch-inventory initialization directions are
+  implemented
 - Next dependency-safe task:
   Not yet approved
 - Next-task status:
@@ -203,7 +209,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 26 are complete and immutable.
+All committed migrations through Migration 29 are complete and immutable.
 
 Never:
 
@@ -566,6 +572,87 @@ Those remain mandatory separate approved tasks.
 All future stock-changing functions must use row locking and idempotency keys
 and must update `public.branch_inventory` atomically with insertion into
 `public.inventory_transactions`.
+
+## 9F. Branch-Inventory Initialization Boundary
+
+The two approved reciprocal branch-inventory initialization workflows are
+completed.
+
+Migration 28 implemented:
+
+`public.initialize_branch_inventory()`
+
+with trigger:
+
+`initialize_branch_inventory_after_insert`
+
+The Migration 28 workflow:
+
+- Runs after a new branch is inserted.
+- Creates one `public.branch_inventory` row for every current inventory item.
+- Includes active, inactive, provisional, and non-provisional inventory items.
+- Starts every initialized quantity at zero.
+- Copies each inventory item's `default_minimum_threshold`.
+- Creates no inventory transaction.
+- Does not backfill branches that existed before the migration.
+
+Migration 29 implemented:
+
+`public.initialize_new_inventory_item_for_branches()`
+
+with trigger:
+
+`initialize_item_for_branches_after_insert`
+
+The Migration 29 workflow:
+
+- Runs after a new inventory item is inserted.
+- Creates one `public.branch_inventory` row for every current branch.
+- Includes active and inactive branches.
+- Runs for active, inactive, provisional, and non-provisional inventory items.
+- Starts every initialized quantity at zero.
+- Copies the new inventory item's `default_minimum_threshold`.
+- Creates no inventory transaction.
+- Does not backfill inventory items that existed before the migration.
+
+Both functions:
+
+- Are owned by `swiftpress_function_owner`.
+- Use `SECURITY DEFINER`.
+- Use the explicit safe `search_path` value `pg_catalog`.
+- Revoke direct execution from `PUBLIC`, `anon`, `authenticated`, and
+  `service_role`.
+- Use only the approved least-privilege table and column grants.
+- Leave no unsafe persistent membership in `swiftpress_function_owner`.
+- Execute automatically through their approved database triggers.
+
+Do not modify Migration 28, Migration 29, Test 025, or Test 026.
+
+Any correction or extension requires:
+
+1. Architecture review
+2. A separate approved task
+3. A new timestamped migration
+4. Corresponding permanent pgTAP coverage
+
+The completed initialization workflows do not implement:
+
+- Existing-data backfill
+- Inventory usage calculation
+- Automatic inventory deduction
+- Manual restocking
+- Manual inventory adjustment
+- Row locking for stock-changing workflows
+- Stock-operation idempotency
+- Balance-ledger reconciliation
+- Direct-write prevention
+- Row Level Security
+- Policies
+- Application-facing grants
+- Reporting views
+- Remote Supabase deployment
+
+Those remain separate dependency-safe tasks.
 
 ## 10. Next.js Rules
 

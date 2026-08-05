@@ -1,26 +1,45 @@
 # SwiftPress Development Progress Report
 
-## Verified Repository State
+## Current Verified Project Checkpoint
 
-| Item                            | Verified state                                                                    |
-| ------------------------------- | --------------------------------------------------------------------------------- |
-| Repository remote               | `OVnicole/swiftpress`                                                             |
-| Local path                      | `D:\CAPSTONE\swiftpress`                                                          |
-| Branch                          | `database-architecture`                                                           |
-| Current HEAD                    | `a07f402` — `feat(db): create protected function security foundation`             |
-| Latest implementation commit    | `a07f402` — `feat(db): create protected function security foundation`             |
-| Latest migration                | Migration 27 — `20260804231414_create_protected_function_security_foundation.sql` |
-| Tracked migrations              | 27                                                                                |
-| Tracked permanent pgTAP tests   | 24                                                                                |
-| Application tables              | 40 / 40 implemented                                                               |
-| Working tree                    | Clean before this documentation update                                            |
-| Ahead/behind                    | `0 / 0` against `origin/database-architecture`                                    |
-| Latest documented full suite    | 24 files, 1,445 assertions, PASS                                                  |
-| Latest documented targeted test | 1 file, 8 assertions, PASS                                                        |
+As of August 5, 2026:
 
-Migration 27 is committed at `supabase/migrations/20260804231414_create_protected_function_security_foundation.sql`, and its permanent test is `supabase/tests/database/024_protected_function_security_foundation.test.sql`.
-
-The protected-function security foundation is implemented, architecture-reviewed, committed, pushed, and synchronized with `origin/database-architecture`.
+- Project phase: Phase 3 — Database Implementation
+- Current branch: `database-architecture`
+- All 40 of 40 approved application tables are implemented
+- 29 database migrations are committed
+- 26 permanent database pgTAP test files are committed
+- 1,519 database assertions are passing
+- Latest completed migration:
+  `20260805141604_create_initialize_new_inventory_item_for_branches.sql`
+- Latest permanent database test:
+  `026_initialize_new_inventory_item_for_branches.test.sql`
+- Latest completed protected function:
+  `public.initialize_new_inventory_item_for_branches()`
+- Latest implementation commit:
+  `f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
+- Latest implementation commit message:
+  `feat(db): initialize new inventory items across branches`
+- Latest targeted verification:
+  1 file, 38 assertions, PASS
+- Latest complete database suite:
+  26 files, 1,519 assertions, PASS
+- Local Supabase reset:
+  PASS; all 29 migrations applied
+- Database lint:
+  PASS; no schema errors found
+- Catalog and protected-function security review:
+  PASS
+- Local and remote implementation hashes matched
+- Implementation synchronization:
+  0 ahead and 0 behind
+- Final implementation working tree:
+  Clean
+- Both reciprocal branch-inventory initialization directions are implemented
+- No remote Supabase database operation was performed
+- Migration 29 is complete and immutable
+- The next dependency-safe task is not yet approved
+- Do not assume that the next task requires another database migration
 
 
 ## Migration 20 — Claim Tokens
@@ -55,7 +74,6 @@ SwiftPress architecture review before implementation.
 ## Migration 21 — Release Records
 
 ### Status
-
 Completed, locally verified, architecture-reviewed, committed, pushed, and
 synchronized.
 
@@ -929,3 +947,232 @@ As of August 5, 2026:
 Future tasks must be selected according to the actual remaining dependency-safe
 project work. Do not assume that the next task requires another database
 migration.
+
+## Migration 29 — Initialize New Inventory Items Across Branches
+
+**Status:** Completed, verified, committed, and pushed
+
+**Completion date:** August 5, 2026
+
+**Branch:** `database-architecture`
+
+**Implementation commit:** `f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
+
+**Commit message:** `feat(db): initialize new inventory items across branches`
+
+### Files added
+
+- `supabase/migrations/20260805141604_create_initialize_new_inventory_item_for_branches.sql`
+- `supabase/tests/database/026_initialize_new_inventory_item_for_branches.test.sql`
+
+### Implementation size
+
+- Migration: 124 lines
+- Permanent Test 026: 634 lines
+- Total implementation change: 758 insertions
+- Deletions: 0
+- Previously committed files modified: 0
+
+### Objects implemented
+
+Migration 29 implemented the protected trigger function:
+
+- `public.initialize_new_inventory_item_for_branches()`
+
+It also implemented the trigger:
+
+- `initialize_item_for_branches_after_insert`
+
+The trigger is attached to:
+
+- `public.inventory_items`
+
+Trigger configuration:
+
+- Timing: `AFTER`
+- Event: `INSERT`
+- Scope: `FOR EACH ROW`
+- Enabled state: normal
+- PostgreSQL catalog `tgtype`: `5`
+
+### Functional behavior
+
+Whenever a new inventory item is inserted, the function creates one
+`public.branch_inventory` row for every current SwiftPress branch.
+
+Each initialized balance:
+
+- Uses the existing branch ID.
+- Uses the newly inserted inventory item ID.
+- Starts with `quantity_on_hand = 0.0000`.
+- Copies the new inventory item's `default_minimum_threshold`.
+- Receives the table-defined creation and update timestamps.
+
+The initialization includes:
+
+- Active branches
+- Inactive branches
+- Active inventory items
+- Inactive inventory items
+- Provisional inventory items
+- Non-provisional inventory items
+
+The implementation does not alter existing branch-inventory balances.
+
+The implementation creates no `public.inventory_transactions` row because
+initialization is not a stock receipt, deduction, restock, or manual adjustment.
+
+### Protected-function security
+
+The function is configured with:
+
+- Language: `plpgsql`
+- Return type: `trigger`
+- Owner: `swiftpress_function_owner`
+- Security mode: `SECURITY DEFINER`
+- Function search path: `pg_catalog`
+
+Direct function execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+- `service_role`
+
+The protected-function owner retains only the privileges required to:
+
+- Use the `public` schema
+- Read `public.branches.id`
+- Insert the required columns into `public.branch_inventory`
+
+The owner does not retain `CREATE` on the `public` schema.
+
+The verified persistent administrative membership is:
+
+- Member role: `postgres`
+- Grantor role: `supabase_admin`
+- `admin_option = true`
+- `inherit_option = false`
+- `set_option = false`
+
+This membership cannot inherit the protected owner's privileges and cannot use
+`SET ROLE` to become `swiftpress_function_owner`.
+
+### Static verification
+
+The executable migration content contains:
+
+- Functions created: 1
+- Triggers created: 1
+- Tables created: 0
+- Policies created: 0
+- RLS enablement operations: 0
+- Permanent Test 026 assertions: 38
+- Merge-conflict markers: 0
+- Prohibited executable operations: 0
+
+The only RLS-related text found during the initial scan was an explanatory SQL
+comment. No executable Row Level Security statement was added.
+
+### Runtime verification
+
+Local Supabase database reset:
+
+- Result: PASS
+- Exit code: 0
+- Applied migrations: 29
+
+Database lint:
+
+- Result: PASS
+- Exit code: 0
+- Schema errors: 0
+
+Targeted permanent Test 026:
+
+- Result: PASS
+- Exit code: 0
+- Test files: 1
+- Assertions: 38
+
+Complete permanent database suite:
+
+- Result: PASS
+- Exit code: 0
+- Test files: 26
+- Assertions: 1,519
+
+Live catalog review:
+
+- Function identity: PASS
+- Function owner: PASS
+- Function language: PASS
+- `SECURITY DEFINER`: PASS
+- Safe `search_path`: PASS
+- Trigger identity: PASS
+- Trigger table: PASS
+- Trigger function: PASS
+- Trigger timing, event, and level: PASS
+- Trigger enabled state: PASS
+- Protected-role membership safety: PASS
+
+Git whitespace verification:
+
+- Staged `git diff --cached --check`: PASS
+- Exit code: 0
+
+### Git verification
+
+Implementation commit:
+
+`f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
+
+Local HEAD after implementation push:
+
+`f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
+
+Remote `origin/database-architecture` after implementation push:
+
+`f38eaf44c1d9fb570a341b6e8ac3f8665b58d21d`
+
+Synchronization result:
+
+- Ahead: 0
+- Behind: 0
+- Local and remote hashes matched
+- Working tree was clean
+
+### Non-blocking warnings
+
+- `supabase/seed.sql` was not present.
+- Supabase CLI `v2.111.0` was available while `v2.109.1` was installed.
+- pgTAP reported that the extension already existed and skipped recreating it.
+- The first combined catalog output rendered incompletely in PowerShell and was
+  rerun successfully.
+
+None of these warnings affected migration application, lint, testing, catalog
+verification, or Git synchronization.
+
+### Intentionally excluded
+
+Migration 29 did not implement:
+
+- Existing-item backfill
+- Existing-branch backfill
+- Inventory movements
+- Inventory usage calculation
+- Automatic release deductions
+- Manual restocking
+- Manual adjustments
+- Row locking
+- Stock-operation idempotency
+- Balance-ledger reconciliation
+- Direct-write prevention
+- Row Level Security
+- Policies
+- Application-facing execution grants
+- Reporting views
+- Application code
+- Remote Supabase deployment
+
+Migration 29 and Test 026 are now committed and immutable.

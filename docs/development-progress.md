@@ -1,38 +1,27 @@
 # SwiftPress Development Progress Report
 
-## Current Verified Checkpoint
+## Verified Repository State
 
-- Phase: Phase 3 — Database Implementation
-- Branch: `database-architecture`
-- Application tables completed: 40 of 40
-- Migration files completed: 26
-- Permanent pgTAP test files: 23
-- Latest migration:
-  `20260804153220_create_inventory_transactions.sql`
-- Latest permanent test:
-  `023_inventory_transactions.test.sql`
-- Latest completed table:
-  `public.inventory_transactions`
-- Latest commit:
-  `3fc606e`
-- Commit message:
-  `feat(db): create inventory transactions`
-- Local Supabase reset:
-  PASS; all 26 migrations applied
-- Database lint:
-  PASS; no schema errors
-- Targeted permanent test:
-  1 file, 84 assertions, PASS
-- Full database suite:
-  23 files, 1,437 assertions, PASS
-- Push:
-  Successfully pushed to `origin/database-architecture`
-- Local and remote synchronization:
-  `0 / 0` ahead/behind
-- Working tree:
-  Clean
-- Remaining application tables:
-  None; all 40 approved application tables are complete.
+| Item                            | Verified state                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| Repository remote               | `OVnicole/swiftpress`                                                             |
+| Local path                      | `D:\CAPSTONE\swiftpress`                                                          |
+| Branch                          | `database-architecture`                                                           |
+| Current HEAD                    | `a07f402` — `feat(db): create protected function security foundation`             |
+| Latest implementation commit    | `a07f402` — `feat(db): create protected function security foundation`             |
+| Latest migration                | Migration 27 — `20260804231414_create_protected_function_security_foundation.sql` |
+| Tracked migrations              | 27                                                                                |
+| Tracked permanent pgTAP tests   | 24                                                                                |
+| Application tables              | 40 / 40 implemented                                                               |
+| Working tree                    | Clean before this documentation update                                            |
+| Ahead/behind                    | `0 / 0` against `origin/database-architecture`                                    |
+| Latest documented full suite    | 24 files, 1,445 assertions, PASS                                                  |
+| Latest documented targeted test | 1 file, 8 assertions, PASS                                                        |
+
+Migration 27 is committed at `supabase/migrations/20260804231414_create_protected_function_security_foundation.sql`, and its permanent test is `supabase/tests/database/024_protected_function_security_foundation.test.sql`.
+
+The protected-function security foundation is implemented, architecture-reviewed, committed, pushed, and synchronized with `origin/database-architecture`.
+
 
 ## Migration 20 — Claim Tokens
 
@@ -707,3 +696,163 @@ repository and architecture review is required to identify the first exact
 function or helper, confirm its dependencies, and prepare the next approved
 implementation package. No exact function should be selected or implemented
 without that review.
+
+
+## Migration 27 — Protected-Function Security Foundation
+
+### Status
+
+* Status: Completed and architecture-approved
+* Phase: Phase 3 — Post-Table Database Implementation
+* Implementation commit: `a07f402`
+* Commit message: `feat(db): create protected function security foundation`
+* Branch: `database-architecture`
+* Remote synchronization: Verified
+* Ahead/behind after push: `0 / 0`
+* Application tables remain complete at 40 / 40
+
+### Developer and Review
+
+Migration 27 was implemented as the approved protected-function security foundation and completed final architecture review.
+
+The initial implementation encountered a local Supabase compatibility issue because the migration attempted an unconditional privileged `ALTER ROLE`. The local Supabase migration session rejected that operation through `supautils_hook` with SQLSTATE `42501`.
+
+Architecture authorized a bounded correction. The final implementation removes the incompatible unconditional `ALTER ROLE`, retains secure conditional role creation, and fails closed if an existing role does not satisfy the approved security contract.
+
+The corrected implementation completed all required runtime verification and was approved with only non-blocking presentation/environment warnings.
+
+### Files
+
+Created:
+
+* `supabase/migrations/20260804231414_create_protected_function_security_foundation.sql`
+* `supabase/tests/database/024_protected_function_security_foundation.test.sql`
+
+No unrelated implementation file was modified.
+
+Migration source verification:
+
+* Migration 27: 60 lines, 1,721 bytes
+* Migration 27 SHA-256: `FC05E6394ECF352C51F88662DB39FF5585D3F8BEF9D69EF7C5F6B010928496C8`
+* Test 024: 98 lines, 1,970 bytes
+* Test 024 SHA-256: `B4CE627B94CF2CD9F838BBEBC1E627A8F18E5D38B6BAD6A98DDEAA72E0B8613A`
+
+The implementation commit contains exactly these two files with 158 inserted lines.
+
+### Implemented Security Foundation
+
+Migration 27 establishes the dedicated PostgreSQL role:
+
+`swiftpress_function_owner`
+
+This role is the restricted ownership foundation for later architecture-approved protected SwiftPress database functions.
+
+The role is required to have all of the following security properties:
+
+* `rolcanlogin = false`
+* `rolinherit = false`
+* `rolsuper = false`
+* `rolcreatedb = false`
+* `rolcreaterole = false`
+* `rolreplication = false`
+* `rolbypassrls = false`
+
+No protected database function was created by this migration.
+
+### Structural Contract
+
+The final migration behaves as follows:
+
+* If `swiftpress_function_owner` does not exist, it is created with all seven approved restrictions.
+* If the role already exists with the approved restricted attributes, the migration continues without attempting privileged role alteration.
+* If the role already exists with any unsafe approved attribute, the migration raises an exception and fails closed.
+
+Migration 27 intentionally does not:
+
+* Create a database function or trigger
+* Grant role membership
+* Grant table, schema, sequence, or function privileges
+* Alter default privileges
+* Enable Row Level Security
+* Create RLS policies
+* Create views
+* Create tables
+* Create seed data
+
+The migration remains transactional.
+
+### Verification
+
+Local database reset:
+
+* Result: PASS
+* All 27 migrations applied successfully
+
+Database lint:
+
+* Result: PASS
+* No schema errors found
+
+Targeted Test 024:
+
+* Files: 1
+* Assertions: 8
+* Failures: 0
+* Observed skips: 0
+* Result: PASS
+
+Complete permanent database test suite:
+
+* Files: 24
+* Assertions: 1,445
+* Failures: 0
+* Observed skips: 0
+* Result: PASS
+
+Catalog verification:
+
+* Exactly one `swiftpress_function_owner` role was found.
+* Role existence and all seven restricted attributes were verified by permanent pgTAP assertions.
+* Supabase CLI 2.109.1 returned the one-row `SELECT 1` command result without rendering individual catalog column values; this was accepted as a non-blocking presentation warning because Test 024 independently verified the catalog attributes.
+
+### Git
+
+Implementation commit:
+
+`a07f402` — `feat(db): create protected function security foundation`
+
+The implementation commit was pushed successfully to:
+
+`origin/database-architecture`
+
+Post-push synchronization was verified with:
+
+`HEAD...origin/database-architecture = 0 / 0`
+
+The working tree was clean before this separate documentation update.
+
+No remote Supabase deployment was performed.
+
+### Non-Blocking Warnings
+
+The following warnings did not affect approval:
+
+* Git reported that LF line endings will be replaced by CRLF when Git next touches the two implementation files.
+* Existing `pgcrypto` and `pgtap` extension notices were normal.
+* No file matched the configured `supabase/seed.sql` pattern.
+* Supabase CLI reported that a newer CLI version was available.
+* The catalog CLI did not render the selected column values, but permanent pgTAP coverage verified the complete security contract.
+
+No implementation or runtime blocker remains.
+
+### Deferred Work
+
+Migration 27 establishes only the protected-function ownership security foundation.
+
+Implementation of individual protected functions remains separate, dependency-ordered work and requires fresh repository review and architecture approval before implementation.
+
+The next architecture candidate is:
+
+`public.initialize_branch_inventory()`
+
+This candidate is not yet authorized for implementation and must first undergo the established fresh Codex read-only review.

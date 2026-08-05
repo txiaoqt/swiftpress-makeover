@@ -856,3 +856,76 @@ The next architecture candidate is:
 `public.initialize_branch_inventory()`
 
 This candidate is not yet authorized for implementation and must first undergo the established fresh Codex read-only review.
+
+
+## Migration 28 — Initialize Branch Inventory
+
+**Status:** Completed, verified, committed, and pushed  
+**Completion date:** August 5, 2026  
+**Branch:** `database-architecture`  
+**Commit:** `dccf2d0dcd7074da07551b5be88205fc50f5cb48`  
+**Commit message:** `feat(db): initialize branch inventory`
+
+### Files added
+
+- `supabase/migrations/20260805105331_create_initialize_branch_inventory.sql`
+- `supabase/tests/database/025_initialize_branch_inventory.test.sql`
+
+### Implementation summary
+
+Migration 28 implemented the approved protected database function:
+
+- `public.initialize_branch_inventory()`
+
+The function was configured using the approved protected-function security foundation, including:
+
+- `SECURITY DEFINER`
+- Dedicated non-login owner role: `swiftpress_function_owner`
+- Restricted schema and table privileges
+- Explicit function execution restrictions
+- Temporary ownership-transfer permissions revoked before transaction completion
+- No permanent `SET ROLE` or inherited access to the protected function-owner role
+
+PostgreSQL retains one administrative-only membership from `postgres` to
+`swiftpress_function_owner`, created through the role-management process. The
+membership was verified as:
+
+- `admin_option = true`
+- `inherit_option = false`
+- `set_option = false`
+
+This membership does not allow `postgres` to inherit the protected role's
+privileges or use `SET ROLE` to become the protected function owner.
+
+### Verification results
+
+- Local Supabase database reset: **PASS**
+- Database lint: **PASS**
+- Targeted Test 025: **36 of 36 assertions passed**
+- Complete database suite: **25 files / 1,481 assertions passed**
+- Git diff whitespace check: **PASS**
+- Migration and permanent test were the only files included in the implementation commit
+- No remote Supabase database operation was performed
+
+### Git verification
+
+- Local HEAD: `dccf2d0dcd7074da07551b5be88205fc50f5cb48`
+- Remote `origin/database-architecture`: `dccf2d0dcd7074da07551b5be88205fc50f5cb48`
+- Local and remote hashes match
+- Final working tree was clean
+
+## Current Verified Project Checkpoint
+
+As of August 5, 2026:
+
+- **40 of 40 approved database tables implemented**
+- **28 committed database migrations**
+- **25 permanent database pgTAP test files**
+- **1,481 database assertions passing**
+- Current branch: `database-architecture`
+- Latest verified implementation commit: `dccf2d0`
+- Migration 28 is complete and immutable
+
+Future tasks must be selected according to the actual remaining dependency-safe
+project work. Do not assume that the next task requires another database
+migration.

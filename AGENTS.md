@@ -97,37 +97,46 @@ The Final Physical Database Schema Design is Version 3.2.
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
 - Application tables completed: 40 of 40
-- Migration files completed: 26
-- Permanent database pgTAP test files: 23
+- Migration files completed: 28
+- Permanent database pgTAP test files: 25
 - Latest completed migration:
-  `20260804153220_create_inventory_transactions.sql`
+  `20260805105331_create_initialize_branch_inventory.sql`
 - Latest permanent test:
-  `023_inventory_transactions.test.sql`
-- Latest completed table:
+  `025_initialize_branch_inventory.test.sql`
+- Latest completed application table:
   `public.inventory_transactions`
+- Latest completed protected database function:
+  `public.initialize_branch_inventory()`
 - Latest verified implementation commit:
-  `3fc606e`
+  `dccf2d0`
+- Full verified implementation commit:
+  `dccf2d0dcd7074da07551b5be88205fc50f5cb48`
 - Commit message:
-  `feat(db): create inventory transactions`
+  `feat(db): initialize branch inventory`
 - Latest targeted verification:
-  1 file, 84 assertions, PASS
+  1 file, 36 assertions, PASS
 - Latest full database suite:
-  23 files, 1,437 assertions, PASS
+  25 files, 1,481 assertions, PASS
 - Local Supabase reset:
-  PASS; all 26 migrations applied
+  PASS; all 28 migrations applied
 - Database lint:
-  PASS; no schema errors
+  PASS; no schema errors found
 - Latest push:
   Successfully pushed to `origin/database-architecture`
 - Local and remote synchronization:
-  `0 / 0` ahead/behind
-- Remaining application tables:
-  None; all 40 approved application tables are complete.
-- Next dependency-safe workstream:
-  Maintenance helpers and protected workflow functions.
+  Local HEAD and `origin/database-architecture` both resolve to
+  `dccf2d0dcd7074da07551b5be88205fc50f5cb48`
+- Working-tree state after implementation synchronization:
+  Clean
+- Database structural milestone:
+  All 40 of 40 approved application tables are implemented
+- Next dependency-safe task:
+  Not yet approved
 - Next-task status:
-  Pending a fresh read-only repository and architecture review to identify the
-  first exact object and approve its implementation package.
+  Pending a separate read-only repository and architecture review
+- Task-selection rule:
+  Do not assume that the next task requires a database migration; select the
+  implementation and verification process according to the actual task type.
 
 Before every new task, verify:
 
@@ -138,6 +147,7 @@ Before every new task, verify:
 - Migration count
 - Permanent test count
 - Latest approved task
+- Actual dependency-safe task type
 
 Do not assume that this summary is newer than repository evidence.
 

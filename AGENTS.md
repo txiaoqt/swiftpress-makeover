@@ -91,204 +91,196 @@ The Final Consolidated System Specification remains Version 3.1.
 The Final Physical Database Schema Design is Version 3.2.
 
 
-## 3. Current Verified Project State
+## Current Verified Project Checkpoint
 
-- Project: SwiftPress
-- Repository: `OVnicole/swiftpress`
-- Local repository path: `D:\CAPSTONE\swiftpress`
-- Current branch: `database-architecture`
-- Current phase: Phase 3 — Database Implementation
-- Physical schema target: 40 application tables
-- Application tables completed: 40 of 40
-- Migration files completed: 35
-- Permanent database pgTAP test files: 32
-- Passing database assertions: 1,837
+- Current phase:
+  Phase 3 — Post-Table Database Implementation
+- Current delivery track:
+  Vertical Slice A — Shared Application and Authorization Foundation
+- Current branch:
+  `database-architecture`
+- Application tables completed:
+  40 of 40
+- Migration files completed:
+  36
+- Permanent database pgTAP test files:
+  33
+- Passing database assertions:
+  1,874
 - Latest completed migration:
-  `20260806095658_create_inventory_usage_rule_selector_validation.sql`
-- Latest permanent test:
-  `032_inventory_usage_rule_selector_validation.test.sql`
-- Latest completed application table:
-  `public.inventory_transactions`
-- Latest completed protected database function:
-  `public.validate_inventory_usage_rule()`
+  `20260806180857_create_registered_customer_profile_provisioning.sql`
+- Latest permanent database test:
+  `033_registered_customer_profile_provisioning.test.sql`
+- Latest completed protected function:
+  `public.provision_registered_customer_profile()`
 - Latest completed trigger:
-  `validate_inventory_usage_rule`
-  on `public.inventory_usage_rules`
-- Latest verified implementation commit:
-  `1f23fb7`
-- Full verified implementation commit:
-  `1f23fb714119158a32d1f7ebcc6278c249f7035d`
-- Commit message:
-  `feat(db): validate inventory usage selectors`
-- Latest immutable structural regression:
-  Test 022, 1 file, 87 assertions, PASS
-- Latest targeted verification:
-  Test 032, 1 file, 52 assertions, PASS
-- Latest complete database suite:
-  32 files, 1,837 assertions, PASS
-- Final local Supabase reset:
-  PASS; all 35 migrations applied successfully
-- Final database lint:
+  `provision_registered_customer_profile_after_auth_insert`
+  on `auth.users`
+- Latest implementation commit:
+  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
+- Latest implementation commit message:
+  `feat(db): provision registered customer profiles`
+- Local Supabase reset:
+  PASS; all 36 migrations applied successfully
+- Database lint:
   PASS; no schema errors found
-- Inventory-usage selector validation:
-  `public.validate_inventory_usage_rule()` validates selector-family
-  compatibility, persisted parent existence, active-parent compatibility,
-  selector ownership, and update-path revalidation
-- Document print selector boundary:
-  B&W Print and Colored Print may use paper size, coverage tier, and Standard
-  finishing selectors, but may not use Photo Print or Tarpaulin selectors
-- Book Binding selector boundary:
-  Book Binding may use paper size and Standard finishing selectors, but may not
-  use page-coverage, Photo Print, or Tarpaulin selectors
-- Photo Print selector boundary:
-  Photo Print may use Photo Print option, Photo material, and Standard
-  finishing selectors, but may not use document or Tarpaulin selectors
-- Tarpaulin selector boundary:
-  Tarpaulin Printing may use Tarpaulin material and add-on selectors, but may
-  not use document, Photo Print, or Standard-finishing selectors
-- Selector requirement boundary:
-  Migration 35 validates compatibility only; it does not invent a complete
-  required-selector truth table, and selectorless compatible rules remain
-  valid
-- Active-parent validation:
-  Active inventory-usage rules require an active service, active inventory
-  item, and active selected configuration records
-- Inactive-rule behavior:
-  Inactive rules may preserve inactive but otherwise compatible parent
-  records, but missing records still fail closed
-- Coverage ownership:
-  A selected coverage tier must belong to the same service as the inventory
-  usage rule
-- Photo Studio exclusion:
-  `studio_display_only` Photo options cannot participate in inventory-usage
-  rules, including inactive rules
-- Folder exclusion:
-  `folder` finishing cannot participate in inventory-usage rules because
-  Folder is not inventory-tracked under the approved SwiftPress scope
-- Tarpaulin material ownership:
-  When a Tarpaulin material has an inventory-item link, that item must match
-  the inventory item selected by the rule
-- Update-path validation:
-  Every insert and update revalidates the complete proposed row
-- Missing-reference SQLSTATE:
-  `23503`
-- Semantic-incompatibility SQLSTATE:
-  `23514`
-- Function catalog verification:
-  `public.validate_inventory_usage_rule()` is a zero-argument,
-  `SECURITY DEFINER`, `VOLATILE`, `plpgsql` trigger function owned by
-  `swiftpress_function_owner` with `search_path=pg_catalog`
-- Trigger catalog verification:
-  `validate_inventory_usage_rule` is an enabled, noninternal
-  `BEFORE INSERT OR UPDATE FOR EACH ROW` trigger with catalog `tgtype = 23`
-- Execution access:
-  `PUBLIC`, `anon`, `authenticated`, and `service_role` have no effective
-  direct execution access to `public.validate_inventory_usage_rule()`
-- Protected function owner:
-  `swiftpress_function_owner` retains owner execution privilege but does not
-  retain schema `CREATE`
-- Selector-validation read privileges:
-  The protected owner has exactly 22 cumulative approved column-level
-  `SELECT` privileges across the seven selector-validation dependency tables
-- Mutation privilege verification:
-  The protected owner has no relevant table-level or column-level
-  `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `TRIGGER`, or `REFERENCES`
-  privilege
-- Protected-role membership:
-  No persistent role membership can inherit or assume
-  `swiftpress_function_owner`
-- Row-locking boundary:
-  Migration 35 uses protected reads only and does not use `FOR SHARE`,
-  `FOR UPDATE`, or any mutation grant
-- Initial Test 032 fixture failure:
-  Test execution stopped after 19 assertions because the
-  `four_corner_eyelets` fixture incorrectly set `is_default = false`
-- First bounded Test 032 correction:
-  The fixture was corrected to preserve the committed default-add-on contract;
-  the existing constraint was not weakened
-- Second Test 032 failure:
-  Test 27 contained a malformed Book Binding inventory-item UUID, and the
-  final stored-row assertion consequently found six rows instead of seven
-- Second bounded Test 032 correction:
-  The malformed inventory-item UUID was corrected and the Book Binding rule
-  ID was corrected to the intended `320503` fixture identifier
-- Test-correction boundary:
-  Migration 35 was not changed, no assertion was removed, no expected total
-  was reduced, and no existing database constraint was weakened
-- Corrected targeted Test 032:
-  PASS; all 52 assertions passed
-- Complete regression suite:
-  PASS; all 32 permanent test files and all 1,837 assertions passed
-- Live catalog review:
-  PASS; one approved function, one approved trigger, 22 cumulative
-  `SELECT` column privileges, zero relevant mutation privileges, and safe
-  protected-role membership were confirmed
-- Implementation files:
-  - `supabase/migrations/20260806095658_create_inventory_usage_rule_selector_validation.sql`
-  - `supabase/tests/database/032_inventory_usage_rule_selector_validation.test.sql`
-- Implementation size:
-  404 migration lines, 1,545 test lines, 1,949 insertions, and 0 deletions
-- Latest implementation push:
-  Successfully pushed to `origin/database-architecture`
-- Implementation synchronization:
-  Local HEAD and `origin/database-architecture` both resolved to
-  `1f23fb714119158a32d1f7ebcc6278c249f7035d`
-- Implementation ahead and behind:
+- Targeted permanent test:
+  Test 033, 1 file, 37 assertions, PASS
+- Immutable regression Test 001:
+  1 file, 55 assertions, PASS
+- Immutable regression Test 028:
+  1 file, 76 assertions, PASS
+- Complete database suite:
+  33 files, 1,874 assertions, PASS
+- Local implementation HEAD:
+  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
+- Remote `origin/database-architecture` HEAD:
+  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
+- Branch synchronization:
   0 ahead and 0 behind
-- Working-tree state after implementation synchronization:
+- Working tree after implementation push:
   Clean
 - Remote Supabase deployment:
   Not performed
-- Deferred selector semantics:
-  Required-selector combinations, `consumption_basis` family validation, and
-  `formula_parameters` semantic validation remain unimplemented
-- Deferred inventory workflow:
-  Inventory calculation, automatic deduction, restocking, reconciliation, and
-  balance locking remain unimplemented
-- Deferred parent mutation protection:
-  Migration 35 validates child writes but does not prevent later parent
-  deactivation or incompatible parent configuration changes
-- Deferred Photo package validation:
-  `public.validate_photo_option()` remains deferred pending a separate
-  architecture decision concerning strict package JSON behavior and immutable
-  existing fixtures
-- Deferred Row Level Security:
-  RLS and policies remain unimplemented
-- Next dependency-safe task:
-  Not yet approved
-- Next-task status:
-  Pending a separate read-only repository and architecture review after this
-  documentation update is committed and synchronized
-- Task-selection rule:
-  Do not assume that the next task requires a database migration; select the
-  implementation and verification process according to the actual task type.
 
-Before every new task, verify:
+## Registered-Customer Profile Provisioning Foundation
 
-- Current branch
-- Current HEAD
-- Working-tree state
-- Local and remote synchronization
-- Migration count
-- Permanent test count
-- Latest approved task
-- Actual dependency-safe task type
+Migration 36 and Permanent Test 033 are complete, verified, committed, pushed,
+and immutable.
 
-Do not assume that this summary is newer than repository evidence.
+### Implementation Files
 
-- Current delivery strategy:
-  Vertical implementation approach
-- Current QA delivery target:
-  Registered Customer, Guest/Walk-in Customer, and Branch Admin modules
-- QA-readiness objective:
-  Complete the shared order lifecycle from order creation through payment,
-  processing, claiming, release, and completion
-- Deferred primary module:
-  Super Admin
-- Strategy boundary:
-  Vertical implementation changes task priority and grouping only; it does not
-  change the approved system specification, physical database schema, security
-  requirements, or functional scope
+- `supabase/migrations/20260806180857_create_registered_customer_profile_provisioning.sql`
+- `supabase/tests/database/033_registered_customer_profile_provisioning.test.sql`
+
+### Implementation Commit
+
+- Commit:
+  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
+- Message:
+  `feat(db): provision registered customer profiles`
+
+### Provisioning Contract
+
+`public.provision_registered_customer_profile()` is a protected
+`AFTER INSERT` trigger function for `auth.users`.
+
+It creates a matching `public.profiles` record only for an approved
+self-service Registered Customer account created through:
+
+- Email/password registration with
+  `raw_user_meta_data.swiftpress_account_type = customer`
+- Google OAuth identified through
+  `raw_app_meta_data.provider = google`
+
+The function inserts only:
+
+- `id`
+- `full_name`
+
+The existing `public.profiles` database defaults determine:
+
+- `role = customer`
+- `branch_id = NULL`
+- `is_active = true`
+
+User-supplied metadata must never control:
+
+- Role
+- Branch assignment
+- Activation status
+- Staff authorization
+
+### Email/Password Registration Rules
+
+Email/password customer registration requires a nonblank string
+`raw_user_meta_data.full_name`.
+
+The name is trimmed before storage.
+
+A missing, blank, or non-string customer name fails with SQLSTATE `23514` and
+rolls back the corresponding `auth.users` insertion.
+
+### Google OAuth Rules
+
+Google customer registration resolves the profile name in this order:
+
+1. Nonblank string `raw_user_meta_data.full_name`
+2. Nonblank string `raw_user_meta_data.name`
+3. Nonblank email local part
+4. Otherwise fail with SQLSTATE `23514`
+
+### Staff-Account Boundary
+
+Unmarked email users and staff-style users are not automatically provisioned.
+
+Branch Admin and Super Admin accounts remain the responsibility of a separate
+protected administrative workflow.
+
+### Security Contract
+
+`public.provision_registered_customer_profile()` is:
+
+- `SECURITY DEFINER`
+- `VOLATILE`
+- `LANGUAGE plpgsql`
+- Owned by `swiftpress_function_owner`
+- Configured with `search_path=pg_catalog`
+- Not directly executable by `PUBLIC`, `anon`, `authenticated`, or
+  `service_role`
+
+The protected function owner has exactly:
+
+- `USAGE` on schema `public`
+- Column-level `INSERT` on `public.profiles.id`
+- Column-level `INSERT` on `public.profiles.full_name`
+
+The protected function owner has:
+
+- No table-level profile mutation privilege
+- No `auth.users` mutation privilege
+- No retained `CREATE` privilege on schema `public`
+- No unsafe inheritable or settable role membership
+
+### Verification
+
+- Local Supabase reset:
+  PASS; all 36 migrations applied
+- Database lint:
+  PASS; no schema errors found
+- Permanent Test 033:
+  PASS; 37 assertions
+- Immutable Test 001:
+  PASS; 55 assertions
+- Immutable Test 028:
+  PASS; 76 assertions
+- Complete database suite:
+  PASS; 33 files and 1,874 assertions
+- Function catalog review:
+  PASS
+- Trigger catalog review:
+  PASS
+- Privilege review:
+  PASS
+- Remote Supabase deployment:
+  Not performed
+
+### Remaining Authentication Work
+
+Migration 36 does not complete:
+
+- Email-confirmation configuration
+- Google OAuth provider configuration
+- OAuth callback handling
+- Supabase browser/server client architecture
+- Registration and sign-in interfaces
+- Password recovery
+- Verification interfaces
+- Role-aware routing
+- Route protection
+- Row Level Security and policies
+- Branch Admin or Super Admin account provisioning
+
 
 ## 4. Completed Application Tables
 
@@ -342,7 +334,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 35 are complete and immutable.
+All committed migrations through Migration 36 are complete and immutable.
 
 Never:
 

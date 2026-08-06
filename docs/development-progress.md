@@ -2,117 +2,70 @@
 
 ## Current Verified Project Checkpoint
 
-As of August 6, 2026:
+As of August 7, 2026:
 
-- Project phase: Phase 3 — Database Implementation
-- Current branch: `database-architecture`
-- All 40 of 40 approved application tables are implemented
-- 35 database migrations are committed
-- 32 permanent database pgTAP test files are committed
-- 1,837 database assertions are passing
+- Project phase:
+  Phase 3 — Post-Table Database Implementation
+- Delivery track:
+  Vertical Slice A — Shared Application and Authorization Foundation
+- Current branch:
+  `database-architecture`
+- Application tables completed:
+  40 of 40
+- Database migrations committed:
+  36
+- Permanent database pgTAP test files committed:
+  33
+- Passing database assertions:
+  1,874
 - Latest completed migration:
-  `20260806095658_create_inventory_usage_rule_selector_validation.sql`
+  `20260806180857_create_registered_customer_profile_provisioning.sql`
 - Latest permanent database test:
-  `032_inventory_usage_rule_selector_validation.test.sql`
+  `033_registered_customer_profile_provisioning.test.sql`
 - Latest completed protected function:
-  `public.validate_inventory_usage_rule()`
+  `public.provision_registered_customer_profile()`
 - Latest completed trigger:
-  `validate_inventory_usage_rule`
-  on `public.inventory_usage_rules`
+  `provision_registered_customer_profile_after_auth_insert`
+  on `auth.users`
 - Latest implementation commit:
-  `1f23fb714119158a32d1f7ebcc6278c249f7035d`
+  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
 - Latest implementation commit message:
-  `feat(db): validate inventory usage selectors`
+  `feat(db): provision registered customer profiles`
 - Final local Supabase reset:
-  PASS; all 35 migrations applied
+  PASS; all 36 migrations applied
 - Final database lint:
   PASS; no schema errors found
-- Immutable structural Test 022:
-  PASS; 1 file and 87 assertions
-- Corrected targeted Test 032:
-  PASS; 1 file and 52 assertions
-- Latest complete database suite:
-  PASS; 32 files and 1,837 assertions
+- Targeted Permanent Test 033:
+  PASS; 1 file and 37 assertions
+- Immutable foundational Test 001:
+  PASS; 1 file and 55 assertions
+- Immutable authorization Test 028:
+  PASS; 1 file and 76 assertions
+- Complete permanent database suite:
+  PASS; 33 files and 1,874 assertions
 - Function catalog review:
-  PASS; exactly one approved function
+  PASS
 - Trigger catalog review:
-  PASS; exactly one approved enabled and noninternal trigger
-- Trigger type review:
-  PASS; `tgtype = 23`
-- Function execution-access review:
   PASS
-- Selector-family validation review:
+- Protected-owner privilege review:
   PASS
-- Parent existence review:
-  PASS
-- Active-parent review:
-  PASS
-- Coverage ownership review:
-  PASS
-- Photo Studio exclusion review:
-  PASS
-- Folder exclusion review:
-  PASS
-- Tarpaulin inventory-item ownership review:
-  PASS
-- Update-path revalidation:
-  PASS
-- Cumulative column-level privilege review:
-  PASS; exactly 22 approved `SELECT` rows across the selector-validation
-  dependency tables
-- Relevant mutation privilege review:
-  PASS; zero table-level and zero column-level mutation rows
-- Protected-function-owner membership review:
-  PASS
-- Executable `FOR SHARE`:
-  0
-- Executable `FOR UPDATE`:
-  0
-- `GRANT UPDATE`:
-  0
-- Initial Test 032 execution:
-  FAIL after 19 assertions because the `four_corner_eyelets` fixture violated
-  the committed default-add-on contract
-- First bounded correction:
-  The test fixture was corrected to set `four_corner_eyelets.is_default = true`;
-  no constraint or assertion was weakened
-- Second Test 032 execution:
-  FAIL with 2 of 52 assertions because a Book Binding UUID was malformed and
-  the expected stored-rule count was consequently not reached
-- Third Test 032 execution:
-  FAIL with 1 of 52 assertions because the Book Binding rule used the
-  inventory-item fixture ID as its rule ID
-- Final bounded correction:
-  The Book Binding rule ID was corrected to the expected `320503` identifier,
-  while the inventory-item ID remained the active `320101` fixture
-- Final Test 032 result:
-  PASS; all 52 assertions passed
-- Migration correction required:
-  No
-- Test weakening performed:
-  No
-- Existing constraint weakened:
-  No
 - Local implementation HEAD:
-  `1f23fb714119158a32d1f7ebcc6278c249f7035d`
-- Remote `origin/database-architecture`:
-  `1f23fb714119158a32d1f7ebcc6278c249f7035d`
-- Implementation synchronization:
+  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
+- Remote `origin/database-architecture` HEAD:
+  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
+- Branch synchronization:
   0 ahead and 0 behind
-- Final implementation working tree:
+- Working tree after implementation push:
   Clean
-- Migration 35 is complete and immutable
-- Test 032 is complete and immutable
-- No remote Supabase database operation was performed
-- Required-selector combinations remain deferred
-- `consumption_basis` family validation remains deferred
-- `formula_parameters` semantic validation remains deferred
-- Parent-side configuration mutation protection remains deferred
-- Inventory calculation and deduction remain deferred
-- `public.validate_photo_option()` remains deferred
-- Row Level Security remains deferred
-- The next dependency-safe task is not yet approved
-- Do not assume the next task requires another database migration
+- Remote Supabase deployment:
+  Not performed
+
+### Current Registered-Customer Provisioning State
+
+Email/password Registered Customer provisioning requires:
+
+```text
+raw_user_meta_data.swiftpress_account_type = customer
 
 ## Vertical Implementation Delivery Strategy
 
@@ -4611,3 +4564,39 @@ parent deactivation or configuration change from making an active rule
 incompatible.
 
 Migration 35 and Test 032 are now immutable.
+
+
+## Migration 36 — Registered-Customer Profile Provisioning Foundation
+
+### Status
+
+Completed, locally verified, architecture-reviewed, committed, pushed, and
+synchronized.
+
+Migration 36 and Permanent Test 033 are now complete and immutable.
+
+### Files Added
+
+- Migration:
+  `supabase/migrations/20260806180857_create_registered_customer_profile_provisioning.sql`
+- Permanent pgTAP test:
+  `supabase/tests/database/033_registered_customer_profile_provisioning.test.sql`
+
+### Implementation Size
+
+- Migration:
+  168 lines
+- Permanent test:
+  739 lines
+- Total implementation:
+  907 insertions and 0 deletions
+
+### Implementation Commit
+
+- Commit:
+  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
+- Commit message:
+  `feat(db): provision registered customer profiles`
+
+### Implemented Function
+  public.provision_registered_customer_profile()

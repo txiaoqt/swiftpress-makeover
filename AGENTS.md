@@ -2603,3 +2603,25 @@ review
 → Local and remote synchronization is verified
 → Progress documentation is updated
 → The next dependency-safe workflow slice begins
+```
+
+This workflow remains applicable through:
+
+- the first three-module QA milestone;
+- QA defect resolution;
+- Super Admin implementation;
+- configuration and inventory administration;
+- reporting;
+- final security closure;
+- acceptance testing;
+- and full system completion.
+
+Correctness, architecture alignment, migration immutability, security, data
+integrity, accessibility, testability, and maintainability take priority over
+speed.
+
+Vertical implementation improves delivery efficiency by completing connected
+workflows.
+
+It must not be used to remove safeguards, bypass architecture review, weaken
+verification, or alter the approved SwiftPress system design.

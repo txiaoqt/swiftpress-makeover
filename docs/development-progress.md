@@ -114,6 +114,123 @@ As of August 6, 2026:
 - The next dependency-safe task is not yet approved
 - Do not assume the next task requires another database migration
 
+## Vertical Implementation Delivery Strategy
+
+SwiftPress is using a vertical implementation approach for the remaining
+delivery stages.
+
+This is a task-prioritization and delivery strategy only.
+
+It does not modify:
+
+- The approved system specification
+- The approved physical database schema
+- The five-service catalog
+- Registered Customer requirements
+- Guest/Walk-in Customer requirements
+- Branch Admin requirements
+- Super Admin requirements
+- Security requirements
+- Database architecture
+- Migration immutability
+- Required verification
+
+### Initial QA target modules
+
+The first modules targeted for formal QA readiness are:
+
+1. Registered Customer
+2. Guest/Walk-in Customer
+3. Branch Admin
+
+The Super Admin module remains approved.
+
+It is deferred from the first QA milestone because its branch management,
+staff management, global configuration, inventory administration, and
+consolidated reporting workflows have a broader dependency surface.
+
+Deferral does not mean removal or cancellation.
+
+### Target end-to-end workflow
+
+The prioritized workflow is:
+
+1. A Registered Customer or Guest creates an eligible order submission.
+2. Payment is completed or confirmed through the approved path.
+3. The order enters the correct branch queue.
+4. The Branch Admin starts the next eligible order.
+5. The Branch Admin marks completed production Ready for Claiming.
+6. The customer presents approved claim credentials.
+7. The Branch Admin verifies and releases the order.
+8. The order becomes Completed.
+9. Required inventory, history, notification, retention, and guest-cleanup
+   operations complete atomically where required.
+
+### Initial delivery slices
+
+The planned initial slices are:
+
+1. Shared application and authorization foundation
+2. Registered and walk-in order intake
+3. Payment and order finalization
+4. Queue, production, tracking, and notifications
+5. Claim, release, completion, inventory deduction, and cleanup
+6. Three-module integration and QA handoff
+
+The exact package boundaries remain subject to separate architecture review.
+
+### QA-ready definition
+
+A module is QA-ready only when:
+
+- Its approved in-scope workflows are implemented.
+- Required database behavior is implemented and verified.
+- Authentication and authorization are enforced.
+- Customer ownership is enforced.
+- Branch restrictions are enforced.
+- Guest-session restrictions are enforced.
+- Critical operations use approved protected paths.
+- Type checking passes where applicable.
+- Application lint passes where applicable.
+- Production build passes where applicable.
+- Applicable automated tests pass.
+- Applicable database verification passes.
+- Loading, empty, success, and error states exist.
+- Core accessibility requirements are verified.
+- No critical placeholder remains.
+- No manual database intervention is required for normal QA testing.
+- Known exclusions and non-blocking limitations are documented.
+
+### Strategy restrictions
+
+The vertical approach must not:
+
+- Redesign the approved system
+- Modify committed migrations
+- Modify committed permanent tests
+- Skip Row Level Security
+- Skip protected operations
+- Duplicate authoritative business logic
+- Hardcode authoritative prices or totals
+- Let the frontend control protected statuses
+- Let the frontend control queue positions
+- Let the frontend control claim validity
+- Let the frontend control inventory deductions
+- Expose incomplete functionality as finished
+- Remove approved Super Admin requirements
+- Add unapproved features
+- Skip task-relevant verification
+
+### Current slice status
+
+The vertical delivery strategy is documented.
+
+No technical workflow slice is approved solely by this strategy record.
+
+The first technical slice must be selected through a separate architecture
+review after this documentation package is committed and the repository is
+clean and synchronized.
+
 ## Migration 20 — Claim Tokens
 
 ### Files

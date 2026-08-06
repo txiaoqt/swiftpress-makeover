@@ -33,8 +33,10 @@ Use the following sources in this exact order:
    `docs/architecture/physical-database-schema.md`
 3. Current Development Progress Report:
    `docs/development-progress.md`
-4. Existing committed migrations, permanent tests, and repository code
-5. Current explicitly approved task instructions
+4. Current Vertical Implementation Plan:
+   `docs/vertical-implementation-plan.md`
+5. Existing committed migrations, permanent tests, and repository code
+6. Current explicitly approved task instructions
 
 Use the tracked Markdown documents for normal repository analysis.
 
@@ -273,6 +275,20 @@ Before every new task, verify:
 - Actual dependency-safe task type
 
 Do not assume that this summary is newer than repository evidence.
+
+- Current delivery strategy:
+  Vertical implementation approach
+- Current QA delivery target:
+  Registered Customer, Guest/Walk-in Customer, and Branch Admin modules
+- QA-readiness objective:
+  Complete the shared order lifecycle from order creation through payment,
+  processing, claiming, release, and completion
+- Deferred primary module:
+  Super Admin
+- Strategy boundary:
+  Vertical implementation changes task priority and grouping only; it does not
+  change the approved system specification, physical database schema, security
+  requirements, or functional scope
 
 ## 4. Completed Application Tables
 
@@ -2193,18 +2209,43 @@ Planning workflow:
 
 1. Read this `AGENTS.md`.
 2. Read `docs/development-progress.md`.
-3. Read the relevant authoritative PDFs under `project-reference/`.
-4. Confirm the current Git branch.
-5. Inspect Git status.
-6. Inspect the latest commit.
-7. Inspect relevant migrations.
-8. Inspect relevant permanent tests.
-9. Identify the exact dependency-safe candidate.
-10. Produce repository findings.
-11. Report conflicts and unresolved requirements.
-12. Do not create or modify files.
-13. Send findings to the SwiftPress architecture review.
-14. Wait for the approved 11-section implementation package.
+3. Read `docs/vertical-implementation-plan.md`.
+4. Read the relevant sections of:
+   - `docs/architecture/system-specification.md`
+   - `docs/architecture/physical-database-schema.md`
+5. Consult the archival PDFs under `project-reference/` only when the tracked
+   Markdown content is incomplete, unclear, or inconsistent.
+6. Confirm the current Git branch.
+7. Inspect Git status.
+8. Inspect the current local and remote HEAD values.
+9. Inspect the latest commits.
+10. Inspect all repository files relevant to the candidate workflow.
+11. Inspect relevant migrations and permanent tests.
+12. Identify the next dependency-safe incomplete end-to-end workflow step.
+
+When selecting a candidate under the vertical implementation approach:
+
+1. Prioritize the current approved delivery target.
+2. Identify only the database, backend, frontend, security, accessibility, and
+   test dependencies required for the same workflow result.
+3. Prefer a complete bounded vertical slice over unrelated horizontal work.
+4. Do not include Super Admin-only functionality unless it is a genuine
+   dependency of the currently approved workflow.
+5. Do not combine unrelated workflows merely to reduce package count.
+6. Do not skip security, validation, accessibility, testing, or architecture
+   review to accelerate delivery.
+7. Do not assume that a migration is required.
+8. Select verification according to the actual task type.
+
+After candidate identification:
+
+1. Produce repository findings.
+2. Report conflicts and unresolved requirements.
+3. List the exact proposed files.
+4. List the files that must remain unchanged.
+5. Do not create or modify files.
+6. Send the findings to the SwiftPress architecture review.
+7. Wait for the approved 11-section implementation package.
 
 Codex findings are analysis, not final architecture approval.
 
@@ -2238,27 +2279,62 @@ Do not overwrite, restore, or discard user changes.
 
 During implementation:
 
-- Work on one approved task at a time.
-- Modify only explicitly approved files.
-- Create only the approved migration and permanent test.
+- Work on one explicitly approved package at a time.
+- Create or modify only the exact files approved by the package.
+- Do not create a migration unless the approved task changes database objects
+  or database behavior.
+- When a migration is required, create only the approved CLI-generated
+  migration and its approved permanent pgTAP test.
+- When a migration is not required, do not create migration or pgTAP files
+  merely to preserve an earlier database-only workflow.
+- Do not modify a committed migration.
+- Do not modify a committed permanent database test.
 - Do not perform unrelated refactoring.
 - Do not rename unrelated files.
 - Do not reformat unrelated code.
 - Do not upgrade dependencies unless explicitly approved.
-- Do not update `AGENTS.md` during schema implementation.
-- Do not update the progress report before implementation is verified.
+- Do not install packages unless explicitly approved.
+- Do not update `AGENTS.md` during technical implementation.
+- Do not update `docs/development-progress.md` before implementation is
+  verified.
 - Do not weaken constraints to make tests pass.
 - Do not disable tests.
 - Do not suppress meaningful warnings.
 - Do not fabricate command output.
 - Do not claim completion without actual execution evidence.
 - Do not continue after discovering an architecture conflict.
-- Do not add later dependency tables automatically.
-- Report follow-up dependencies instead of silently including them.
+- Report follow-up dependencies instead of silently adding them.
 
-When the approved package provides exact file contents, follow them exactly
-unless repository evidence reveals a conflict. Stop and report the conflict
-before deviating.
+When the approved package provides complete file content, use it exactly unless
+current repository evidence reveals a conflict.
+
+When a conflict is discovered:
+
+1. Stop.
+2. Preserve the current user changes.
+3. Identify the affected file and instruction.
+4. Report the exact conflict.
+5. Wait for architecture resolution before deviating.
+
+Under the vertical implementation approach:
+
+- One approved package may contain tightly coupled database, backend, frontend,
+  storage, security, accessibility, and test changes when every change is
+  required for the same complete workflow result.
+- Do not combine unrelated workflows merely to reduce the number of packages.
+- Shared logic must be implemented once and reused where the approved role
+  differences permit reuse.
+- Registered Customer, Guest/Walk-in Customer, Branch Admin, and Super Admin
+  distinctions must remain explicit.
+- Temporary shortcuts are prohibited.
+- Duplicate authoritative business logic is prohibited.
+- Hardcoded authoritative prices, totals, statuses, queue positions, claim
+  validity, and inventory deductions are prohibited.
+- Frontend-controlled protected state is prohibited.
+- Unfinished functionality must remain unavailable or be clearly documented as
+  outside the current QA scope.
+- A package must remain small enough for complete code review and meaningful
+  failure diagnosis.
 
 ## 14. Testing Requirements
 
@@ -2465,6 +2541,17 @@ Clearly distinguish:
 - Deviations
 - Blockers
 
+For vertical implementation packages:
+
+- The package may span multiple technical layers only when every change is
+  necessary for the same approved workflow slice.
+- Sections 1, 2, 3, 5, 7, 8, and 9 should remain concise unless complexity
+  requires detail.
+- Section 4 must define the exact cross-layer scope and exclusions.
+- Section 6 must provide complete implementation instructions and code.
+- Section 10 must include all task-relevant database, application, security,
+  accessibility, and integration verification.
+
 Do not claim that local implementation, testing, committing, pushing, or
 synchronization occurred without actual execution evidence.
 
@@ -2503,17 +2590,16 @@ After Codex reports completion:
 Use this workflow for every remaining SwiftPress task:
 
 ```text
-Architecture identifies the next dependency-safe candidate
-→ Codex performs a read-only repository and document review
-→ Architecture approves the exact scope
+Architecture identifies the next dependency-safe incomplete end-to-end
+workflow slice, prioritizing the current approved delivery target
+→ Codex performs a read-only repository, document, and cross-layer dependency
+review
+→ Architecture resolves discrepancies and approves the exact bounded scope
 → Architecture provides the complete 11-section implementation package
-→ Codex implements one bounded task
-→ Codex runs local verification
-→ Architecture reviews the actual diff and evidence
+→ Codex implements only the approved changes
+→ Codex runs all task-relevant verification
+→ Architecture reviews the actual diff and execution evidence
 → Human developer stages, commits, and pushes
+→ Local and remote synchronization is verified
 → Progress documentation is updated
-→ The next task begins
-```
-
-Correctness, architecture alignment, migration immutability, security, and data
-integrity take priority over speed.
+→ The next dependency-safe workflow slice begins

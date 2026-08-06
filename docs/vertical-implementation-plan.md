@@ -1,0 +1,1603 @@
+# SwiftPress Vertical Implementation Plan
+
+**Project:** SwiftPress  
+**Document Type:** Development Delivery and Implementation-Order Plan  
+**Status:** Approved governance plan; technical tasks still require separate architecture approval  
+**Current Delivery Approach:** Vertical Implementation  
+**Current Primary Goal:** Prepare three connected modules for formal QA testing  
+**Target Modules:**
+
+1. Registered Customer
+2. Guest/Walk-in Customer
+3. Branch Admin
+
+**Deferred Primary Module:** Super Admin  
+**Current Repository Branch:** `database-architecture`
+
+---
+
+## 1. Purpose
+
+This document defines how the remaining SwiftPress development work will be:
+
+- selected;
+- grouped;
+- approved;
+- implemented;
+- verified;
+- reviewed;
+- committed;
+- documented;
+- and handed off.
+
+SwiftPress will use a vertical implementation approach for the remaining
+development.
+
+Under this approach, the project will complete one dependency-safe,
+end-to-end system workflow at a time instead of completing every remaining
+database, backend, frontend, or administrative concern as separate horizontal
+groups.
+
+A vertical implementation package may include tightly connected work from
+multiple technical layers when every included change is necessary to complete
+the same approved workflow.
+
+Possible technical layers include:
+
+- Database migrations
+- Database functions
+- Database triggers
+- Row Level Security
+- Database policies
+- Backend operations
+- Server actions
+- API routes
+- Application routes
+- User-interface pages
+- Shared components
+- File-storage access rules
+- Validation
+- Unit tests
+- Component tests
+- Integration tests
+- End-to-end tests
+- Accessibility verification
+
+The vertical implementation approach does not replace architecture review.
+
+Every implementation package still requires:
+
+1. Read-only repository and document review
+2. Dependency analysis
+3. Architecture approval
+4. Exact scope definition
+5. Exact file boundaries
+6. Complete implementation instructions
+7. Complete required code
+8. Task-relevant verification
+9. Architecture review of the actual implementation
+10. Human-controlled Git operations
+11. Progress-documentation updates
+
+---
+
+## 2. Strategy Boundary
+
+Vertical implementation is a delivery and prioritization strategy.
+
+It does not modify, replace, or override the approved SwiftPress system.
+
+The source order used with this plan is:
+
+1. Final Consolidated System Specification:
+   `docs/architecture/system-specification.md`
+2. Final Physical Database Schema Design:
+   `docs/architecture/physical-database-schema.md`
+3. Current Development Progress Report:
+   `docs/development-progress.md`
+4. Current Vertical Implementation Plan:
+   `docs/vertical-implementation-plan.md`
+5. Existing committed migrations, permanent tests, and repository code
+6. Current explicitly approved implementation instructions
+
+`AGENTS.md` governs supervised execution, conflict handling, Codex
+restrictions, Git boundaries, and the mandatory implementation-package format.
+
+`AGENTS.md` does not override the approved functional or physical database
+contracts.
+
+This document controls implementation order and delivery grouping only.
+
+It must not be used to:
+
+- Redesign the approved system
+- Change the approved physical database schema without approval
+- Remove approved features
+- Simplify approved workflows
+- Add unapproved features
+- Change the five approved services
+- Change registered-customer behavior
+- Change Guest/Walk-in behavior
+- Change Branch Admin permissions
+- Change Super Admin permissions
+- Change payment rules
+- Change queue rules
+- Change claim and release rules
+- Change inventory requirements
+- Change private-file rules
+- Change retention rules
+- Change reporting requirements
+- Change security requirements
+- Modify committed migrations
+- Modify committed permanent tests
+- Skip dependency ordering
+- Skip architecture review
+- Skip required verification
+- Replace protected database or backend operations with frontend-controlled
+  behavior
+
+When this document conflicts with an authoritative source:
+
+1. Stop implementation.
+2. Identify the conflict.
+3. Reference the exact affected documents and sections.
+4. Preserve current repository and user changes.
+5. Send the conflict to architecture review.
+6. Do not proceed until architecture resolves it.
+
+---
+
+## 3. Current Verified Starting Point
+
+The vertical implementation approach begins from the verified post-Migration
+35 project state.
+
+### Current Verified Database Checkpoint
+
+- 40 of 40 approved application tables implemented
+- 35 committed migration files
+- 32 permanent pgTAP database test files
+- 1,837 passing database assertions
+- Local Supabase reset passing through all 35 migrations
+- Database lint passing with no schema errors
+
+### Latest Completed Migration
+
+`supabase/migrations/20260806095658_create_inventory_usage_rule_selector_validation.sql`
+
+### Latest Permanent Database Test
+
+`supabase/tests/database/032_inventory_usage_rule_selector_validation.test.sql`
+
+### Latest Completed Protected Database Function
+
+`public.validate_inventory_usage_rule()`
+
+### Latest Verified Implementation Commit
+
+`1f23fb714119158a32d1f7ebcc6278c249f7035d`
+
+### Current Verified Implementation State
+
+- Migration 35 committed
+- Migration 35 pushed
+- Local implementation HEAD synchronized with
+  `origin/database-architecture`
+- Implementation working tree verified clean
+- Remote Supabase deployment not performed
+
+### Important Deferred Work
+
+The following remain incomplete unless newer repository evidence proves
+otherwise:
+
+- Row Level Security
+- RLS policies
+- Required-selector combinations
+- `consumption_basis` family validation
+- `formula_parameters` semantic validation
+- Parent-side configuration mutation protection
+- `public.validate_photo_option()`
+- Photo package JSON validation
+- Automated Cost Computation workflows
+- Protected payment workflows
+- Queue transition workflows
+- Secure release workflow
+- Inventory calculation
+- Automatic inventory deduction
+- Branch-inventory row locking
+- Inventory transaction creation through protected workflows
+- Restocking
+- Manual adjustments
+- Reconciliation
+- Reporting views
+- API implementation
+- Application UI implementation
+- Remote Supabase deployment
+
+Before every new implementation package, the repository must be inspected
+again.
+
+This document must not be treated as newer than current repository evidence.
+
+---
+
+## 4. Meaning of an End-to-End Workflow Slice
+
+An end-to-end workflow slice is one useful part of the approved SwiftPress
+system completed across every technical layer required to make that workflow
+work correctly.
+
+A workflow slice is not merely:
+
+- One page
+- One component
+- One table
+- One migration
+- One database function
+- One API route
+- One test
+- One role
+
+A workflow slice is a complete system behavior.
+
+### Example: Order-Intake Workflow Slice
+
+```text
+Customer chooses a service
+→ uploads files
+→ configures the order
+→ receives a server-validated cost
+→ submits or proceeds to payment
+```
+
+### Example: Production Workflow Slice
+
+```text
+Branch Admin opens the correct queue
+→ starts the next eligible order
+→ order status changes
+→ queue positions are updated
+→ customer tracking is updated
+→ status history is preserved
+```
+
+### Example: Release Workflow Slice
+
+```text
+Customer presents claim credentials
+→ Branch Admin verifies the order
+→ release is recorded
+→ order is completed
+→ inventory is deducted
+→ required cleanup occurs
+```
+
+A package may cross several technical layers when every included change is
+required for the same workflow.
+
+One approved package may include:
+
+- One database migration
+- One permanent pgTAP test
+- One protected backend operation
+- One customer-facing page
+- One Branch Admin page
+- Shared validation
+- Integration tests
+- End-to-end tests
+
+This is allowed only when all files are tightly connected to the same approved
+workflow.
+
+Unrelated features must not be combined merely to reduce the number of tasks.
+
+---
+
+## 5. Current Delivery Objective
+
+The immediate delivery objective is to make these modules viable for formal QA
+testing:
+
+1. Registered Customer
+2. Guest/Walk-in Customer
+3. Branch Admin
+
+These three modules are prioritized because they form one connected operational
+workflow.
+
+```text
+Registered Customer ─┐
+                     ├── creates an order
+Guest/Walk-in ───────┘
+                              ↓
+                      payment is completed
+                         or confirmed
+                              ↓
+                       Branch Admin queue
+                              ↓
+                          processing
+                              ↓
+                      ready for claiming
+                              ↓
+                       secure order release
+                              ↓
+                          completion
+```
+
+The Super Admin module remains an approved part of SwiftPress.
+
+It is deferred from the first QA target because it has a broader and mostly
+administrative dependency surface.
+
+Its responsibilities include:
+
+- Branch management
+- Staff management
+- Global service configuration
+- Standard pricing configuration
+- Photo Print configuration
+- Book Binding configuration
+- Tarpaulin configuration
+- Inventory administration
+- Consolidated inventory
+- Consolidated reports
+- Shop settings
+- Administrative lifecycle workflows
+
+Deferral does not mean cancellation.
+
+The Super Admin module must still be completed after the first three modules
+reach the approved QA-readiness boundary, unless architecture determines that a
+specific Super Admin dependency is required earlier.
+
+---
+
+## 6. Definition of QA-Ready
+
+A module is QA-ready when its approved in-scope workflows can be tested without:
+
+- manual database editing;
+- unsafe implementation shortcuts;
+- fake successful operations;
+- critical placeholders;
+- unprotected state changes;
+- or missing core workflow behavior.
+
+QA-ready does not mean:
+
+- Production deployment is complete
+- Every visual improvement is complete
+- Every optional feature is complete
+- The entire SwiftPress system is complete
+- The Super Admin module is complete
+- Every future report is complete
+
+QA-ready means the selected functionality is sufficiently complete, secure,
+stable, documented, and testable for formal quality assurance.
+
+### 6.1 Functional Readiness
+
+The module must have all applicable:
+
+- In-scope pages
+- Working navigation
+- Working forms
+- Loading states
+- Empty states
+- Success states
+- Error states
+- Validation messages
+- Role restrictions
+- Branch restrictions
+- Ownership restrictions
+- Primary workflow actions
+- Failure-path behavior
+- Completion behavior
+
+The module must not require manual database intervention during normal QA
+testing.
+
+### 6.2 Database Readiness
+
+Applicable database work must have:
+
+- Approved migrations
+- Permanent pgTAP coverage
+- Passing local Supabase reset
+- Passing database lint
+- Passing targeted database tests
+- Passing complete database regression suite
+- Passing read-only catalog inspection
+- Correct function ownership
+- Correct security mode
+- Safe `search_path`
+- Correct grants
+- Correct revokes
+- Correct RLS state
+- Correct policies
+- No modification of committed migrations
+- No modification of committed permanent tests
+
+### 6.3 Application Readiness
+
+Applicable application work must have:
+
+- Passing TypeScript type checking
+- Passing application lint
+- Passing production build
+- Passing applicable unit tests
+- Passing applicable component tests
+- Passing applicable integration tests
+- Passing applicable end-to-end tests
+- No unresolved critical runtime failure
+- No unresolved high-severity authorization defect
+
+### 6.4 Security Readiness
+
+Applicable workflows must verify that:
+
+- Customers cannot access another customer’s records
+- Branch Admins cannot access another branch
+- Guest access is limited to the correct guest session
+- Inactive accounts fail closed
+- Protected state cannot be authoritatively changed by the frontend
+- Private files do not use public URLs
+- Payment success cannot be fabricated by the client
+- Final order totals cannot be fabricated by the client
+- Queue positions cannot be authoritatively assigned by the client
+- Order status cannot be authoritatively changed by the client
+- Claim-token validity cannot be controlled by the client
+- Inventory deductions cannot be controlled by the client
+- Protected operations use approved backend or database paths
+- No secret or private credential is exposed
+
+### 6.5 Accessibility Readiness
+
+Applicable interfaces must include:
+
+- Keyboard-accessible controls
+- Associated form labels
+- Visible focus behavior
+- Understandable error messages
+- Error association with relevant fields
+- Appropriate accessible names
+- No status communicated by color alone
+- Responsive layout behavior
+- Basic contrast verification
+- Correct modal and dialog focus handling where applicable
+
+### 6.6 QA Handoff Readiness
+
+The QA handoff must identify:
+
+- Modules included
+- Workflows included
+- Workflows excluded
+- Test accounts
+- Test-account setup
+- Required environment
+- Supported test data
+- Known limitations
+- Known non-blocking defects
+- Expected role permissions
+- Expected branch restrictions
+- Expected success paths
+- Expected failure paths
+- Database verification results
+- Application verification results
+- Git commits included in the QA build
+
+---
+
+## 7. Initial Target Modules
+
+### 7.1 Registered Customer Module
+
+The first QA target for the Registered Customer module includes, where approved
+and dependency-ready:
+
+- Account registration
+- Email verification handling
+- Sign-in
+- Password recovery
+- Active-profile validation
+- Branch selection
+- Branch locking at the approved point
+- Service selection
+- File upload
+- File validation
+- Automated File Analysis presentation for applicable services
+- Order configuration
+- Cost review
+- Registered online-payment workflow
+- Order finalization after verified payment
+- Order tracking
+- In-app notifications
+- Claim credential presentation
+- Order history
+- Basic profile management
+
+The Registered Customer module must support the approved orderable services
+included in the QA release.
+
+An incomplete service must not be presented as operational.
+
+Frontend code must not authoritatively set:
+
+- Payment success
+- Final order total
+- Order status
+- Queue position
+- Estimated completion
+- Claim-token validity
+- Inventory deduction
+- Revenue values
+
+---
+
+### 7.2 Guest/Walk-in Customer Module
+
+The first QA target for the Guest/Walk-in module includes:
+
+- Branch QR entry
+- Temporary guest session
+- Branch association from the QR workflow
+- Branch locking
+- Session-expiry handling
+- Eligible service selection
+- File upload
+- File validation
+- Order configuration
+- Cost review
+- Pending-payment workflow
+- Cash payment confirmation through Branch Admin
+- Counter-GCash confirmation through Branch Admin
+- Temporary order tracking
+- Claim credential presentation
+- Completion handling
+- Guest-session cleanup
+- Guest file-retention behavior
+
+Walk-in customers must not be allowed to order Tarpaulin Printing.
+
+Guest customers must not be represented through fabricated permanent customer
+profiles.
+
+Guest customers must not receive broad anonymous access to protected tables.
+
+Guest notifications must follow the approved temporary Realtime behavior rather
+than creating persistent notification records for fabricated users.
+
+---
+
+### 7.3 Branch Admin Module
+
+The first QA target for the Branch Admin module includes:
+
+- Sign-in
+- Active-profile validation
+- Assigned-branch enforcement
+- Branch-scoped dashboard information
+- Branch-scoped order visibility
+- Order-detail viewing
+- Secure file viewing
+- Walk-in payment confirmation
+- Standard Queue
+- Tarpaulin Queue
+- Start Processing
+- Mark Ready
+- Order tracking updates
+- Queue-position handling
+- Estimated-completion updates
+- QR and PIN verification
+- Secure release
+- Completion
+- Release-record visibility
+- Branch inventory visibility
+- Inventory transactions created by approved workflows
+- Applicable branch reports included in the approved QA scope
+
+A Branch Admin must not:
+
+- Access another branch
+- Modify global pricing
+- Modify global configuration
+- Create or manage staff
+- Access consolidated reports
+- Perform Super Admin-only operations
+- Rewrite append-only history
+- Directly control protected payment state
+- Directly control protected queue state
+- Directly control protected release state
+- Directly control protected inventory state
+
+---
+
+## 8. Initial End-to-End Workflow Slices
+
+The exact package boundaries and implementation order remain subject to
+independent architecture review.
+
+The following slices define the current delivery direction.
+
+---
+
+### 8.1 Slice A — Shared Application and Authorization Foundation
+
+#### Purpose
+
+Establish the shared application foundation required by the three target
+modules.
+
+#### Possible Scope
+
+- Inspect installed framework versions
+- Read local Next.js documentation
+- Inspect existing application structure
+- Inspect current routing conventions
+- Configure Supabase browser client
+- Configure Supabase server client
+- Implement session handling
+- Implement authentication-state handling
+- Implement role-aware route protection
+- Implement branch-aware context
+- Establish shared layouts
+- Establish shared navigation
+- Establish error boundaries
+- Establish loading states
+- Validate environment configuration
+- Establish shared application types
+- Establish shared validation patterns
+- Confirm test framework setup
+
+#### Explicit Restrictions
+
+This slice must not independently invent:
+
+- New roles
+- New branch rules
+- New service codes
+- New profile behavior
+- New authentication behavior
+- New database columns
+- New authorization shortcuts
+
+#### Completion Result
+
+The application can safely identify and route:
+
+- Registered Customers
+- Guest/Walk-in sessions
+- Branch Admins
+
+according to the approved identity and branch rules.
+
+---
+
+### 8.2 Slice B — Registered and Walk-in Order Intake
+
+#### Purpose
+
+Allow Registered Customers and Guest/Walk-in Customers to create valid
+submissions and configure orders up to the approved payment boundary.
+
+#### Registered Customer Behavior
+
+- Choose an active branch
+- Choose an allowed active service
+- Create a submission
+- Upload files
+- Validate file type
+- Validate file size
+- Run or display Automated File Analysis where applicable
+- Configure service selections
+- Review server-computed cost
+- Proceed to registered payment
+
+#### Guest/Walk-in Behavior
+
+- Enter through a branch QR session
+- Use the QR-associated branch
+- Choose an eligible Standard service
+- Create a temporary submission
+- Upload files
+- Validate files
+- Configure service selections
+- Review server-computed cost
+- Enter Pending Payment
+
+#### Branch Admin Behavior
+
+- View eligible branch-scoped pending records
+- Open relevant order or submission details
+- See whether payment confirmation is required
+
+#### Possible Dependency Categories
+
+- Submission ownership
+- Guest-session ownership
+- Branch admission
+- File access
+- Storage policies
+- Service validation
+- Pricing validation
+- Cost computation
+- Photo option validation
+- Relevant RLS
+- Server-side validation
+- Application forms
+- Integration tests
+
+#### Completion Result
+
+QA can create valid registered and walk-in submissions without manual database
+changes.
+
+---
+
+### 8.3 Slice C — Payment and Order Finalization
+
+#### Purpose
+
+Safely convert an eligible submission into the correct finalized or confirmed
+order state.
+
+#### Registered Customer Behavior
+
+- Start approved online GCash payment
+- Receive verified payment result
+- Prevent duplicate finalization
+- Create the order only after verified payment
+- Preserve final pricing snapshots
+- Show order confirmation
+
+#### Guest/Walk-in Behavior
+
+- Remain in Pending Payment
+- Wait for Branch Admin confirmation
+- Receive temporary status updates
+
+#### Branch Admin Behavior
+
+- Confirm Cash payment
+- Confirm counter-GCash payment
+- Reject unauthorized confirmation
+- Prevent duplicate confirmation
+- See the resulting confirmed order
+
+#### Possible Dependency Categories
+
+- Registered payment-success protected operation
+- Walk-in payment-confirmation protected operation
+- Idempotency
+- Payment validation
+- Order creation
+- Status-history creation
+- Queue-entry creation
+- Notification creation
+- Relevant RLS
+- Server action or API route
+- Payment integration boundary
+- Integration tests
+- End-to-end tests
+
+#### Completion Result
+
+QA can safely finalize registered and walk-in orders through their approved
+payment paths.
+
+---
+
+### 8.4 Slice D — Queue, Production, Tracking, and Notifications
+
+#### Purpose
+
+Allow Branch Admins to process confirmed orders while customers can track
+resulting status changes.
+
+#### Branch Admin Behavior
+
+- View Standard Queue
+- View Tarpaulin Queue
+- View next eligible order
+- Start Processing
+- Mark Ready
+- Observe normalized queue positions
+- View order details
+- Handle queue-paused behavior where approved
+
+#### Registered Customer and Guest Behavior
+
+- View current order status
+- View estimated completion
+- Receive approved status updates
+- See Ready for Claiming status
+
+#### Possible Dependency Categories
+
+- Queue authorization
+- Branch scoping
+- Same-lane sequencing
+- Queue normalization
+- Protected Start Processing operation
+- Protected Mark Ready operation
+- Status history
+- Order-estimate calculation
+- Estimate removal or finalization
+- Notifications
+- Realtime updates
+- Relevant RLS
+- Branch Admin queue pages
+- Customer tracking pages
+- Integration tests
+- End-to-end tests
+
+#### Completion Result
+
+QA can move a confirmed order through:
+
+```text
+Confirmed
+→ Queue
+→ Processing
+→ Ready for Claiming
+```
+
+---
+
+### 8.5 Slice E — Claim, Release, Completion, Inventory, and Cleanup
+
+#### Purpose
+
+Complete the order lifecycle securely.
+
+#### Registered Customer and Guest Behavior
+
+- View approved claim QR information
+- View or provide the claim PIN through the approved secure mechanism
+- See claim instructions
+- See Completed status after release
+
+#### Branch Admin Behavior
+
+- Scan or enter QR information
+- Enter or verify PIN
+- Confirm branch ownership
+- Confirm payment state
+- Verify claim token
+- Release the order
+- Complete the order
+- View release evidence
+
+#### Required Atomic Behavior May Include
+
+- Claim-token verification
+- Claim-token invalidation
+- Release-record creation
+- Order completion
+- Status-history insertion
+- Inventory-consumption calculation
+- Branch-inventory row locking
+- Inventory deduction
+- Inventory-transaction insertion
+- Idempotency
+- Balance-ledger reconciliation
+- Notification handling
+- Guest-session termination
+- Guest credential invalidation
+- File-retention state changes
+
+#### Possible Dependency Categories
+
+- Protected secure-release function
+- Protected inventory calculation
+- Protected stock-changing operation
+- Relevant RLS
+- Server-side release operation
+- Branch Admin release interface
+- Customer claim interface
+- Security tests
+- Integration tests
+- End-to-end tests
+
+#### Completion Result
+
+QA can test the complete lifecycle from order creation through secure release
+and completion.
+
+---
+
+### 8.6 Slice F — Three-Module Integration and QA Handoff
+
+#### Purpose
+
+Verify the complete connected workflow before handing the build to formal QA.
+
+#### Required Verification May Include
+
+- Local database reset
+- Database lint
+- Targeted pgTAP tests
+- Complete pgTAP suite
+- Read-only database catalog review
+- Type checking
+- Application lint
+- Production build
+- Unit tests
+- Component tests
+- Integration tests
+- End-to-end tests
+- Role-isolation tests
+- Branch-isolation tests
+- Guest-session tests
+- Private-file access tests
+- Payment-idempotency tests
+- Queue-sequencing tests
+- Secure-release tests
+- Inventory-reconciliation tests
+- Manual responsive-layout review
+- Manual keyboard-accessibility review
+- Basic accessibility inspection
+- QA fixture preparation
+- QA account preparation
+
+#### Completion Result
+
+The following modules are declared ready for formal QA only when all applicable
+required checks pass:
+
+1. Registered Customer
+2. Guest/Walk-in Customer
+3. Branch Admin
+
+---
+
+## 9. Post-QA and Remaining System Slices
+
+The vertical implementation approach continues after the first three modules
+enter QA.
+
+It remains the default delivery strategy until the complete SwiftPress system
+is implemented, verified, and handed off.
+
+---
+
+### 9.1 QA Defect Resolution
+
+Possible scope:
+
+- Reproduce reported defects
+- Confirm expected specification behavior
+- Fix only verified defects
+- Add regression coverage
+- Re-run applicable checks
+- Preserve architecture boundaries
+- Document fixed defects
+- Document deferred defects
+
+---
+
+### 9.2 Super Admin Branch Management
+
+Possible scope:
+
+- Create branch
+- Assign Branch Admin
+- Replace Branch Admin
+- Activate branch
+- Deactivate branch
+- Preserve historical records
+- Enforce exactly one active Branch Admin for each active branch
+
+---
+
+### 9.3 Super Admin Staff Management
+
+Possible scope:
+
+- Create Branch Admin authentication account
+- Create Branch Admin profile
+- Activate staff
+- Deactivate staff
+- Assign approved role
+- Assign approved branch
+- Replace Branch Admin safely
+- Preserve authorization integrity
+
+---
+
+### 9.4 Global Configuration Management
+
+Possible scope:
+
+- Shop settings
+- Services
+- Standard pricing
+- Photo Print options
+- Photo Print pricing
+- Book Binding rules
+- Finishing configuration
+- Tarpaulin settings
+- Tarpaulin sizes
+- Tarpaulin materials
+- Tarpaulin rates
+- Tarpaulin add-ons
+- ETC baselines
+- Provisional-value review
+- Provisional-value promotion
+
+---
+
+### 9.5 Inventory Administration
+
+Possible scope:
+
+- Branch inventory view
+- Restocking
+- Manual adjustments
+- Protected balance changes
+- Inventory-transaction ledger
+- Minimum-threshold management
+- Consolidated inventory
+- Reconciliation
+
+---
+
+### 9.6 Reporting and Export
+
+Possible scope:
+
+- Daily Sales
+- Service Performance
+- Branch Performance
+- Inventory Status
+- Inventory Movement
+- Tarpaulin Production
+- Customer Activity
+- Queue Performance
+- PDF export
+- CSV export
+- Branch-scoped access
+- Consolidated Super Admin access
+
+---
+
+### 9.7 Final Security and Acceptance Closure
+
+Possible scope:
+
+- Complete RLS review
+- Storage-policy review
+- Function-permission review
+- Secret-exposure review
+- Authorization regression
+- Accessibility review
+- Performance review
+- Data-retention verification
+- Full-system end-to-end testing
+- Acceptance-test preparation
+- Deployment-readiness review
+
+---
+
+## 10. Dependency-Safe Task Selection
+
+The next task must not be selected solely because it appears next in a generic
+feature list.
+
+Before approving a workflow slice, architecture must determine:
+
+1. What is the next incomplete user-visible or operational workflow?
+2. Which approved modules depend on it?
+3. Which database behavior already exists?
+4. Which database behavior remains incomplete?
+5. Which security dependencies are required?
+6. Which backend operations are required?
+7. Which user-interface behavior is required?
+8. Which tests are required?
+9. Which work can safely remain deferred?
+10. Whether the package remains reviewable as one unit
+11. Whether the package must be narrowed
+12. Whether the package must be split
+13. Whether a migration is genuinely required
+
+The correct next task is the smallest complete package that advances the next
+approved end-to-end workflow without creating unsafe shortcuts.
+
+### Split a Task When
+
+- It contains unrelated workflows
+- It contains independent security boundaries
+- Its code cannot be reviewed reliably as one package
+- Its fixtures become too broad to diagnose
+- Its migration cannot be safely verified independently
+- Its frontend and backend portions do not share one completion result
+- Failure in one part would obscure another failure
+- It requires several unresolved architecture decisions
+
+### Keep a Task Combined When
+
+- Every file is required for the same workflow
+- Database and application changes do not produce useful behavior independently
+- One integration-test family verifies the package
+- Security boundaries remain clear
+- Transaction boundaries remain clear
+- The complete diff remains reviewable
+- No unrelated architecture decision is hidden in the package
+
+---
+
+## 11. Package Scope Rules
+
+Every vertical implementation package must identify:
+
+- Phase
+- Task name
+- Workflow slice
+- Modules affected
+- Task type
+- Architecture decision
+- Exact files to create
+- Exact files to modify
+- Exact files that must remain unchanged
+- Exact database objects
+- Exact backend behavior
+- Exact UI behavior
+- Exact validation behavior
+- Exact security requirements
+- Exact error behavior
+- Exact accessibility requirements
+- Exact performance requirements
+- Exact verification
+- Exact exclusions
+- Exact deferred work
+- Exact human Git staging boundary
+- Exact documentation update
+
+A vertical package must not use broad instructions such as:
+
+- Complete the backend
+- Build the customer module
+- Add security
+- Finish inventory
+- Implement payments
+- Create all policies
+- Finish the frontend
+- Complete all reports
+
+The scope must describe exact behavior.
+
+---
+
+## 12. Migration Rules Under Vertical Implementation
+
+Vertical implementation does not change migration immutability.
+
+Every committed migration and permanent database test remains immutable.
+
+When a workflow slice requires a database change:
+
+1. Architecture must explain why a migration is required.
+2. The migration must use a new Supabase CLI-generated timestamp.
+3. The timestamp must not be manually invented.
+4. Existing migrations must remain unchanged.
+5. Existing permanent tests must remain unchanged.
+6. The migration must follow repository conventions.
+7. New database behavior must receive permanent pgTAP coverage.
+8. Local database reset must pass.
+9. Database lint must pass.
+10. The targeted permanent test must pass.
+11. The complete permanent database suite must pass.
+12. Relevant catalog inspection must pass.
+13. Remote Supabase must not be targeted without explicit approval.
+
+When no database object or database behavior changes, migration instructions
+must not be included.
+
+A workflow slice may be application-only when all required database behavior
+already exists.
+
+---
+
+## 13. Security and Data-Integrity Rules
+
+Speed and QA deadlines must not weaken the approved security model.
+
+Every workflow slice must evaluate applicable areas:
+
+- Authentication
+- Authorization
+- Customer ownership
+- Branch scope
+- Guest-session scope
+- Row Level Security
+- Function execution privileges
+- Protected-owner privileges
+- Private Storage
+- Signed file access
+- Input validation
+- Transaction boundaries
+- Row locking
+- Idempotency
+- Append-only records
+- Immutable snapshots
+- Error handling
+- Secret exposure
+- Privacy
+- Audit evidence
+- Inventory reconciliation
+- Regression risk
+
+The following shortcuts are prohibited:
+
+- Broad anonymous table access
+- Broad authenticated table access
+- Frontend-controlled payment success
+- Frontend-controlled order status
+- Frontend-controlled final totals
+- Frontend-controlled queue positions
+- Frontend-controlled claim validity
+- Frontend-controlled inventory deductions
+- Service-role keys in browser code
+- Public customer-file URLs
+- Hardcoded authoritative prices
+- Hardcoded authoritative inventory consumption
+- Duplicate business logic across modules
+- Unsafe RLS bypass grants
+- Disabling tests
+- Weakening constraints to make fixtures pass
+- Modifying committed migrations to fix new behavior
+- Returning raw claim credentials in logs
+- Logging private customer data
+- Using production secrets in tests
+- Using production credentials in fixtures
+
+---
+
+## 14. Shared-Code and Reuse Rules
+
+The three target modules share one operational workflow.
+
+Shared logic should be implemented once where appropriate.
+
+Potential shared areas include:
+
+- Service metadata
+- Order-status presentation
+- File validation
+- Cost display
+- Error formatting
+- Date formatting
+- Currency formatting
+- Branch display
+- Authentication handling
+- Role handling
+- Loading states
+- Empty states
+- Confirmation dialogs
+- Notification presentation
+- Claim-status presentation
+- API response types
+- Server-side validation utilities
+
+Shared code must not remove required role differences.
+
+Examples:
+
+- Registered Customers choose an eligible branch.
+- Guests receive their branch through the QR session.
+- Branch Admins are restricted to their assigned branch.
+- Super Admins have approved global access.
+
+Reuse must preserve these distinctions.
+
+---
+
+## 15. Verification Selection
+
+Verification must match the actual task type.
+
+Do not run irrelevant checks only to create a longer report.
+
+Do not omit relevant checks only to save time.
+
+### 15.1 Database-Only Task
+
+Applicable checks may include:
+
+- Static SQL review
+- Prohibited-content scan
+- Local Supabase reset
+- Database lint
+- Targeted pgTAP test
+- Complete pgTAP suite
+- Catalog inspection
+- Git diff check
+- Final working-tree review
+
+### 15.2 Application-Only Task
+
+Applicable checks may include:
+
+- Type checking
+- Application lint
+- Production build
+- Unit tests
+- Component tests
+- Integration tests
+- Manual UI verification
+- Accessibility checks
+- Git diff check
+- Final working-tree review
+
+### 15.3 Cross-Layer Task
+
+Applicable checks may include:
+
+- Local Supabase reset
+- Database lint
+- Targeted pgTAP test
+- Complete database suite
+- Catalog inspection
+- Type checking
+- Application lint
+- Production build
+- Unit tests
+- Component tests
+- Integration tests
+- End-to-end tests
+- Manual UI verification
+- Accessibility checks
+- API verification
+- Server-action verification
+- Role-isolation verification
+- Branch-isolation verification
+- Git diff check
+- Final working-tree review
+
+Every completion report must distinguish:
+
+- Expected results
+- Actual results
+- Passed checks
+- Failed checks
+- Blocked checks
+- Checks not run
+- Warnings
+- Deviations
+- Environment limitations
+
+No task may be declared complete when required verification has failed or was
+not executed.
+
+---
+
+## 16. Git and Change-Control Rules
+
+The human developer controls all Git write operations.
+
+Codex and architecture review must not:
+
+- Stage files
+- Commit
+- Amend commits
+- Push
+- Force-push
+- Merge
+- Rebase
+- Switch branches
+- Delete branches
+- Rewrite history
+- Discard user changes
+- Deploy
+
+At the end of implementation, Codex must report:
+
+- Repository root
+- Current branch
+- Current HEAD
+- Working-tree status
+- Changed files
+- Untracked files
+- Staged files
+- Diff statistics
+- Complete relevant diff
+- Files intentionally unchanged
+- Verification results
+- Warnings
+- Deviations
+- Suggested commit message
+
+After architecture approval, the human developer performs:
+
+1. Exact-path staging
+2. Staged diff inspection
+3. Commit
+4. Commit inspection
+5. Push
+6. Fetch
+7. Local and remote hash comparison
+8. Ahead and behind comparison
+9. Final working-tree review
+
+Progress documentation should be committed separately unless architecture
+explicitly approves including documentation in the implementation commit.
+
+---
+
+## 17. Progress Tracking
+
+Every completed workflow slice must be recorded in:
+
+`docs/development-progress.md`
+
+The progress entry should include:
+
+- Slice name
+- Phase
+- Modules affected
+- Task type
+- Architecture decision
+- Files created
+- Files modified
+- Files intentionally unchanged
+- Database objects created or changed
+- Backend behavior implemented
+- UI behavior implemented
+- Security behavior implemented
+- Accessibility behavior verified
+- Commands executed
+- Verification results
+- Test totals
+- Warnings
+- Failures and corrections
+- Assumptions
+- Deviations
+- Deferred work
+- Implementation commit
+- Documentation commit
+- Push status
+- Synchronization state
+- Deployment status
+- Current QA-readiness status
+
+Use one of these status values:
+
+- `PLANNED`
+- `APPROVED`
+- `IN IMPLEMENTATION`
+- `IMPLEMENTED — AWAITING REVIEW`
+- `VERIFIED`
+- `COMMITTED`
+- `PUSHED`
+- `READY FOR QA`
+- `IN QA`
+- `QA DEFECTS FOUND`
+- `QA PASSED`
+- `BLOCKED`
+- `DEFERRED`
+
+---
+
+## 18. Workflow Slice Progress Tracker
+
+| Slice | Primary Modules | Status | Architecture Approval | Implementation Commit | QA Status |
+|---|---|---|---|---|---|
+| Shared application and authorization foundation | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
+| Registered and walk-in order intake | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
+| Payment and order finalization | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
+| Queue, production, tracking, and notifications | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
+| Claim, release, completion, inventory, and cleanup | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
+| Three-module integration and QA handoff | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
+| Super Admin branch and staff management | Super Admin | Deferred | Pending | — | Not ready |
+| Global configuration management | Super Admin | Deferred | Pending | — | Not ready |
+| Consolidated inventory and reporting | Super Admin | Deferred | Pending | — | Not ready |
+| Full-system security and acceptance closure | All modules | Deferred | Pending | — | Not ready |
+
+This tracker records delivery direction only.
+
+It does not approve implementation.
+
+Each row requires a separate architecture review and approved implementation
+package before files may be changed.
+
+---
+
+## 19. Current Explicit Exclusions
+
+The adoption of vertical implementation does not itself authorize:
+
+- Any new migration
+- Any new database function
+- Any new trigger
+- Any new RLS policy
+- Any new database view
+- Any new report
+- Any new API route
+- Any new server action
+- Any new application page
+- Any package installation
+- Any framework upgrade
+- Any dependency upgrade
+- Any schema modification
+- Any remote deployment
+- Any remote Supabase change
+- Any Git write operation
+
+The next task remains unapproved until a separate architecture review identifies
+the correct dependency-safe end-to-end workflow slice.
+
+---
+
+## 20. Completion of the Vertical Implementation Plan
+
+The vertical implementation approach remains active through full SwiftPress
+completion.
+
+### First Milestone
+
+The first milestone is reached when these modules are ready for formal QA:
+
+1. Registered Customer
+2. Guest/Walk-in Customer
+3. Branch Admin
+
+### Second Milestone
+
+The second milestone is reached when:
+
+- QA defects for the first three modules are resolved
+- Super Admin workflows are implemented
+- Global configuration workflows are implemented
+- Inventory administration is implemented
+- Reporting is implemented
+- Remaining security controls are complete
+
+### Final Milestone
+
+The final milestone is reached when:
+
+- All approved modules are complete
+- All approved workflows are complete
+- Required database verification passes
+- Required application verification passes
+- Required security verification passes
+- Required accessibility verification passes
+- Required end-to-end testing passes
+- Acceptance testing is complete
+- Deployment is separately reviewed and approved
+- Project documentation is current
+- No unresolved critical blocker remains
+
+---
+
+## 21. Final Operating Principle
+
+Use this workflow for all remaining SwiftPress development:
+
+```text
+Architecture identifies the next dependency-safe incomplete end-to-end
+workflow slice, prioritizing the current approved delivery target
+→ Codex performs a read-only repository, document, and cross-layer dependency
+review
+→ Architecture resolves discrepancies and approves the exact bounded scope
+→ Architecture provides the complete 11-section implementation package
+→ Codex implements only the approved changes
+→ Codex runs all task-relevant verification
+→ Architecture reviews the actual diff and execution evidence
+→ Human developer stages, commits, and pushes
+→ Local and remote synchronization is verified
+→ Progress documentation is updated
+→ The next dependency-safe workflow slice begins
+```
+
+Correctness, architecture alignment, migration immutability, security, data
+integrity, accessibility, testability, and maintainability take priority over
+speed.
+
+Vertical implementation is intended to improve delivery efficiency by
+finishing connected workflows.
+
+It must not be used to remove safeguards, bypass architecture review, weaken
+verification, or alter the approved SwiftPress system design.

@@ -7,68 +7,73 @@ As of August 6, 2026:
 - Project phase: Phase 3 — Database Implementation
 - Current branch: `database-architecture`
 - All 40 of 40 approved application tables are implemented
-- 32 database migrations are committed
-- 29 permanent database pgTAP test files are committed
-- 1,708 database assertions are passing
+- 33 database migrations are committed
+- 30 permanent database pgTAP test files are committed
+- 1,744 database assertions are passing
 - Latest completed migration:
-  `20260805214754_create_branch_lifecycle_functions.sql`
+  `20260806065542_create_pricing_configuration_cross_reference_validation.sql`
 - Latest permanent database test:
-  `029_branch_lifecycle_functions.test.sql`
-- Latest completed protected branch-lifecycle foundation:
-  - `public.activate_branch(uuid)`
-  - `public.deactivate_branch(uuid)`
+  `030_pricing_configuration_cross_reference_validation.test.sql`
+- Latest completed pricing configuration validation functions:
+  - `public.validate_coverage_range()`
+  - `public.validate_photo_rate()`
+  - `public.validate_document_rate()`
+  - `public.validate_tarpaulin_rate()`
 - Latest implementation commit:
-  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
+  `a85ef14a3f6989a690a86a745003e8522851ab39`
 - Latest implementation commit message:
-  `feat(db): add protected branch lifecycle functions`
+  `feat(db): add pricing configuration validation`
 - Latest targeted verification:
-  1 file, 72 assertions, PASS
+  1 file, 36 assertions, PASS
 - Latest complete database suite:
-  29 files, 1,708 assertions, PASS
+  30 files, 1,744 assertions, PASS
 - Final local Supabase reset:
-  PASS; all 32 migrations applied
-- Initial reset attempt:
-  Failed transiently during local container schema initialization before
-  Migration 32 application was shown
-- Final debug reset:
-  PASS; Migration 32 applied and reset completed with exit code 0
-- Database lint:
+  PASS; all 33 migrations applied after the ACL correction
+- Initial Migration 33 reset:
+  PASS with four ineffective function-execution revocation warnings
+- Initial targeted Test 030:
+  FAIL; 2 of 36 assertions failed
+- Corrective implementation:
+  Function execution revocations were moved before ownership transfer while
+  Migration 33 was still uncommitted
+- Final database lint:
   PASS; no schema errors found
-- Branch-lifecycle function catalog review:
-  PASS
-- Branch-column least-privilege review:
-  PASS
-- Existing profile-reader privilege review:
+- Function catalog review:
+  PASS; exactly four approved functions
+- Trigger catalog review:
+  PASS; exactly four approved enabled and noninternal triggers
+- Trigger type review:
+  PASS; all four triggers have `tgtype = 23`
+- Function execution-access review:
+  PASS; `PUBLIC`, `anon`, `authenticated`, and `service_role` have no
+  effective execution access
+- Column-level least-privilege review:
+  PASS; exactly twelve approved `SELECT` privileges
+- Parent-table mutation privilege review:
   PASS
 - Protected-function-owner role-membership review:
   PASS
-- Active Super Admin authorization:
+- Coverage overlap behavior:
   PASS
-- Customer authorization denial:
+- Coverage advisory-lock concurrency foundation:
   PASS
-- Branch Admin authorization denial:
+- Photo-rate category/material behavior:
   PASS
-- Inactive Super Admin authorization denial:
+- Document-rate service/tier behavior:
   PASS
-- Missing-profile authorization denial:
+- Tarpaulin-rate active-parent behavior:
   PASS
-- Branch activation staffing rule:
-  PASS; exactly one active Branch Admin is required
-- Branch deactivation preservation:
-  PASS
-- Branch row locking:
-  PASS; both functions use `FOR UPDATE`
 - Local implementation HEAD:
-  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
+  `a85ef14a3f6989a690a86a745003e8522851ab39`
 - Remote `origin/database-architecture`:
-  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
+  `a85ef14a3f6989a690a86a745003e8522851ab39`
 - Implementation synchronization:
   0 ahead and 0 behind
 - Final implementation working tree:
   Clean
 - No remote Supabase database operation was performed
-- Migration 32 is complete and immutable
-- Test 029 is complete and immutable
+- Migration 33 is complete and immutable
+- Test 030 is complete and immutable
 - The next dependency-safe task is not yet approved
 - Do not assume that the next task requires another database migration
 
@@ -2766,3 +2771,584 @@ Migration 32 did not implement:
 - Remote Supabase deployment
 
 Migration 32 and Test 029 are now committed and immutable.
+
+## Migration 33 — Pricing Configuration Cross-Reference Validation
+
+**Status:** Completed, corrected, verified, architecture-approved, committed,
+pushed, and synchronized
+
+**Completion date:** August 6, 2026
+
+**Branch:** `database-architecture`
+
+**Implementation commit:** `a85ef14a3f6989a690a86a745003e8522851ab39`
+
+**Commit message:** `feat(db): add pricing configuration validation`
+
+### Files added
+
+- `supabase/migrations/20260806065542_create_pricing_configuration_cross_reference_validation.sql`
+- `supabase/tests/database/030_pricing_configuration_cross_reference_validation.test.sql`
+
+### Implementation size
+
+- Migration: 326 lines
+- Permanent Test 030: 914 lines
+- Total implementation change: 1,240 insertions
+- Deletions: 0
+- Previously committed files modified: 0
+
+### Objects implemented
+
+Migration 33 implemented four protected trigger functions:
+
+1. `public.validate_coverage_range()`
+2. `public.validate_photo_rate()`
+3. `public.validate_document_rate()`
+4. `public.validate_tarpaulin_rate()`
+
+It also implemented four triggers:
+
+1. `validate_coverage_range`
+   - Table: `public.coverage_tiers`
+   - Function: `public.validate_coverage_range()`
+
+2. `validate_photo_rate`
+   - Table: `public.photo_print_rates`
+   - Function: `public.validate_photo_rate()`
+
+3. `validate_document_rate`
+   - Table: `public.document_print_rates`
+   - Function: `public.validate_document_rate()`
+
+4. `validate_tarpaulin_rate`
+   - Table: `public.tarpaulin_rates`
+   - Function: `public.validate_tarpaulin_rate()`
+
+### Shared function contract
+
+All four functions have:
+
+- Formal arguments: 0
+- Return type: `trigger`
+- Language: `plpgsql`
+- Owner: `swiftpress_function_owner`
+- Security mode: `SECURITY DEFINER`
+- Volatility: `VOLATILE`
+- Search path: `{search_path=pg_catalog}`
+
+### Shared trigger contract
+
+All four triggers are:
+
+- Timing: `BEFORE`
+- Events: `INSERT OR UPDATE`
+- Scope: `FOR EACH ROW`
+- Enabled state: normal
+- Internal trigger: false
+- PostgreSQL catalog `tgtype`: `23`
+
+### Coverage-range behavior
+
+`public.validate_coverage_range()` validates active percentage coverage ranges.
+
+When the proposed row is active and has trigger type `percentage_range`, the
+function:
+
+- Acquires a transaction-level advisory lock scoped to `service_code`.
+- Reads other active percentage ranges for the same service.
+- Excludes the current row during updates.
+- Treats minimum and maximum endpoints as inclusive.
+- Rejects range overlap.
+
+The function permits:
+
+- Non-overlapping ranges for one service.
+- Equivalent ranges for different services.
+- Inactive overlapping ranges.
+
+Changing an inactive overlapping range to active is rejected.
+
+Coverage overlap raises SQLSTATE:
+
+`23514`
+
+### Coverage concurrency handling
+
+Coverage validation uses:
+
+`pg_catalog.pg_advisory_xact_lock(...)`
+
+The lock key is derived from the SwiftPress coverage-range namespace and the
+service code.
+
+This serializes concurrent active percentage-range changes for the same
+service without blocking unrelated services.
+
+### Photo-rate behavior
+
+`public.validate_photo_rate()` reads the referenced Photo Print option
+category.
+
+Approved relationships:
+
+- `loose_print` requires a material.
+- `package` rejects material.
+- `studio_display_only` rejects material.
+
+A missing Photo Print option raises SQLSTATE:
+
+`23503`
+
+An incompatible category/material combination raises SQLSTATE:
+
+`23514`
+
+The validator applies on insert and update.
+
+### Document-rate behavior
+
+`public.validate_document_rate()` requires the document rate and referenced
+coverage tier to have the same service code.
+
+A missing coverage tier raises SQLSTATE:
+
+`23503`
+
+A service/tier mismatch raises SQLSTATE:
+
+`23514`
+
+The validator applies on insert and update.
+
+### Tarpaulin-rate behavior
+
+`public.validate_tarpaulin_rate()` reads:
+
+- `tarpaulin_sizes.is_active`
+- `tarpaulin_materials.is_active`
+
+An active rate requires an active size and active material.
+
+An inactive rate may preserve inactive parents.
+
+A missing parent raises SQLSTATE:
+
+`23503`
+
+An active rate using an inactive parent raises SQLSTATE:
+
+`23514`
+
+Activating an existing rate revalidates both parents.
+
+### Execution-access security
+
+Direct function execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+- `service_role`
+
+The protected owner retains owner execution.
+
+The functions execute automatically through their approved triggers.
+
+### Least-privilege parent-table reads
+
+The protected owner has exactly twelve new column-level `SELECT` privileges.
+
+#### `public.coverage_tiers`
+
+- `id`
+- `service_code`
+- `trigger_type`
+- `minimum_coverage_pct`
+- `maximum_coverage_pct`
+- `is_active`
+
+#### `public.photo_print_options`
+
+- `id`
+- `category`
+
+#### `public.tarpaulin_sizes`
+
+- `id`
+- `is_active`
+
+#### `public.tarpaulin_materials`
+
+- `id`
+- `is_active`
+
+The protected owner has no approved mutation privilege on these parent tables.
+
+### Protected-role membership
+
+The verified persistent administrative membership is:
+
+- Member role: `postgres`
+- Grantor role: `supabase_admin`
+- `admin_option = true`
+- `inherit_option = false`
+- `set_option = false`
+
+This membership cannot inherit the protected owner's privileges and cannot use
+`SET ROLE` to become `swiftpress_function_owner`.
+
+### Static verification
+
+The final executable migration contains:
+
+- Functions created: 4
+- Triggers created: 4
+- Tables created: 0
+- Policies created: 0
+- RLS enablement operations: 0
+- `SECURITY DEFINER` functions: 4
+- `SECURITY INVOKER` functions: 0
+- Permanent Test 030 assertions: 36
+- Prohibited executable operations: 0
+
+Static verification result:
+
+- PASS
+
+### Initial local reset
+
+The initial Migration 33 reset command was:
+
+`npx supabase db reset --local`
+
+Initial result:
+
+- PASS
+- Exit code: 0
+- All 33 migrations applied
+- Four warnings reported that function privileges could not be revoked
+- Missing seed-file warning was non-blocking
+- Supabase CLI update notice was non-blocking
+
+### Initial targeted Test 030 failure
+
+The first targeted Test 030 execution returned:
+
+- Result: FAIL
+- Exit code: 1
+- Test files: 1
+- Assertions: 36
+- Passed assertions: 34
+- Failed assertions: 2
+
+Failed assertions:
+
+1. `PUBLIC has no direct execution privilege`
+2. `application roles have no direct execution privilege`
+
+### Failure cause
+
+The original uncommitted Migration 33 statement order transferred ownership
+before revoking default function execution.
+
+After ownership transfer, the migration session could not remove the relevant
+default execution privileges.
+
+The trigger behavior and business validation assertions were not the source of
+the failure.
+
+### Corrective implementation
+
+Because Migration 33 and Test 030 were still uncommitted, the migration was
+corrected directly before staging.
+
+The correction:
+
+- Moved all four function execution revocations before ownership transfer.
+- Preserved the four-function scope.
+- Preserved the four-trigger scope.
+- Preserved all business behavior.
+- Preserved all 36 Test 030 assertions.
+- Required no correction migration.
+- Required no Test 030 weakening.
+
+### Corrected local reset
+
+Command:
+
+`npx supabase db reset --local`
+
+Final result:
+
+- PASS
+- Exit code: 0
+- All 33 migrations applied
+- Migration 33 applied successfully
+- The four ineffective ACL-revocation warnings did not recur
+- Local containers restarted successfully
+
+### Final database lint
+
+Command:
+
+`npx supabase db lint --local --fail-on error`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Schema errors: 0
+- Output: `No schema errors found`
+
+### Corrected targeted Test 030
+
+Command:
+
+`npx supabase test db .\supabase\tests\database\030_pricing_configuration_cross_reference_validation.test.sql --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Test files: 1
+- Assertions: 36
+- Failed assertions: 0
+
+### Complete permanent database suite
+
+Command:
+
+`npx supabase test db .\supabase\tests\database --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Test files: 30
+- Assertions: 1,744
+- Failed files: 0
+- Failed assertions: 0
+
+All permanent tests from Test 001 through Test 030 passed.
+
+### Live function catalog verification
+
+The live PostgreSQL catalog returned exactly four functions:
+
+- `validate_coverage_range()`
+- `validate_document_rate()`
+- `validate_photo_rate()`
+- `validate_tarpaulin_rate()`
+
+Each function has:
+
+- Owner: `swiftpress_function_owner`
+- Language: `plpgsql`
+- `SECURITY DEFINER`: true
+- Volatility: `VOLATILE`
+- Formal arguments: 0
+- Return type: `trigger`
+- Search path: `{search_path=pg_catalog}`
+
+Function catalog result:
+
+- PASS
+
+### Live trigger catalog verification
+
+The catalog returned exactly four triggers.
+
+Each trigger has:
+
+- Correct trigger name
+- Correct target table
+- Correct trigger function
+- `tgtype = 23`
+- `tgenabled = O`
+- `tgisinternal = false`
+
+Trigger catalog result:
+
+- PASS
+
+### Live privilege verification
+
+The catalog returned exactly the twelve approved column-level parent-table
+reads.
+
+No unexpected column privilege appeared in the reviewed table set.
+
+Permanent Test 030 also verified:
+
+- No parent-table mutation privilege
+- No retained schema `CREATE`
+- No application-role function execution
+- Owner execution remains available
+
+Privilege verification result:
+
+- PASS
+
+### Git implementation verification
+
+Before staging:
+
+- Exactly two untracked implementation files existed
+- No tracked file was modified
+- No file was staged
+- No unrelated file existed
+
+Staged files:
+
+- `supabase/migrations/20260806065542_create_pricing_configuration_cross_reference_validation.sql`
+- `supabase/tests/database/030_pricing_configuration_cross_reference_validation.test.sql`
+
+Staged diff:
+
+- Files changed: 2
+- Insertions: 1,240
+- Deletions: 0
+
+Staged whitespace check:
+
+- PASS
+- Exit code: 0
+
+### Implementation commit
+
+Commit:
+
+`a85ef14a3f6989a690a86a745003e8522851ab39`
+
+Commit message:
+
+`feat(db): add pricing configuration validation`
+
+Files committed:
+
+- Migration 33
+- Permanent Test 030
+
+No unrelated file was included.
+
+### Git push and synchronization
+
+The implementation commit was pushed to:
+
+`origin/database-architecture`
+
+Local HEAD after push:
+
+`a85ef14a3f6989a690a86a745003e8522851ab39`
+
+Remote `origin/database-architecture` after push:
+
+`a85ef14a3f6989a690a86a745003e8522851ab39`
+
+Synchronization result:
+
+- Ahead: 0
+- Behind: 0
+- Local and remote hashes matched
+- Final implementation working tree was clean
+
+### Warnings and notices
+
+#### Initial ACL warnings
+
+The first reset reported four ineffective function-execution revocation
+warnings.
+
+Impact:
+
+- Caused two ACL test failures
+- Blocking until corrected
+- Fully resolved before staging and commitment
+
+#### Missing seed file
+
+The reset reported:
+
+`WARN: no files matched pattern: supabase/seed.sql`
+
+Impact:
+
+- None
+- Migration 33 requires no seed data
+
+#### Supabase CLI update notice
+
+Installed CLI:
+
+`v2.109.1`
+
+Available CLI:
+
+`v2.111.0`
+
+Impact:
+
+- None demonstrated
+
+#### pgTAP notices
+
+Tests reported:
+
+`extension "pgtap" already exists, skipping`
+
+Impact:
+
+- None
+- Expected defensive setup
+
+#### Initial Supabase catalog rendering
+
+The first `supabase db query` catalog attempt rendered only:
+
+`SELECT 1`
+
+Impact:
+
+- Did not provide readable catalog evidence
+- Resolved by rerunning the review through Docker and `psql`
+
+#### Repeated untracked-file output
+
+The same two paths appeared twice because two Git status commands were run.
+
+Impact:
+
+- None
+- Did not represent duplicate files
+
+#### Large diff rendering
+
+The complete new-file and staged diff commands were invoked, but the pasted
+terminal output displayed only the beginning of the large files.
+
+The exact path list, diff statistics, test output, catalog output, commit
+output, and Git synchronization independently confirmed the bounded scope.
+
+### Intentionally excluded
+
+Migration 33 did not implement:
+
+- `validate_service_contract`
+- `validate_photo_option`
+- `validate_tarpaulin_size`
+- Inventory-usage selector compatibility
+- Inventory-usage active-parent validation
+- Automated Cost Computation
+- Submission costing
+- Order costing
+- Payment workflows
+- Row Level Security
+- RLS policies
+- Reporting views
+- API code
+- UI code
+- Seed data
+- Remote Supabase deployment
+
+Migration 33 and Test 030 are now committed and immutable.

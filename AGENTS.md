@@ -97,63 +97,84 @@ The Final Physical Database Schema Design is Version 3.2.
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
 - Application tables completed: 40 of 40
-- Migration files completed: 32
-- Permanent database pgTAP test files: 29
-- Passing database assertions: 1,708
+- Migration files completed: 33
+- Permanent database pgTAP test files: 30
+- Passing database assertions: 1,744
 - Latest completed migration:
-  `20260805214754_create_branch_lifecycle_functions.sql`
+  `20260806065542_create_pricing_configuration_cross_reference_validation.sql`
 - Latest permanent test:
-  `029_branch_lifecycle_functions.test.sql`
+  `030_pricing_configuration_cross_reference_validation.test.sql`
 - Latest completed application table:
   `public.inventory_transactions`
-- Latest completed protected branch-lifecycle foundation:
-  - `public.activate_branch(uuid)`
-  - `public.deactivate_branch(uuid)`
+- Latest completed pricing configuration validation functions:
+  - `public.validate_coverage_range()`
+  - `public.validate_photo_rate()`
+  - `public.validate_document_rate()`
+  - `public.validate_tarpaulin_rate()`
 - Latest verified implementation commit:
-  `3f027cf`
+  `a85ef14`
 - Full verified implementation commit:
-  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
+  `a85ef14a3f6989a690a86a745003e8522851ab39`
 - Commit message:
-  `feat(db): add protected branch lifecycle functions`
+  `feat(db): add pricing configuration validation`
 - Latest targeted verification:
-  1 file, 72 assertions, PASS
+  1 file, 36 assertions, PASS
 - Latest full database suite:
-  29 files, 1,708 assertions, PASS
-- Local Supabase reset:
-  PASS; all 32 migrations applied successfully during the final debug reset
-- Initial reset attempt:
-  A transient local container initialization failure occurred before migration
-  application was shown; the required debug rerun later completed successfully
-- Database lint:
-  PASS; no schema errors found
+  30 files, 1,744 assertions, PASS
+- Final local Supabase reset:
+  PASS; all 33 migrations applied successfully after the Migration 33 ACL
+  correction
+- Initial Migration 33 reset:
+  PASS with four ineffective function-execution revocation warnings
+- Initial targeted Test 030:
+  FAIL; 34 assertions passed and 2 ACL assertions failed
+- Initial failure cause:
+  Function execution privileges were revoked after ownership transfer, so
+  `PUBLIC` and application roles retained effective execution
+- Corrective implementation:
+  The uncommitted Migration 33 file was corrected by moving all four execution
+  revocations before ownership transfer
+- Final database lint:
+  PASS; no schema errors found after the ACL correction
 - Latest function catalog verification:
-  `public.activate_branch(uuid)` and `public.deactivate_branch(uuid)` have the
-  exact approved identities, signatures, return types, language, owner,
-  security mode, volatility, argument count, and safe search path
-- Latest branch-lifecycle authorization verification:
-  Only the active Super Admin can successfully activate or deactivate a branch
-- Latest activation-integrity verification:
-  Activation requires exactly one active Branch Admin assigned to the target
-  branch
-- Latest deactivation-integrity verification:
-  Deactivation preserves the branch row, assigned Branch Admin profile, and
-  historical records
-- Latest concurrency verification:
-  Both protected functions lock the target branch row using `FOR UPDATE`
+  Exactly four approved trigger functions exist with the expected identities,
+  ownership, language, security mode, volatility, argument count, return type,
+  and safe search path
+- Latest trigger catalog verification:
+  Exactly four enabled, noninternal `BEFORE INSERT OR UPDATE FOR EACH ROW`
+  triggers exist with PostgreSQL catalog `tgtype = 23`
+- Latest execution-access verification:
+  `PUBLIC`, `anon`, `authenticated`, and `service_role` have no direct or
+  effective execution access to the four trigger functions
 - Latest least-privilege verification:
-  `swiftpress_function_owner` can read `branches.id` and
-  `branches.is_active`, and can update only `branches.is_active`
-- Existing authorization-reader privileges preserved:
-  `swiftpress_function_owner` retains `SELECT` only on `profiles.id`,
-  `profiles.role`, `profiles.branch_id`, and `profiles.is_active`
+  `swiftpress_function_owner` has exactly the twelve approved column-level
+  `SELECT` privileges required by the validators
+- Latest parent-table mutation verification:
+  `swiftpress_function_owner` has no approved `INSERT`, `UPDATE`, `DELETE`,
+  `TRUNCATE`, `REFERENCES`, or `TRIGGER` privilege on the four parent
+  configuration tables
 - Latest protected-role membership review:
   No persistent membership can inherit or assume
   `swiftpress_function_owner`
+- Coverage-range validation:
+  Active percentage coverage ranges cannot overlap for the same service
+- Coverage concurrency protection:
+  Same-service active percentage-range changes use a transaction-level
+  advisory lock
+- Photo-rate validation:
+  Loose Print requires a material; Package and Studio display-only rates
+  reject material
+- Document-rate validation:
+  A document rate and its referenced coverage tier must belong to the same
+  service
+- Tarpaulin-rate validation:
+  Active rates require active Tarpaulin sizes and materials; inactive rates
+  may preserve inactive parents
 - Latest implementation push:
   Successfully pushed to `origin/database-architecture`
 - Implementation synchronization checkpoint:
   Local HEAD and `origin/database-architecture` both resolved to
-  `3f027cf9b0156ceb7b23be61eb91c8ac618dec4d`
+  `a85ef14a3f6989a690a86a745003e8522851ab39`
 - Implementation ahead and behind comparison:
   0 ahead and 0 behind
 - Working-tree state after implementation synchronization:
@@ -165,21 +186,16 @@ The Final Physical Database Schema Design is Version 3.2.
   implemented
 - Branch-lifecycle milestone:
   Protected branch activation and deactivation are implemented
-- Branch activation rule:
-  A branch may be activated only when exactly one active Branch Admin is
-  assigned
-- Branch deactivation rule:
-  Deactivation changes only branch activation state and does not delete the
-  branch, assigned staff profile, or historical records
-- Application execution boundary:
-  Direct execution is granted to `authenticated`, but successful execution
-  requires an active Super Admin profile
+- Pricing-validation milestone:
+  The four approved pricing configuration cross-reference validators are
+  implemented
 - Remote Supabase deployment:
   Not performed
 - Next dependency-safe task:
   Not yet approved
 - Next-task status:
-  Pending a separate read-only repository and architecture review
+  Pending a separate read-only repository and architecture review after this
+  documentation update is committed and synchronized
 - Task-selection rule:
   Do not assume that the next task requires a database migration; select the
   implementation and verification process according to the actual task type.
@@ -249,7 +265,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 32 are complete and immutable.
+All committed migrations through Migration 33 are complete and immutable.
 
 Never:
 
@@ -1250,6 +1266,240 @@ Any correction or extension requires:
 1. Architecture review
 2. A separately approved task
 3. A new timestamped migration when database changes are required
+4. Corresponding permanent pgTAP coverage
+5. Complete local verification before staging
+
+## 9J. Pricing Configuration Cross-Reference Validation Boundary
+
+Migration 33 implemented the approved pricing configuration cross-reference
+validation functions:
+
+- `public.validate_coverage_range()`
+- `public.validate_photo_rate()`
+- `public.validate_document_rate()`
+- `public.validate_tarpaulin_rate()`
+
+The corresponding triggers are:
+
+- `validate_coverage_range`
+  on `public.coverage_tiers`
+- `validate_photo_rate`
+  on `public.photo_print_rates`
+- `validate_document_rate`
+  on `public.document_print_rates`
+- `validate_tarpaulin_rate`
+  on `public.tarpaulin_rates`
+
+### Shared function contract
+
+All four functions have:
+
+- Formal arguments: none
+- Return type: `trigger`
+- Language: `plpgsql`
+- Volatility: `VOLATILE`
+- Security mode: `SECURITY DEFINER`
+- Owner: `swiftpress_function_owner`
+- Safe search path: `pg_catalog`
+
+All four triggers are:
+
+- `BEFORE`
+- `INSERT OR UPDATE`
+- `FOR EACH ROW`
+- Enabled normally
+- Noninternal
+- PostgreSQL catalog `tgtype = 23`
+
+The functions are trigger-only database validation paths.
+
+Direct function execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+- `service_role`
+
+The protected owner retains the owner execution privilege required by
+PostgreSQL.
+
+### Coverage-range validation
+
+`public.validate_coverage_range()` validates active percentage-based coverage
+tiers.
+
+For an active row whose trigger type is `percentage_range`, the function:
+
+- Acquires a transaction-level advisory lock scoped to `service_code`.
+- Reads other active percentage ranges for the same service.
+- Excludes the current row during an update.
+- Rejects inclusive range overlap.
+- Raises SQLSTATE `23514` for an overlapping active range.
+
+The following remain allowed:
+
+- Non-overlapping ranges for one service.
+- Equivalent ranges for different services.
+- Inactive overlapping ranges.
+
+Changing an inactive overlapping range to active is rejected.
+
+The advisory lock prevents concurrent transactions from both validating
+against the same earlier state and inserting conflicting active ranges.
+
+### Photo-rate validation
+
+`public.validate_photo_rate()` reads the referenced
+`public.photo_print_options.category`.
+
+The approved rules are:
+
+- `loose_print` requires `material IS NOT NULL`.
+- `package` requires `material IS NULL`.
+- `studio_display_only` requires `material IS NULL`.
+
+A missing Photo Print option raises SQLSTATE `23503`.
+
+An incompatible material/category relationship raises SQLSTATE `23514`.
+
+The rules apply to both insert and update operations.
+
+### Document-rate validation
+
+`public.validate_document_rate()` requires:
+
+`document_print_rates.service_code =
+coverage_tiers.service_code`
+
+A missing coverage tier raises SQLSTATE `23503`.
+
+A rate and tier belonging to different services raises SQLSTATE `23514`.
+
+The rule applies to both insert and update operations.
+
+### Tarpaulin-rate validation
+
+`public.validate_tarpaulin_rate()` validates the active state of the referenced:
+
+- `public.tarpaulin_sizes` row
+- `public.tarpaulin_materials` row
+
+An active Tarpaulin rate requires both parents to be active.
+
+An inactive Tarpaulin rate may preserve inactive parent references.
+
+A missing parent row raises SQLSTATE `23503`.
+
+An active rate using an inactive size or material raises SQLSTATE `23514`.
+
+Activating an existing rate revalidates both parents.
+
+### Protected-owner privileges
+
+Migration 33 grants `swiftpress_function_owner` exactly these new
+column-level reads:
+
+#### `public.coverage_tiers`
+
+- `id`
+- `service_code`
+- `trigger_type`
+- `minimum_coverage_pct`
+- `maximum_coverage_pct`
+- `is_active`
+
+#### `public.photo_print_options`
+
+- `id`
+- `category`
+
+#### `public.tarpaulin_sizes`
+
+- `id`
+- `is_active`
+
+#### `public.tarpaulin_materials`
+
+- `id`
+- `is_active`
+
+These are twelve approved column-level `SELECT` privileges.
+
+The protected owner receives no approved parent-table mutation privilege.
+
+The protected owner does not retain:
+
+- Persistent `CREATE` on schema `public`
+- `BYPASSRLS`
+- Unsafe inherited role membership
+- Unsafe settable role membership
+
+### ACL correction history
+
+The first targeted Test 030 execution failed two function-execution ACL
+assertions.
+
+The original uncommitted statement order attempted to revoke function
+execution after ownership transfer.
+
+The migration session could not revoke the default privileges after ownership
+had transferred, and the reset emitted four ineffective-revocation warnings.
+
+Before staging or commitment, Migration 33 was corrected by moving the four
+execution revocations before ownership transfer.
+
+The corrected migration then passed:
+
+- Local reset
+- Final database lint
+- All 36 targeted Test 030 assertions
+- All 1,744 complete-suite assertions
+- Function catalog review
+- Trigger catalog review
+- Column-privilege review
+- Protected-role membership review
+
+No correction migration was required because Migration 33 was uncommitted when
+corrected.
+
+### Deferred pricing and validation work
+
+Migration 33 intentionally does not implement:
+
+- `validate_service_contract`
+- `validate_photo_option`
+- `validate_tarpaulin_size`
+- Inventory-usage selector compatibility
+- Inventory-usage active-parent validation
+- Automated Cost Computation
+- Submission pricing
+- Order pricing
+- Payment workflows
+- Row Level Security
+- RLS policies
+- Reporting views
+- API code
+- UI code
+- Remote Supabase deployment
+
+Those remain separate architecture-reviewed tasks.
+
+### Immutability
+
+Do not modify:
+
+- Migration 33
+- Test 030
+- Migration 32
+- Test 029
+- Any earlier committed migration
+- Any earlier permanent test
+
+Any correction or extension requires:
+
+1. Architecture review
+2. A separately approved task
+3. A new timestamped migration when database objects change
 4. Corresponding permanent pgTAP coverage
 5. Complete local verification before staging
 

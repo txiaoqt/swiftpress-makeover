@@ -7,72 +7,110 @@ As of August 6, 2026:
 - Project phase: Phase 3 — Database Implementation
 - Current branch: `database-architecture`
 - All 40 of 40 approved application tables are implemented
-- 34 database migrations are committed
-- 31 permanent database pgTAP test files are committed
-- 1,785 database assertions are passing
+- 35 database migrations are committed
+- 32 permanent database pgTAP test files are committed
+- 1,837 database assertions are passing
 - Latest completed migration:
-  `20260806085544_create_service_contract_and_tarpaulin_size_validation.sql`
+  `20260806095658_create_inventory_usage_rule_selector_validation.sql`
 - Latest permanent database test:
-  `031_service_contract_and_tarpaulin_size_validation.test.sql`
-- Latest completed validation functions:
-  - `public.validate_service_contract()`
-  - `public.validate_tarpaulin_size()`
+  `032_inventory_usage_rule_selector_validation.test.sql`
+- Latest completed protected function:
+  `public.validate_inventory_usage_rule()`
+- Latest completed trigger:
+  `validate_inventory_usage_rule`
+  on `public.inventory_usage_rules`
 - Latest implementation commit:
-  `15646b7a3590e0dddd9d886718f129e76c18e11a`
+  `1f23fb714119158a32d1f7ebcc6278c249f7035d`
 - Latest implementation commit message:
-  `feat(db): add service and Tarpaulin size validation`
-- Latest targeted verification:
-  1 file, 41 assertions, PASS
-- Latest complete database suite:
-  31 files, 1,785 assertions, PASS
-- Corrected local Supabase reset:
-  PASS; all 34 migrations applied
+  `feat(db): validate inventory usage selectors`
+- Final local Supabase reset:
+  PASS; all 35 migrations applied
 - Final database lint:
   PASS; no schema errors found
-- Service-contract behavioral review:
-  PASS
-- Tarpaulin settings singleton review:
-  PASS
-- Tarpaulin-size behavioral review:
-  PASS
+- Immutable structural Test 022:
+  PASS; 1 file and 87 assertions
+- Corrected targeted Test 032:
+  PASS; 1 file and 52 assertions
+- Latest complete database suite:
+  PASS; 32 files and 1,837 assertions
 - Function catalog review:
-  PASS; exactly two approved functions
+  PASS; exactly one approved function
 - Trigger catalog review:
-  PASS; exactly two approved enabled and noninternal triggers
+  PASS; exactly one approved enabled and noninternal trigger
 - Trigger type review:
-  PASS; both triggers have `tgtype = 23`
+  PASS; `tgtype = 23`
 - Function execution-access review:
   PASS
-- Column-level least-privilege review:
-  PASS; exactly six approved `SELECT` privileges
-- Settings mutation privilege review:
+- Selector-family validation review:
   PASS
+- Parent existence review:
+  PASS
+- Active-parent review:
+  PASS
+- Coverage ownership review:
+  PASS
+- Photo Studio exclusion review:
+  PASS
+- Folder exclusion review:
+  PASS
+- Tarpaulin inventory-item ownership review:
+  PASS
+- Update-path revalidation:
+  PASS
+- Cumulative column-level privilege review:
+  PASS; exactly 22 approved `SELECT` rows across the selector-validation
+  dependency tables
+- Relevant mutation privilege review:
+  PASS; zero table-level and zero column-level mutation rows
 - Protected-function-owner membership review:
   PASS
-- Initial targeted Test 031:
-  FAIL; 28 assertions passed and 13 assertions failed
-- Initial failure cause:
-  `FOR SHARE` conflicted with the approved `SELECT`-only protected-owner
-  privilege boundary
-- Corrective implementation:
-  `FOR SHARE` was removed before commitment; no `UPDATE` privilege was granted
-- Initial catalog-query review:
-  FAIL because of an invalid `ORDER BY` expression using a select-list alias
-- Corrected catalog-query review:
-  PASS
+- Executable `FOR SHARE`:
+  0
+- Executable `FOR UPDATE`:
+  0
+- `GRANT UPDATE`:
+  0
+- Initial Test 032 execution:
+  FAIL after 19 assertions because the `four_corner_eyelets` fixture violated
+  the committed default-add-on contract
+- First bounded correction:
+  The test fixture was corrected to set `four_corner_eyelets.is_default = true`;
+  no constraint or assertion was weakened
+- Second Test 032 execution:
+  FAIL with 2 of 52 assertions because a Book Binding UUID was malformed and
+  the expected stored-rule count was consequently not reached
+- Third Test 032 execution:
+  FAIL with 1 of 52 assertions because the Book Binding rule used the
+  inventory-item fixture ID as its rule ID
+- Final bounded correction:
+  The Book Binding rule ID was corrected to the expected `320503` identifier,
+  while the inventory-item ID remained the active `320101` fixture
+- Final Test 032 result:
+  PASS; all 52 assertions passed
+- Migration correction required:
+  No
+- Test weakening performed:
+  No
+- Existing constraint weakened:
+  No
 - Local implementation HEAD:
-  `15646b7a3590e0dddd9d886718f129e76c18e11a`
+  `1f23fb714119158a32d1f7ebcc6278c249f7035d`
 - Remote `origin/database-architecture`:
-  `15646b7a3590e0dddd9d886718f129e76c18e11a`
+  `1f23fb714119158a32d1f7ebcc6278c249f7035d`
 - Implementation synchronization:
   0 ahead and 0 behind
 - Final implementation working tree:
   Clean
+- Migration 35 is complete and immutable
+- Test 032 is complete and immutable
 - No remote Supabase database operation was performed
-- Migration 34 is complete and immutable
-- Test 031 is complete and immutable
+- Required-selector combinations remain deferred
+- `consumption_basis` family validation remains deferred
+- `formula_parameters` semantic validation remains deferred
+- Parent-side configuration mutation protection remains deferred
+- Inventory calculation and deduction remain deferred
 - `public.validate_photo_option()` remains deferred
-- Parent-side Tarpaulin settings mutation protection remains deferred
+- Row Level Security remains deferred
 - The next dependency-safe task is not yet approved
 - Do not assume the next task requires another database migration
 
@@ -3800,3 +3838,659 @@ Migration 34 validates size writes but does not prevent a later settings
 change from making an existing size incompatible.
 
 Migration 34 and Test 031 are now immutable.
+
+## Migration 35 — Inventory Usage Rule Selector Validation Foundation
+
+**Status:** Completed, corrected, verified, committed, pushed, and synchronized
+
+**Completion date:** August 6, 2026
+
+**Branch:** `database-architecture`
+
+**Implementation commit:** `1f23fb714119158a32d1f7ebcc6278c249f7035d`
+
+**Commit message:** `feat(db): validate inventory usage selectors`
+
+### Files added
+
+- `supabase/migrations/20260806095658_create_inventory_usage_rule_selector_validation.sql`
+- `supabase/tests/database/032_inventory_usage_rule_selector_validation.test.sql`
+
+### Implementation size
+
+- Migration: 404 lines
+- Permanent Test 032: 1,545 lines
+- Total implementation: 1,949 insertions
+- Deletions: 0
+- Previously tracked files modified: 0
+
+### Database objects implemented
+
+Migration 35 implemented:
+
+1. `public.validate_inventory_usage_rule()`
+
+It also created:
+
+1. `validate_inventory_usage_rule`
+   - Table: `public.inventory_usage_rules`
+   - Timing: `BEFORE`
+   - Events: `INSERT OR UPDATE`
+   - Scope: `FOR EACH ROW`
+   - Catalog type: `tgtype = 23`
+   - Enabled: normally
+   - Internal: false
+
+### Function catalog contract
+
+`public.validate_inventory_usage_rule()`:
+
+- Owner: `swiftpress_function_owner`
+- Language: `plpgsql`
+- Security mode: `SECURITY DEFINER`
+- Volatility: `VOLATILE`
+- Arguments: 0
+- Return type: `trigger`
+- Search path: `{search_path=pg_catalog}`
+
+### Selector-family validation
+
+#### B&W Print and Colored Print
+
+May use:
+
+- `paper_size`
+- `coverage_tier_id`
+- `finishing_code`
+
+May not use:
+
+- `photo_option_id`
+- `photo_material`
+- `tarpaulin_material_id`
+- `tarpaulin_addon_code`
+
+#### Book Binding
+
+May use:
+
+- `paper_size`
+- `finishing_code`
+
+May not use:
+
+- `coverage_tier_id`
+- `photo_option_id`
+- `photo_material`
+- `tarpaulin_material_id`
+- `tarpaulin_addon_code`
+
+Book Binding does not use page-coverage pricing.
+
+#### Photo Print
+
+May use:
+
+- `photo_option_id`
+- `photo_material`
+- `finishing_code`
+
+May not use:
+
+- `paper_size`
+- `coverage_tier_id`
+- `tarpaulin_material_id`
+- `tarpaulin_addon_code`
+
+#### Tarpaulin Printing
+
+May use:
+
+- `tarpaulin_material_id`
+- `tarpaulin_addon_code`
+
+May not use:
+
+- `paper_size`
+- `coverage_tier_id`
+- `photo_option_id`
+- `photo_material`
+- `finishing_code`
+
+### Required-selector boundary
+
+Migration 35 validates compatibility only.
+
+It does not invent:
+
+- Required selectors
+- Required selector combinations
+- Mutually exclusive compatible selectors
+- A complete service-by-consumption-basis truth table
+
+Selectorless compatible rules remain valid.
+
+### Persisted-parent validation
+
+The validator checks the persisted database for:
+
+- Service
+- Inventory item
+- Coverage tier
+- Photo Print option
+- Finishing option
+- Tarpaulin material
+- Tarpaulin add-on
+
+Missing persisted records raise SQLSTATE `23503`.
+
+### Active-parent validation
+
+An active rule requires:
+
+- Active service
+- Active inventory item
+- Active selected coverage tier
+- Active and orderable selected Photo Print option
+- Active selected finishing option
+- Active selected Tarpaulin material
+- Active selected Tarpaulin add-on
+
+Inactive rules may preserve inactive but otherwise compatible parents.
+
+Inactive rules must still reference existing parents.
+
+### Coverage-tier ownership
+
+A selected coverage tier must belong to the rule's service.
+
+A B&W Print tier cannot be used by Colored Print.
+
+A Colored Print tier cannot be used by B&W Print.
+
+### Photo option validation
+
+A selected Photo Print option must exist.
+
+`studio_display_only` is always rejected.
+
+An active rule requires an active and orderable Photo Print option.
+
+### Finishing validation
+
+A selected finishing option must exist.
+
+`folder` is always rejected because Folder is not inventory-tracked under the
+approved SwiftPress scope.
+
+An active rule requires an active finishing option.
+
+### Tarpaulin material validation
+
+A selected Tarpaulin material must exist.
+
+An active rule requires an active material.
+
+When the material has a non-null `inventory_item_id`, it must equal the rule's
+selected inventory item.
+
+### Tarpaulin add-on validation
+
+A selected Tarpaulin add-on must exist.
+
+An active rule requires an active add-on.
+
+### Update-path validation
+
+The trigger revalidates the complete proposed row on update.
+
+Updates cannot introduce:
+
+- Irrelevant selectors
+- Inactive parents while keeping the rule active
+- Coverage-tier ownership mismatches
+- Photo Studio display-only options
+- Folder
+- Tarpaulin inventory-item mismatches
+
+### Error contract
+
+Missing persisted references:
+
+- SQLSTATE `23503`
+
+Semantic incompatibility:
+
+- SQLSTATE `23514`
+
+### Function execution security
+
+Direct effective execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+- `service_role`
+
+`swiftpress_function_owner` retains owner execution privilege.
+
+### Protected-owner read privileges
+
+The verified cumulative selector-validation dependency set contains exactly
+22 column-level `SELECT` privilege rows across:
+
+- `public.services`
+- `public.inventory_items`
+- `public.coverage_tiers`
+- `public.photo_print_options`
+- `public.finishing_options`
+- `public.tarpaulin_materials`
+- `public.tarpaulin_addon_options`
+
+### Mutation privilege boundary
+
+Live catalog review returned:
+
+- Table-level mutation rows: 0
+- Column-level mutation rows: 0
+
+No relevant:
+
+- `INSERT`
+- `UPDATE`
+- `DELETE`
+- `TRUNCATE`
+- `TRIGGER`
+- `REFERENCES`
+
+privilege was added.
+
+### Protected-role membership
+
+Catalog verification returned:
+
+- Member role: `postgres`
+- Grantor role: `supabase_admin`
+- Admin option: true
+- Inherit option: false
+- Set option: false
+
+No persistent role can inherit or assume the protected owner.
+
+### Row-locking boundary
+
+Final static review confirmed:
+
+- Executable `FOR SHARE`: 0
+- Executable `FOR UPDATE`: 0
+- `GRANT UPDATE`: 0
+
+The validator uses protected reads only.
+
+### Static implementation review
+
+Final counts:
+
+- `CREATE FUNCTION`: 1
+- `CREATE TRIGGER`: 1
+- `CREATE TABLE`: 0
+- `CREATE POLICY`: 0
+- RLS operations: 0
+- `SECURITY DEFINER`: 1
+- `FOR SHARE`: 0
+- `FOR UPDATE`: 0
+- `GRANT UPDATE`: 0
+- Permanent Test 032 assertions: 52
+
+The prohibited-content scan passed.
+
+### Initial Test 032 fixture failure
+
+The first Test 032 execution stopped during fixture setup.
+
+Observed result:
+
+- Assertions reached: 19
+- Assertion failures before the fixture error: 0
+- Underlying process status: 3
+- Supabase CLI exit code: 1
+- Result: FAIL
+- TAP parsing reported no final plan because execution stopped before
+  `finish()`
+
+Cause:
+
+The fixture inserted:
+
+- Add-on: `four_corner_eyelets`
+- Charging basis: `included_in_base`
+- `is_default = false`
+
+The committed Tarpaulin add-on contract requires:
+
+- `four_corner_eyelets.is_default = true`
+
+### First bounded correction
+
+Only Test 032 was corrected.
+
+The fixture was changed to:
+
+- `four_corner_eyelets.is_default = true`
+
+The conflict-safe fixture update was also made authoritative for the required
+default and provisional values.
+
+Migration 35 was unchanged.
+
+The committed database constraint was not disabled, removed, or weakened.
+
+### Second Test 032 failure
+
+The next Test 032 execution reached all 52 assertions.
+
+Result:
+
+- Files: 1
+- Assertions: 52
+- Failed: 2
+- Exit code: 1
+- Result: FAIL
+
+Failure 27:
+
+- Book Binding valid-insert fixture contained an invalid UUID literal
+- PostgreSQL error: `22P02`
+
+Failure 52:
+
+- Expected valid stored rules: 7
+- Actual valid stored rules: 6
+
+The final count failure was downstream from the invalid Book Binding insert.
+
+### Second bounded correction
+
+The malformed inventory-item UUID was corrected to:
+
+`00000000-0000-0000-0000-000000320101`
+
+Migration 35 remained unchanged.
+
+No assertion was removed.
+
+### Third Test 032 failure
+
+The next execution produced:
+
+- Files: 1
+- Assertions: 52
+- Failed: 1
+- Exit code: 1
+- Result: FAIL
+
+Failure 52:
+
+- Expected valid stored rules: 7
+- Actual valid stored rules: 6
+
+The Book Binding insert now succeeded but used the active inventory-item
+fixture identifier as the rule's own identifier.
+
+The final count queried the intended Book Binding rule identifier and therefore
+did not find that row.
+
+### Final bounded correction
+
+The Book Binding fixture was corrected to:
+
+- Rule ID:
+  `00000000-0000-0000-0000-000000320503`
+- Inventory item ID:
+  `00000000-0000-0000-0000-000000320101`
+
+The second UUID remained the active inventory-item fixture.
+
+No migration change was required.
+
+No assertion was removed or weakened.
+
+The expected total remained seven valid stored rules.
+
+### Final local reset
+
+Command:
+
+`npx supabase db reset --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- All 35 migrations applied
+- Migration 35 applied successfully
+
+### Database lint
+
+Command:
+
+`npx supabase db lint --local --fail-on error`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Schema errors: 0
+
+### Immutable structural Test 022
+
+Command:
+
+`npx supabase test db .\supabase\tests\database\022_inventory_usage_rules.test.sql --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Files: 1
+- Assertions: 87
+- Failed assertions: 0
+
+### Final targeted Test 032
+
+Command:
+
+`npx supabase test db .\supabase\tests\database\032_inventory_usage_rule_selector_validation.test.sql --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Files: 1
+- Assertions: 52
+- Failed assertions: 0
+
+### Complete database suite
+
+Command:
+
+`npx supabase test db .\supabase\tests\database --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Files: 32
+- Assertions: 1,837
+- Failed files: 0
+- Failed assertions: 0
+
+All Tests 001–032 passed.
+
+### Live catalog review
+
+The live catalog confirmed:
+
+- Approved functions: 1
+- Approved triggers: 1
+- Function owner: `swiftpress_function_owner`
+- Function security mode: `SECURITY DEFINER`
+- Function language: `plpgsql`
+- Function volatility: `VOLATILE`
+- Function arguments: 0
+- Function return type: `trigger`
+- Function search path: `{search_path=pg_catalog}`
+- Trigger table: `inventory_usage_rules`
+- Trigger `tgtype`: 23
+- Trigger enabled: `O`
+- Trigger internal: false
+- Cumulative selector-table column privileges: 22
+- Relevant table-level mutation privileges: 0
+- Relevant column-level mutation privileges: 0
+- Unsafe role memberships: 0
+- Catalog exit code: 0
+
+### Git implementation review
+
+Before staging:
+
+- Exactly two untracked implementation files
+- No tracked modifications
+- No unrelated files
+- Nothing staged
+
+Staged diff:
+
+- Files: 2
+- Insertions: 1,949
+- Deletions: 0
+
+Staged diff check:
+
+- PASS
+- Exit code: 0
+
+### Implementation commit
+
+Commit:
+
+`1f23fb714119158a32d1f7ebcc6278c249f7035d`
+
+Commit message:
+
+`feat(db): validate inventory usage selectors`
+
+Commit scope:
+
+- Added Migration 35
+- Added Test 032
+- No other file
+
+### Implementation push
+
+Remote branch:
+
+`origin/database-architecture`
+
+Push result:
+
+- Successful
+- Remote advanced from `0ff062e` to `1f23fb7`
+
+Post-push local HEAD:
+
+`1f23fb714119158a32d1f7ebcc6278c249f7035d`
+
+Post-push remote HEAD:
+
+`1f23fb714119158a32d1f7ebcc6278c249f7035d`
+
+Synchronization:
+
+- Ahead: 0
+- Behind: 0
+- Working tree: clean
+
+### Warnings and notices
+
+#### Missing seed file
+
+`WARN: no files matched pattern: supabase/seed.sql`
+
+Impact:
+
+- None
+- Migration 35 requires no external seed file
+
+#### Supabase CLI update notice
+
+Installed:
+
+`v2.109.1`
+
+Available:
+
+`v2.111.0`
+
+Impact:
+
+- None demonstrated
+
+#### Existing extension notices
+
+`pgcrypto` and `pgtap` already existed and were skipped.
+
+Impact:
+
+- None
+
+#### Generic Docker/Gordon suggestion
+
+Displayed after failed targeted test executions.
+
+Impact:
+
+- None
+- Failures were test-fixture defects, not an unresolved Docker problem
+
+#### Large diff output
+
+The complete new-file diff commands were executed, but the pasted terminal
+output displayed only the beginning of the two large files.
+
+Exact paths, line counts, static counts, staged statistics, permanent tests,
+catalog output, commit scope, and Git synchronization established the bounded
+implementation.
+
+### Deferred work
+
+Migration 35 intentionally does not implement:
+
+- Required-selector combinations
+- `consumption_basis` service-family validation
+- `formula_parameters` semantic validation
+- Inventory consumption calculation
+- Automatic inventory deduction
+- Branch-inventory locking
+- Inventory transaction creation
+- Restocking
+- Reconciliation
+- Parent-side configuration mutation protection
+- Parent deactivation coordination
+- Provisional approval or promotion
+- `public.validate_photo_option()`
+- Photo package JSON validation
+- Row Level Security
+- RLS policies
+- Views
+- Reports
+- Application code
+- API code
+- UI code
+- Remote Supabase deployment
+
+Migration 35 validates child inserts and updates but does not prevent a later
+parent deactivation or configuration change from making an active rule
+incompatible.
+
+Migration 35 and Test 032 are now immutable.

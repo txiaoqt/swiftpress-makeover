@@ -7,75 +7,74 @@ As of August 6, 2026:
 - Project phase: Phase 3 — Database Implementation
 - Current branch: `database-architecture`
 - All 40 of 40 approved application tables are implemented
-- 33 database migrations are committed
-- 30 permanent database pgTAP test files are committed
-- 1,744 database assertions are passing
+- 34 database migrations are committed
+- 31 permanent database pgTAP test files are committed
+- 1,785 database assertions are passing
 - Latest completed migration:
-  `20260806065542_create_pricing_configuration_cross_reference_validation.sql`
+  `20260806085544_create_service_contract_and_tarpaulin_size_validation.sql`
 - Latest permanent database test:
-  `030_pricing_configuration_cross_reference_validation.test.sql`
-- Latest completed pricing configuration validation functions:
-  - `public.validate_coverage_range()`
-  - `public.validate_photo_rate()`
-  - `public.validate_document_rate()`
-  - `public.validate_tarpaulin_rate()`
+  `031_service_contract_and_tarpaulin_size_validation.test.sql`
+- Latest completed validation functions:
+  - `public.validate_service_contract()`
+  - `public.validate_tarpaulin_size()`
 - Latest implementation commit:
-  `a85ef14a3f6989a690a86a745003e8522851ab39`
+  `15646b7a3590e0dddd9d886718f129e76c18e11a`
 - Latest implementation commit message:
-  `feat(db): add pricing configuration validation`
+  `feat(db): add service and Tarpaulin size validation`
 - Latest targeted verification:
-  1 file, 36 assertions, PASS
+  1 file, 41 assertions, PASS
 - Latest complete database suite:
-  30 files, 1,744 assertions, PASS
-- Final local Supabase reset:
-  PASS; all 33 migrations applied after the ACL correction
-- Initial Migration 33 reset:
-  PASS with four ineffective function-execution revocation warnings
-- Initial targeted Test 030:
-  FAIL; 2 of 36 assertions failed
-- Corrective implementation:
-  Function execution revocations were moved before ownership transfer while
-  Migration 33 was still uncommitted
+  31 files, 1,785 assertions, PASS
+- Corrected local Supabase reset:
+  PASS; all 34 migrations applied
 - Final database lint:
   PASS; no schema errors found
+- Service-contract behavioral review:
+  PASS
+- Tarpaulin settings singleton review:
+  PASS
+- Tarpaulin-size behavioral review:
+  PASS
 - Function catalog review:
-  PASS; exactly four approved functions
+  PASS; exactly two approved functions
 - Trigger catalog review:
-  PASS; exactly four approved enabled and noninternal triggers
+  PASS; exactly two approved enabled and noninternal triggers
 - Trigger type review:
-  PASS; all four triggers have `tgtype = 23`
+  PASS; both triggers have `tgtype = 23`
 - Function execution-access review:
-  PASS; `PUBLIC`, `anon`, `authenticated`, and `service_role` have no
-  effective execution access
+  PASS
 - Column-level least-privilege review:
-  PASS; exactly twelve approved `SELECT` privileges
-- Parent-table mutation privilege review:
+  PASS; exactly six approved `SELECT` privileges
+- Settings mutation privilege review:
   PASS
-- Protected-function-owner role-membership review:
+- Protected-function-owner membership review:
   PASS
-- Coverage overlap behavior:
-  PASS
-- Coverage advisory-lock concurrency foundation:
-  PASS
-- Photo-rate category/material behavior:
-  PASS
-- Document-rate service/tier behavior:
-  PASS
-- Tarpaulin-rate active-parent behavior:
+- Initial targeted Test 031:
+  FAIL; 28 assertions passed and 13 assertions failed
+- Initial failure cause:
+  `FOR SHARE` conflicted with the approved `SELECT`-only protected-owner
+  privilege boundary
+- Corrective implementation:
+  `FOR SHARE` was removed before commitment; no `UPDATE` privilege was granted
+- Initial catalog-query review:
+  FAIL because of an invalid `ORDER BY` expression using a select-list alias
+- Corrected catalog-query review:
   PASS
 - Local implementation HEAD:
-  `a85ef14a3f6989a690a86a745003e8522851ab39`
+  `15646b7a3590e0dddd9d886718f129e76c18e11a`
 - Remote `origin/database-architecture`:
-  `a85ef14a3f6989a690a86a745003e8522851ab39`
+  `15646b7a3590e0dddd9d886718f129e76c18e11a`
 - Implementation synchronization:
   0 ahead and 0 behind
 - Final implementation working tree:
   Clean
 - No remote Supabase database operation was performed
-- Migration 33 is complete and immutable
-- Test 030 is complete and immutable
+- Migration 34 is complete and immutable
+- Test 031 is complete and immutable
+- `public.validate_photo_option()` remains deferred
+- Parent-side Tarpaulin settings mutation protection remains deferred
 - The next dependency-safe task is not yet approved
-- Do not assume that the next task requires another database migration
+- Do not assume the next task requires another database migration
 
 ## Migration 20 — Claim Tokens
 
@@ -3352,3 +3351,452 @@ Migration 33 did not implement:
 - Remote Supabase deployment
 
 Migration 33 and Test 030 are now committed and immutable.
+
+## Migration 34 — Service Contract and Tarpaulin Size Validation Foundation
+
+**Status:** Completed, corrected, verified, committed, pushed, and synchronized
+
+**Completion date:** August 6, 2026
+
+**Branch:** `database-architecture`
+
+**Implementation commit:** `15646b7a3590e0dddd9d886718f129e76c18e11a`
+
+**Commit message:** `feat(db): add service and Tarpaulin size validation`
+
+### Files added
+
+- `supabase/migrations/20260806085544_create_service_contract_and_tarpaulin_size_validation.sql`
+- `supabase/tests/database/031_service_contract_and_tarpaulin_size_validation.test.sql`
+
+### Implementation size
+
+- Migration: 267 lines
+- Permanent Test 031: 1,081 lines
+- Total implementation: 1,348 insertions
+- Deletions: 0
+- Previously tracked files modified: 0
+
+### Objects implemented
+
+Migration 34 implemented:
+
+1. `public.validate_service_contract()`
+2. `public.validate_tarpaulin_size()`
+
+It also created:
+
+1. `validate_service_contract`
+   - Table: `public.services`
+   - Timing: `BEFORE`
+   - Events: `INSERT OR UPDATE`
+   - Scope: `FOR EACH ROW`
+
+2. `validate_tarpaulin_size`
+   - Table: `public.tarpaulin_sizes`
+   - Timing: `BEFORE`
+   - Events: `INSERT OR UPDATE`
+   - Scope: `FOR EACH ROW`
+
+Migration 34 also established the required
+`public.tarpaulin_settings` singleton row when absent.
+
+### Service-contract validation
+
+`public.validate_service_contract()` enforces the fixed operational contract
+for the five approved SwiftPress services.
+
+B&W Print, Colored Print, and Book Binding require:
+
+- Registered orders
+- Walk-in orders
+- Automated File Analysis
+- Standard queue lane
+- Queue-based estimates
+
+Photo Print requires:
+
+- Registered orders
+- Walk-in orders
+- No Automated File Analysis
+- Standard queue lane
+- Queue-based estimates
+
+Tarpaulin Printing requires:
+
+- Registered orders
+- No walk-in orders
+- No Automated File Analysis
+- Exactly one file
+- Tarpaulin queue lane
+- Production-window estimates
+
+Standard-service maximum-file values and nonempty file-format arrays remain
+configuration-driven.
+
+### Tarpaulin settings singleton
+
+The migration inserts `public.tarpaulin_settings.id = 1` only when missing.
+
+It uses:
+
+`ON CONFLICT (id) DO NOTHING`
+
+An existing settings row is not overwritten.
+
+Verified defaults:
+
+- Unit: feet
+- Minimum dimensions: `1 × 1`
+- Maximum dimensions: `6 × 25`
+- Increment: 1 foot
+- Maximum quantity: 10
+- Recommended resolution: 150 DPI
+- Production basis: calendar days
+- Provisional: true
+
+### Tarpaulin-size validation
+
+`public.validate_tarpaulin_size()` enforces:
+
+- Required singleton settings presence
+- Normalized short and long sides
+- Configured minimum bounds
+- Configured maximum bounds
+- Configured increment alignment
+- Active and inactive row validation
+- Insert and update validation
+
+Missing settings raise SQLSTATE `55000`.
+
+Invalid dimensions raise SQLSTATE `23514`.
+
+### Function catalog contracts
+
+`public.validate_service_contract()`:
+
+- Owner: `swiftpress_function_owner`
+- Language: `plpgsql`
+- Security mode: `SECURITY INVOKER`
+- Volatility: `VOLATILE`
+- Arguments: 0
+- Return type: `trigger`
+- Search path: `{search_path=pg_catalog}`
+
+`public.validate_tarpaulin_size()`:
+
+- Owner: `swiftpress_function_owner`
+- Language: `plpgsql`
+- Security mode: `SECURITY DEFINER`
+- Volatility: `VOLATILE`
+- Arguments: 0
+- Return type: `trigger`
+- Search path: `{search_path=pg_catalog}`
+
+### Trigger catalog contracts
+
+Both triggers are:
+
+- Enabled normally
+- Noninternal
+- `tgtype = 23`
+
+### Execution security
+
+Direct effective execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+- `service_role`
+
+The protected owner retains owner execution.
+
+### Least-privilege settings access
+
+The protected owner has exactly six column-level `SELECT` privileges:
+
+- `id`
+- `minimum_short_side_ft`
+- `minimum_long_side_ft`
+- `maximum_short_side_ft`
+- `maximum_long_side_ft`
+- `dimension_increment_ft`
+
+No approved settings mutation privilege exists.
+
+### Initial targeted Test 031 failure
+
+The first targeted Test 031 run returned:
+
+- Files: 1
+- Assertions: 41
+- Passed: 28
+- Failed: 13
+- Exit code: 1
+- Result: FAIL
+
+Tests 29–39 received PostgreSQL error `42501` instead of their expected
+validation results.
+
+Tests 40–41 found no exception because their fixture rows had not been created
+after the earlier permission failures.
+
+### Failure cause
+
+The original uncommitted function query used:
+
+`FOR SHARE`
+
+The protected owner had only the approved column-level `SELECT` privileges.
+
+The locking clause required a privilege incompatible with the approved
+read-only function-owner boundary.
+
+### Corrective implementation
+
+Before staging or commitment:
+
+- Executable `FOR SHARE` was removed.
+- No `GRANT UPDATE` was introduced.
+- Test 031 remained unchanged.
+- The two-function and two-trigger scope remained unchanged.
+- No correction migration was required.
+
+### Corrected local reset
+
+Command:
+
+`npx supabase db reset --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- All 34 migrations applied
+- Migration 34 applied successfully
+
+### Final database lint
+
+Command:
+
+`npx supabase db lint --local --fail-on error`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Schema errors: 0
+
+### Corrected targeted Test 031
+
+Command:
+
+`npx supabase test db .\supabase\tests\database\031_service_contract_and_tarpaulin_size_validation.test.sql --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Files: 1
+- Assertions: 41
+- Failed assertions: 0
+
+### Complete database suite
+
+Command:
+
+`npx supabase test db .\supabase\tests\database --local`
+
+Result:
+
+- PASS
+- Exit code: 0
+- Files: 31
+- Assertions: 1,785
+- Failed files: 0
+- Failed assertions: 0
+
+All Tests 001–031 passed.
+
+### Initial catalog-query failure
+
+The first catalog query failed with:
+
+`column "function_identity" does not exist`
+
+The query attempted:
+
+`ORDER BY function_identity::text`
+
+The alias could be used directly in `ORDER BY`, but not inside that cast
+expression.
+
+This was a read-only verification-query error and did not indicate a database
+implementation failure.
+
+### Corrected live catalog review
+
+The corrected query returned:
+
+- Functions: 2
+- Triggers: 2
+- Settings column privileges: 6
+- Tarpaulin settings rows: 1
+- Protected-owner membership rows: 1
+- Exit code: 0
+
+The catalog confirmed:
+
+- Exact function identities
+- Exact function owners
+- Correct invoker and definer security modes
+- Correct trigger mappings
+- `tgtype = 23`
+- Enabled and noninternal triggers
+- Exactly six settings-column reads
+- Approved singleton settings defaults
+- `inherit_option = false`
+- `set_option = false`
+
+### Static verification
+
+Final static counts:
+
+- Functions: 2
+- Triggers: 2
+- Tables: 0
+- Policies: 0
+- RLS operations: 0
+- Conflict-safe inserts: 1
+- `SECURITY DEFINER`: 1
+- `SECURITY INVOKER`: 1
+- Test assertions: 41
+- Executable `FOR SHARE`: 0
+- `GRANT UPDATE`: 0
+
+No prohibited executable content, merge-conflict marker, or trailing
+whitespace was reported.
+
+### Git implementation verification
+
+Before staging:
+
+- Exactly two untracked implementation files
+- No tracked modifications
+- Nothing staged
+- No unrelated files
+
+Staged diff:
+
+- Files: 2
+- Insertions: 1,348
+- Deletions: 0
+
+Staged diff check:
+
+- PASS
+- Exit code: 0
+
+### Implementation commit and push
+
+Commit:
+
+`15646b7a3590e0dddd9d886718f129e76c18e11a`
+
+Commit message:
+
+`feat(db): add service and Tarpaulin size validation`
+
+Push:
+
+- Successful
+- Remote advanced from `6df2103` to `15646b7`
+
+Post-push local HEAD:
+
+`15646b7a3590e0dddd9d886718f129e76c18e11a`
+
+Post-push remote HEAD:
+
+`15646b7a3590e0dddd9d886718f129e76c18e11a`
+
+Synchronization:
+
+- Ahead: 0
+- Behind: 0
+- Working tree: clean
+
+### Warnings and notices
+
+#### Missing seed file
+
+`WARN: no files matched pattern: supabase/seed.sql`
+
+Impact:
+
+- None
+- Migration 34 requires no external seed file
+
+#### Supabase CLI update notice
+
+Installed:
+
+`v2.109.1`
+
+Available:
+
+`v2.111.0`
+
+Impact:
+
+- None demonstrated
+
+#### Extension notices
+
+`pgcrypto` and `pgtap` already existed and were skipped.
+
+Impact:
+
+- None
+
+#### Generic Docker/Gordon suggestion
+
+Displayed after the initial targeted failure.
+
+Impact:
+
+- None
+- The failure was diagnosed directly from PostgreSQL error output
+
+#### Large diff display
+
+The full diff commands were invoked, but the pasted terminal output displayed
+only the beginning of the two large files.
+
+Exact file paths, line counts, statistics, tests, catalog output, commit scope,
+and Git synchronization confirmed the bounded implementation.
+
+### Deferred work
+
+Migration 34 intentionally does not implement:
+
+- `public.validate_photo_option()`
+- Photo package JSON validation
+- Parent-side Tarpaulin settings mutation validation
+- Automated File Analysis processing
+- Automated Cost Computation
+- Row Level Security
+- Policies
+- Views
+- Application code
+- Remote Supabase deployment
+
+`public.validate_photo_option()` remains deferred pending a separate
+architecture decision.
+
+Parent-side Tarpaulin settings mutation validation remains deferred because
+Migration 34 validates size writes but does not prevent a later settings
+change from making an existing size incompatible.
+
+Migration 34 and Test 031 are now immutable.

@@ -97,100 +97,110 @@ The Final Physical Database Schema Design is Version 3.2.
 - Current phase: Phase 3 — Database Implementation
 - Physical schema target: 40 application tables
 - Application tables completed: 40 of 40
-- Migration files completed: 33
-- Permanent database pgTAP test files: 30
-- Passing database assertions: 1,744
+- Migration files completed: 34
+- Permanent database pgTAP test files: 31
+- Passing database assertions: 1,785
 - Latest completed migration:
-  `20260806065542_create_pricing_configuration_cross_reference_validation.sql`
+  `20260806085544_create_service_contract_and_tarpaulin_size_validation.sql`
 - Latest permanent test:
-  `030_pricing_configuration_cross_reference_validation.test.sql`
+  `031_service_contract_and_tarpaulin_size_validation.test.sql`
 - Latest completed application table:
   `public.inventory_transactions`
-- Latest completed pricing configuration validation functions:
-  - `public.validate_coverage_range()`
-  - `public.validate_photo_rate()`
-  - `public.validate_document_rate()`
-  - `public.validate_tarpaulin_rate()`
+- Latest completed validation functions:
+  - `public.validate_service_contract()`
+  - `public.validate_tarpaulin_size()`
 - Latest verified implementation commit:
-  `a85ef14`
+  `15646b7`
 - Full verified implementation commit:
-  `a85ef14a3f6989a690a86a745003e8522851ab39`
+  `15646b7a3590e0dddd9d886718f129e76c18e11a`
 - Commit message:
-  `feat(db): add pricing configuration validation`
+  `feat(db): add service and Tarpaulin size validation`
 - Latest targeted verification:
-  1 file, 36 assertions, PASS
-- Latest full database suite:
-  30 files, 1,744 assertions, PASS
+  1 file, 41 assertions, PASS
+- Latest complete database suite:
+  31 files, 1,785 assertions, PASS
 - Final local Supabase reset:
-  PASS; all 33 migrations applied successfully after the Migration 33 ACL
-  correction
-- Initial Migration 33 reset:
-  PASS with four ineffective function-execution revocation warnings
-- Initial targeted Test 030:
-  FAIL; 34 assertions passed and 2 ACL assertions failed
-- Initial failure cause:
-  Function execution privileges were revoked after ownership transfer, so
-  `PUBLIC` and application roles retained effective execution
-- Corrective implementation:
-  The uncommitted Migration 33 file was corrected by moving all four execution
-  revocations before ownership transfer
+  PASS; all 34 migrations applied successfully
 - Final database lint:
-  PASS; no schema errors found after the ACL correction
-- Latest function catalog verification:
-  Exactly four approved trigger functions exist with the expected identities,
-  ownership, language, security mode, volatility, argument count, return type,
-  and safe search path
-- Latest trigger catalog verification:
-  Exactly four enabled, noninternal `BEFORE INSERT OR UPDATE FOR EACH ROW`
+  PASS; no schema errors found
+- Service-contract validation:
+  The five approved service codes retain their registered-order, walk-in,
+  Automated File Analysis, queue-lane, and estimate-mode contracts
+- Tarpaulin service validation:
+  Tarpaulin Printing remains registered-only, unavailable to walk-ins, outside
+  Automated File Analysis, limited to one file, assigned to the Tarpaulin lane,
+  and governed by production-window estimates
+- Standard-service configuration:
+  Standard-service maximum-file values and nonempty file-format arrays remain
+  configuration-driven
+- Tarpaulin settings initialization:
+  The required `public.tarpaulin_settings` singleton row is established with
+  approved defaults when missing and is not overwritten when already present
+- Tarpaulin-size validation:
+  Tarpaulin sizes must be normalized, remain within configured minimum and
+  maximum dimensions, and align with the configured dimension increment
+- Tarpaulin settings read boundary:
+  `public.validate_tarpaulin_size()` reads the singleton settings row through
+  six approved column-level `SELECT` privileges
+- Initial targeted Test 031:
+  FAIL; 28 assertions passed and 13 Tarpaulin-size assertions failed
+- Initial failure cause:
+  The original uncommitted implementation used `FOR SHARE`, which required a
+  privilege incompatible with the approved read-only protected-owner boundary
+- Corrective implementation:
+  Executable `FOR SHARE` was removed while Migration 34 remained uncommitted;
+  no `UPDATE` privilege was granted and Test 031 was not weakened
+- Corrected targeted Test 031:
+  PASS; all 41 assertions passed
+- Complete regression suite:
+  PASS; all 31 permanent test files and all 1,785 assertions passed
+- Function catalog verification:
+  Exactly two approved functions exist with the required identities, owners,
+  languages, security modes, volatility, argument counts, return types, and
+  safe search paths
+- Trigger catalog verification:
+  Exactly two enabled and noninternal `BEFORE INSERT OR UPDATE FOR EACH ROW`
   triggers exist with PostgreSQL catalog `tgtype = 23`
-- Latest execution-access verification:
-  `PUBLIC`, `anon`, `authenticated`, and `service_role` have no direct or
-  effective execution access to the four trigger functions
-- Latest least-privilege verification:
-  `swiftpress_function_owner` has exactly the twelve approved column-level
-  `SELECT` privileges required by the validators
-- Latest parent-table mutation verification:
-  `swiftpress_function_owner` has no approved `INSERT`, `UPDATE`, `DELETE`,
-  `TRUNCATE`, `REFERENCES`, or `TRIGGER` privilege on the four parent
-  configuration tables
-- Latest protected-role membership review:
+- Protected function owner:
+  Both functions are owned by `swiftpress_function_owner`
+- Execution access:
+  `PUBLIC`, `anon`, `authenticated`, and `service_role` have no effective
+  direct execution access to the trigger functions
+- Least-privilege verification:
+  `swiftpress_function_owner` has exactly six approved column-level `SELECT`
+  privileges on `public.tarpaulin_settings`
+- Mutation privilege verification:
+  No approved `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `TRIGGER`, or
+  `REFERENCES` privilege was granted on `public.tarpaulin_settings`
+- Protected-role membership:
   No persistent membership can inherit or assume
   `swiftpress_function_owner`
-- Coverage-range validation:
-  Active percentage coverage ranges cannot overlap for the same service
-- Coverage concurrency protection:
-  Same-service active percentage-range changes use a transaction-level
-  advisory lock
-- Photo-rate validation:
-  Loose Print requires a material; Package and Studio display-only rates
-  reject material
-- Document-rate validation:
-  A document rate and its referenced coverage tier must belong to the same
-  service
-- Tarpaulin-rate validation:
-  Active rates require active Tarpaulin sizes and materials; inactive rates
-  may preserve inactive parents
+- Initial catalog-query review:
+  Failed because the query attempted to cast a select-list alias in
+  `ORDER BY`
+- Corrected catalog-query review:
+  PASS; two functions, two triggers, six column privileges, one settings row,
+  and safe role membership were confirmed
 - Latest implementation push:
   Successfully pushed to `origin/database-architecture`
-- Implementation synchronization checkpoint:
+- Implementation synchronization:
   Local HEAD and `origin/database-architecture` both resolved to
-  `a85ef14a3f6989a690a86a745003e8522851ab39`
-- Implementation ahead and behind comparison:
+  `15646b7a3590e0dddd9d886718f129e76c18e11a`
+- Implementation ahead and behind:
   0 ahead and 0 behind
 - Working-tree state after implementation synchronization:
   Clean
 - Database structural milestone:
   All 40 of 40 approved application tables are implemented
-- Authorization-helper milestone:
-  The six approved authenticated profile and branch authorization helpers are
-  implemented
-- Branch-lifecycle milestone:
-  Protected branch activation and deactivation are implemented
-- Pricing-validation milestone:
-  The four approved pricing configuration cross-reference validators are
-  implemented
 - Remote Supabase deployment:
   Not performed
+- Deferred Photo package validation:
+  `public.validate_photo_option()` remains deferred pending a separate
+  architecture decision about the strict package JSON contract and immutable
+  existing test fixtures
+- Deferred Tarpaulin settings lifecycle protection:
+  Parent-side validation preventing settings changes from invalidating stored
+  Tarpaulin sizes remains a separate architecture-reviewed task
 - Next dependency-safe task:
   Not yet approved
 - Next-task status:
@@ -265,7 +275,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 33 are complete and immutable.
+All committed migrations through Migration 34 are complete and immutable.
 
 Never:
 
@@ -1502,6 +1512,235 @@ Any correction or extension requires:
 3. A new timestamped migration when database objects change
 4. Corresponding permanent pgTAP coverage
 5. Complete local verification before staging
+
+## 9K. Service Contract and Tarpaulin Size Validation Boundary
+
+Migration 34 implements:
+
+- `public.validate_service_contract()`
+- `public.validate_tarpaulin_size()`
+
+The corresponding triggers are:
+
+- `validate_service_contract`
+  on `public.services`
+- `validate_tarpaulin_size`
+  on `public.tarpaulin_sizes`
+
+### Service-contract validator
+
+`public.validate_service_contract()`:
+
+- Has no formal arguments.
+- Returns `trigger`.
+- Uses `plpgsql`.
+- Is `VOLATILE`.
+- Uses `SECURITY INVOKER`.
+- Is owned by `swiftpress_function_owner`.
+- Uses `search_path=pg_catalog`.
+- Runs `BEFORE INSERT OR UPDATE FOR EACH ROW` on `public.services`.
+
+It preserves the approved five-service SwiftPress catalog.
+
+For B&W Print, Colored Print, and Book Binding, it requires:
+
+- Registered orders enabled
+- Walk-in orders enabled
+- Automated File Analysis enabled
+- Standard queue lane
+- Queue-based estimates
+
+For Photo Print, it requires:
+
+- Registered orders enabled
+- Walk-in orders enabled
+- Automated File Analysis disabled
+- Standard queue lane
+- Queue-based estimates
+
+For Tarpaulin Printing, it requires:
+
+- Registered orders enabled
+- Walk-in orders disabled
+- Automated File Analysis disabled
+- Exactly one file
+- Tarpaulin queue lane
+- Production-window estimates
+
+The validator intentionally does not freeze:
+
+- Standard-service maximum-file values
+- Allowed extension arrays
+- Allowed MIME-type arrays
+- File-size limits
+- Display names
+- Active state
+- Sort order
+- Provisional state
+
+Those remain configuration-driven within the approved system boundary.
+
+### Tarpaulin settings singleton
+
+Migration 34 establishes:
+
+`public.tarpaulin_settings.id = 1`
+
+when the row is absent.
+
+The migration uses conflict-safe initialization and does not overwrite an
+existing settings row.
+
+The verified default values are:
+
+- Measurement unit: feet
+- Minimum dimensions: `1 × 1`
+- Maximum dimensions: `6 × 25`
+- Dimension increment: 1 foot
+- Maximum quantity: 10
+- Recommended resolution: 150 DPI
+- Production basis: calendar days
+- Provisional status: true
+
+### Tarpaulin-size validator
+
+`public.validate_tarpaulin_size()`:
+
+- Has no formal arguments.
+- Returns `trigger`.
+- Uses `plpgsql`.
+- Is `VOLATILE`.
+- Uses `SECURITY DEFINER`.
+- Is owned by `swiftpress_function_owner`.
+- Uses `search_path=pg_catalog`.
+- Runs `BEFORE INSERT OR UPDATE FOR EACH ROW` on
+  `public.tarpaulin_sizes`.
+
+It reads the required singleton settings row and enforces:
+
+- Required settings presence
+- Normalized dimensions where short side does not exceed long side
+- Configured minimum short and long sides
+- Configured maximum short and long sides
+- Configured increment alignment
+- Validation of both active and inactive size rows
+- Revalidation when dimensions are updated
+
+Missing settings raise SQLSTATE `55000`.
+
+Invalid dimensions raise SQLSTATE `23514`.
+
+### Protected-owner privileges
+
+`swiftpress_function_owner` has exactly six new column-level `SELECT`
+privileges on `public.tarpaulin_settings`:
+
+- `id`
+- `minimum_short_side_ft`
+- `minimum_long_side_ft`
+- `maximum_short_side_ft`
+- `maximum_long_side_ft`
+- `dimension_increment_ft`
+
+The owner has no approved settings mutation privilege.
+
+Direct function execution is unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+- `service_role`
+
+The protected owner does not retain:
+
+- Persistent schema `CREATE`
+- Unsafe inheritable role membership
+- Unsafe settable role membership
+- `BYPASSRLS`
+
+### Corrective implementation history
+
+The first targeted Test 031 execution failed 13 assertions.
+
+The original uncommitted validator used `FOR SHARE` while the protected owner
+had only column-level `SELECT`.
+
+That locking clause required a privilege incompatible with the approved
+read-only security boundary.
+
+Before staging or commitment:
+
+- Executable `FOR SHARE` was removed.
+- No `UPDATE` privilege was added.
+- Test 031 was not changed or weakened.
+- No correction migration was required.
+
+The corrected implementation then passed:
+
+- Local reset through all 34 migrations
+- Final database lint
+- All 41 targeted Test 031 assertions
+- All 1,785 complete-suite assertions
+- Function catalog review
+- Trigger catalog review
+- Column-privilege review
+- Singleton settings review
+- Protected-role membership review
+
+### Catalog-query correction history
+
+The first live catalog command failed because it attempted:
+
+`ORDER BY function_identity::text`
+
+where `function_identity` was a select-list alias.
+
+The read-only query was corrected to order by the underlying catalog column.
+
+No migration or permanent test change was needed.
+
+### Deferred work
+
+Migration 34 intentionally does not implement:
+
+- `public.validate_photo_option()`
+- Photo package JSON validation
+- Parent-side Tarpaulin settings mutation protection
+- Upload or submission validation
+- Automated File Analysis processing
+- Automated Cost Computation
+- Payment or queue workflows
+- Row Level Security
+- RLS policies
+- Views
+- Reporting
+- API code
+- UI code
+- Remote Supabase deployment
+
+`public.validate_photo_option()` remains deferred pending a separate
+architecture decision concerning the strict package JSON contract and
+immutable existing test fixtures.
+
+Migration 34 validates size inserts and updates against the settings visible
+to the transaction. It does not prevent a later settings change from making an
+existing size incompatible.
+
+Parent-side settings mutation validation remains a separate
+architecture-reviewed task.
+
+### Immutability
+
+Do not modify:
+
+- Migration 34
+- Test 031
+- Migration 33
+- Test 030
+- Any earlier committed migration
+- Any earlier permanent database test
+
+Any correction or extension requires a separately approved task and a new timestamped migration when database objects must change.
 
 ## 10. Next.js Rules
 

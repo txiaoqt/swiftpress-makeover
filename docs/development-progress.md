@@ -8,26 +8,28 @@ As of August 7, 2026:
   Phase 3 — Post-Table Database Implementation
 - Delivery track:
   Vertical Slice A — Shared Application and Authorization Foundation
+- Current sub-slice:
+  Slice A.2 — Authentication & Authorization Foundation
+- Latest completed package:
+  Slice A.2a — Authentication-Safe Application Base-Table Access Lockdown
 - Current branch:
   `database-architecture`
 - Application tables completed:
   40 of 40
 - Database migrations committed:
-  36
+  37
 - Permanent database pgTAP test files committed:
-  33
+  34
 - Passing database assertions:
-  1,874
-- Latest completed database migration:
-  `20260806180857_create_registered_customer_profile_provisioning.sql`
+  1,881
+- Latest completed migration:
+  `20260807102530_lock_down_application_base_table_access.sql`
 - Latest permanent database test:
-  `033_registered_customer_profile_provisioning.test.sql`
-- Latest completed protected database function:
-  `public.provision_registered_customer_profile()`
+  `034_application_base_table_access_lockdown.test.sql`
 - Latest database implementation commit:
-  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
+  `3021ad3a04fe37e24832d72267c29035250b379b`
 - Latest database implementation commit message:
-  `feat(db): provision registered customer profiles`
+  `feat(db): lock down application base table access`
 - Latest completed application package:
   Slice A.1 — Public Application Foundation, Homepage, and Shared Error
   Experience
@@ -35,179 +37,74 @@ As of August 7, 2026:
   `40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
 - Latest application implementation commit message:
   `feat(app): build public application foundation`
-- Slice A.1 changed paths:
-  16
-- Slice A.1 implementation diff:
-  708 insertions and 144 deletions
-- Application TypeScript:
-  PASS
-- Application lint:
-  PASS
-- Production build:
-  PASS
-- Homepage runtime:
-  PASS
-- Desktop responsive verification:
-  PASS at 1440px
-- Tablet responsive verification:
-  PASS at 768px
-- Mobile responsive verification:
-  PASS at 360px
-- Keyboard navigation and visible focus:
-  PASS
-- Custom Not Found and Return Home:
-  PASS
-- Latest verified implementation HEAD:
-  `40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
+- Final local Supabase reset:
+  PASS; all 37 migrations applied
+- Final database lint:
+  PASS; no schema errors found
+- Targeted Permanent Test 034:
+  PASS; 1 file and 7 assertions
+- Immutable foundational Test 001:
+  PASS; 1 file and 55 assertions
+- Immutable authorization Test 028:
+  PASS; 1 file and 76 assertions
+- Immutable Registered-Customer provisioning Test 033:
+  PASS; 1 file and 37 assertions
+- Complete permanent database suite:
+  PASS; 34 files and 1,881 assertions
+- Direct application-table privilege review:
+  PASS; no `PUBLIC`, `anon`, or `authenticated` direct privileges were found
+  across the 40 application base tables
+- Authorization-helper execution review:
+  PASS; all six approved authorization helpers remain executable by
+  `authenticated`
+- Current RLS-enabled application-table count:
+  0
+- Row Level Security:
+  Still mandatory and intentionally not yet implemented
+- Latest verified local implementation HEAD:
+  `3021ad3a04fe37e24832d72267c29035250b379b`
 - Latest verified remote `origin/database-architecture` HEAD:
-  `40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
-- Branch synchronization after Slice A.1 push:
+  `3021ad3a04fe37e24832d72267c29035250b379b`
+- Branch synchronization:
   0 ahead and 0 behind
-- Working tree immediately after Slice A.1 implementation push:
+- Working tree immediately after Migration 37 implementation push:
   Clean
-- Database migration count:
-  Unchanged at 36
-- Permanent database test count:
-  Unchanged at 33
-- Database assertion baseline:
-  Unchanged at 1,874
 - Remote Supabase database deployment:
   Not performed
 - Application deployment:
   Not performed
 
-### Current Application Foundation State
+### Current Authentication-Security Foundation State
 
-Slice A.1 established the SwiftPress public application foundation.
+SwiftPress now has:
 
-The application now contains:
+- Supabase-managed authentication as the approved identity authority
+- Automatic Registered-Customer profile provisioning through Migration 36
+- Six protected authenticated authorization helpers
+- Explicit direct application-table access lockdown through Migration 37
+- No direct `PUBLIC` table privileges on the 40 application base tables
+- No direct `anon` table privileges on the 40 application base tables
+- No direct `authenticated` table privileges on the 40 application base tables
+- Preserved authenticated execution of the six approved authorization helpers
 
-- SwiftPress public homepage
-- Shared public header
-- Shared public footer
-- Shared SwiftPress wordmark
-- Reusable public action links
-- Five-service public overview
-- Registered Customer workflow explanation
-- Guest/Walk-in workflow explanation
-- Custom Not Found interface
-- Route-level error interface
-- Global error interface
-- Shared reusable error state
+This creates a fail-closed database starting point before real browser
+authentication and application sessions are connected.
 
-The application no longer contains:
+### Current Direct-Access Model
 
-- The starter Next.js homepage
-- The temporary `/test` database-connection page
-- The primitive browser-only `lib/supabase.ts` client
+Current browser-facing database access is intentionally:
 
-### Current Public Service Presentation
+```text
+PUBLIC
+  -> no direct SwiftPress application-table privileges
 
-The homepage presents exactly:
+anon
+  -> no direct SwiftPress application-table privileges
 
-1. Black-and-White Printing
-2. Colored Printing
-3. Book Binding
-4. Photo Print
-5. Tarpaulin Printing
+authenticated
+  -> no direct SwiftPress application-table privileges
+  -> approved authorization-helper EXECUTE remains available
 
-Tarpaulin Printing is explicitly marked for Registered Customers only.
-
-The homepage does not present:
-
-- Scanned Document
-- Photo Studio as an orderable service
-- A fabricated sixth service
-- Authoritative prices
-- Testimonials
-- Newsletter capture
-- Social-media promotion
-- Unsupported same-day guarantees
-
-### Current Authentication State
-
-Authentication remains incomplete.
-
-The following remain deferred to a separate approved implementation package:
-
-- Email/password registration
-- Sign-in
-- Email verification
-- Password recovery
-- Google OAuth configuration
-- OAuth callback handling
-- Supabase browser client
-- Supabase server client
-- Session handling
-- Session refresh
-- Role-aware routing
-- Branch-aware authorization
-- Route protection
-- Row Level Security
-- RLS policies
-
-`/login` and `/register` are currently reserved destinations and may return the
-custom Not Found interface until their implementation package is complete.
-
-### Current Functional-versus-Visual Delivery Rule
-
-SwiftPress prioritizes complete, correct, secure functionality before final
-visual polish.
-
-During functional-module implementation, acceptance prioritizes:
-
-1. Approved system behavior
-2. Correct content
-3. Architecture consistency
-4. Authentication and authorization correctness where applicable
-5. Validation and data integrity
-6. Responsive usability
-7. Accessibility
-8. Required error behavior
-9. Task-relevant technical verification
-
-Exact final colors, fonts, spacing, component styling, and pixel-level Figma
-fidelity are not required to declare a functional package complete unless that
-package specifically targets visual fidelity.
-
-After the functional modules are complete, SwiftPress will perform a dedicated
-UI/Design Fidelity Pass.
-
-That later pass will align the application with the approved supplied design
-references without changing approved business behavior.
-
-Functional completion and final visual-fidelity completion must be tracked
-separately.
-
-Deferring visual fidelity must never defer required:
-
-- Functionality
-- Security
-- Authorization
-- Validation
-- Data integrity
-- Accessibility
-- Responsive usability
-- Error handling
-
-### Current Next Candidate
-
-The next dependency-safe implementation task is not automatically authorized.
-
-It requires a new independent architecture review against:
-
-- `AGENTS.md`
-- `docs/architecture/system-specification.md`
-- `docs/architecture/physical-database-schema.md`
-- `docs/development-progress.md`
-- `docs/vertical-implementation-plan.md`
-- Current repository implementation
-- Current tests
-- Current Git history and repository state
-
-The likely next work remains within Slice A and is expected to address the
-authentication/session/authorization foundation, but that scope is not
-authorized until the independent review is complete.
 ## Vertical Implementation Delivery Strategy
 
 SwiftPress is using a vertical implementation approach for the remaining
@@ -5024,3 +4921,355 @@ Command:
 
 ```text
 .\node_modules\.bin\tsc.cmd --noEmit
+
+## Migration 37 — Authentication-Safe Application Base-Table Access Lockdown
+
+### Status
+
+Completed, architecture-reviewed, verified, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 7, 2026
+
+### Delivery Slice
+
+Slice A.2a — Authentication-Safe Application Base-Table Access Lockdown
+
+### Branch
+
+`database-architecture`
+
+### Implementation Commit
+
+- Commit:
+  `3021ad3a04fe37e24832d72267c29035250b379b`
+- Message:
+  `feat(db): lock down application base table access`
+
+### Files Added
+
+- `supabase/migrations/20260807102530_lock_down_application_base_table_access.sql`
+- `supabase/tests/database/034_application_base_table_access_lockdown.test.sql`
+
+### Implementation Size
+
+- Migration:
+  70 lines
+- Permanent Test 034:
+  237 lines
+- Total implementation change:
+  307 insertions
+- Deletions:
+  0
+- Previously committed files modified:
+  0
+
+### Baseline Before Implementation
+
+The implementation began from the verified post-Slice-A.1 documentation
+checkpoint.
+
+Pre-implementation repository conditions included:
+
+- Branch:
+  `database-architecture`
+- Local and remote repository synchronized
+- Working tree clean
+- 40 of 40 application tables implemented
+- 36 committed migrations
+- 33 permanent pgTAP files
+- 1,874 passing database assertions
+- Migration 36 implementation commit present in current history
+- Slice A.1 public application foundation present
+- Primitive `lib/supabase.ts` removed
+- Temporary `app/test/page.tsx` removed
+
+### Purpose
+
+Migration 37 establishes the database direct-access prerequisite required before
+browser authentication is connected.
+
+It explicitly removes direct table privileges from:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+for exactly the 40 approved SwiftPress application base tables.
+
+The objective is fail-closed browser-facing database access.
+
+Authentication alone must not give a browser user direct table authority.
+
+### Migration Contract
+
+Migration 37 performs:
+
+`REVOKE ALL PRIVILEGES`
+
+on exactly the 40 application tables from:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+The migration is wrapped in:
+
+- `BEGIN`
+- `COMMIT`
+
+### Application Tables Protected
+
+The migration covers exactly:
+
+1. `branches`
+2. `profiles`
+3. `shop_settings`
+4. `services`
+5. `coverage_tiers`
+6. `photo_print_options`
+7. `finishing_options`
+8. `inventory_items`
+9. `document_print_rates`
+10. `book_binding_rates`
+11. `photo_print_rates`
+12. `finishing_rates`
+13. `tarpaulin_settings`
+14. `tarpaulin_sizes`
+15. `tarpaulin_materials`
+16. `tarpaulin_rates`
+17. `tarpaulin_addon_options`
+18. `tarpaulin_addon_rates`
+19. `etc_baselines`
+20. `guest_sessions`
+21. `order_submissions`
+22. `orders`
+23. `order_files`
+24. `submission_finishing_items`
+25. `submission_tarpaulin_details`
+26. `submission_tarpaulin_addons`
+27. `file_analyses`
+28. `file_page_analyses`
+29. `submission_cost_items`
+30. `payments`
+31. `queue_entries`
+32. `order_estimates`
+33. `order_status_history`
+34. `claim_tokens`
+35. `release_records`
+36. `notifications`
+37. `push_subscriptions`
+38. `branch_inventory`
+39. `inventory_usage_rules`
+40. `inventory_transactions`
+
+### Explicitly Unchanged
+
+Migration 37 does not:
+
+- Create a table
+- Drop a table
+- Alter a table
+- Create a column
+- Modify a column
+- Modify a constraint
+- Modify an index
+- Create a function
+- Alter a function
+- Drop a function
+- Create a trigger
+- Alter a trigger
+- Drop a trigger
+- Enable Row Level Security
+- Disable Row Level Security
+- Create a policy
+- Modify a policy
+- Drop a policy
+- Modify function EXECUTE privileges
+- Modify `swiftpress_function_owner`
+- Modify `service_role`
+- Modify sequence privileges
+- Alter default privileges
+- Modify application data
+- Modify existing migrations
+- Modify existing permanent tests
+
+### Permanent Test 034
+
+Permanent Test 034 contains exactly 7 assertions.
+
+#### Assertion 1
+
+Verifies that the access-lockdown contract contains exactly 40 application
+tables.
+
+#### Assertion 2
+
+Verifies that all 40 approved application tables exist.
+
+#### Assertion 3
+
+Verifies that:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+have no direct table ACL across the protected application-table set.
+
+#### Assertion 4
+
+Verifies that no residual column privileges remain for:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+on the protected application tables.
+
+#### Assertion 5
+
+Verifies that `anon` has no effective direct application-table privileges.
+
+Checked privilege types:
+
+- `SELECT`
+- `INSERT`
+- `UPDATE`
+- `DELETE`
+- `TRUNCATE`
+- `REFERENCES`
+- `TRIGGER`
+
+#### Assertion 6
+
+Verifies that `authenticated` has no effective direct application-table
+privileges across the same privilege types.
+
+#### Assertion 7
+
+Verifies that `authenticated` still has `EXECUTE` on all six approved
+authorization helpers.
+
+### Preserved Authorization Helpers
+
+The following remain directly executable by `authenticated`:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.current_branch_id()`
+- `public.is_super_admin()`
+- `public.is_branch_admin_for(uuid)`
+- `public.can_access_branch(uuid)`
+
+This is an intentional security distinction.
+
+Direct table access is denied.
+
+Approved protected helper execution remains available.
+
+### Initial Local Supabase Container Interruption
+
+Before the implementation files were created, the local PostgreSQL container
+was found stopped.
+
+Observed state:
+
+- Container:
+  `supabase_db_swiftpress`
+- Status:
+  exited
+- Exit code:
+  `137`
+- `OOMKilled`:
+  false
+- Restart policy:
+  `unless-stopped`
+- Persistent database volume:
+  still mounted
+
+Multiple local Supabase service containers had also exited.
+
+PostgreSQL logs showed that, before the later container exit, PostgreSQL had:
+
+- Detected an earlier unclean shutdown
+- Performed automatic recovery
+- Completed recovery successfully
+- Reached:
+  `database system is ready to accept connections`
+- Continued normal checkpoints afterward
+
+No PostgreSQL corruption error, volume-loss error, or schema failure was
+identified.
+
+The local stack was restored using the normal Supabase local stop/start
+workflow.
+
+No container or database volume was manually deleted.
+
+No destructive recovery command was used.
+
+### Read-Only Pre-Implementation Privilege Inspection
+
+After local Supabase was restored, a read-only PostgreSQL catalog query was used
+to inspect existing privileges for:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+across the `public` schema.
+
+This was diagnostic evidence only.
+
+It did not change the approved Migration 37 scope.
+
+### Static Verification
+
+Migration 37 was statically checked for:
+
+- Exact 40-table enumeration
+- Required `REVOKE ALL PRIVILEGES`
+- Exact target roles:
+  - `PUBLIC`
+  - `anon`
+  - `authenticated`
+- Explicit transaction boundary
+- Absence of prohibited executable operations
+
+Test 034 was statically checked for:
+
+- Exactly 7 assertions
+- No trailing whitespace
+- No merge-conflict markers
+
+### Static-Scanner False Failure
+
+The first static verification implementation searched the complete migration
+text, including SQL comments.
+
+The migration documentation comments correctly stated that Migration 37 did not:
+
+- Enable Row Level Security
+- Disable Row Level Security
+
+The scanner therefore falsely matched:
+
+`DISABLE ROW LEVEL SECURITY`
+
+inside a comment.
+
+This was not executable SQL.
+
+The static scanner was corrected to remove SQL line comments before testing for
+prohibited executable SQL.
+
+The Migration 37 SQL itself did not require correction.
+
+### Local Database Reset
+
+Command:
+
+```text
+npx supabase db reset --local

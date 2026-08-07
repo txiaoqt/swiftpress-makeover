@@ -10,21 +10,36 @@ As of August 8, 2026:
   Vertical Slice A — Shared Application and Authorization Foundation
 - Current sub-slice:
   Slice A.2 — Authentication & Authorization Foundation
-- Current functional module:
+- Current active functional module:
   Authentication
-- Current branch:
+- Current module branch:
   `module-auth`
-- Latest completed implementation package:
-  AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
-- Completed AUTH PACKAGE 1 slices:
-  - AUTH-1A — Supabase SSR and Session Foundation
-  - AUTH-1B — Registered-Customer Email/Password Sign Up
-  - AUTH-1C — Registered-Customer Email/Password Sign In
-- Application tables completed:
-  40 of 40
-- Database migrations committed:
+- Latest completed Authentication package:
+  AUTH PACKAGE 2 — Registered-Customer Password Recovery
+- Latest verified application implementation commit:
+  `0a7a7e472394c65e6d2f06891187286362b96315`
+- Latest application implementation commit message:
+  `feat(auth): add registered customer password recovery`
+- Previous Authentication implementation commit:
+  `ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4`
+- Previous Authentication documentation commit:
+  `d034f3a784f8af639ffbaef976c80a21348474e2`
+- Local `module-auth` HEAD after AUTH PACKAGE 2 implementation push:
+  `0a7a7e472394c65e6d2f06891187286362b96315`
+- Remote `origin/module-auth` HEAD after AUTH PACKAGE 2 implementation push:
+  `0a7a7e472394c65e6d2f06891187286362b96315`
+- Branch synchronization:
+  0 ahead and 0 behind
+- Working tree immediately after AUTH PACKAGE 2 implementation push:
+  clean
+
+### Database Baseline
+
+- Application tables:
+  40 of 40 implemented
+- Database migrations:
   37
-- Permanent database pgTAP test files committed:
+- Permanent database pgTAP test files:
   34
 - Passing database assertions:
   1,881
@@ -34,101 +49,188 @@ As of August 8, 2026:
   `034_application_base_table_access_lockdown.test.sql`
 - Latest database implementation commit:
   `3021ad3a04fe37e24832d72267c29035250b379b`
-- Latest database implementation commit message:
-  `feat(db): lock down application base table access`
-- Latest application implementation commit:
-  `ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4`
-- Latest application implementation commit message:
-  `feat(auth): add registered customer email authentication`
-- AUTH PACKAGE 1 implementation synchronization:
-  local and remote `module-auth` matched at
-  `ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4`
-  with 0 ahead and 0 behind
-- Authentication dependency baseline:
-  - Next.js `16.2.10`
-  - React `19.2.4`
-  - `@supabase/ssr` `0.12.4`
-  - `@supabase/supabase-js` `2.111.0`
-- Registered-Customer signup:
-  Implemented and verified
-- Required Registered-Customer email confirmation:
-  Implemented and locally verified through Supabase Auth and Mailpit
-- Registered-Customer sign-in:
-  Implemented and verified
-- Supabase browser/server SSR client foundation:
-  Implemented
-- Next.js Proxy session-refresh foundation:
-  Implemented
-- Server-side session verification:
-  Uses `supabase.auth.getClaims()`
-- Verified provisioned customer profile:
-  - `role = customer`
-  - `branch_id = NULL`
-  - `is_active = true`
-- Application verification:
-  - TypeScript: PASS
-  - ESLint: PASS
-  - production build: PASS
-  - `/register`: HTTP 200
-  - `/login`: HTTP 200
-  - unverified login rejection: PASS
-  - verified login: PASS
-  - responsive mobile/tablet/desktop usability: PASS
-- Database regression:
-  - Test 033: 37 assertions, PASS
-  - Test 034: 7 assertions, PASS
-  - complete permanent suite: 34 files, 1,881 assertions, PASS
-- Current RLS-enabled application-table count:
+- Direct application-table privilege lockdown:
+  active
+- Direct `PUBLIC` access to the 40 application base tables:
+  none
+- Direct `anon` access to the 40 application base tables:
+  none
+- Direct `authenticated` access to the 40 application base tables:
+  none
+- Approved authenticated authorization-helper execution:
+  preserved for six helpers
+- RLS-enabled application-table count:
   0
 - Row Level Security:
-  Mandatory and intentionally not yet implemented
-- Remote Supabase database deployment:
-  Not performed
-- Hosted Supabase Auth deployment:
-  Not performed
-- Application deployment:
-  Not performed
+  mandatory and not yet implemented
 
-### Current Authentication and Authorization State
+### Completed Authentication Work
 
-SwiftPress now has:
+AUTH PACKAGE 1 completed:
 
-- Supabase Auth as the approved identity authority
-- automatic Registered-Customer profile provisioning through Migration 36
-- required local customer email verification
-- Registered-Customer email/password signup
-- Registered-Customer email/password sign-in
-- Supabase SSR browser and server clients
-- cookie-backed session handling
-- Next.js Proxy session maintenance
+- Supabase SSR/browser/server foundation
+- session-refresh Proxy
 - server-side `auth.getClaims()` verification foundation
-- six protected authenticated authorization helpers
-- explicit direct application-table lockdown through Migration 37
+- Registered-Customer email/password Sign Up
+- Registered-Customer email verification requirement
+- Registered-Customer email/password Sign In
 
-AUTH PACKAGE 1 completes the first Registered-Customer Authentication
-foundation.
+AUTH PACKAGE 2 completed:
 
-It does not complete the full Authentication or authorization layer.
+- Forgot Password interface
+- account-enumeration-safe recovery request
+- local password-recovery email delivery
+- fixed application-origin recovery callback
+- PKCE recovery-code exchange
+- short-lived HTTP-only recovery authorization marker
+- recovery-only `/reset-password` access
+- password-length validation
+- password-confirmation validation
+- Supabase Auth password replacement
+- Password Updated success state
+- explicit recovery completion
+- recovery-marker removal
+- local recovery-session sign-out
+- return to `/login`
+- recovery-link replay rejection
 
-Remaining work includes password recovery, Google OAuth, sign-out,
-role-aware routing, protected routes, branch selection, RLS, and RLS policies.
+### Current Authentication Routes
 
-### Current Direct-Access Model
+- `/register`
+- `/login`
+- `/forgot-password`
+- `/auth/recovery`
+- `/reset-password`
 
-Current browser-facing database access remains intentionally:
+### Current Local Authentication Origin
 
-```text
-PUBLIC
-  -> no direct SwiftPress application-table privileges
+Local application origin:
 
-anon
-  -> no direct SwiftPress application-table privileges
+`http://localhost:3000`
 
-authenticated
-  -> no direct SwiftPress application-table privileges
-  -> approved authorization-helper EXECUTE remains available
-```
-Authentication does not override this database boundary.
+Local recovery callback:
+
+`http://localhost:3000/auth/recovery`
+
+Hosted Supabase Auth and production application URLs remain deferred until the
+deployment environment exists.
+
+### Latest Application Verification
+
+AUTH PACKAGE 2 final verification:
+
+- TypeScript:
+  PASS
+- ESLint:
+  PASS
+- production build:
+  PASS
+- `git diff --check`:
+  PASS
+- exact implementation boundary:
+  PASS
+- implementation files:
+  9
+- implementation change:
+  580 insertions and 6 deletions
+
+Manual and security verification:
+
+- generic unknown-account recovery response:
+  PASS
+- known-account Mailpit recovery delivery:
+  PASS
+- new recovery link reaches `/reset-password`:
+  PASS
+- unauthenticated direct reset access blocked:
+  PASS
+- normal authenticated direct reset access blocked:
+  PASS
+- password mismatch detection:
+  PASS
+- minimum password-length validation:
+  PASS
+- successful Password Updated state:
+  PASS
+- Go to Sign In completes recovery and reaches `/login`:
+  PASS
+- old password rejected:
+  PASS
+- new password accepted:
+  PASS
+- consumed recovery link rejected:
+  PASS
+- mobile:
+  PASS
+- tablet:
+  PASS
+- desktop:
+  PASS
+- keyboard navigation:
+  PASS
+
+Database regression:
+
+- Test 033:
+  PASS; 37 assertions
+- Test 034:
+  PASS; 7 assertions
+- complete permanent suite:
+  PASS; 34 files and 1,881 assertions
+
+### Current Authentication Security State
+
+Authentication remains fail-closed with respect to application data.
+
+Signing in does not grant unrestricted direct table privileges.
+
+The password-reset workflow requires both:
+
+- a valid authenticated Supabase session; and
+- the short-lived SwiftPress recovery authorization marker established only
+  after successful recovery-code exchange.
+
+A normal authenticated customer therefore cannot use the recovery page as a
+general Change Password page.
+
+The frontend does not control:
+
+- customer role
+- branch assignment
+- staff authorization
+- direct profile insertion
+- application-table authorization
+
+No service-role secret is used by the Registered-Customer authentication UI.
+
+### Current Authentication Module Status
+
+Authentication remains in progress.
+
+Still deferred:
+
+- dedicated email-verification completion UX/callback handling where required
+- Google OAuth
+- OAuth callback/integration
+- general authenticated sign-out/navigation integration
+- role-aware routing
+- protected-route enforcement
+- Registered-Customer branch selection
+- Registered-Customer dashboard
+- customer ownership enforcement
+- staff application-route authorization
+- Row Level Security
+- RLS policies
+- Storage policies where required
+- hosted Supabase Auth configuration
+- production Auth redirect configuration
+- production deployment configuration
+
+No remote Supabase database deployment was performed.
+
+No hosted application deployment was performed.
+
+Final UI/Design Fidelity remains deferred until functional modules are complete.
 
 ## Vertical Implementation Delivery Strategy
 
@@ -5699,3 +5801,138 @@ AUTH PACKAGE 1 intentionally does not complete:
 - remote Supabase deployment
 
 The next Authentication package requires a fresh architecture review.
+
+## AUTH PACKAGE 2 — Registered-Customer Password Recovery
+
+### Status
+
+Completed, architecture-reviewed, verified, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 8, 2026
+
+### Functional Module
+
+Authentication
+
+### Delivery Slice
+
+Slice A.2 — Authentication & Authorization Foundation
+
+### Package
+
+AUTH PACKAGE 2 — Registered-Customer Password Recovery
+
+### Package Slice
+
+AUTH-2A — Registered-Customer Forgot Password, Recovery Callback, and Password Reset
+
+### Branch
+
+`module-auth`
+
+### Implementation Commit
+
+- Commit:
+  `0a7a7e472394c65e6d2f06891187286362b96315`
+- Message:
+  `feat(auth): add registered customer password recovery`
+
+### Previous Authentication Checkpoint
+
+AUTH PACKAGE 1 implementation:
+
+`ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4`
+
+AUTH PACKAGE 1 documentation:
+
+`d034f3a784f8af639ffbaef976c80a21348474e2`
+
+### Implementation Files
+
+Created:
+
+- `app/auth/recovery/route.ts`
+- `app/forgot-password/actions.ts`
+- `app/forgot-password/page.tsx`
+- `app/reset-password/actions.ts`
+- `app/reset-password/page.tsx`
+- `app/reset-password/reset-password-form.tsx`
+
+Modified:
+
+- `app/login/page.tsx`
+- `lib/supabase/config.ts`
+- `supabase/config.toml`
+
+Local-only configuration updated but not committed:
+
+- `.env.local`
+  - `NEXT_PUBLIC_SITE_URL=http://localhost:3000`
+
+### Implementation Size
+
+- Changed files:
+  9
+- Insertions:
+  580
+- Deletions:
+  6
+
+### Dependency Baseline
+
+- Next.js:
+  `16.2.10`
+- React:
+  `19.2.4`
+- `@supabase/ssr`:
+  `0.12.4`
+- `@supabase/supabase-js`:
+  `2.111.0`
+
+No dependency package was added or upgraded by AUTH PACKAGE 2.
+
+### Framework Review
+
+The installed Next.js documentation under:
+
+`node_modules/next/dist/docs`
+
+was reviewed before implementation.
+
+Relevant framework areas included:
+
+- Route Handlers
+- Server Actions / Server Functions
+- `useActionState`
+- expected error handling
+
+### Password-Recovery Request
+
+The `/forgot-password` route implements the Registered-Customer password-recovery
+request interface.
+
+The associated Server Action:
+
+- validates the submitted email format
+- normalizes the email
+- uses Supabase Auth `resetPasswordForEmail()`
+- supplies the fixed SwiftPress recovery callback
+- returns the same generic response for syntactically valid known and unknown
+  email addresses
+
+This prevents the password-recovery form from acting as an account-enumeration
+endpoint.
+
+### Canonical Local Authentication Origin
+
+The implementation standardized local SwiftPress Auth flows on:
+
+`http://localhost:3000`
+
+Local Supabase Auth configuration uses:
+
+```text
+site_url = http://localhost:3000
+additional recovery redirect = http://localhost:3000/auth/recovery

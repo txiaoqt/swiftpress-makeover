@@ -18,55 +18,196 @@ As of August 7, 2026:
   33
 - Passing database assertions:
   1,874
-- Latest completed migration:
+- Latest completed database migration:
   `20260806180857_create_registered_customer_profile_provisioning.sql`
 - Latest permanent database test:
   `033_registered_customer_profile_provisioning.test.sql`
-- Latest completed protected function:
+- Latest completed protected database function:
   `public.provision_registered_customer_profile()`
-- Latest completed trigger:
-  `provision_registered_customer_profile_after_auth_insert`
-  on `auth.users`
-- Latest implementation commit:
+- Latest database implementation commit:
   `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
-- Latest implementation commit message:
+- Latest database implementation commit message:
   `feat(db): provision registered customer profiles`
-- Final local Supabase reset:
-  PASS; all 36 migrations applied
-- Final database lint:
-  PASS; no schema errors found
-- Targeted Permanent Test 033:
-  PASS; 1 file and 37 assertions
-- Immutable foundational Test 001:
-  PASS; 1 file and 55 assertions
-- Immutable authorization Test 028:
-  PASS; 1 file and 76 assertions
-- Complete permanent database suite:
-  PASS; 33 files and 1,874 assertions
-- Function catalog review:
+- Latest completed application package:
+  Slice A.1 — Public Application Foundation, Homepage, and Shared Error
+  Experience
+- Latest application implementation commit:
+  `40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
+- Latest application implementation commit message:
+  `feat(app): build public application foundation`
+- Slice A.1 changed paths:
+  16
+- Slice A.1 implementation diff:
+  708 insertions and 144 deletions
+- Application TypeScript:
   PASS
-- Trigger catalog review:
+- Application lint:
   PASS
-- Protected-owner privilege review:
+- Production build:
   PASS
-- Local implementation HEAD:
-  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
-- Remote `origin/database-architecture` HEAD:
-  `c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
-- Branch synchronization:
+- Homepage runtime:
+  PASS
+- Desktop responsive verification:
+  PASS at 1440px
+- Tablet responsive verification:
+  PASS at 768px
+- Mobile responsive verification:
+  PASS at 360px
+- Keyboard navigation and visible focus:
+  PASS
+- Custom Not Found and Return Home:
+  PASS
+- Latest verified implementation HEAD:
+  `40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
+- Latest verified remote `origin/database-architecture` HEAD:
+  `40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
+- Branch synchronization after Slice A.1 push:
   0 ahead and 0 behind
-- Working tree after implementation push:
+- Working tree immediately after Slice A.1 implementation push:
   Clean
-- Remote Supabase deployment:
+- Database migration count:
+  Unchanged at 36
+- Permanent database test count:
+  Unchanged at 33
+- Database assertion baseline:
+  Unchanged at 1,874
+- Remote Supabase database deployment:
+  Not performed
+- Application deployment:
   Not performed
 
-### Current Registered-Customer Provisioning State
+### Current Application Foundation State
 
-Email/password Registered Customer provisioning requires:
+Slice A.1 established the SwiftPress public application foundation.
 
-```text
-raw_user_meta_data.swiftpress_account_type = customer
+The application now contains:
 
+- SwiftPress public homepage
+- Shared public header
+- Shared public footer
+- Shared SwiftPress wordmark
+- Reusable public action links
+- Five-service public overview
+- Registered Customer workflow explanation
+- Guest/Walk-in workflow explanation
+- Custom Not Found interface
+- Route-level error interface
+- Global error interface
+- Shared reusable error state
+
+The application no longer contains:
+
+- The starter Next.js homepage
+- The temporary `/test` database-connection page
+- The primitive browser-only `lib/supabase.ts` client
+
+### Current Public Service Presentation
+
+The homepage presents exactly:
+
+1. Black-and-White Printing
+2. Colored Printing
+3. Book Binding
+4. Photo Print
+5. Tarpaulin Printing
+
+Tarpaulin Printing is explicitly marked for Registered Customers only.
+
+The homepage does not present:
+
+- Scanned Document
+- Photo Studio as an orderable service
+- A fabricated sixth service
+- Authoritative prices
+- Testimonials
+- Newsletter capture
+- Social-media promotion
+- Unsupported same-day guarantees
+
+### Current Authentication State
+
+Authentication remains incomplete.
+
+The following remain deferred to a separate approved implementation package:
+
+- Email/password registration
+- Sign-in
+- Email verification
+- Password recovery
+- Google OAuth configuration
+- OAuth callback handling
+- Supabase browser client
+- Supabase server client
+- Session handling
+- Session refresh
+- Role-aware routing
+- Branch-aware authorization
+- Route protection
+- Row Level Security
+- RLS policies
+
+`/login` and `/register` are currently reserved destinations and may return the
+custom Not Found interface until their implementation package is complete.
+
+### Current Functional-versus-Visual Delivery Rule
+
+SwiftPress prioritizes complete, correct, secure functionality before final
+visual polish.
+
+During functional-module implementation, acceptance prioritizes:
+
+1. Approved system behavior
+2. Correct content
+3. Architecture consistency
+4. Authentication and authorization correctness where applicable
+5. Validation and data integrity
+6. Responsive usability
+7. Accessibility
+8. Required error behavior
+9. Task-relevant technical verification
+
+Exact final colors, fonts, spacing, component styling, and pixel-level Figma
+fidelity are not required to declare a functional package complete unless that
+package specifically targets visual fidelity.
+
+After the functional modules are complete, SwiftPress will perform a dedicated
+UI/Design Fidelity Pass.
+
+That later pass will align the application with the approved supplied design
+references without changing approved business behavior.
+
+Functional completion and final visual-fidelity completion must be tracked
+separately.
+
+Deferring visual fidelity must never defer required:
+
+- Functionality
+- Security
+- Authorization
+- Validation
+- Data integrity
+- Accessibility
+- Responsive usability
+- Error handling
+
+### Current Next Candidate
+
+The next dependency-safe implementation task is not automatically authorized.
+
+It requires a new independent architecture review against:
+
+- `AGENTS.md`
+- `docs/architecture/system-specification.md`
+- `docs/architecture/physical-database-schema.md`
+- `docs/development-progress.md`
+- `docs/vertical-implementation-plan.md`
+- Current repository implementation
+- Current tests
+- Current Git history and repository state
+
+The likely next work remains within Slice A and is expected to address the
+authentication/session/authorization foundation, but that scope is not
+authorized until the independent review is complete.
 ## Vertical Implementation Delivery Strategy
 
 SwiftPress is using a vertical implementation approach for the remaining
@@ -1074,21 +1215,6 @@ privileges or use `SET ROLE` to become the protected function owner.
 - Local and remote hashes match
 - Final working tree was clean
 
-## Current Verified Project Checkpoint
-
-As of August 5, 2026:
-
-- **40 of 40 approved database tables implemented**
-- **28 committed database migrations**
-- **25 permanent database pgTAP test files**
-- **1,481 database assertions passing**
-- Current branch: `database-architecture`
-- Latest verified implementation commit: `dccf2d0`
-- Migration 28 is complete and immutable
-
-Future tasks must be selected according to the actual remaining dependency-safe
-project work. Do not assume that the next task requires another database
-migration.
 
 ## Migration 29 — Initialize New Inventory Items Across Branches
 
@@ -4600,3 +4726,301 @@ Migration 36 and Permanent Test 033 are now complete and immutable.
 
 ### Implemented Function
   public.provision_registered_customer_profile()
+
+
+## Slice A.1 — Public Application Foundation, Homepage, and Shared Error Experience
+
+### Status
+
+Completed, functionally verified, architecture-reviewed, committed, pushed,
+and synchronized.
+
+### Completion Date
+
+August 7, 2026
+
+### Branch
+
+`database-architecture`
+
+### Implementation Commit
+
+- Commit:
+  `40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
+- Message:
+  `feat(app): build public application foundation`
+
+### Baseline Before Implementation
+
+The package began from the verified repository state:
+
+- Branch:
+  `database-architecture`
+- Local HEAD:
+  `d4e6063bf8ea1ac90d43fddb5cfbbaa578b57df2`
+- Remote HEAD:
+  `d4e6063bf8ea1ac90d43fddb5cfbbaa578b57df2`
+- Ahead:
+  0
+- Behind:
+  0
+- Working tree:
+  Clean
+- Database migrations:
+  36
+- Permanent database pgTAP tests:
+  33
+- Passing database assertions:
+  1,874
+- Migration 36 implementation commit:
+  Present in current Git history
+
+### Files Modified
+
+- `app/globals.css`
+- `app/layout.tsx`
+- `app/page.tsx`
+
+### Files Created
+
+- `app/error.tsx`
+- `app/global-error.tsx`
+- `app/not-found.tsx`
+- `components/brand/swiftpress-wordmark.tsx`
+- `components/feedback/error-state.tsx`
+- `components/home/hero-section.tsx`
+- `components/home/how-it-works-section.tsx`
+- `components/home/services-section.tsx`
+- `components/layout/public-footer.tsx`
+- `components/layout/public-header.tsx`
+- `components/ui/action-link.tsx`
+
+### Files Removed
+
+- `app/test/page.tsx`
+- `lib/supabase.ts`
+
+### Diff Summary
+
+Final implementation commit:
+
+- 16 changed paths
+- 708 insertions
+- 144 deletions
+
+### Homepage Foundation
+
+The starter Next.js page was replaced by the SwiftPress public homepage.
+
+The homepage is composed from:
+
+- `PublicHeader`
+- `HeroSection`
+- `ServicesSection`
+- `HowItWorksSection`
+- `PublicFooter`
+
+Shared public components include:
+
+- `SwiftPressWordmark`
+- `ActionLink`
+- `ErrorState`
+
+### Public Header
+
+The public header provides:
+
+- SwiftPress home identity
+- Services navigation
+- How It Works navigation
+- Sign In action
+- Start Printing action
+
+Current route destinations:
+
+- Sign In:
+  `/login`
+- Start Printing:
+  `/register`
+
+Those authentication routes are intentionally not implemented by Slice A.1.
+
+### Approved Service Content
+
+The homepage presents exactly five approved orderable services:
+
+1. Black-and-White Printing
+2. Colored Printing
+3. Book Binding
+4. Photo Print
+5. Tarpaulin Printing
+
+Tarpaulin Printing is explicitly identified as:
+
+`Registered Customers Only`
+
+The homepage excludes:
+
+- Scanned Document
+- Photo Studio as an orderable service
+- Fabricated services
+- Authoritative prices
+
+### Registered Customer Public Information
+
+The homepage communicates the approved Registered Customer flow at a public
+informational level:
+
+- Permanent verified account
+- Active-branch selection
+- Eligible service selection
+- File upload and configuration
+- Cost review
+- Approved online payment path
+- Tracking
+- Claiming
+
+No authenticated behavior is implemented yet.
+
+### Guest/Walk-in Public Information
+
+The homepage communicates the approved Guest/Walk-in flow at a public
+informational level:
+
+- Physical branch QR entry
+- QR-associated branch
+- Eligible walk-in services
+- File upload and configuration
+- Cost review
+- Cash or counter-GCash payment
+- Temporary tracking and claiming flow
+
+Walk-in customers are not presented Tarpaulin Printing as an available order
+path.
+
+### Removed Starter and Temporary Behavior
+
+The implementation removed:
+
+`app/test/page.tsx`
+
+This route previously performed temporary browser-side database connection
+testing and was not part of the approved production application.
+
+The implementation also removed:
+
+`lib/supabase.ts`
+
+The removed file represented only a primitive browser Supabase client and did
+not provide the required final Next.js browser/server session architecture.
+
+No replacement Supabase client was added in Slice A.1.
+
+### Next.js Version and Local Documentation Review
+
+Installed Next.js version:
+
+`16.2.10`
+
+Before implementation, the installed local Next.js documentation under
+`node_modules/next/dist/docs/` was reviewed.
+
+Relevant documentation included:
+
+- Page convention
+- Layout convention
+- Error convention
+- Not Found convention
+- Metadata documentation
+- Link documentation
+
+The local framework documentation established that:
+
+- `error.tsx` must be a Client Component
+- `unstable_retry()` is available in Next.js 16.2
+- `unstable_retry()` is preferred for the applicable retry behavior
+- `global-error.tsx` must define its own `<html>` and `<body>`
+- Global Error is documented inside `error.md`
+
+An earlier package assumption that a separate `global-error.md` should exist was
+corrected before final implementation.
+
+The `.md` files under `node_modules/next/dist/docs/` are installed framework
+documentation and are not SwiftPress project documents.
+
+They are not to be edited or committed.
+
+### Error Foundation
+
+Implemented:
+
+- `app/not-found.tsx`
+- `app/error.tsx`
+- `app/global-error.tsx`
+- shared `ErrorState`
+
+The error interfaces:
+
+- Use SwiftPress branding
+- Provide safe user-facing explanations
+- Provide Return Home behavior
+- Use Retry where applicable
+- Use `unstable_retry()` for the approved Next.js error retry mechanism
+- Do not display raw `error.message`
+- Do not display stack traces
+- Do not expose database or environment details
+
+### Smooth-Scroll Framework Correction
+
+The global application CSS uses:
+
+`scroll-behavior: smooth`
+
+During development, Next.js reported that the root `<html>` element should
+declare:
+
+`data-scroll-behavior="smooth"`
+
+The application layout and global-error document were corrected accordingly.
+
+After the correction, the previous Next.js smooth-scroll warning no longer
+appeared.
+
+### Static Architecture Verification
+
+Static verification confirmed:
+
+- Temporary `test_connection` source code absent
+- Create Next App starter content absent
+- Scanned Document absent
+- Photo Studio absent from orderable homepage content
+- Testimonials absent
+- Newsletter content absent
+- Social-media promotion absent
+- Unsupported same-day claim absent
+- Supabase client creation absent
+- Service-role usage absent
+- Frontend protected-state authority absent
+- All five approved service names present
+- Tarpaulin Registered Customer-only label present
+- `error.tsx` is a Client Component
+- `error.tsx` uses `unstable_retry`
+- `global-error.tsx` is a Client Component
+- `global-error.tsx` uses `unstable_retry`
+- `global-error.tsx` contains its own `<html>` and `<body>`
+- Raw `error.message` is not rendered
+
+### Verification Results
+
+#### Source Whitespace
+
+Result:
+
+`PASS`
+
+#### TypeScript
+
+Command:
+
+```text
+.\node_modules\.bin\tsc.cmd --noEmit

@@ -145,46 +145,84 @@ When this document conflicts with an authoritative source:
 5. Send the conflict to architecture review.
 6. Do not proceed until architecture resolves it.
 
----
-
 ## 3. Current Verified Starting Point
 
-The vertical implementation approach begins from the verified post-Migration
-35 project state.
+The vertical implementation approach originally began from the verified
+post-Migration 35 project state.
+
+Current repository evidence has since advanced beyond that baseline.
 
 ### Current Verified Database Checkpoint
 
 - 40 of 40 approved application tables implemented
-- 35 committed migration files
-- 32 permanent pgTAP database test files
-- 1,837 passing database assertions
-- Local Supabase reset passing through all 35 migrations
-- Database lint passing with no schema errors
+- 36 committed migration files
+- 33 permanent pgTAP database test files
+- 1,874 passing database assertions
+- Local Supabase reset verified through all 36 migrations during the latest
+  database implementation package
+- Database lint verified with no schema errors during the latest database
+  implementation package
 
-### Latest Completed Migration
+### Latest Completed Database Migration
 
-`supabase/migrations/20260806095658_create_inventory_usage_rule_selector_validation.sql`
+`supabase/migrations/20260806180857_create_registered_customer_profile_provisioning.sql`
 
 ### Latest Permanent Database Test
 
-`supabase/tests/database/032_inventory_usage_rule_selector_validation.test.sql`
+`supabase/tests/database/033_registered_customer_profile_provisioning.test.sql`
 
 ### Latest Completed Protected Database Function
 
-`public.validate_inventory_usage_rule()`
+`public.provision_registered_customer_profile()`
 
-### Latest Verified Implementation Commit
+### Latest Database Implementation Commit
 
-`1f23fb714119158a32d1f7ebcc6278c249f7035d`
+`c16bea5a2dc3740e602e1d9f1fb881806e1f355a`
+
+### Latest Completed Application Foundation Package
+
+`Slice A.1 — Public Application Foundation, Homepage, and Shared Error Experience`
+
+### Latest Application Implementation Commit
+
+`40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
 
 ### Current Verified Implementation State
 
-- Migration 35 committed
-- Migration 35 pushed
-- Local implementation HEAD synchronized with
-  `origin/database-architecture`
-- Implementation working tree verified clean
+- Migration 36 committed and pushed
+- Permanent Test 033 committed and pushed
+- Slice A.1 public application foundation committed and pushed
+- Latest application implementation local and remote HEAD synchronized at:
+  `40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
+- Branch synchronization verified at 0 ahead and 0 behind immediately after
+  the Slice A.1 implementation push
+- Slice A.1 TypeScript verification passed
+- Slice A.1 application lint passed
+- Slice A.1 production build passed
+- Slice A.1 responsive verification passed at desktop, tablet, and mobile
+  widths
+- Slice A.1 keyboard and focus verification passed
+- Slice A.1 custom Not Found verification passed
+- No database change occurred in Slice A.1
 - Remote Supabase deployment not performed
+- Application deployment not performed
+
+### Current Completed Application Foundation
+
+The application now has:
+
+- Public SwiftPress homepage
+- Shared public navigation
+- Shared public branding
+- Approved five-service public presentation
+- Registered Customer public workflow information
+- Guest/Walk-in public workflow information
+- Shared Not Found handling
+- Route-level error handling
+- Global error handling
+
+The temporary `/test` database-connection route and primitive
+`lib/supabase.ts` browser client have been removed.
 
 ### Important Deferred Work
 
@@ -211,16 +249,25 @@ otherwise:
 - Manual adjustments
 - Reconciliation
 - Reporting views
-- API implementation
-- Application UI implementation
+- Supabase browser client architecture
+- Supabase server client architecture
+- Application authentication
+- Email verification
+- Password recovery
+- Google OAuth
+- Session handling
+- Role-aware route protection
+- Guest-session application integration
+- API or server-operation implementation required by future workflows
+- Final UI/Design Fidelity Pass
 - Remote Supabase deployment
+- Application deployment
 
 Before every new implementation package, the repository must be inspected
 again.
 
-This document must not be treated as newer than current repository evidence.
-
----
+This document must not be treated as newer than actual current repository
+evidence.
 
 ## 4. Meaning of an End-to-End Workflow Slice
 
@@ -351,7 +398,7 @@ The Super Admin module must still be completed after the first three modules
 reach the approved QA-readiness boundary, unless architecture determines that a
 specific Super Admin dependency is required earlier.
 
----
+
 
 ## 6. Definition of QA-Ready
 

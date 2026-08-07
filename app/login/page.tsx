@@ -98,6 +98,12 @@ export default function LoginPage() {
                 disabled={pending}
                 className={inputClassName}
               />
+              <Link
+              href="/forgot-password"
+              className="mt-2 inline-flex rounded-md text-sm font-semibold text-teal-700 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+              >
+                Forgot password?
+              </Link>
             </div>
 
             <button

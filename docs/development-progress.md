@@ -2,7 +2,7 @@
 
 ## Current Verified Project Checkpoint
 
-As of August 8, 2026:
+As of August 9, 2026:
 
 - Project phase:
   Phase 3 — Post-Table Database Implementation
@@ -15,28 +15,29 @@ As of August 8, 2026:
 - Current module branch:
   `module-auth`
 - Latest completed Authentication package:
-  AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission
-- Latest completed database-security package:
-  DB SECURITY PACKAGE 2 — Public Active Branch Read Surface
-- Latest completed database-security slice:
-  DBSEC-2A — `public.public_active_branches` Public-Safe Read View
-- Latest verified project implementation commit:
-  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
-- Latest project implementation commit message:
-  `feat(db): add public active branches view`
-- Latest Authentication implementation commit:
-  `5218d96d8e1cc917087c2b236d1a1e66d1027a40`
+  AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
+- Latest completed Authentication slices:
+  - AUTH-4A — Customer-Only Post-Authentication Entry
+  - AUTH-4B — Server-Validated Active Branch Session Selection
+- Latest completed Authentication security correction:
+  AUTH SECURITY CORRECTION 1 — Password-Recovery Marker Route Scope
+- Latest verified implementation commit:
+  `affc0d76196d29dc15e05462c42fc622a4186b60`
+- Latest implementation commit message:
+  `feat(auth): add registered customer branch selection`
+- Latest Authentication security-correction commit:
+  `1ee32f376f8d1d55f3dd90e277c2b999caa42fa3`
+- Authentication security-correction message:
+  `fix(auth): scope recovery marker across app routes`
 - Previous documentation commit:
-  `10705eabb2303f238356912804640e482cad27dd`
-- Previous database-security correction commit:
-  `1ada177663f0defd29844ab82095e82b5e73dd0d`
-- Local `module-auth` HEAD after DBSEC-2A implementation push:
-  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
-- Remote `origin/module-auth` HEAD after DBSEC-2A implementation push:
-  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+  `a796fe661c6acfbfa5fae02380476634f3c637d0`
+- Local `module-auth` HEAD:
+  `affc0d76196d29dc15e05462c42fc622a4186b60`
+- Remote `origin/module-auth` HEAD:
+  `affc0d76196d29dc15e05462c42fc622a4186b60`
 - Branch synchronization:
   0 ahead and 0 behind
-- Working tree after DBSEC-2A implementation synchronization:
+- Working tree:
   clean
 
 ### Database Baseline
@@ -55,38 +56,13 @@ As of August 8, 2026:
   `036_public_active_branches_view.test.sql`
 - Latest database implementation commit:
   `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
-- Latest database implementation commit message:
-  `feat(db): add public active branches view`
-- Direct application-table privilege lockdown:
-  active
-- Direct `PUBLIC` access to the 40 application base tables:
-  none
-- Direct `anon` access to the 40 application base tables:
-  none
-- Direct `authenticated` access to the 40 application base tables:
-  none
-- Approved authenticated authorization-helper execution:
-  preserved for six helpers
-- Authorization-helper PostgREST JWT context:
-  corrected by Migration 38
-- Approved public-safe branch view:
-  `public.public_active_branches`
-- Public-safe branch view columns:
-  `id`, `name`, `address`
-- Public-safe branch filtering:
-  active source branches only
-- `PUBLIC` privilege on the safe branch view:
-  none
-- `anon` privilege on the safe branch view:
-  non-grantable `SELECT` only
-- `authenticated` privilege on the safe branch view:
-  non-grantable `SELECT` only
-- Direct browser-facing access to `public.branches`:
-  none
 - RLS-enabled application-table count:
   0
 - Row Level Security:
   mandatory and not yet implemented
+
+AUTH SECURITY CORRECTION 1 and AUTH PACKAGE 4 add no database migration and no
+permanent pgTAP test.
 
 ### Completed Authentication Work
 
@@ -94,61 +70,59 @@ AUTH PACKAGE 1 completed:
 
 - Supabase SSR/browser/server foundation
 - session-refresh Proxy
-- server-side `auth.getClaims()` verification foundation
+- server-side claims-verification foundation
 - Registered-Customer email/password Sign Up
-- required Registered-Customer email verification
+- required email verification
 - Registered-Customer email/password Sign In
 
 AUTH PACKAGE 2 completed:
 
-- Forgot Password interface
+- Forgot Password
 - account-enumeration-safe recovery request
-- local password-recovery email delivery
-- fixed application-origin recovery callback
-- PKCE recovery-code exchange
-- recovery-only authorization marker
+- local recovery email delivery
+- PKCE recovery callback
+- recovery authorization marker
 - protected password reset
-- Supabase Auth password replacement
-- explicit recovery completion
-- recovery-marker removal
+- password replacement
+- recovery completion
+- recovery marker removal
 - local recovery-session sign-out
 - recovery-link replay rejection
 
 AUTH PACKAGE 3 completed:
 
 - Google OAuth initiation
-- fixed application-origin OAuth callback
-- PKCE OAuth authorization-code exchange
+- fixed application-origin callback
+- PKCE authorization-code exchange
 - JWT-subject verification
 - linked Google-identity verification
 - independently verified Auth user
 - confirmed-email enforcement
-- customer-only application-role admission
+- customer-only OAuth admission
 - fail-closed invalid-session rejection
-- generic Authentication error interface
-- Google sign-in control on `/login`
-- Google sign-in control on `/register`
 
-### Completed Database-Security Work Supporting Authentication
+AUTH SECURITY CORRECTION 1 completed:
 
-DB SECURITY CORRECTION PACKAGE 1 completed:
+- recovery marker route scope corrected from `/reset-password` to `/`
+- HttpOnly preserved
+- SameSite=Lax preserved
+- production Secure behavior preserved
+- 10-minute lifetime preserved
+- recovery-only sessions now detectable by protected application routes
 
-- PostgREST `request.jwt.claims` support
-- JSON `sub` precedence
-- legacy claim fallback only when JSON claims are absent or empty
-- fail-closed handling when current JSON claims contain no usable subject
-- preserved protected authorization-helper security contract
+AUTH PACKAGE 4 completed:
 
-DB SECURITY PACKAGE 2 completed:
-
-- public-safe active-branch read surface
-- exact `id`, `name`, `address` projection
-- database-enforced active-only filtering
-- no `PUBLIC` view access
-- `anon` read-only view access
-- `authenticated` read-only view access
-- continued direct `public.branches` lockdown
-- unchanged application-table RLS state
+- customer-only email/password application admission
+- customer-only Google application entry to branch selection
+- protected `/branch-selection`
+- recovery-session rejection from normal branch-selection entry
+- active branch loading through `public.public_active_branches`
+- exact `id`, `name`, `address` branch projection
+- HttpOnly selected-branch session state
+- server-side selected-branch UUID validation
+- server-side active-branch revalidation
+- branch changing before first file upload
+- no customer profile branch assignment
 
 ### Current Authentication Routes
 
@@ -159,102 +133,89 @@ DB SECURITY PACKAGE 2 completed:
 - `/reset-password`
 - `/auth/callback`
 - `/auth/error`
+- `/branch-selection`
 
-### Latest DBSEC-2A Verification
+### AUTH PACKAGE 4 Verification
 
-Local Supabase reset:
+Application verification:
 
 ```text
+TypeScript: PASS
+ESLint: PASS
+Production build: PASS
+```
+
+Database dependency verification:
+
+```text
+Test 035:
+25 assertions
 PASS
-39 migrations applied
-```
 
-Database lint:
-
-```text
+Test 036:
+15 assertions
 PASS
-No schema errors found
-```
 
-Permanent Test 036:
-
-```text
-Files=1
-Tests=15
-Result: PASS
-```
-
-Immutable Test 001:
-
-```text
-Files=1
-Tests=55
-Result: PASS
-```
-
-Immutable Test 034:
-
-```text
-Files=1
-Tests=7
-Result: PASS
-```
-
-Immutable Test 035:
-
-```text
-Files=1
-Tests=25
-Result: PASS
-```
-
-Complete permanent database suite:
-
-```text
-Files=36
-Tests=1921
-Result: PASS
-```
-
-Final DBSEC-2A implementation boundary:
-
-```text
-2 files
+Complete database suite:
+36 files
+1,921 assertions
 PASS
 ```
 
-`git diff --check`:
+Runtime verification:
 
 ```text
+A — unauthenticated protection: PASS
+B — Google Registered Customer: PASS
+C — first branch selection: PASS
+D — branch change before upload: PASS
+E — selected-branch cookie: PASS
+F — invalid OAuth callback regression: PASS
+G — password-recovery session isolation: PASS
+H — normal email/password customer admission: PASS
+I — responsive and keyboard usability: PASS
+```
+
+AUTH SECURITY CORRECTION 1 specifically verified:
+
+```text
+Recovery session:
+/branch-selection
+→ 307
+→ /reset-password
+PASS
+
+After recovery completion:
+normal /login
+→ /branch-selection
 PASS
 ```
 
 ### Current Security State
 
-Migration 37 continues to deny unrestricted direct application-table access to
-browser-facing roles.
+Browser-facing direct access to the application base tables remains locked down.
 
-Migration 38 provides the current authorization-helper JWT request-context
-contract.
-
-Migration 39 provides one approved public-safe branch view without restoring
-direct browser access to the `branches` base table.
-
-The approved browser branch-discovery path is:
+Branch discovery uses:
 
 `public.public_active_branches`
 
-The browser does not receive direct read access to:
+and does not directly query:
 
 `public.branches`
 
-The safe branch view exposes only:
+Password-recovery sessions are isolated from normal protected
+Registered-Customer branch-selection entry.
 
-- `id`
-- `name`
-- `address`
+Normal Registered-Customer application entry requires exact role:
 
-and only for active source branches.
+`customer`
+
+Selected branch state is temporary, HTTP-only, server-validated, and
+non-authoritative.
+
+Registered-Customer branch selection does not modify:
+
+`public.profiles.branch_id`
 
 RLS-enabled application-table count remains:
 
@@ -264,35 +225,36 @@ RLS-enabled application-table count remains:
 
 Authentication remains in progress.
 
-DBSEC-2A now provides the database prerequisite needed for future
-Registered-Customer active-branch selection.
+Completed through:
 
-The branch-selection application workflow itself remains unimplemented and
-requires a fresh architecture review.
+AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection.
+
+The next application dependency requires a fresh architecture review.
 
 Still deferred:
 
 - dedicated email-verification completion UX/callback handling where required
 - general authenticated sign-out/navigation integration
-- role-aware routing
-- protected-route enforcement
-- Registered-Customer branch selection
+- general role-aware routing
+- broader protected-route enforcement
 - Registered-Customer dashboard
+- authenticated ordering workflow
+- service selection
+- submission creation
+- file upload
+- first-upload branch locking
 - customer ownership enforcement
-- staff application-route authorization
+- staff route authorization
 - Row Level Security
 - RLS policies
-- Storage policies where required
-- hosted Supabase Auth configuration
-- production Auth redirect configuration
-- production deployment configuration
+- required Storage policies
+- hosted/production Authentication configuration
+- application deployment
+- final UI/Design Fidelity Pass
 
 No remote Supabase database deployment was performed.
 
-No hosted application deployment was performed.
 
-Final UI/Design Fidelity remains deferred until functional modules are
-complete.
 
 ## Vertical Implementation Delivery Strategy
 
@@ -408,25 +370,19 @@ The vertical delivery strategy remains active.
 Slice A.1 — Public Application Foundation, Homepage, and Shared Error Experience
 is complete.
 
-Slice A.2a — Authentication-Safe Application Base-Table Access Lockdown is
-complete.
+Slice A.2 — Authentication & Authorization Foundation remains in progress.
 
-AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation is
-complete on `module-auth`.
+Completed work on `module-auth` now includes:
 
-AUTH PACKAGE 2 — Registered-Customer Password Recovery is complete on
-`module-auth`.
+- AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
+- AUTH PACKAGE 2 — Registered-Customer Password Recovery
+- DB SECURITY CORRECTION PACKAGE 1 — Authorization Helper JWT Request Context
+- AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission
+- DB SECURITY PACKAGE 2 — Public Active Branch Read Surface
+- AUTH SECURITY CORRECTION 1 — Password-Recovery Marker Route Scope
+- AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
 
-DB SECURITY CORRECTION PACKAGE 1 — Authorization Helper JWT Request Context is
-complete on `module-auth`.
-
-AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission is complete on
-`module-auth`.
-
-DB SECURITY PACKAGE 2 — Public Active Branch Read Surface is complete on
-`module-auth`.
-
-The current database baseline is:
+The current database baseline remains:
 
 ```text
 Application tables: 40 of 40
@@ -436,46 +392,26 @@ Passing assertions: 1,921
 RLS-enabled application tables: 0
 ```
 
-The completed Authentication/security foundation currently includes:
+The completed Registered-Customer Authentication foundation now supports:
 
-- Supabase SSR browser/server/session infrastructure
-- Registered-Customer email/password signup
-- required customer email verification
-- Registered-Customer email/password sign-in
-- Registered-Customer password recovery
+- email/password registration
+- required email verification
+- email/password sign-in
+- password recovery
 - protected password reset
-- Google OAuth initiation
-- PKCE Google OAuth callback
-- linked Google-identity verification
-- customer-only OAuth admission
-- corrected PostgREST authorization-helper JWT context
-- fail-closed browser-facing application-table lockdown
-- public-safe active-branch discovery through
-  `public.public_active_branches`
+- Google OAuth
+- customer-only application admission
+- password-recovery-session isolation
+- protected active-branch selection
+- temporary selected-branch session state
+- server-side active-branch revalidation
 
-The complete Authentication and authorization layer remains in progress.
+Registered-Customer branch selection itself is now implemented.
 
-The public active-branch database prerequisite is complete.
+The authenticated ordering workflow after branch selection remains unimplemented.
 
-Registered-Customer branch selection itself remains unimplemented.
-
-A fresh independent architecture review is required before implementing the
-next dependency-safe application package.
-
-Likely remaining Authentication/Security dependencies include:
-
-- Registered-Customer branch selection
-- authenticated application entry
-- general authenticated sign-out/navigation integration
-- role-aware routing
-- protected-route enforcement
-- customer ownership enforcement
-- staff application-route authorization
-- Row Level Security and policies
-- required Storage policies
-- hosted and production Authentication configuration
-
-The next package is not authorized solely by this progress record.
+A fresh independent architecture review is required before the next
+dependency-safe implementation package.
 
 ## Migration 20 — Claim Tokens
 
@@ -6577,6 +6513,410 @@ DBSEC-2A is:
 
 Authentication and authorization as a complete functional module remain in
 progress.
+
+The next implementation package requires a fresh independent architecture
+review.
+
+## AUTH SECURITY CORRECTION 1 — Password-Recovery Marker Route Scope
+
+### Status
+
+Completed, architecture-reviewed, runtime-verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 9, 2026
+
+### Branch
+
+`module-auth`
+
+### Corrected File
+
+`app/auth/recovery/route.ts`
+
+### Commit
+
+`1ee32f376f8d1d55f3dd90e277c2b999caa42fa3`
+
+### Commit Message
+
+`fix(auth): scope recovery marker across app routes`
+
+### Correction
+
+The password-recovery authorization marker path changed from:
+
+```text
+/reset-password
+```
+
+to:
+
+```text
+/
+```
+
+All other recovery-marker controls remain unchanged:
+
+```text
+HttpOnly: true
+SameSite: Lax
+Secure: production only
+Max-Age: 600 seconds
+```
+
+### Reason
+
+The previous `/reset-password`-only cookie path prevented protected application
+routes from identifying a Supabase Auth session that had been created
+specifically for password recovery.
+
+This allowed an active recovery session with a valid customer role to enter
+`/branch-selection`.
+
+The broader root path allows server-side protected routes to detect the marker
+and keep recovery-only sessions isolated.
+
+### Runtime Verification
+
+Before correction:
+
+```text
+Recovery session
+→ /branch-selection
+→ HTTP 200
+FAIL
+```
+
+After correction:
+
+```text
+Recovery session
+→ /branch-selection
+→ HTTP 307
+→ /reset-password
+PASS
+```
+
+After normal recovery completion:
+
+```text
+Recovery marker removed
+Local recovery session signed out
+Normal /login succeeds
+/branch-selection reached
+PASS
+```
+
+### Security Result
+
+The correction preserves:
+
+- HTTP-only recovery authorization state
+- short-lived recovery authorization
+- server-controlled recovery state
+- explicit recovery completion
+- local recovery-session sign-out
+
+It introduces no database or authorization-grant change.
+
+## AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
+
+### Status
+
+Completed, architecture-reviewed, locally verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 9, 2026
+
+### Functional Module
+
+Authentication
+
+### Delivery Slice
+
+Slice A.2 — Authentication & Authorization Foundation
+
+### Package Slices
+
+- AUTH-4A — Customer-Only Post-Authentication Entry
+- AUTH-4B — Server-Validated Active Branch Session Selection
+
+### Branch
+
+`module-auth`
+
+### Implementation Commit
+
+`affc0d76196d29dc15e05462c42fc622a4186b60`
+
+### Commit Message
+
+`feat(auth): add registered customer branch selection`
+
+### Created Files
+
+- `app/branch-selection/actions.ts`
+- `app/branch-selection/branch-selection-form.tsx`
+- `app/branch-selection/page.tsx`
+- `lib/auth/registered-customer.ts`
+- `lib/auth/selected-branch.ts`
+
+### Modified Files
+
+- `app/auth/callback/route.ts`
+- `app/login/actions.ts`
+
+### AUTH-4A — Customer-Only Post-Authentication Entry
+
+Email/password authentication now performs application-role admission after
+successful Supabase authentication.
+
+The required role is exactly:
+
+`customer`
+
+A role lookup failure or non-customer role causes the local authenticated
+session to be rejected.
+
+Successful email/password admission redirects to:
+
+`/branch-selection`
+
+Successful Google OAuth admission also redirects to:
+
+`/branch-selection`
+
+The Google callback continues to preserve its established PKCE, claims,
+identity, user, confirmed-email, and customer-role validation.
+
+### Registered-Customer Guard
+
+The reusable server guard:
+
+`requireRegisteredCustomer()`
+
+verifies:
+
+- authenticated claims
+- usable Auth subject
+- absence of an active recovery marker
+- exact `customer` application role
+
+Failure behavior:
+
+```text
+No valid authentication
+→ /login
+
+Active password recovery
+→ /reset-password
+
+Invalid/non-customer application role
+→ /auth/error
+```
+
+### AUTH-4B — Server-Validated Active Branch Session Selection
+
+Route:
+
+`/branch-selection`
+
+Branch data is loaded only from:
+
+`public.public_active_branches`
+
+Selected fields:
+
+```text
+id
+name
+address
+```
+
+No direct `public.branches` query was introduced.
+
+### Branch Selection Action
+
+The Server Action:
+
+1. validates branch UUID format
+2. re-verifies the Registered Customer
+3. queries `public.public_active_branches`
+4. requires a matching active branch
+5. stores the validated UUID in temporary session state
+6. redirects to `/branch-selection`
+
+### Selected Branch Cookie
+
+Cookie:
+
+`swiftpress_selected_branch`
+
+Verified properties:
+
+```text
+HttpOnly: true
+SameSite: Lax
+Path: /
+Expires: Session
+Secure: false locally / true in production
+```
+
+The cookie is not authoritative business state.
+
+### Registered-Customer Profile Boundary
+
+AUTH PACKAGE 4 does not modify:
+
+`public.profiles.branch_id`
+
+Registered Customers remain permanently unassigned to a branch in their
+profile.
+
+The selected branch is temporary ordering-session state.
+
+### Branch Change
+
+The customer can change the current branch before the first file upload.
+
+AUTH PACKAGE 4 does not yet implement the first-file-upload lock.
+
+That future workflow must persist and enforce the authoritative submission
+branch separately.
+
+### Verification
+
+Static/security gate:
+
+```text
+Exact 7-file boundary: PASS
+No staged files before architecture review: PASS
+Customer-role checks: PASS
+Safe branch-view usage: PASS
+Forbidden direct-table patterns: PASS
+Cookie contract: PASS
+git diff --check: PASS
+```
+
+Application build gate:
+
+```text
+TypeScript: PASS
+ESLint: PASS
+Production build: PASS
+```
+
+Database dependencies:
+
+```text
+Migrations: 39
+Permanent tests: 36
+
+Test 035:
+25 assertions
+PASS
+
+Test 036:
+15 assertions
+PASS
+
+Full suite:
+36 files
+1,921 assertions
+PASS
+```
+
+Runtime:
+
+```text
+A — unauthenticated route protection: PASS
+B — Google Registered Customer: PASS
+C — first branch selection: PASS
+D — branch change before upload: PASS
+E — selected-branch cookie: PASS
+F — invalid OAuth callback regression: PASS
+G — password-recovery isolation: PASS
+H — normal email/password admission: PASS
+I — responsive and keyboard usability: PASS
+```
+
+### Git Verification
+
+Implementation commit:
+
+```text
+affc0d76196d29dc15e05462c42fc622a4186b60
+```
+
+Committed files:
+
+```text
+M app/auth/callback/route.ts
+A app/branch-selection/actions.ts
+A app/branch-selection/branch-selection-form.tsx
+A app/branch-selection/page.tsx
+M app/login/actions.ts
+A lib/auth/registered-customer.ts
+A lib/auth/selected-branch.ts
+```
+
+Post-push synchronization:
+
+```text
+Local:
+affc0d76196d29dc15e05462c42fc622a4186b60
+
+Remote:
+affc0d76196d29dc15e05462c42fc622a4186b60
+
+Ahead/behind:
+0 0
+
+Working tree:
+clean
+```
+
+### Database Baseline After AUTH PACKAGE 4
+
+AUTH PACKAGE 4 introduces no migration or permanent database test.
+
+The database baseline remains:
+
+```text
+Application tables: 40 of 40
+Migrations: 39
+Permanent tests: 36
+Passing assertions: 1,921
+RLS-enabled application tables: 0
+```
+
+### Intentionally Deferred
+
+AUTH PACKAGE 4 does not implement:
+
+- general application sign-out/navigation
+- general role-aware routing
+- Registered-Customer dashboard
+- service selection
+- order-submission creation
+- file upload
+- first-file-upload branch locking
+- order creation
+- customer ownership RLS
+- staff authorization
+- Storage policies
+- production deployment
+
+### Completion Decision
+
+AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection is complete.
+
+Authentication as a complete functional module remains in progress.
 
 The next implementation package requires a fresh independent architecture
 review.

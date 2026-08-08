@@ -91,7 +91,6 @@ The Final Consolidated System Specification remains Version 3.1.
 The Final Physical Database Schema Design is Version 3.2.
 
 ## Current Verified Project Checkpoint
-
 As of August 8, 2026:
 
 - Current phase:
@@ -106,64 +105,81 @@ As of August 8, 2026:
   `module-auth`
 - Latest completed Authentication package:
   AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission
-- Completed Authentication packages:
-  - AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
-    - AUTH-1A — Supabase SSR and Session Foundation
-    - AUTH-1B — Registered-Customer Email/Password Sign Up
-    - AUTH-1C — Registered-Customer Email/Password Sign In
-  - AUTH PACKAGE 2 — Registered-Customer Password Recovery
-    - AUTH-2A — Registered-Customer Forgot Password, Recovery Callback, and Password Reset
-  - AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission
-    - AUTH-3A — Google OAuth Provider Integration, PKCE Callback, and Customer-Only Admission
+- Latest completed database-security package:
+  DB SECURITY PACKAGE 2 — Public Active Branch Read Surface
+- Latest completed database-security slice:
+  DBSEC-2A — `public.public_active_branches` Public-Safe Read View
+- Latest verified project implementation commit:
+  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+- Latest project implementation commit message:
+  `feat(db): add public active branches view`
 - Latest verified Authentication implementation commit:
   `5218d96d8e1cc917087c2b236d1a1e66d1027a40`
 - Latest Authentication implementation commit message:
   `feat(auth): add registered customer Google OAuth`
-- Previous Authentication implementation commit:
-  `0a7a7e472394c65e6d2f06891187286362b96315`
-- Previous Authentication documentation commit:
-  `745ecce660ffac33466d36a6494900374e78cdec`
-- Latest database-security correction implementation commit:
+- Previous documentation commit:
+  `10705eabb2303f238356912804640e482cad27dd`
+- Previous database-security correction implementation commit:
   `1ada177663f0defd29844ab82095e82b5e73dd0d`
-- Latest database-security correction commit message:
-  `fix(db): correct authorization helper JWT context`
 - Current implementation branch synchronization:
   local `module-auth` and `origin/module-auth` match at
-  `5218d96d8e1cc917087c2b236d1a1e66d1027a40`
-- Ahead/behind after AUTH PACKAGE 3 implementation push:
+  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+- Ahead/behind after DBSEC-2A implementation push:
   `0 0`
-- Working tree after AUTH PACKAGE 3 implementation synchronization:
+- Working tree after DBSEC-2A implementation synchronization:
   clean
 
 ### Database Baseline
-
 - Application tables completed:
   40 of 40
 - Migration files completed:
-  38
+  39
 - Permanent database pgTAP test files:
-  35
+  36
 - Passing database assertions:
-  1,906
+  1,921
 - Latest completed migration:
-  `20260808074832_correct_authorization_helper_jwt_claims_context.sql`
+  `20260808151202_create_public_active_branches_view.sql`
 - Latest permanent database test:
-  `035_authorization_helper_jwt_claims_context.test.sql`
+  `036_public_active_branches_view.test.sql`
 - Latest database implementation commit:
-  `1ada177663f0defd29844ab82095e82b5e73dd0d`
+  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
 - Latest database implementation commit message:
-  `fix(db): correct authorization helper JWT context`
+  `feat(db): add public active branches view`
+- Latest completed database-security package:
+  DB SECURITY PACKAGE 2 — Public Active Branch Read Surface
+- Latest completed database-security slice:
+  DBSEC-2A — `public.public_active_branches` Public-Safe Read View
 - Current RLS-enabled application-table count:
   0
 - Row Level Security:
   mandatory but intentionally not yet implemented
 - Browser-facing direct application-table access:
-  `PUBLIC`, `anon`, and `authenticated` have no direct privileges on the
+  `PUBLIC`, `anon`, and `authenticated` retain no direct privileges on the
   40 SwiftPress application base tables
 - Approved authenticated authorization-helper execution:
   preserved for all six approved helpers
-- Authorization-helper PostgREST JWT request context:
+- Registered-Customer authorization-helper JWT request context:
   corrected by Migration 38
+- Public-safe branch read surface:
+  `public.public_active_branches`
+- Public-safe branch fields:
+  - `id`
+  - `name`
+  - `address`
+- Public-safe branch filtering:
+  only rows where `public.branches.is_active = true`
+- `PUBLIC` access to `public.public_active_branches`:
+  none
+- `anon` access to `public.public_active_branches`:
+  non-grantable `SELECT` only
+- `authenticated` access to `public.public_active_branches`:
+  non-grantable `SELECT` only
+- Direct `anon` access to `public.branches`:
+  none
+- Direct `authenticated` access to `public.branches`:
+  none
+
 
 ### Authentication Dependency Baseline
 
@@ -303,6 +319,182 @@ Verification:
 - complete permanent database suite:
   PASS; 35 files and 1,906 assertions
 
+### DB SECURITY PACKAGE 2 — Public Active Branch Read Surface
+
+Status:
+
+Completed, architecture-reviewed, locally verified, committed, pushed, and
+synchronized.
+
+Slice:
+
+DBSEC-2A — `public.public_active_branches` Public-Safe Read View
+
+Implementation migration:
+
+`20260808151202_create_public_active_branches_view.sql`
+
+Permanent Test:
+
+`036_public_active_branches_view.test.sql`
+
+Implementation commit:
+
+`ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+
+Commit message:
+
+`feat(db): add public active branches view`
+
+The package creates:
+
+`public.public_active_branches`
+
+as a normal PostgreSQL view backed by:
+
+`public.branches`
+
+The view exposes exactly:
+
+- `id`
+- `name`
+- `address`
+
+The database filter is:
+
+`is_active = true`
+
+Inactive branches are therefore excluded by the database rather than by
+frontend filtering.
+
+### Public-Safe View Access
+
+`PUBLIC` receives no privilege on:
+
+`public.public_active_branches`
+
+`anon` receives:
+
+`SELECT`
+
+only.
+
+`authenticated` receives:
+
+`SELECT`
+
+only.
+
+The `SELECT` grants are non-grantable.
+
+Neither browser-facing role receives:
+
+- `INSERT`
+- `UPDATE`
+- `DELETE`
+- `TRUNCATE`
+- `REFERENCES`
+- `TRIGGER`
+
+on the view.
+
+### Migration 37 Preservation
+
+DBSEC-2A does not restore direct access to:
+
+`public.branches`
+
+The following remain denied direct base-table access:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+No direct branch-column `SELECT` privilege is restored.
+
+Migration 37 therefore remains fully effective.
+
+### RLS Boundary
+
+DBSEC-2A does not:
+
+- enable Row Level Security
+- disable Row Level Security
+- create an RLS policy
+- modify an RLS policy
+- drop an RLS policy
+
+The verified RLS-enabled application-table count remains:
+
+`0`
+
+Row Level Security remains mandatory future security work.
+
+### Verification
+
+Local Supabase reset:
+
+- PASS
+- all 39 migrations applied
+
+Database lint:
+
+- PASS
+- no schema errors
+
+Permanent Test 036:
+
+- PASS
+- 15 assertions
+
+Immutable Test 001:
+
+- PASS
+- 55 assertions
+
+Immutable Test 034:
+
+- PASS
+- 7 assertions
+
+Immutable Test 035:
+
+- PASS
+- 25 assertions
+
+Complete permanent database suite:
+
+- PASS
+- 36 files
+- 1,921 assertions
+
+Final implementation boundary:
+
+- PASS
+- exactly 2 files
+
+`git diff --check`:
+
+- PASS
+
+Post-implementation synchronization:
+
+- Local:
+  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+- Remote:
+  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+- Ahead/behind:
+  `0 0`
+- Working tree:
+  clean
+
+No remote Supabase database deployment was performed.
+
+DBSEC-2A establishes the approved database read prerequisite for future
+Registered-Customer active-branch selection.
+
+It does not implement the branch-selection application workflow itself.
+
 ### AUTH PACKAGE 3 Verification
 
 Implementation commit:
@@ -438,10 +630,43 @@ Migration 37 remains fully in force.
 Migration 38 corrects authorization-helper request-subject resolution without
 weakening Migration 37.
 
+Migration 39 introduces one explicitly approved public-safe read surface:
+
+`public.public_active_branches`
+
+Migration 39 does not restore direct browser access to:
+
+`public.branches`
+
+The current branch-read boundary is:
+
+- `PUBLIC`:
+  no access to the view
+- `anon`:
+  `SELECT` only on the approved view
+- `authenticated`:
+  `SELECT` only on the approved view
+- `anon`:
+  no direct privilege on `public.branches`
+- `authenticated`:
+  no direct privilege on `public.branches`
+
+The view exposes only:
+
+- branch identifier
+- branch name
+- branch address
+
+and only when the source branch is active.
+
 Authentication does not grant unrestricted application-table authority.
 
-Current browser-facing table access remains fail-closed until separately
+Current browser-facing base-table access remains fail-closed until separately
 approved Row Level Security and application authorization work is implemented.
+
+RLS-enabled application-table count remains:
+
+`0`
 
 ### Authentication Module Status
 
@@ -1462,7 +1687,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 37 are complete and immutable.
+All committed migrations through Migration 39 are complete and immutable.
 
 Never:
 
@@ -3788,6 +4013,196 @@ The following require separate architecture review:
 
 AUTH PACKAGE 3 does not declare the Authentication functional module complete.
 
+## 9N. Public Active Branch Read Surface Boundary
+
+Migration 39 introduces the first approved public-safe branch catalog surface:
+
+`public.public_active_branches`
+
+Implementation migration:
+
+`20260808151202_create_public_active_branches_view.sql`
+
+Permanent Test:
+
+`036_public_active_branches_view.test.sql`
+
+Implementation commit:
+
+`ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+
+### Purpose
+
+Registered Customers must eventually be able to choose an active SwiftPress
+branch before beginning an order.
+
+The application must not receive unrestricted direct read access to:
+
+`public.branches`
+
+The approved branch-discovery contract therefore uses a restricted view.
+
+### Exact View Contract
+
+The view is:
+
+`public.public_active_branches`
+
+It exposes exactly:
+
+- `id` — `uuid`
+- `name` — `text`
+- `address` — `text`
+
+Its source is:
+
+`public.branches`
+
+Its database-enforced filter is:
+
+`is_active = true`
+
+Do not expose additional branch columns through this view without a separately
+approved architecture change.
+
+In particular, do not expose operational or audit fields such as:
+
+- `is_active`
+- queue-pause state
+- queue actor fields
+- queue timestamps
+- lifecycle audit information
+- creation/update timestamps
+
+unless explicitly approved in a later security-reviewed package.
+
+### View Privileges
+
+`PUBLIC` has no privilege on the view.
+
+`anon` has:
+
+- non-grantable `SELECT`
+
+`authenticated` has:
+
+- non-grantable `SELECT`
+
+Neither `anon` nor `authenticated` may receive mutation or administrative
+privileges on the view.
+
+### Base-Table Lockdown
+
+Migration 39 does not modify the Migration 37 base-table lockdown.
+
+`anon` must not receive direct privileges on:
+
+`public.branches`
+
+`authenticated` must not receive direct privileges on:
+
+`public.branches`
+
+Column-level direct `SELECT` grants on `public.branches` are also prohibited.
+
+The approved application read path is:
+
+`browser → public.public_active_branches`
+
+not:
+
+`browser → public.branches`
+
+### Active-Branch Enforcement
+
+The active-only rule is enforced in PostgreSQL.
+
+Frontend code must not be treated as the authoritative filter for active branch
+selection.
+
+A branch that is inactive in:
+
+`public.branches`
+
+must not appear through:
+
+`public.public_active_branches`
+
+### Registered-Customer Branch Selection Dependency
+
+The view is a prerequisite for future Registered-Customer branch-selection
+application work.
+
+Future branch-selection code must consume the approved safe view rather than
+querying `public.branches` directly.
+
+Customer branch selection must not be stored as a permanent customer assignment
+in:
+
+`public.profiles.branch_id`
+
+Registered-Customer profile provisioning remains:
+
+- `role = customer`
+- `branch_id = NULL`
+- `is_active = true`
+
+The selected order branch belongs to the ordering workflow and requires its own
+separately approved application package.
+
+### Row Level Security Boundary
+
+Migration 39 does not enable or configure Row Level Security.
+
+The current application-table RLS count remains:
+
+`0`
+
+Later RLS work must not remove the need for public-safe column-minimized views
+where the final architecture requires them.
+
+### Permanent Test 036
+
+Permanent Test 036 contains 15 assertions.
+
+It verifies:
+
+1. the view exists exactly once as a normal view
+2. the view exposes exactly `id`, `name`, and `address`
+3. those fields have the approved PostgreSQL types
+4. `PUBLIC` has no view privileges
+5. `anon` has `SELECT`
+6. `authenticated` has `SELECT`
+7. `anon` has no mutation or administrative view privilege
+8. `authenticated` has no mutation or administrative view privilege
+9. both browser-facing `SELECT` grants are non-grantable
+10. direct `public.branches` table privileges remain denied
+11. direct branch-column `SELECT` remains denied
+12. required `public` schema usage remains available
+13. Migration 39 does not enable RLS on `public.branches`
+14. active branches are exposed with the approved safe values
+15. inactive branches are excluded
+
+### Immutability
+
+Do not modify:
+
+- Migration 39
+- Test 036
+- Migration 38
+- Test 035
+- Migration 37
+- Test 034
+- any earlier committed migration
+- any earlier committed permanent database test
+
+Any correction requires:
+
+1. architecture review
+2. a separately approved package
+3. a new timestamped migration when database behavior changes
+4. corresponding permanent pgTAP coverage
+5. complete local verification before staging
 
 ## 10. Next.js Rules
 

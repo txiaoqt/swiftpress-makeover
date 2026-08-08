@@ -16,23 +16,27 @@ As of August 8, 2026:
   `module-auth`
 - Latest completed Authentication package:
   AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission
-- Latest verified application implementation commit:
+- Latest completed database-security package:
+  DB SECURITY PACKAGE 2 — Public Active Branch Read Surface
+- Latest completed database-security slice:
+  DBSEC-2A — `public.public_active_branches` Public-Safe Read View
+- Latest verified project implementation commit:
+  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+- Latest project implementation commit message:
+  `feat(db): add public active branches view`
+- Latest Authentication implementation commit:
   `5218d96d8e1cc917087c2b236d1a1e66d1027a40`
-- Latest application implementation commit message:
-  `feat(auth): add registered customer Google OAuth`
-- Previous Authentication implementation commit:
-  `0a7a7e472394c65e6d2f06891187286362b96315`
-- Previous Authentication documentation commit:
-  `745ecce660ffac33466d36a6494900374e78cdec`
-- Latest database-security correction commit:
+- Previous documentation commit:
+  `10705eabb2303f238356912804640e482cad27dd`
+- Previous database-security correction commit:
   `1ada177663f0defd29844ab82095e82b5e73dd0d`
-- Local `module-auth` HEAD after AUTH PACKAGE 3 implementation push:
-  `5218d96d8e1cc917087c2b236d1a1e66d1027a40`
-- Remote `origin/module-auth` HEAD after AUTH PACKAGE 3 implementation push:
-  `5218d96d8e1cc917087c2b236d1a1e66d1027a40`
+- Local `module-auth` HEAD after DBSEC-2A implementation push:
+  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+- Remote `origin/module-auth` HEAD after DBSEC-2A implementation push:
+  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
 - Branch synchronization:
   0 ahead and 0 behind
-- Working tree immediately after AUTH PACKAGE 3 implementation push:
+- Working tree after DBSEC-2A implementation synchronization:
   clean
 
 ### Database Baseline
@@ -40,19 +44,19 @@ As of August 8, 2026:
 - Application tables:
   40 of 40 implemented
 - Database migrations:
-  38
+  39
 - Permanent database pgTAP test files:
-  35
+  36
 - Passing database assertions:
-  1,906
+  1,921
 - Latest completed migration:
-  `20260808074832_correct_authorization_helper_jwt_claims_context.sql`
+  `20260808151202_create_public_active_branches_view.sql`
 - Latest permanent database test:
-  `035_authorization_helper_jwt_claims_context.test.sql`
+  `036_public_active_branches_view.test.sql`
 - Latest database implementation commit:
-  `1ada177663f0defd29844ab82095e82b5e73dd0d`
+  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
 - Latest database implementation commit message:
-  `fix(db): correct authorization helper JWT context`
+  `feat(db): add public active branches view`
 - Direct application-table privilege lockdown:
   active
 - Direct `PUBLIC` access to the 40 application base tables:
@@ -65,6 +69,20 @@ As of August 8, 2026:
   preserved for six helpers
 - Authorization-helper PostgREST JWT context:
   corrected by Migration 38
+- Approved public-safe branch view:
+  `public.public_active_branches`
+- Public-safe branch view columns:
+  `id`, `name`, `address`
+- Public-safe branch filtering:
+  active source branches only
+- `PUBLIC` privilege on the safe branch view:
+  none
+- `anon` privilege on the safe branch view:
+  non-grantable `SELECT` only
+- `authenticated` privilege on the safe branch view:
+  non-grantable `SELECT` only
+- Direct browser-facing access to `public.branches`:
+  none
 - RLS-enabled application-table count:
   0
 - Row Level Security:
@@ -78,7 +96,7 @@ AUTH PACKAGE 1 completed:
 - session-refresh Proxy
 - server-side `auth.getClaims()` verification foundation
 - Registered-Customer email/password Sign Up
-- Registered-Customer email verification requirement
+- required Registered-Customer email verification
 - Registered-Customer email/password Sign In
 
 AUTH PACKAGE 2 completed:
@@ -111,6 +129,27 @@ AUTH PACKAGE 3 completed:
 - Google sign-in control on `/login`
 - Google sign-in control on `/register`
 
+### Completed Database-Security Work Supporting Authentication
+
+DB SECURITY CORRECTION PACKAGE 1 completed:
+
+- PostgREST `request.jwt.claims` support
+- JSON `sub` precedence
+- legacy claim fallback only when JSON claims are absent or empty
+- fail-closed handling when current JSON claims contain no usable subject
+- preserved protected authorization-helper security contract
+
+DB SECURITY PACKAGE 2 completed:
+
+- public-safe active-branch read surface
+- exact `id`, `name`, `address` projection
+- database-enforced active-only filtering
+- no `PUBLIC` view access
+- `anon` read-only view access
+- `authenticated` read-only view access
+- continued direct `public.branches` lockdown
+- unchanged application-table RLS state
+
 ### Current Authentication Routes
 
 - `/register`
@@ -121,124 +160,115 @@ AUTH PACKAGE 3 completed:
 - `/auth/callback`
 - `/auth/error`
 
-### Current Local Authentication Origin
+### Latest DBSEC-2A Verification
 
-Local application origin:
+Local Supabase reset:
 
-`http://localhost:3000`
+```text
+PASS
+39 migrations applied
+```
 
-Local password-recovery callback:
+Database lint:
 
-`http://localhost:3000/auth/recovery`
+```text
+PASS
+No schema errors found
+```
 
-Local application Google OAuth callback:
+Permanent Test 036:
 
-`http://localhost:3000/auth/callback`
+```text
+Files=1
+Tests=15
+Result: PASS
+```
 
-Google authorized redirect to local Supabase Auth:
+Immutable Test 001:
 
-`http://127.0.0.1:54321/auth/v1/callback`
+```text
+Files=1
+Tests=55
+Result: PASS
+```
 
-Hosted Supabase Auth configuration and production application URLs remain
-deployment-time work.
+Immutable Test 034:
 
-### Latest Application Verification
+```text
+Files=1
+Tests=7
+Result: PASS
+```
 
-AUTH PACKAGE 3 final verification:
+Immutable Test 035:
 
-- TypeScript:
-  PASS
-- ESLint:
-  PASS
-- production build:
-  PASS
-- `git diff --check`:
-  PASS
-- exact implementation boundary:
-  PASS
-- implementation files:
-  6
-- implementation change:
-  260 insertions and 1 deletion
+```text
+Files=1
+Tests=25
+Result: PASS
+```
 
-Runtime and integration verification:
+Complete permanent database suite:
 
-- new Google Registered Customer:
-  PASS
-- repeated Google sign-in:
-  PASS
-- same-email email/password plus Google linking:
-  PASS
-- one Auth-user owner after linking:
-  PASS
-- one customer profile after linking:
-  PASS
-- invalid direct callback:
-  PASS
-- AUTH PACKAGE 2 password-recovery regression:
-  PASS
-- normal email/password sign-in regression:
-  PASS
-- `/login` responsive and keyboard verification:
-  PASS
-- `/register` responsive and keyboard verification:
-  PASS
-- `/auth/error` responsive and keyboard verification:
-  PASS
+```text
+Files=36
+Tests=1921
+Result: PASS
+```
 
-Database-security correction verification:
+Final DBSEC-2A implementation boundary:
 
-- local Supabase reset:
-  PASS; 38 migrations
-- database lint:
-  PASS
-- Test 028:
-  PASS; 76 assertions
-- Test 035:
-  PASS; 25 assertions
-- Test 034:
-  PASS; 7 assertions
-- complete permanent suite:
-  PASS; 35 files and 1,906 assertions
+```text
+2 files
+PASS
+```
 
-### Current Authentication Security State
+`git diff --check`:
 
-Authentication remains fail-closed with respect to protected application data.
+```text
+PASS
+```
 
-Migration 37 continues to deny unrestricted direct application-table
-privileges to browser-facing roles.
+### Current Security State
 
-Migration 38 corrects the request JWT subject used by the active-profile
-authorization readers.
+Migration 37 continues to deny unrestricted direct application-table access to
+browser-facing roles.
 
-The current request-subject precedence is:
+Migration 38 provides the current authorization-helper JWT request-context
+contract.
 
-1. use the `request.jwt.claims` JSON `sub` when JSON claims exist
-2. fail closed when existing JSON claims contain no usable `sub`
-3. use legacy `request.jwt.claim.sub` only when JSON claims are absent or empty
+Migration 39 provides one approved public-safe branch view without restoring
+direct browser access to the `branches` base table.
 
-Google OAuth admission additionally requires:
+The approved browser branch-discovery path is:
 
-- successful PKCE authorization-code exchange
-- matching JWT subject
-- linked Google identity
-- independently verified authenticated user
-- confirmed email
-- `public.current_user_role() = customer`
+`public.public_active_branches`
 
-The frontend does not control:
+The browser does not receive direct read access to:
 
-- customer role
-- branch assignment
-- staff authorization
-- direct profile insertion
-- application-table authorization
+`public.branches`
 
-No service-role secret is used by the Registered-Customer Authentication UI.
+The safe branch view exposes only:
+
+- `id`
+- `name`
+- `address`
+
+and only for active source branches.
+
+RLS-enabled application-table count remains:
+
+`0`
 
 ### Current Authentication Module Status
 
 Authentication remains in progress.
+
+DBSEC-2A now provides the database prerequisite needed for future
+Registered-Customer active-branch selection.
+
+The branch-selection application workflow itself remains unimplemented and
+requires a fresh architecture review.
 
 Still deferred:
 
@@ -370,6 +400,7 @@ The vertical approach must not:
 - Remove approved Super Admin requirements
 - Add unapproved features
 - Skip task-relevant verification
+
 ### Current slice status
 
 The vertical delivery strategy remains active.
@@ -389,13 +420,62 @@ AUTH PACKAGE 2 — Registered-Customer Password Recovery is complete on
 DB SECURITY CORRECTION PACKAGE 1 — Authorization Helper JWT Request Context is
 complete on `module-auth`.
 
-The database baseline after that correction is:
+AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission is complete on
+`module-auth`.
 
+DB SECURITY PACKAGE 2 — Public Active Branch Read Surface is complete on
+`module-auth`.
+
+The current database baseline is:
+
+```text
 Application tables: 40 of 40
-Migrations: 38
-Permanent tests: 35
-Passing assertions: 1,906
+Migrations: 39
+Permanent tests: 36
+Passing assertions: 1,921
+RLS-enabled application tables: 0
+```
 
+The completed Authentication/security foundation currently includes:
+
+- Supabase SSR browser/server/session infrastructure
+- Registered-Customer email/password signup
+- required customer email verification
+- Registered-Customer email/password sign-in
+- Registered-Customer password recovery
+- protected password reset
+- Google OAuth initiation
+- PKCE Google OAuth callback
+- linked Google-identity verification
+- customer-only OAuth admission
+- corrected PostgREST authorization-helper JWT context
+- fail-closed browser-facing application-table lockdown
+- public-safe active-branch discovery through
+  `public.public_active_branches`
+
+The complete Authentication and authorization layer remains in progress.
+
+The public active-branch database prerequisite is complete.
+
+Registered-Customer branch selection itself remains unimplemented.
+
+A fresh independent architecture review is required before implementing the
+next dependency-safe application package.
+
+Likely remaining Authentication/Security dependencies include:
+
+- Registered-Customer branch selection
+- authenticated application entry
+- general authenticated sign-out/navigation integration
+- role-aware routing
+- protected-route enforcement
+- customer ownership enforcement
+- staff application-route authorization
+- Row Level Security and policies
+- required Storage policies
+- hosted and production Authentication configuration
+
+The next package is not authorized solely by this progress record.
 
 ## Migration 20 — Claim Tokens
 
@@ -6089,3 +6169,414 @@ Local Supabase reset:
 
 PASS
 38 migrations applied
+
+## DB SECURITY PACKAGE 2 — Public Active Branch Read Surface
+
+### Status
+
+Completed, architecture-reviewed, locally verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 8, 2026
+
+### Delivery Slice
+
+Slice A.2 — Authentication & Authorization Foundation
+
+### Package Slice
+
+DBSEC-2A — `public.public_active_branches` Public-Safe Read View
+
+### Branch
+
+`module-auth`
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260808151202_create_public_active_branches_view.sql`
+- `supabase/tests/database/036_public_active_branches_view.test.sql`
+
+No previously committed migration was modified.
+
+No previously committed permanent database test was modified.
+
+### Implementation Commit
+
+Commit:
+
+`ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+
+Message:
+
+`feat(db): add public active branches view`
+
+### Package Purpose
+
+The package creates the approved public-safe database read surface required for
+future branch discovery and Registered-Customer branch selection.
+
+Browser-facing application roles must not receive unrestricted direct access
+to:
+
+`public.branches`
+
+The package therefore exposes a restricted projection through:
+
+`public.public_active_branches`
+
+### View Contract
+
+Created view:
+
+`public.public_active_branches`
+
+Source:
+
+`public.branches`
+
+Exposed columns:
+
+```text
+id       uuid
+name     text
+address  text
+```
+
+Database filter:
+
+`is_active = true`
+
+The database therefore excludes inactive branches from the public-safe result.
+
+### Column-Minimization Boundary
+
+The view intentionally does not expose additional branch state or operational
+fields.
+
+Browser clients receive only:
+
+- branch identifier
+- branch name
+- branch address
+
+The application does not require direct access to the complete `branches`
+record in order to display branch-selection choices.
+
+### View Privileges
+
+`PUBLIC`:
+
+```text
+No privilege
+```
+
+`anon`:
+
+```text
+SELECT only
+non-grantable
+```
+
+`authenticated`:
+
+```text
+SELECT only
+non-grantable
+```
+
+Neither browser-facing role receives:
+
+- `INSERT`
+- `UPDATE`
+- `DELETE`
+- `TRUNCATE`
+- `REFERENCES`
+- `TRIGGER`
+
+on the view.
+
+### Migration 37 Lockdown Preservation
+
+Migration 39 does not restore direct access to:
+
+`public.branches`
+
+Verified direct table privileges remain absent for:
+
+- `anon`
+- `authenticated`
+
+Verified direct column-level `SELECT` privileges also remain absent.
+
+The approved browser branch-read path is:
+
+```text
+Browser
+  ↓
+public.public_active_branches
+  ↓
+id
+name
+address
+active rows only
+```
+
+The prohibited path remains:
+
+```text
+Browser
+  X
+public.branches
+```
+
+### RLS Boundary
+
+DBSEC-2A does not:
+
+- enable Row Level Security
+- disable Row Level Security
+- create an RLS policy
+- alter an RLS policy
+- drop an RLS policy
+
+Verified RLS-enabled application-table count:
+
+```text
+0
+```
+
+Row Level Security remains mandatory future security work.
+
+### Permanent Test 036
+
+Permanent Test:
+
+`036_public_active_branches_view.test.sql`
+
+Assertion count:
+
+```text
+15
+```
+
+It verifies:
+
+1. `public.public_active_branches` exists exactly once as a normal view
+2. exact columns are `id`, `name`, and `address`
+3. exact PostgreSQL types are `uuid`, `text`, and `text`
+4. `PUBLIC` has no privilege
+5. `anon` has `SELECT`
+6. `authenticated` has `SELECT`
+7. `anon` has no mutation or administrative view privileges
+8. `authenticated` has no mutation or administrative view privileges
+9. both `SELECT` grants are non-grantable
+10. direct `public.branches` privileges remain denied
+11. direct branch-column `SELECT` remains denied
+12. required schema usage remains available
+13. the package does not enable RLS on `public.branches`
+14. an active branch appears with exactly the approved values
+15. an inactive branch is excluded
+
+### Static Verification
+
+Final static verification established:
+
+```text
+Migrations: 39
+Permanent tests: 36
+Exact two-file boundary: PASS
+Migration static security review: PASS
+Permanent Test 036 static review: PASS
+Whitespace review: PASS
+No staged files before architecture approval: PASS
+```
+
+### Runtime Verification
+
+Local Supabase reset:
+
+```text
+PASS
+39 migrations applied
+```
+
+Database lint:
+
+```text
+PASS
+No schema errors found
+```
+
+Permanent Test 036:
+
+```text
+Files=1
+Tests=15
+Result: PASS
+```
+
+Foundational Test 001:
+
+```text
+Files=1
+Tests=55
+Result: PASS
+```
+
+Migration 37 lockdown regression Test 034:
+
+```text
+Files=1
+Tests=7
+Result: PASS
+```
+
+Migration 38 authorization-context regression Test 035:
+
+```text
+Files=1
+Tests=25
+Result: PASS
+```
+
+Complete permanent database suite:
+
+```text
+Files=36
+Tests=1921
+Result: PASS
+```
+
+### Final Architecture Review
+
+Post-implementation architecture review:
+
+```text
+APPROVED
+```
+
+The reviewed Migration 39 matched the approved public-safe view contract.
+
+The reviewed Permanent Test 036 matched the approved security and behavior
+contract.
+
+No source correction was required before staging.
+
+### Git Verification
+
+Implementation commit:
+
+```text
+ec9cf220f08a9cfaa526a161e54db09e7b54f03a
+```
+
+Implementation message:
+
+```text
+feat(db): add public active branches view
+```
+
+Committed files:
+
+```text
+supabase/migrations/20260808151202_create_public_active_branches_view.sql
+supabase/tests/database/036_public_active_branches_view.test.sql
+```
+
+Post-push synchronization:
+
+```text
+Local:
+ec9cf220f08a9cfaa526a161e54db09e7b54f03a
+
+Remote:
+ec9cf220f08a9cfaa526a161e54db09e7b54f03a
+
+Ahead/behind:
+0 0
+
+Working tree:
+clean
+```
+
+### Database Baseline After DBSEC-2A
+
+```text
+Application tables: 40 of 40
+Migrations: 39
+Permanent tests: 36
+Passing assertions: 1,921
+RLS-enabled application tables: 0
+```
+
+### Security Boundary
+
+DBSEC-2A introduces no:
+
+- direct browser access to `public.branches`
+- browser mutation authority
+- service-role browser usage
+- new table
+- new column
+- new enum
+- trigger
+- function
+- RLS enablement
+- RLS policy
+- Storage policy
+- branch-selection application state
+- profile branch assignment
+- order creation
+- remote Supabase deployment
+
+### Registered-Customer Dependency
+
+DBSEC-2A provides the database prerequisite for future Registered-Customer
+active-branch selection.
+
+The future application workflow must consume:
+
+`public.public_active_branches`
+
+rather than:
+
+`public.branches`
+
+Registered-Customer branch selection must not permanently assign the customer
+through:
+
+`public.profiles.branch_id`
+
+The actual branch-selection state and its interaction with order submission
+remain separate implementation work.
+
+### Immutability
+
+Migration 39 and Permanent Test 036 are committed and immutable.
+
+Any correction or extension requires a new architecture-reviewed package and,
+when database behavior changes, a new timestamped migration with permanent
+test coverage.
+
+### Completion Decision
+
+DB SECURITY PACKAGE 2 — Public Active Branch Read Surface is complete.
+
+DBSEC-2A is:
+
+- architecture-reviewed
+- locally verified
+- security-reviewed
+- committed
+- pushed
+- synchronized
+
+Authentication and authorization as a complete functional module remain in
+progress.
+
+The next implementation package requires a fresh independent architecture
+review.

@@ -2339,7 +2339,25 @@ prevent_order_snapshot_mutation(), and prevent_terminal_payment_mutation().
 12. REQUIRED PUBLIC-SAFE AND REPORTING VIEWS
 Anonymous and ordinary public users must not receive direct access to base configuration tables. RLS controls rows, not
 individual columns. Safe public views expose only approved fields.
+Required views include:
 
+public_active_branches
+  - id
+  - name
+  - address
+- Filters:
+- is_active = true
+
+public_shop_branding
+  - shop_name
+  - tagline
+  - logo_bucket
+  - logo_object_path
+  - show_pricing
+  - currency_code
+
+public_service_catalog
+  - code
                                                                                 SwiftPress | Clean Consolidated Revision | Page 34
 ~~~
 

@@ -123,5 +123,5 @@ export async function GET(request: Request) {
     return rejectEstablishedSession(supabase)
   }
 
-  return applicationRedirect('/')
+  return applicationRedirect('/branch-selection')
 }

@@ -51,5 +51,27 @@ export async function loginAction(
 
   revalidatePath('/', 'layout')
 
-  redirect('/')
+  const {
+    data: profileRole,
+    error: profileRoleError,
+  } = await supabase.rpc(
+    'current_user_role',
+  )
+
+  if (
+    profileRoleError ||
+    profileRole !== 'customer'
+  ) {
+    await supabase.auth.signOut({
+      scope: 'local',
+    })
+
+    return {
+      status: 'error',
+      message:
+        'Unable to sign in. Check your email and password and make sure your email has been verified.',
+    }
+  }
+
+  redirect('/branch-selection')
 }

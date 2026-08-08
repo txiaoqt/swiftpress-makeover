@@ -105,7 +105,7 @@ As of August 8, 2026:
 - Current module branch:
   `module-auth`
 - Latest completed Authentication package:
-  AUTH PACKAGE 2 — Registered-Customer Password Recovery
+  AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission
 - Completed Authentication packages:
   - AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
     - AUTH-1A — Supabase SSR and Session Foundation
@@ -113,20 +113,26 @@ As of August 8, 2026:
     - AUTH-1C — Registered-Customer Email/Password Sign In
   - AUTH PACKAGE 2 — Registered-Customer Password Recovery
     - AUTH-2A — Registered-Customer Forgot Password, Recovery Callback, and Password Reset
+  - AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission
+    - AUTH-3A — Google OAuth Provider Integration, PKCE Callback, and Customer-Only Admission
 - Latest verified Authentication implementation commit:
-  `0a7a7e472394c65e6d2f06891187286362b96315`
+  `5218d96d8e1cc917087c2b236d1a1e66d1027a40`
 - Latest Authentication implementation commit message:
-  `feat(auth): add registered customer password recovery`
+  `feat(auth): add registered customer Google OAuth`
 - Previous Authentication implementation commit:
-  `ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4`
+  `0a7a7e472394c65e6d2f06891187286362b96315`
 - Previous Authentication documentation commit:
-  `d034f3a784f8af639ffbaef976c80a21348474e2`
+  `745ecce660ffac33466d36a6494900374e78cdec`
+- Latest database-security correction implementation commit:
+  `1ada177663f0defd29844ab82095e82b5e73dd0d`
+- Latest database-security correction commit message:
+  `fix(db): correct authorization helper JWT context`
 - Current implementation branch synchronization:
   local `module-auth` and `origin/module-auth` match at
-  `0a7a7e472394c65e6d2f06891187286362b96315`
-- Ahead/behind after AUTH PACKAGE 2 implementation push:
+  `5218d96d8e1cc917087c2b236d1a1e66d1027a40`
+- Ahead/behind after AUTH PACKAGE 3 implementation push:
   `0 0`
-- Working tree after AUTH PACKAGE 2 implementation synchronization:
+- Working tree after AUTH PACKAGE 3 implementation synchronization:
   clean
 
 ### Database Baseline
@@ -134,19 +140,19 @@ As of August 8, 2026:
 - Application tables completed:
   40 of 40
 - Migration files completed:
-  37
+  38
 - Permanent database pgTAP test files:
-  34
+  35
 - Passing database assertions:
-  1,881
+  1,906
 - Latest completed migration:
-  `20260807102530_lock_down_application_base_table_access.sql`
+  `20260808074832_correct_authorization_helper_jwt_claims_context.sql`
 - Latest permanent database test:
-  `034_application_base_table_access_lockdown.test.sql`
+  `035_authorization_helper_jwt_claims_context.test.sql`
 - Latest database implementation commit:
-  `3021ad3a04fe37e24832d72267c29035250b379b`
+  `1ada177663f0defd29844ab82095e82b5e73dd0d`
 - Latest database implementation commit message:
-  `feat(db): lock down application base table access`
+  `fix(db): correct authorization helper JWT context`
 - Current RLS-enabled application-table count:
   0
 - Row Level Security:
@@ -156,6 +162,8 @@ As of August 8, 2026:
   40 SwiftPress application base tables
 - Approved authenticated authorization-helper execution:
   preserved for all six approved helpers
+- Authorization-helper PostgREST JWT request context:
+  corrected by Migration 38
 
 ### Authentication Dependency Baseline
 
@@ -168,38 +176,43 @@ As of August 8, 2026:
 - `@supabase/supabase-js`:
   `2.111.0`
 
+No dependency was added or upgraded by AUTH PACKAGE 3.
+
 ### Implemented Registered-Customer Authentication
 
 SwiftPress currently implements:
 
 - Supabase-managed Registered-Customer identity
 - Email/password registration
-- Required Registered-Customer email verification
-- Local verification email testing through Mailpit
-- Email/password sign-in
+- required Registered-Customer email verification
+- local verification email testing through Mailpit
+- email/password sign-in
 - Supabase browser client using `@supabase/ssr`
-- Cookie-aware Supabase server client
+- cookie-aware Supabase server client
 - Next.js session-refresh Proxy
-- Server-side session verification using `auth.getClaims()`
+- server-side session verification through `auth.getClaims()`
 - Registered-Customer profile provisioning through Migration 36
 - Forgot Password interface
-- Generic password-recovery request response that avoids account enumeration
-- Supabase password-recovery email delivery
+- account-enumeration-safe password-recovery request
+- password-recovery email delivery
 - PKCE recovery-code exchange
-- Recovery callback route:
-  `/auth/recovery`
-- Recovery-only password-reset authorization marker
-- Protected password-reset route:
-  `/reset-password`
-- Password-length validation
-- Password-confirmation validation
-- Supabase Auth password update through `auth.updateUser()`
-- Password-update success state
-- Explicit completion action that removes the recovery marker, signs out the
-  local recovery session, and redirects to `/login`
-- Recovery-link replay rejection
-- Canonical local application Auth origin:
-  `http://localhost:3000`
+- recovery-only password-reset authorization marker
+- protected `/reset-password` access
+- Supabase Auth password replacement
+- explicit recovery completion
+- recovery-marker removal
+- local recovery-session sign-out
+- recovery-link replay rejection
+- Google OAuth initiation through Supabase Auth
+- fixed application-origin Google OAuth callback
+- PKCE OAuth authorization-code exchange
+- authenticated JWT-subject verification
+- linked Google-identity verification
+- authoritative authenticated-user verification
+- confirmed-email enforcement
+- customer-only OAuth admission through `public.current_user_role()`
+- fail-closed rejection of unauthorized OAuth sessions
+- generic Authentication error interface
 
 ### Implemented Authentication Routes
 
@@ -208,27 +221,178 @@ SwiftPress currently implements:
 - `/forgot-password`
 - `/auth/recovery`
 - `/reset-password`
+- `/auth/callback`
+- `/auth/error`
+
+### DB SECURITY CORRECTION PACKAGE 1
+
+DB SECURITY CORRECTION PACKAGE 1 corrected the PostgREST JWT request-context
+resolution used by:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.current_branch_id()`
+
+Migration:
+
+`20260808074832_correct_authorization_helper_jwt_claims_context.sql`
+
+Permanent Test:
+
+`035_authorization_helper_jwt_claims_context.test.sql`
+
+Implementation commit:
+
+`1ada177663f0defd29844ab82095e82b5e73dd0d`
+
+The current request-subject contract uses:
+
+`request.jwt.claims`
+
+as the authoritative source when a nonempty JSON claims object exists.
+
+The JSON:
+
+`sub`
+
+value is used as the authenticated request subject.
+
+Legacy:
+
+`request.jwt.claim.sub`
+
+fallback is permitted only when `request.jwt.claims` is absent or empty.
+
+When JSON claims exist but do not contain a usable `sub`, the helpers fail
+closed and do not fall back to a stale legacy subject.
+
+Migration 38 preserves:
+
+- function identities
+- return types
+- `STABLE`
+- `SECURITY DEFINER`
+- owner `swiftpress_function_owner`
+- `search_path=pg_catalog`
+- active-profile enforcement
+- authenticated execution access
+- least-privilege profile-column reads
+
+Migration 38 does not:
+
+- enable Row Level Security
+- create RLS policies
+- modify application tables
+- use `auth.uid()`
+- broaden service-role authority
+- modify committed Migration 31
+- modify committed Test 028
+
+Verification:
+
+- local Supabase reset:
+  PASS; 38 migrations
+- database lint:
+  PASS
+- Test 028:
+  PASS; 76 assertions
+- Test 035:
+  PASS; 25 assertions
+- Test 034:
+  PASS; 7 assertions
+- complete permanent database suite:
+  PASS; 35 files and 1,906 assertions
+
+### AUTH PACKAGE 3 Verification
+
+Implementation commit:
+
+`5218d96d8e1cc917087c2b236d1a1e66d1027a40`
+
+Commit message:
+
+`feat(auth): add registered customer Google OAuth`
+
+Implementation files:
+
+- `app/auth/callback/route.ts`
+- `app/auth/error/page.tsx`
+- `app/login/page.tsx`
+- `app/register/page.tsx`
+- `components/auth/google-auth-button.tsx`
+- `supabase/config.toml`
+
+Implementation size:
+
+- 6 files changed
+- 260 insertions
+- 1 deletion
+
+Application verification:
+
+- TypeScript:
+  PASS
+- ESLint:
+  PASS
+- production build:
+  PASS
+- exact six-file implementation boundary:
+  PASS
+- `git diff --check`:
+  PASS
+
+Runtime verification:
+
+- new Google Registered Customer:
+  PASS
+- repeated Google sign-in:
+  PASS
+- same-email email/password plus Google identity linking:
+  PASS
+- one `auth.users` owner after linking:
+  PASS
+- one customer `public.profiles` row after linking:
+  PASS
+- invalid direct callback:
+  PASS
+- AUTH PACKAGE 2 password-recovery regression:
+  PASS
+- normal email/password sign-in regression:
+  PASS
+- `/login` responsive and keyboard verification:
+  PASS
+- `/register` responsive and keyboard verification:
+  PASS
+- `/auth/error` responsive and keyboard verification:
+  PASS
+
+Temporary callback diagnostics used during investigation were removed before
+the final automated gate and are not part of the committed implementation.
 
 ### Authentication Security Boundary
 
-The current application authentication implementation:
+The current application Authentication implementation:
 
 - does not directly insert into `public.profiles`
-- does not allow frontend customer role assignment
+- does not allow frontend customer-role assignment
 - does not allow frontend branch assignment
-- does not use a service-role key in application authentication code
-- does not use unrestricted direct application-table access
-- does not trust `auth.getSession()` as server authorization evidence
-- uses `auth.getClaims()` for server-side authenticated-session verification
-- does not expose recovery codes, passwords, or Supabase Auth errors to users
-- does not permit request-controlled recovery redirect destinations
-- uses the configured application origin for password-recovery redirects
-- prevents a normal authenticated session from using `/reset-password`
-  without completing the approved recovery callback
-- requires both a valid authenticated Supabase session and the short-lived
-  SwiftPress recovery marker before the password-reset workflow is exposed
-- removes the recovery marker when the completed recovery workflow is exited
-- signs out the local recovery session before returning to normal sign-in
+- does not use a service-role key in browser Authentication code
+- does not grant unrestricted direct application-table access
+- does not blindly trust `auth.getSession()` as server authorization evidence
+- uses `auth.getClaims()` for server-side authenticated identity verification
+- requires a linked Google identity for Google admission
+- independently verifies the authenticated user
+- requires confirmed email state
+- resolves the SwiftPress role through `public.current_user_role()`
+- admits only `customer`
+- fails closed when role resolution fails
+- signs out rejected established OAuth sessions locally
+- does not accept caller-controlled `next` or `returnTo` destinations
+- does not derive trusted redirects from untrusted request host headers
+- does not request unnecessary Google scopes
+- does not expose provider access tokens
+- does not manually link or unlink identities
+- does not expose raw OAuth codes, passwords, or Supabase Auth errors
 
 ### Verified Registered-Customer Profile Result
 
@@ -240,110 +404,53 @@ Registered-Customer self-service provisioning continues to produce:
 
 Staff provisioning remains separate.
 
-### AUTH PACKAGE 2 Verification
-
-Application verification:
-
-- TypeScript:
-  PASS
-- ESLint:
-  PASS
-- Production build:
-  PASS
-- `git diff --check`:
-  PASS
-- Final changed-file boundary:
-  PASS
-- AUTH PACKAGE 2 implementation commit:
-  exactly 9 files
-- Implementation size:
-  580 insertions and 6 deletions
-
-Manual and security verification:
-
-- unknown-account recovery response does not reveal account existence:
-  PASS
-- known-account recovery request sends local recovery email:
-  PASS
-- new recovery email reliably reaches `/reset-password`:
-  PASS
-- unauthenticated direct `/reset-password` access is rejected:
-  PASS
-- ordinary authenticated customer direct `/reset-password` access is rejected:
-  PASS
-- mismatched new passwords are rejected:
-  PASS
-- passwords shorter than the configured minimum are rejected:
-  PASS
-- successful password update displays the Password Updated state:
-  PASS
-- Go to Sign In completes the recovery flow and reaches `/login`:
-  PASS
-- old password is rejected after successful reset:
-  PASS
-- new password is accepted after successful reset:
-  PASS
-- consumed recovery link cannot be successfully reused:
-  PASS
-- mobile view:
-  PASS
-- tablet view:
-  PASS
-- desktop view:
-  PASS
-- keyboard navigation:
-  PASS
-
-Database regression after AUTH PACKAGE 2:
-
-- Permanent Test 033:
-  PASS; 37 assertions
-- Permanent Test 034:
-  PASS; 7 assertions
-- Complete permanent database suite:
-  PASS; 34 files and 1,881 assertions
+Google OAuth must not assign Branch Admin or Super Admin authority.
 
 ### Local Authentication URL Configuration
 
-Local development uses one canonical application origin:
+Canonical local application origin:
 
 `http://localhost:3000`
 
-Local Supabase Auth configuration uses:
+Local password-recovery callback:
 
-- Site URL:
-  `http://localhost:3000`
-- Password-recovery redirect:
-  `http://localhost:3000/auth/recovery`
+`http://localhost:3000/auth/recovery`
 
-`.env.local` uses the same local origin through `NEXT_PUBLIC_SITE_URL`.
+Local application Google OAuth callback:
 
-`.env.local` remains local-only and must never be committed or exposed.
+`http://localhost:3000/auth/callback`
 
-Hosted Supabase Auth URL configuration and the real deployment origin remain
-separate deployment-time configuration.
+Google provider redirect to local Supabase Auth:
+
+`http://127.0.0.1:54321/auth/v1/callback`
+
+Google OAuth credentials remain local environment configuration.
+
+`.env` and `.env.local` must never be committed or exposed.
+
+Hosted Supabase Auth configuration and production application URLs remain
+deployment-time work.
 
 ### Current Security State
 
 Migration 37 remains fully in force.
 
-Signing in does not grant unrestricted direct access to SwiftPress application
-base tables.
+Migration 38 corrects authorization-helper request-subject resolution without
+weakening Migration 37.
 
-Current authenticated browser access remains fail-closed until the separately
-approved Row Level Security and application authorization packages are
-implemented.
+Authentication does not grant unrestricted application-table authority.
+
+Current browser-facing table access remains fail-closed until separately
+approved Row Level Security and application authorization work is implemented.
 
 ### Authentication Module Status
 
-Authentication is still in progress.
+Authentication remains in progress.
 
 The following remain separate future Authentication/Security work and require
-fresh architecture review before implementation:
+fresh architecture review:
 
 - dedicated email-verification completion UX/callback handling where required
-- Google OAuth
-- Google OAuth callback/integration
 - general authenticated sign-out/navigation integration
 - role-aware routing
 - protected-route enforcement
@@ -358,12 +465,13 @@ fresh architecture review before implementation:
 - production Auth redirect configuration
 - production deployment configuration
 
-AUTH PACKAGE 2 does not declare the Authentication functional module complete.
+AUTH PACKAGE 3 does not declare the Authentication functional module complete.
 
-No remote Supabase database deployment or hosted application deployment was
-performed as part of AUTH PACKAGE 2.
+No remote Supabase database deployment was performed.
 
-Final UI/Design Fidelity remains deferred until the functional modules are
+No hosted SwiftPress application deployment was performed.
+
+Final UI/Design Fidelity remains deferred until functional modules are
 complete.
 
 ## Registered-Customer Profile Provisioning Foundation
@@ -1923,6 +2031,237 @@ Any correction or extension requires:
 
 ## 9H. Authenticated Profile and Branch Authorization Helper Boundary
 
+Migration 31 introduced the complete approved authorization-helper family:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.current_branch_id()`
+- `public.is_super_admin()`
+- `public.is_branch_admin_for(uuid)`
+- `public.can_access_branch(uuid)`
+
+Migration 38 subsequently corrected the PostgREST request-context resolution
+used by the three active-profile readers.
+
+Migration 31 and Permanent Test 028 remain committed and immutable.
+
+Migration 38 and Permanent Test 035 are the approved correction layer and are
+also committed and immutable.
+
+### Active-Profile Readers
+
+The active-profile readers are:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.current_branch_id()`
+
+Their current effective contract is:
+
+- Language:
+  `sql`
+- Volatility:
+  `STABLE`
+- Security:
+  `SECURITY DEFINER`
+- Owner:
+  `swiftpress_function_owner`
+- Search path:
+  `pg_catalog`
+- Formal arguments:
+  none
+
+They return authorization information only when:
+
+- a usable authenticated request subject exists
+- a matching `public.profiles` row exists
+- the matching profile has `is_active = true`
+
+They fail closed when:
+
+- no authenticated subject exists
+- the resolved subject is empty
+- JSON claims exist without a usable `sub`
+- no matching application profile exists
+- the matching profile is inactive
+
+Fail-closed results are:
+
+- `current_profile_id()` returns `NULL`
+- `current_user_role()` returns `NULL`
+- `current_branch_id()` returns `NULL`
+
+### Current PostgREST JWT Context
+
+Migration 31 originally resolved the request subject through:
+
+`pg_catalog.current_setting('request.jwt.claim.sub', true)`
+
+Migration 38 establishes the current effective contract.
+
+The readers now inspect:
+
+`pg_catalog.current_setting('request.jwt.claims', true)`
+
+and extract the JSON:
+
+`sub`
+
+claim.
+
+The precedence contract is:
+
+1. Nonempty `request.jwt.claims` is authoritative.
+2. Its JSON `sub` is used as the current authenticated request subject.
+3. If JSON claims exist but contain no usable `sub`, the helper fails closed.
+4. Legacy `request.jwt.claim.sub` must not override existing JSON claims.
+5. Legacy `request.jwt.claim.sub` fallback is allowed only when JSON claims are
+   absent or empty.
+6. If neither source contains a usable subject, the helper fails closed.
+
+The readers do not call:
+
+`auth.uid()`
+
+and the protected function owner does not require `USAGE` on schema `auth`.
+
+### Authorization Decision Helpers
+
+The following boolean authorization helpers remain unchanged:
+
+- `public.is_super_admin()`
+- `public.is_branch_admin_for(uuid)`
+- `public.can_access_branch(uuid)`
+
+Their contract remains:
+
+- Language:
+  `sql`
+- Volatility:
+  `STABLE`
+- Security:
+  `SECURITY INVOKER`
+- Owner:
+  `swiftpress_function_owner`
+- Search path:
+  `pg_catalog`
+- Fail-closed boolean result
+
+`public.is_super_admin()` returns true only for the current active Super Admin
+profile.
+
+`public.is_branch_admin_for(uuid)` returns true only when:
+
+- the supplied branch identifier is non-`NULL`
+- the current active profile is a Branch Admin
+- the assigned branch exactly matches the supplied branch
+
+`public.can_access_branch(uuid)` returns true only when:
+
+- the supplied branch identifier is non-`NULL`
+- the current active profile is the Super Admin, or
+- the current active profile is the Branch Admin assigned to that branch
+
+### Function Execution Access
+
+Direct execution remains unavailable to:
+
+- `PUBLIC`
+- `anon`
+- `service_role`
+
+Direct execution remains available to:
+
+- `authenticated`
+
+Migration 38 does not broaden this execution boundary.
+
+### Protected-Owner Profile Access
+
+`swiftpress_function_owner` retains only the profile-column reads required by
+the authorization readers:
+
+- `SELECT` on `public.profiles.id`
+- `SELECT` on `public.profiles.role`
+- `SELECT` on `public.profiles.branch_id`
+- `SELECT` on `public.profiles.is_active`
+
+The protected owner does not receive:
+
+- `SELECT` on `public.profiles.full_name`
+- `INSERT` on `public.profiles`
+- `UPDATE` on `public.profiles`
+- `DELETE` on `public.profiles`
+- `BYPASSRLS`
+- persistent schema `CREATE`
+- staff-provisioning authority
+
+### Migration 38 Boundary
+
+Migration 38 changes only:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.current_branch_id()`
+
+Migration 38 does not change:
+
+- application tables
+- application data
+- RLS state
+- RLS policies
+- return types
+- authenticated helper execution grants
+- `public.is_super_admin()`
+- `public.is_branch_admin_for(uuid)`
+- `public.can_access_branch(uuid)`
+- staff provisioning
+- customer provisioning
+- branch assignment
+- service-role behavior
+
+### Verification
+
+Migration 38 verification:
+
+- Local Supabase reset:
+  PASS; 38 migrations
+- Database lint:
+  PASS
+- Test 028:
+  PASS; 76 assertions
+- Test 035:
+  PASS; 25 assertions
+- Test 034:
+  PASS; 7 assertions
+- Complete permanent database suite:
+  PASS; 35 files and 1,906 assertions
+
+### Future RLS Dependency
+
+The six authorization helpers remain prerequisites for later protected
+workflows and Row Level Security.
+
+Future RLS work must preserve their narrow authorization capability without
+granting unrestricted direct access to `public.profiles` or `BYPASSRLS`.
+
+Do not modify:
+
+- Migration 31
+- Test 028
+- Migration 38
+- Test 035
+- any earlier committed migration
+- any earlier committed permanent test
+
+Any future correction requires:
+
+1. architecture review
+2. a separately approved task
+3. a new timestamped migration when database behavior changes
+4. corresponding permanent pgTAP coverage
+5. complete local verification before staging
+
 Migration 31 implemented the complete approved authorization-helper family:
 
 - `public.current_profile_id()`
@@ -2129,6 +2468,7 @@ Any correction or extension requires:
 3. A new timestamped migration when database changes are required
 4. Corresponding permanent pgTAP coverage
 5. Complete local verification before staging
+
 
 ## 9I. Protected Branch Lifecycle Boundary
 
@@ -3199,15 +3539,19 @@ Any correction or extension requires:
 4. Corresponding permanent pgTAP coverage
 5. Complete local verification before staging
 
+
 ## 9M. Registered-Customer Authentication Application Boundary
 
-The Registered-Customer Authentication application boundary currently consists
-of AUTH PACKAGE 1 and AUTH PACKAGE 2.
+The Registered-Customer Authentication application boundary currently includes:
 
-The implementation is intentionally incremental.
+- AUTH PACKAGE 1
+- AUTH PACKAGE 2
+- AUTH PACKAGE 3
 
-Authentication does not by itself authorize unrestricted application-table
-access.
+DB SECURITY CORRECTION PACKAGE 1 is the supporting database-security correction
+required for the current authenticated role-resolution path.
+
+Authentication alone does not grant unrestricted application-table access.
 
 ### Completed Authentication Packages
 
@@ -3229,18 +3573,36 @@ Implementation commit:
 
 `0a7a7e472394c65e6d2f06891187286362b96315`
 
-### Implemented Application Paths
+Documentation commit:
 
-The following Registered-Customer Authentication routes are implemented:
+`745ecce660ffac33466d36a6494900374e78cdec`
+
+AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission:
+
+- AUTH-3A — Google OAuth Provider Integration, PKCE Callback, and Customer-Only Admission
+
+Implementation commit:
+
+`5218d96d8e1cc917087c2b236d1a1e66d1027a40`
+
+Supporting DB SECURITY CORRECTION PACKAGE 1:
+
+- Migration:
+  `20260808074832_correct_authorization_helper_jwt_claims_context.sql`
+- Permanent Test:
+  `035_authorization_helper_jwt_claims_context.test.sql`
+- Implementation commit:
+  `1ada177663f0defd29844ab82095e82b5e73dd0d`
+
+### Implemented Application Paths
 
 - `/register`
 - `/login`
 - `/forgot-password`
 - `/auth/recovery`
 - `/reset-password`
-
-Expected form errors are handled through Next.js Server Actions and React
-`useActionState` where applicable.
+- `/auth/callback`
+- `/auth/error`
 
 ### Supabase SSR Foundation
 
@@ -3252,6 +3614,179 @@ lib/supabase/client.ts
 lib/supabase/server.ts
 lib/supabase/proxy.ts
 proxy.ts
+```
+
+Server-side Authentication verification uses:
+
+`auth.getClaims()`
+
+rather than blindly trusting:
+
+`auth.getSession()`
+
+### Password-Recovery Boundary
+
+AUTH PACKAGE 2 provides:
+
+- account-enumeration-safe recovery request
+- fixed application-origin recovery callback
+- PKCE recovery-code exchange
+- short-lived HTTP-only recovery authorization marker
+- recovery-only `/reset-password`
+- Supabase Auth password replacement
+- explicit recovery completion
+- recovery-marker removal
+- local recovery-session sign-out
+- recovery-link replay rejection
+
+A normal authenticated session cannot use `/reset-password` as a general
+Change Password page without completing the approved recovery workflow.
+
+### Google OAuth Admission Contract
+
+Google Authentication begins through:
+
+`supabase.auth.signInWithOAuth()`
+
+with provider:
+
+`google`
+
+The application OAuth callback is fixed to:
+
+`/auth/callback`
+
+The callback:
+
+1. rejects provider errors or missing authorization codes
+2. exchanges the PKCE code through `exchangeCodeForSession()`
+3. verifies the JWT subject through `getClaims()`
+4. verifies that the resulting authenticated account contains a linked Google
+   identity
+5. independently verifies the authenticated user through `getUser()`
+6. requires the independently verified user to match the JWT subject
+7. requires confirmed email state
+8. resolves the SwiftPress role through `public.current_user_role()`
+9. admits only `customer`
+10. signs out rejected established sessions locally
+11. redirects an admitted Registered Customer to `/`
+
+The application does not use:
+
+`app_metadata.provider`
+
+as proof of current Google authentication.
+
+### Authorization Helper Context
+
+Migration 38 is the current effective request-subject contract for:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.current_branch_id()`
+
+Current PostgREST JSON claims are authoritative when present.
+
+Legacy single-claim fallback is allowed only when JSON claims are absent or
+empty.
+
+An existing JSON claims object without a usable `sub` fails closed.
+
+### Same-Email Identity Linking
+
+Verified local testing confirmed that an existing email/password Registered
+Customer may authenticate through Google with the same email while preserving:
+
+- one `auth.users` owner
+- one `public.profiles` row
+- one email identity
+- one Google identity
+- `role = customer`
+- `branch_id = NULL`
+- `is_active = true`
+
+Application code does not manually link or unlink identities.
+
+### Security Boundary
+
+The Authentication application does not:
+
+- expose a service-role key
+- directly insert or mutate customer profiles
+- allow customer metadata to assign staff authority
+- allow frontend branch assignment
+- grant direct base-table access
+- accept arbitrary OAuth redirect destinations
+- derive trusted redirects from untrusted request host headers
+- expose provider access tokens
+- request unnecessary Google scopes
+- manually link or unlink identities
+- authorize users solely from provider metadata
+- bypass Migration 37
+- bypass future Row Level Security requirements
+
+### Verification Baseline
+
+DB SECURITY CORRECTION PACKAGE 1:
+
+- Test 028:
+  76 assertions, PASS
+- Test 035:
+  25 assertions, PASS
+- Test 034:
+  7 assertions, PASS
+- Complete database suite:
+  35 files, 1,906 assertions, PASS
+
+AUTH PACKAGE 3:
+
+- TypeScript:
+  PASS
+- ESLint:
+  PASS
+- production build:
+  PASS
+- exact six-file implementation boundary:
+  PASS
+- `git diff --check`:
+  PASS
+- new Google customer:
+  PASS
+- repeated Google sign-in:
+  PASS
+- same-email identity linking:
+  PASS
+- invalid callback rejection:
+  PASS
+- password-recovery regression:
+  PASS
+- email/password sign-in regression:
+  PASS
+- responsive and keyboard verification:
+  PASS
+
+### Remaining Authentication Work
+
+Authentication remains in progress.
+
+The following require separate architecture review:
+
+- dedicated email-verification completion UX/callback handling where required
+- general authenticated sign-out/navigation integration
+- role-aware routing
+- protected-route enforcement
+- Registered-Customer branch selection
+- Registered-Customer dashboard/application entry
+- customer ownership enforcement
+- staff application-route authorization
+- Row Level Security
+- RLS policies
+- Storage policies where required
+- hosted Supabase Auth configuration
+- production Auth redirect configuration
+- production deployment configuration
+
+AUTH PACKAGE 3 does not declare the Authentication functional module complete.
 
 
 ## 10. Next.js Rules

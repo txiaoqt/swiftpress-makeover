@@ -45,24 +45,61 @@ As of August 9, 2026:
 - Application tables:
   40 of 40 implemented
 - Database migrations:
-  39
+  40
 - Permanent database pgTAP test files:
-  36
+  37
 - Passing database assertions:
-  1,921
+  1,938
 - Latest completed migration:
-  `20260808151202_create_public_active_branches_view.sql`
+  `20260808202747_create_public_service_catalog_view.sql`
 - Latest permanent database test:
-  `036_public_active_branches_view.test.sql`
+  `037_public_service_catalog_view.test.sql`
 - Latest database implementation commit:
-  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+  `c32766174a7e019b8730ba1f942b197893b709a9`
+- Latest database implementation commit message:
+  `feat(db): add public service catalog view`
+- Physical-schema prerequisite correction commit:
+  `e1d2fedab1528f3b57b68f33ac2cb1c56c138fd2`
+- Physical-schema correction commit message:
+  `docs(architecture): restore public safe view definitions`
+- Latest public-safe database view:
+  `public.public_service_catalog`
+- Active-service filter:
+  `is_active = true`
+- Direct application-table privilege lockdown:
+  active
+- Direct `anon` access to `public.services`:
+  none
+- Direct `authenticated` access to `public.services`:
+  none
+- Approved `anon` safe-view access:
+  non-grantable `SELECT` on `public.public_service_catalog`
+- Approved `authenticated` safe-view access:
+  non-grantable `SELECT` on `public.public_service_catalog`
 - RLS-enabled application-table count:
   0
 - Row Level Security:
   mandatory and not yet implemented
-
-AUTH SECURITY CORRECTION 1 and AUTH PACKAGE 4 add no database migration and no
-permanent pgTAP test.
+- Local Supabase reset:
+  PASS; all 40 migrations applied
+- Database lint:
+  PASS; no schema errors found
+- Permanent Test 037:
+  PASS; 17 assertions
+- Complete permanent database suite:
+  PASS; 37 files and 1,938 assertions
+- DBSEC-3A live catalog review:
+  PASS
+- Local `module-auth` implementation HEAD after DBSEC-3A push:
+  `c32766174a7e019b8730ba1f942b197893b709a9`
+- Remote `origin/module-auth` implementation HEAD after DBSEC-3A push:
+  `c32766174a7e019b8730ba1f942b197893b709a9`
+- Branch synchronization:
+  0 ahead and 0 behind
+- Working tree immediately after DBSEC-3A implementation synchronization:
+  clean
+- Remote Supabase database deployment:
+  not performed
 
 ### Completed Authentication Work
 
@@ -6920,3 +6957,209 @@ Authentication as a complete functional module remains in progress.
 
 The next implementation package requires a fresh independent architecture
 review.
+
+## DB SECURITY PACKAGE 3 — Public Service Catalog Read Surface
+
+### Status
+
+Completed, architecture-reviewed, locally verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 9, 2026
+
+### Delivery Track
+
+Vertical Slice A — Shared Application and Authorization Foundation
+
+### Related Functional Module
+
+Authentication
+
+DB SECURITY PACKAGE 3 is a database-security prerequisite used by the
+Registered-Customer application flow. It is not an additional Authentication
+package.
+
+### Package
+
+DB SECURITY PACKAGE 3 — Public Service Catalog Read Surface
+
+### Package Slice
+
+DBSEC-3A — `public.public_service_catalog` Public-Safe Active Service Catalog
+View
+
+### Branch
+
+`module-auth`
+
+### Implementation Commit
+
+- Commit:
+  `c32766174a7e019b8730ba1f942b197893b709a9`
+- Message:
+  `feat(db): add public service catalog view`
+
+### Physical-Schema Correction Prerequisite
+
+Before DBSEC-3A implementation, architecture preflight detected that the
+canonical Version 3.2 physical-schema Markdown was missing part of the required
+public-safe-view definitions at a source page boundary.
+
+The canonical Markdown was corrected before Migration 40 was implemented.
+
+Correction commit:
+
+`e1d2fedab1528f3b57b68f33ac2cb1c56c138fd2`
+
+Correction message:
+
+`docs(architecture): restore public safe view definitions`
+
+The correction restored the approved public-safe-view definitions and did not
+redesign the physical database schema.
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260808202747_create_public_service_catalog_view.sql`
+- `supabase/tests/database/037_public_service_catalog_view.test.sql`
+
+No application source file was created or modified by DBSEC-3A.
+
+No earlier migration or permanent database test was modified.
+
+### Implemented Database Surface
+
+Migration 40 created:
+
+`public.public_service_catalog`
+
+The object is a normal PostgreSQL view over:
+
+`public.services`
+
+The view exposes exactly nine approved public-safe fields:
+
+1. `code`
+2. `display_name`
+3. `allows_registered_orders`
+4. `allows_walk_in_orders`
+5. `maximum_files`
+6. `maximum_file_size_bytes`
+7. `allowed_extensions`
+8. `allowed_mime_types`
+9. `sort_order`
+
+The view exposes only active service rows through:
+
+`is_active = true`
+
+The implementation intentionally contains no `ORDER BY`.
+
+Application code remains responsible for presentation ordering using the
+exposed `sort_order` field where required.
+
+### Public-Safe Data Boundary
+
+The view does not expose internal service configuration fields including:
+
+- `requires_afa`
+- `queue_lane`
+- `estimate_mode`
+- `is_provisional`
+- `provisional_note`
+- `created_at`
+- `updated_at`
+
+The underlying `public.services` table remains protected from direct
+browser-facing access.
+
+### Privilege Contract
+
+`PUBLIC` receives no privilege on:
+
+`public.public_service_catalog`
+
+`anon` receives:
+
+`SELECT`
+
+on the public-safe view.
+
+`authenticated` receives:
+
+`SELECT`
+
+on the public-safe view.
+
+The browser-facing `SELECT` grants are non-grantable.
+
+Neither `anon` nor `authenticated` receives direct `SELECT` on:
+
+`public.services`
+
+Neither browser-facing role receives mutation or administrative privilege on
+the public-safe view.
+
+DBSEC-3A does not change trusted backend-role privileges.
+
+Migration 37's application-base-table lockdown remains intact.
+
+### Service Availability Contract
+
+`public.public_service_catalog` exposes only active services.
+
+The safe surface provides the service eligibility metadata required by later
+application service discovery:
+
+- Registered-Customer ordering eligibility
+- walk-in ordering eligibility
+- maximum file count
+- maximum file size
+- approved file extensions
+- approved MIME types
+- presentation sort order
+
+The existing five-service SwiftPress contract remains unchanged.
+
+Tarpaulin Printing remains Registered-Customer-only through the established
+service configuration.
+
+Photo Studio remains display-only and is not introduced as an orderable
+service.
+
+Scanned Document remains excluded.
+
+### Security Boundary
+
+DBSEC-3A introduces no:
+
+- direct browser access to `public.services`
+- application-table mutation grant
+- Row Level Security enablement
+- Row Level Security disablement
+- RLS policy
+- table
+- protected function
+- trigger
+- service configuration seed
+- service configuration mutation
+- frontend service-selection implementation
+- order-submission implementation
+- pricing implementation
+- remote Supabase deployment
+
+The frontend therefore still does not receive authoritative control over
+service activation or protected order workflow state.
+
+### Row Level Security State
+
+DBSEC-3A does not enable RLS.
+
+Verified application-table RLS count remains:
+
+```text
+0

@@ -129,55 +129,81 @@ As of August 9, 2026:
   clean
 
 ### Database Baseline
+
 - Application tables completed:
   40 of 40
 - Migration files completed:
-  39
+  40
 - Permanent database pgTAP test files:
-  36
+  37
 - Passing database assertions:
-  1,921
+  1,938
 - Latest completed migration:
-  `20260808151202_create_public_active_branches_view.sql`
+  `20260808202747_create_public_service_catalog_view.sql`
 - Latest permanent database test:
-  `036_public_active_branches_view.test.sql`
+  `037_public_service_catalog_view.test.sql`
 - Latest database implementation commit:
-  `ec9cf220f08a9cfaa526a161e54db09e7b54f03a`
+  `c32766174a7e019b8730ba1f942b197893b709a9`
 - Latest database implementation commit message:
-  `feat(db): add public active branches view`
-- Latest completed database-security package:
-  DB SECURITY PACKAGE 2 — Public Active Branch Read Surface
-- Latest completed database-security slice:
-  DBSEC-2A — `public.public_active_branches` Public-Safe Read View
+  `feat(db): add public service catalog view`
+- Physical-schema public-safe-view correction prerequisite:
+  `e1d2fedab1528f3b57b68f33ac2cb1c56c138fd2`
+- Physical-schema correction commit message:
+  `docs(architecture): restore public safe view definitions`
+- Latest public-safe database surface:
+  `public.public_service_catalog`
+- Public service-catalog projection:
+  - `code`
+  - `display_name`
+  - `allows_registered_orders`
+  - `allows_walk_in_orders`
+  - `maximum_files`
+  - `maximum_file_size_bytes`
+  - `allowed_extensions`
+  - `allowed_mime_types`
+  - `sort_order`
+- Public service-catalog visibility:
+  only service rows where `is_active = true`
+- Browser-facing service-catalog access:
+  `anon` and `authenticated` receive non-grantable `SELECT` on
+  `public.public_service_catalog`
+- Direct `anon` access to `public.services`:
+  denied
+- Direct `authenticated` access to `public.services`:
+  denied
+- Direct application-table privilege lockdown:
+  remains active
 - Current RLS-enabled application-table count:
   0
 - Row Level Security:
   mandatory but intentionally not yet implemented
-- Browser-facing direct application-table access:
-  `PUBLIC`, `anon`, and `authenticated` retain no direct privileges on the
-  40 SwiftPress application base tables
-- Approved authenticated authorization-helper execution:
-  preserved for all six approved helpers
-- Registered-Customer authorization-helper JWT request context:
-  corrected by Migration 38
-- Public-safe branch read surface:
-  `public.public_active_branches`
-- Public-safe branch fields:
-  - `id`
-  - `name`
-  - `address`
-- Public-safe branch filtering:
-  only rows where `public.branches.is_active = true`
-- `PUBLIC` access to `public.public_active_branches`:
-  none
-- `anon` access to `public.public_active_branches`:
-  non-grantable `SELECT` only
-- `authenticated` access to `public.public_active_branches`:
-  non-grantable `SELECT` only
-- Direct `anon` access to `public.branches`:
-  none
-- Direct `authenticated` access to `public.branches`:
-  none
+- Latest local Supabase reset:
+  PASS; all 40 migrations applied successfully
+- Database lint:
+  PASS; no schema errors found
+- Targeted Permanent Test 037:
+  PASS; 1 file and 17 assertions
+- Regression Test 002:
+  PASS; 65 assertions
+- Regression Test 031:
+  PASS; 41 assertions
+- Regression Test 034:
+  PASS; 7 assertions
+- Regression Test 036:
+  PASS; 15 assertions
+- Complete permanent database suite:
+  PASS; 37 files and 1,938 assertions
+- DBSEC-3A catalog review:
+  PASS
+- Current database implementation synchronization:
+  local `module-auth` and `origin/module-auth` match at
+  `c32766174a7e019b8730ba1f942b197893b709a9`
+- Ahead/behind after DBSEC-3A implementation push:
+  `0 0`
+- Working tree after DBSEC-3A implementation synchronization:
+  clean
+- Remote Supabase database deployment:
+  not performed
 
 
 ### Authentication Dependency Baseline
@@ -2030,7 +2056,7 @@ table list.
 
 Every committed migration is immutable.
 
-All committed migrations through Migration 39 are complete and immutable.
+All committed migrations through Migration 40 are complete and immutable.
 
 Never:
 
@@ -4604,6 +4630,229 @@ AUTH PACKAGE 4 does not authorize the next package automatically.
 
 A fresh independent architecture review is required before the next
 dependency-safe implementation package.
+
+## DB SECURITY PACKAGE 3 — Public Service Catalog Read Surface Boundary
+
+DB SECURITY PACKAGE 3 is complete.
+
+The completed package is:
+
+`DBSEC-3A — public.public_service_catalog Public-Safe Active Service Catalog View`
+
+Migration 40 implemented:
+
+`public.public_service_catalog`
+
+through:
+
+`supabase/migrations/20260808202747_create_public_service_catalog_view.sql`
+
+Permanent Test 037 verifies the boundary through:
+
+`supabase/tests/database/037_public_service_catalog_view.test.sql`
+
+The verified implementation commit is:
+
+`c32766174a7e019b8730ba1f942b197893b709a9`
+
+with commit message:
+
+`feat(db): add public service catalog view`
+
+### Physical-schema prerequisite correction
+
+Before DBSEC-3A implementation, the canonical Version 3.2 physical-schema
+Markdown was found to be missing part of its required public-safe-view
+definition because the tracked Markdown source was truncated at the page
+boundary.
+
+The canonical source was corrected before Migration 40 was created.
+
+Correction commit:
+
+`e1d2fedab1528f3b57b68f33ac2cb1c56c138fd2`
+
+Correction commit message:
+
+`docs(architecture): restore public safe view definitions`
+
+That correction restored the required definitions for the public-safe view
+section without changing the approved SwiftPress architecture.
+
+The corrected physical schema is now a prerequisite to DBSEC-3A and must not
+be reverted.
+
+### Public service catalog contract
+
+`public.public_service_catalog` is a normal PostgreSQL view over:
+
+`public.services`
+
+It exposes exactly these public-safe fields:
+
+- `code`
+- `display_name`
+- `allows_registered_orders`
+- `allows_walk_in_orders`
+- `maximum_files`
+- `maximum_file_size_bytes`
+- `allowed_extensions`
+- `allowed_mime_types`
+- `sort_order`
+
+The view exposes only rows where:
+
+`is_active = true`
+
+It does not expose internal service configuration including:
+
+- `requires_afa`
+- `queue_lane`
+- `estimate_mode`
+- `is_provisional`
+- `provisional_note`
+- `created_at`
+- `updated_at`
+
+The view intentionally has no authoritative application ordering behavior and
+does not replace validation performed by later protected ordering workflows.
+
+### Access-control boundary
+
+Direct browser-facing access to `public.services` remains denied.
+
+`anon` has:
+
+- `SELECT` on `public.public_service_catalog`
+- no direct `SELECT` on `public.services`
+- no mutation or administrative privilege on the public-safe view
+
+`authenticated` has:
+
+- `SELECT` on `public.public_service_catalog`
+- no direct `SELECT` on `public.services`
+- no mutation or administrative privilege on the public-safe view
+
+The `SELECT` grants to `anon` and `authenticated` are non-grantable.
+
+The existing Migration 37 application-base-table lockdown remains intact.
+
+No direct browser-facing privilege was added to `public.services`.
+
+The package does not change trusted backend-role privileges.
+
+### Service-availability boundary
+
+The view represents only currently active service configuration.
+
+The database source remains authoritative for whether a service is active.
+
+Deactivated services do not appear through this public-safe discovery surface.
+
+Eligibility fields are exposed so later application code can distinguish:
+
+- services allowed for Registered-Customer ordering
+- services allowed for walk-in ordering
+
+Tarpaulin remains represented by the established service configuration as
+Registered-Customer-only.
+
+The public-safe view itself does not create submissions, lock service
+selection, validate an order, calculate prices, upload files, or authorize
+protected workflow mutations.
+
+### Row Level Security boundary
+
+Migration 40 does not:
+
+- enable Row Level Security
+- disable Row Level Security
+- create RLS policies
+- modify RLS policies
+- grant direct application-table access
+- create tables
+- modify tables
+- create functions
+- modify functions
+- create triggers
+- modify triggers
+- insert service configuration
+- update service configuration
+- modify application code
+- deploy to remote Supabase
+
+The current SwiftPress application-table RLS count therefore remains:
+
+`0`
+
+Row Level Security remains mandatory future work and requires separate
+architecture review.
+
+### Verification
+
+DBSEC-3A completed the required local verification:
+
+- Local Supabase reset:
+  PASS; all 40 migrations applied
+- Database lint:
+  PASS; no schema errors
+- Permanent Test 037:
+  PASS; 17 assertions
+- Regression Test 002:
+  PASS; 65 assertions
+- Regression Test 031:
+  PASS; 41 assertions
+- Regression Test 034:
+  PASS; 7 assertions
+- Regression Test 036:
+  PASS; 15 assertions
+- Complete permanent database suite:
+  PASS; 37 files and 1,938 assertions
+- Live catalog review:
+  PASS
+- Exact implementation-file boundary:
+  PASS
+- Architecture post-implementation review:
+  APPROVED
+
+### Immutability
+
+Do not modify:
+
+- Migration 40
+- Permanent Test 037
+- Migration 39
+- Permanent Test 036
+- the physical-schema correction commit
+- any earlier committed migration
+- any earlier permanent database test
+
+Any database correction or extension requires:
+
+1. A fresh architecture review
+2. A separately approved task
+3. A new timestamped migration when a database object must change
+4. Corresponding permanent pgTAP coverage
+5. Complete local verification before staging
+
+All committed migrations through Migration 40 are complete and immutable.
+
+### Functional-module relationship
+
+DB SECURITY PACKAGE 3 is a database-security prerequisite and is not an
+additional Authentication package.
+
+Authentication remains the current active functional module on:
+
+`module-auth`
+
+The public service catalog establishes the safe service-discovery dependency
+needed by the later Registered-Customer service-selection/order-entry flow.
+
+It does not itself implement that application flow.
+
+The next implementation task requires a fresh dependency-safe architecture
+review before implementation.
 
 ## 10. Next.js Rules
 

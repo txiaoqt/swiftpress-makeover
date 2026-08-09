@@ -92,7 +92,6 @@ The Final Physical Database Schema Design is Version 3.2.
 
 ## Current Verified Project Checkpoint
 As of August 9, 2026:
-
 - Current phase:
   Phase 3 — Post-Table Database Implementation
 - Current delivery track:
@@ -104,29 +103,32 @@ As of August 9, 2026:
 - Current module branch:
   `module-auth`
 - Latest completed Authentication package:
-  AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
-- Latest completed Authentication slices:
-  - AUTH-4A — Customer-Only Post-Authentication Entry
-  - AUTH-4B — Server-Validated Active Branch Session Selection
-- Latest Authentication security correction:
-  AUTH SECURITY CORRECTION 1 — Password-Recovery Marker Route Scope
-- Latest verified project implementation commit:
+  AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
+- Latest completed Authentication slice:
+  AUTH-5A — Customer Dashboard, Active-Branch Revalidation, and Sign-Out Hygiene
+- Completed Authentication packages:
+  - AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
+  - AUTH PACKAGE 2 — Registered-Customer Password Recovery
+  - AUTH PACKAGE 3 — Registered-Customer Google OAuth
+  - AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
+  - AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
+- Latest verified Authentication implementation commit:
+  `9e7b9cd5941add20a74445d5258f64479099426a`
+- Latest Authentication implementation commit message:
+  `feat(auth): add protected customer application entry`
+- Previous Authentication implementation commit:
   `affc0d76196d29dc15e05462c42fc622a4186b60`
-- Latest project implementation commit message:
-  `feat(auth): add registered customer branch selection`
-- Latest Authentication security-correction commit:
-  `1ee32f376f8d1d55f3dd90e277c2b999caa42fa3`
-- Authentication security-correction commit message:
-  `fix(auth): scope recovery marker across app routes`
-- Previous documentation commit:
-  `a796fe661c6acfbfa5fae02380476634f3c637d0`
 - Current implementation branch synchronization:
   local `module-auth` and `origin/module-auth` match at
-  `affc0d76196d29dc15e05462c42fc622a4186b60`
-- Ahead/behind after AUTH PACKAGE 4 implementation push:
+  `9e7b9cd5941add20a74445d5258f64479099426a`
+- Ahead/behind after AUTH PACKAGE 5 implementation push:
   `0 0`
-- Working tree after AUTH PACKAGE 4 implementation synchronization:
+- Working tree after AUTH PACKAGE 5 implementation synchronization:
   clean
+- Authentication package implementation state:
+  complete through AUTH PACKAGE 5
+- Authentication module integration state:
+  pending final Authentication module completion and integration review
 
 ### Database Baseline
 
@@ -254,6 +256,27 @@ SwiftPress currently implements:
 - customer-only OAuth admission through `public.current_user_role()`
 - fail-closed rejection of unauthorized OAuth sessions
 - generic Authentication error interface
+- Protected Registered-Customer branch selection
+- Active-branch discovery through `public.public_active_branches`
+- Server-validated temporary selected-branch session state
+- Registered-Customer protected application entry through `/dashboard`
+- Dashboard authorization through both:
+  - verified Registered-Customer identity and role
+  - server-side revalidation of the selected active branch
+- Selected branch revalidation on protected dashboard requests
+- Authenticated customer navigation
+- Explicit Registered-Customer local sign-out
+- Selected-branch state removal during sign-out
+- Password-recovery marker removal during sign-out
+- Stale selected-branch state removal when a fresh normal email/password session is established
+- Stale password-recovery state removal when a fresh normal email/password session is established
+- Stale selected-branch and recovery-state cleanup after successful Google OAuth session establishment
+- Fail-closed dashboard behavior for:
+  - unauthenticated sessions
+  - password-recovery sessions
+  - non-customer authenticated roles
+  - missing selected branch
+  - inactive or unavailable selected branch
 
 ### Implemented Authentication Routes
 
@@ -263,7 +286,8 @@ SwiftPress currently implements:
 - `/auth/recovery`
 - `/reset-password`
 - `/auth/callback`
-- `/auth/error`
+- `/branch-selection`
+- `/dashboard`
 
 ### DB SECURITY CORRECTION PACKAGE 1
 
@@ -1068,6 +1092,7 @@ AUTH PACKAGE 4 does not authorize the next package automatically.
 A fresh independent architecture review is required before the next
 dependency-safe implementation package.
 
+ 
 ## Registered-Customer Profile Provisioning Foundation
 
 Migration 36 and Permanent Test 033 are complete, verified, committed, pushed,
@@ -4141,6 +4166,8 @@ The Registered-Customer Authentication application boundary currently includes:
 - AUTH PACKAGE 1
 - AUTH PACKAGE 2
 - AUTH PACKAGE 3
+- AUTH PACKAGE 4
+- AUTH PACKAGE 5
 
 DB SECURITY CORRECTION PACKAGE 1 is the supporting database-security correction
 required for the current authenticated role-resolution path.
@@ -4188,6 +4215,33 @@ Supporting DB SECURITY CORRECTION PACKAGE 1:
 - Implementation commit:
   `1ada177663f0defd29844ab82095e82b5e73dd0d`
 
+AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection:
+
+- AUTH-4A — Customer-Only Post-Authentication Entry
+- AUTH-4B — Server-Validated Active Branch Session Selection
+
+Implementation commit:
+
+`affc0d76196d29dc15e05462c42fc622a4186b60`
+
+AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit:
+
+- AUTH-5A — Customer Dashboard, Active-Branch Revalidation, and Sign-Out Hygiene
+
+Implementation commit:
+
+`9e7b9cd5941add20a74445d5258f64479099426a`
+
+Implementation commit message:
+
+`feat(auth): add protected customer application entry`
+
+AUTH PACKAGE 5 completes the approved application-level Registered-Customer
+authentication/session-entry package sequence.
+
+Final Authentication module completion and branch-integration approval remain
+separate review steps and have not yet occurred.
+
 ### Implemented Application Paths
 
 - `/register`
@@ -4197,6 +4251,8 @@ Supporting DB SECURITY CORRECTION PACKAGE 1:
 - `/reset-password`
 - `/auth/callback`
 - `/auth/error`
+- `/branch-selection`
+- `/dashboard`
 
 ### Supabase SSR Foundation
 
@@ -4853,6 +4909,29 @@ It does not itself implement that application flow.
 
 The next implementation task requires a fresh dependency-safe architecture
 review before implementation.
+
+## AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
+
+AUTH PACKAGE 5 is complete.
+
+Completed slice:
+
+`AUTH-5A — Customer Dashboard, Active-Branch Revalidation, and Sign-Out Hygiene`
+
+Implementation commit:
+
+`9e7b9cd5941add20a74445d5258f64479099426a`
+
+Implementation commit message:
+
+`feat(auth): add protected customer application entry`
+
+Implementation size:
+
+```text
+9 files changed
+362 insertions
+101 deletions
 
 ## 10. Next.js Rules
 

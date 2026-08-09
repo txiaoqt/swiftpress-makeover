@@ -15,31 +15,26 @@ As of August 9, 2026:
 - Current module branch:
   `module-auth`
 - Latest completed Authentication package:
-  AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
-- Latest completed Authentication slices:
-  - AUTH-4A — Customer-Only Post-Authentication Entry
-  - AUTH-4B — Server-Validated Active Branch Session Selection
-- Latest completed Authentication security correction:
-  AUTH SECURITY CORRECTION 1 — Password-Recovery Marker Route Scope
-- Latest verified implementation commit:
-  `affc0d76196d29dc15e05462c42fc622a4186b60`
-- Latest implementation commit message:
-  `feat(auth): add registered customer branch selection`
-- Latest Authentication security-correction commit:
-  `1ee32f376f8d1d55f3dd90e277c2b999caa42fa3`
-- Authentication security-correction message:
-  `fix(auth): scope recovery marker across app routes`
-- Previous documentation commit:
-  `a796fe661c6acfbfa5fae02380476634f3c637d0`
-- Local `module-auth` HEAD:
-  `affc0d76196d29dc15e05462c42fc622a4186b60`
-- Remote `origin/module-auth` HEAD:
-  `affc0d76196d29dc15e05462c42fc622a4186b60`
+  AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
+- Latest completed Authentication slice:
+  AUTH-5A — Customer Dashboard, Active-Branch Revalidation, and Sign-Out Hygiene
+- Latest verified application implementation commit:
+  `9e7b9cd5941add20a74445d5258f64479099426a`
+- Latest application implementation commit message:
+  `feat(auth): add protected customer application entry`
+- Local `module-auth` HEAD after AUTH PACKAGE 5 implementation push:
+  `9e7b9cd5941add20a74445d5258f64479099426a`
+- Remote `origin/module-auth` HEAD after AUTH PACKAGE 5 implementation push:
+  `9e7b9cd5941add20a74445d5258f64479099426a`
 - Branch synchronization:
   0 ahead and 0 behind
-- Working tree:
+- Working tree immediately after AUTH PACKAGE 5 implementation synchronization:
   clean
-
+- Authentication package implementation:
+  complete through AUTH PACKAGE 5
+- Authentication module integration:
+  pending final module completion and integration review
+  
 ### Database Baseline
 
 - Application tables:
@@ -103,7 +98,7 @@ As of August 9, 2026:
 
 ### Completed Authentication Work
 
-AUTH PACKAGE 1 completed:
+#### AUTH PACKAGE 1 completed:
 
 - Supabase SSR/browser/server foundation
 - session-refresh Proxy
@@ -112,7 +107,7 @@ AUTH PACKAGE 1 completed:
 - required email verification
 - Registered-Customer email/password Sign In
 
-AUTH PACKAGE 2 completed:
+#### AUTH PACKAGE 2 completed:
 
 - Forgot Password
 - account-enumeration-safe recovery request
@@ -126,7 +121,7 @@ AUTH PACKAGE 2 completed:
 - local recovery-session sign-out
 - recovery-link replay rejection
 
-AUTH PACKAGE 3 completed:
+#### AUTH PACKAGE 3 completed:
 
 - Google OAuth initiation
 - fixed application-origin callback
@@ -138,7 +133,7 @@ AUTH PACKAGE 3 completed:
 - customer-only OAuth admission
 - fail-closed invalid-session rejection
 
-AUTH SECURITY CORRECTION 1 completed:
+#### AUTH SECURITY CORRECTION 1 completed:
 
 - recovery marker route scope corrected from `/reset-password` to `/`
 - HttpOnly preserved
@@ -147,7 +142,7 @@ AUTH SECURITY CORRECTION 1 completed:
 - 10-minute lifetime preserved
 - recovery-only sessions now detectable by protected application routes
 
-AUTH PACKAGE 4 completed:
+#### AUTH PACKAGE 4 completed:
 
 - customer-only email/password application admission
 - customer-only Google application entry to branch selection
@@ -161,6 +156,23 @@ AUTH PACKAGE 4 completed:
 - branch changing before first file upload
 - no customer profile branch assignment
 
+#### AUTH PACKAGE 5 completed:
+
+- protected Registered-Customer Dashboard
+- branch-aware protected application entry
+- selected active-branch revalidation on protected Dashboard access
+- authenticated customer navigation
+- Change Branch navigation
+- explicit local Registered-Customer sign-out
+- selected-branch cleanup during sign-out
+- recovery-marker cleanup during sign-out
+- stale selected-branch cleanup after successful normal sign-in
+- stale recovery-marker cleanup after successful normal sign-in
+- stale transient-state cleanup after successful Google OAuth session establishment
+- fail-closed handling for missing or inactive selected branch
+- fail-closed handling for recovery sessions on `/dashboard`
+- fail-closed handling for authenticated non-customer roles
+
 ### Current Authentication Routes
 
 - `/register`
@@ -169,22 +181,18 @@ AUTH PACKAGE 4 completed:
 - `/auth/recovery`
 - `/reset-password`
 - `/auth/callback`
-- `/auth/error`
 - `/branch-selection`
+- `/dashboard`
 
 ### AUTH PACKAGE 4 Verification
 
 Application verification:
-
-```text
 TypeScript: PASS
 ESLint: PASS
 Production build: PASS
-```
+
 
 Database dependency verification:
-
-```text
 Test 035:
 25 assertions
 PASS
@@ -197,11 +205,8 @@ Complete database suite:
 36 files
 1,921 assertions
 PASS
-```
 
 Runtime verification:
-
-```text
 A — unauthenticated protection: PASS
 B — Google Registered Customer: PASS
 C — first branch selection: PASS
@@ -211,11 +216,8 @@ F — invalid OAuth callback regression: PASS
 G — password-recovery session isolation: PASS
 H — normal email/password customer admission: PASS
 I — responsive and keyboard usability: PASS
-```
 
 AUTH SECURITY CORRECTION 1 specifically verified:
-
-```text
 Recovery session:
 /branch-selection
 → 307
@@ -226,7 +228,6 @@ After recovery completion:
 normal /login
 → /branch-selection
 PASS
-```
 
 ### Current Security State
 
@@ -420,14 +421,12 @@ Completed work on `module-auth` now includes:
 - AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
 
 The current database baseline remains:
-
-```text
 Application tables: 40 of 40
 Migrations: 39
 Permanent tests: 36
 Passing assertions: 1,921
 RLS-enabled application tables: 0
-```
+
 
 The completed Registered-Customer Authentication foundation now supports:
 
@@ -524,24 +523,62 @@ Application-table position: 35 of 40.
 - No raw QR/PIN, token-hash, or encrypted-token storage
 - Append-only enforcement deferred to the approved protection layer
 
-### Verification
+### Latest Application Verification
 
-- Local reset:
-  PASS; all 21 migrations applied
-- Database lint:
+AUTH PACKAGE 5 final verification:
+
+- TypeScript:
   PASS
-- Targeted permanent test:
-  1 file, 64 assertions, PASS
-- Complete permanent database suite:
-  18 files, 1,128 assertions, PASS
-- Implemented application tables:
-  35 of 40
-- Permanent database tests:
-  18
-- Initial `release_records` rows:
-  0
-- Identity sequence:
-  `public.release_records_id_seq`
+- ESLint:
+  PASS
+- production build:
+  PASS
+- `git diff --check`:
+  PASS
+- static authentication/security gate:
+  PASS
+- exact implementation boundary:
+  PASS
+- implementation files:
+  9
+- implementation change:
+  362 insertions and 101 deletions
+- architecture post-implementation review:
+  APPROVED
+
+Database regression:
+
+- migrations:
+  40
+- permanent database tests:
+  37
+- Test 033:
+  PASS; 37 assertions
+- Test 034:
+  PASS; 7 assertions
+- Test 035:
+  PASS; 25 assertions
+- Test 036:
+  PASS; 15 assertions
+- Test 037:
+  PASS; 17 assertions
+- complete permanent database suite:
+  PASS; 37 files and 1,938 assertions
+
+Runtime verification:
+
+- scenarios A through W:
+  23 of 23 PASS
+- mobile:
+  PASS
+- tablet:
+  PASS
+- desktop:
+  PASS
+- keyboard navigation:
+  PASS
+- visible focus states:
+  PASS
 
 ### Git
 
@@ -5146,8 +5183,6 @@ Result:
 #### TypeScript
 
 Command:
-
-```text
 .\node_modules\.bin\tsc.cmd --noEmit
 
 ## Migration 37 — Authentication-Safe Application Base-Table Access Lockdown
@@ -5498,8 +5533,6 @@ The Migration 37 SQL itself did not require correction.
 ### Local Database Reset
 
 Command:
-
-```text
 npx supabase db reset --local
 
 ## AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
@@ -5536,9 +5569,7 @@ AUTH PACKAGE 1 was implemented as three tightly related slices:
 2. AUTH-1B — Registered-Customer Email/Password Sign Up
 3. AUTH-1C — Registered-Customer Email/Password Sign In
 
-### Files Created
-
-```text
+### Files Created 
 app/login/actions.ts
 app/login/page.tsx
 app/register/actions.ts
@@ -5548,37 +5579,28 @@ lib/supabase/config.ts
 lib/supabase/proxy.ts
 lib/supabase/server.ts
 proxy.ts
-```
 
-### Files Modified
-
-```text
+### Files Modified 
 package.json
 package-lock.json
 supabase/config.toml
-```
 
-### Implementation Size
-
-```text
+### Implementation Size 
 12 files changed
 616 insertions
 26 deletions
-```
 
 No migration or permanent pgTAP test was created or modified.
 
 ### Authentication Dependencies
 
 AUTH PACKAGE 1 introduced the approved Supabase SSR dependency and established
-the following verified package baseline:
-
-```text
+the following verified package baseline: 
 Next.js                 16.2.10
 React                   19.2.4
 @supabase/ssr           0.12.4
 @supabase/supabase-js   2.111.0
-```
+
 
 During dependency installation, npm established that
 `@supabase/ssr@0.12.4` requires a compatible `@supabase/supabase-js`
@@ -5607,15 +5629,13 @@ The reviewed framework areas included:
 
 ### Supabase SSR Foundation
 
-The package implemented:
-
-```text
+The package implemented: 
 lib/supabase/config.ts
 lib/supabase/client.ts
 lib/supabase/server.ts
 lib/supabase/proxy.ts
 proxy.ts
-```
+
 
 The foundation provides:
 
@@ -5626,11 +5646,9 @@ The foundation provides:
 - session-refresh support
 - server-side identity verification through `auth.getClaims()`
 
-The obsolete primitive:
-
-```text
+The obsolete primitive: 
 lib/supabase.ts
-```
+
 
 was not recreated.
 
@@ -5638,17 +5656,17 @@ was not recreated.
 
 The local Supabase development configuration originally had:
 
-```toml
+toml
 [auth.email]
 enable_confirmations = false
-```
+
 
 AUTH PACKAGE 1 changed the local development setting to:
 
-```toml
+toml
 [auth.email]
 enable_confirmations = true
-```
+
 
 The local Supabase stack was restarted successfully and the setting was
 reverified.
@@ -5659,26 +5677,20 @@ No hosted Supabase Auth configuration was changed.
 
 ### Registered-Customer Sign Up
 
-The route:
-
-```text
+The route: 
 /register
-```
+
 
 was implemented.
 
-Signup uses:
-
-```text
+Signup uses: 
 supabase.auth.signUp()
-```
 
-The application supplies only:
 
-```text
+The application supplies only: 
 full_name
 swiftpress_account_type = customer
-```
+
 
 The application does not directly insert into `public.profiles`.
 
@@ -5704,19 +5716,15 @@ After the local verification link was used, the account was confirmed.
 
 ### Registered-Customer Sign In
 
-The route:
-
-```text
+The route: 
 /login
-```
+
 
 was implemented.
 
-Sign-in uses:
-
-```text
+Sign-in uses: 
 supabase.auth.signInWithPassword()
-```
+
 
 After email verification, the Registered Customer successfully authenticated
 and was redirected to `/`.
@@ -5727,14 +5735,12 @@ Registered-Customer workflow are not yet implemented.
 ### Customer Profile Verification
 
 The completed local signup and verification flow produced one matching
-application profile with:
-
-```text
+application profile with: 
 email_confirmed = true
 role            = customer
 branch_id       = NULL
 is_active       = true
-```
+
 
 The customer's submitted full name was preserved.
 
@@ -5752,11 +5758,9 @@ AUTH PACKAGE 1 introduced no:
 - deprecated Supabase Auth Helpers dependency
 - server authorization based on blindly trusted `getSession()`
 
-The Proxy session foundation uses:
-
-```text
+The Proxy session foundation uses: 
 supabase.auth.getClaims()
-```
+
 
 Migration 37 remains intact.
 
@@ -5766,34 +5770,24 @@ Row Level Security remains mandatory future work.
 
 ### Verification Results
 
-TypeScript:
-
-```text
+TypeScript: 
 PASS
-```
 
-ESLint:
 
-```text
+ESLint: 
 PASS
-```
 
-Production build:
 
-```text
+Production build: 
 PASS
-```
 
-Authentication routes:
 
-```text
+Authentication routes: 
 /register -> HTTP 200
 /login    -> HTTP 200
-```
 
-Registered-Customer functional verification:
 
-```text
+Registered-Customer functional verification: 
 Signup: PASS
 Unverified sign-in rejection: PASS
 Mailpit email verification: PASS
@@ -5801,49 +5795,37 @@ Verified sign-in: PASS
 Post-sign-in redirect: PASS
 Customer profile provisioning: PASS
 Responsive usability: PASS
-```
 
-Immutable Test 033:
 
-```text
+Immutable Test 033: 
 Files=1
 Tests=37
 PASS
-```
 
-Immutable Test 034:
 
-```text
+Immutable Test 034: 
 Files=1
 Tests=7
 PASS
-```
 
-Complete permanent database suite:
 
-```text
+Complete permanent database suite: 
 Files=34
 Tests=1881
 PASS
-```
+
 
 ### Git Verification
 
-Implementation commit:
-
-```text
+Implementation commit: 
 ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4
-```
 
-Implementation commit message:
 
-```text
+Implementation commit message: 
 feat(auth): add registered customer email authentication
-```
 
-Post-push implementation synchronization:
 
-```text
+Post-push implementation synchronization: 
 Local module-auth implementation HEAD:
 ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4
 
@@ -5852,20 +5834,18 @@ ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4
 
 Ahead/behind:
 0 0
-```
+
 
 ### Database Baseline
 
 AUTH PACKAGE 1 did not add database migrations or permanent pgTAP tests.
 
-The database baseline therefore remains:
-
-```text
+The database baseline therefore remains: 
 Application tables: 40 of 40
 Migrations: 37
 Permanent tests: 34
 Passing assertions: 1,881
-```
+
 
 ### Intentionally Deferred
 
@@ -6211,13 +6191,11 @@ Source:
 
 `public.branches`
 
-Exposed columns:
-
-```text
+Exposed columns: 
 id       uuid
 name     text
 address  text
-```
+
 
 Database filter:
 
@@ -6241,25 +6219,19 @@ record in order to display branch-selection choices.
 
 ### View Privileges
 
-`PUBLIC`:
-
-```text
+`PUBLIC`: 
 No privilege
-```
 
-`anon`:
 
-```text
+`anon`: 
 SELECT only
 non-grantable
-```
 
-`authenticated`:
 
-```text
+`authenticated`: 
 SELECT only
 non-grantable
-```
+
 
 Neither browser-facing role receives:
 
@@ -6285,9 +6257,7 @@ Verified direct table privileges remain absent for:
 
 Verified direct column-level `SELECT` privileges also remain absent.
 
-The approved browser branch-read path is:
-
-```text
+The approved browser branch-read path is: 
 Browser
   ↓
 public.public_active_branches
@@ -6296,15 +6266,13 @@ id
 name
 address
 active rows only
-```
 
-The prohibited path remains:
 
-```text
+The prohibited path remains: 
 Browser
   X
 public.branches
-```
+
 
 ### RLS Boundary
 
@@ -6316,11 +6284,9 @@ DBSEC-2A does not:
 - alter an RLS policy
 - drop an RLS policy
 
-Verified RLS-enabled application-table count:
-
-```text
+Verified RLS-enabled application-table count: 
 0
-```
+
 
 Row Level Security remains mandatory future security work.
 
@@ -6330,11 +6296,9 @@ Permanent Test:
 
 `036_public_active_branches_view.test.sql`
 
-Assertion count:
-
-```text
+Assertion count: 
 15
-```
+
 
 It verifies:
 
@@ -6356,9 +6320,7 @@ It verifies:
 
 ### Static Verification
 
-Final static verification established:
-
-```text
+Final static verification established: 
 Migrations: 39
 Permanent tests: 36
 Exact two-file boundary: PASS
@@ -6366,71 +6328,55 @@ Migration static security review: PASS
 Permanent Test 036 static review: PASS
 Whitespace review: PASS
 No staged files before architecture approval: PASS
-```
+
 
 ### Runtime Verification
 
-Local Supabase reset:
-
-```text
+Local Supabase reset: 
 PASS
 39 migrations applied
-```
 
-Database lint:
 
-```text
+Database lint: 
 PASS
 No schema errors found
-```
 
-Permanent Test 036:
 
-```text
+Permanent Test 036: 
 Files=1
 Tests=15
 Result: PASS
-```
 
-Foundational Test 001:
 
-```text
+Foundational Test 001: 
 Files=1
 Tests=55
 Result: PASS
-```
 
-Migration 37 lockdown regression Test 034:
 
-```text
+Migration 37 lockdown regression Test 034: 
 Files=1
 Tests=7
 Result: PASS
-```
 
-Migration 38 authorization-context regression Test 035:
 
-```text
+Migration 38 authorization-context regression Test 035: 
 Files=1
 Tests=25
 Result: PASS
-```
 
-Complete permanent database suite:
 
-```text
+Complete permanent database suite: 
 Files=36
 Tests=1921
 Result: PASS
-```
+
 
 ### Final Architecture Review
 
-Post-implementation architecture review:
-
-```text
+Post-implementation architecture review: 
 APPROVED
-```
+
 
 The reviewed Migration 39 matched the approved public-safe view contract.
 
@@ -6441,28 +6387,20 @@ No source correction was required before staging.
 
 ### Git Verification
 
-Implementation commit:
-
-```text
+Implementation commit: 
 ec9cf220f08a9cfaa526a161e54db09e7b54f03a
-```
 
-Implementation message:
 
-```text
+Implementation message: 
 feat(db): add public active branches view
-```
 
-Committed files:
 
-```text
+Committed files: 
 supabase/migrations/20260808151202_create_public_active_branches_view.sql
 supabase/tests/database/036_public_active_branches_view.test.sql
-```
 
-Post-push synchronization:
 
-```text
+Post-push synchronization: 
 Local:
 ec9cf220f08a9cfaa526a161e54db09e7b54f03a
 
@@ -6474,17 +6412,15 @@ Ahead/behind:
 
 Working tree:
 clean
-```
 
-### Database Baseline After DBSEC-2A
 
-```text
+### Database Baseline After DBSEC-2A 
 Application tables: 40 of 40
 Migrations: 39
 Permanent tests: 36
 Passing assertions: 1,921
 RLS-enabled application tables: 0
-```
+
 
 ### Security Boundary
 
@@ -6583,26 +6519,20 @@ August 9, 2026
 
 ### Correction
 
-The password-recovery authorization marker path changed from:
-
-```text
+The password-recovery authorization marker path changed from: 
 /reset-password
-```
 
-to:
 
-```text
+to: 
 /
-```
 
-All other recovery-marker controls remain unchanged:
 
-```text
+All other recovery-marker controls remain unchanged: 
 HttpOnly: true
 SameSite: Lax
 Secure: production only
 Max-Age: 600 seconds
-```
+
 
 ### Reason
 
@@ -6618,34 +6548,28 @@ and keep recovery-only sessions isolated.
 
 ### Runtime Verification
 
-Before correction:
-
-```text
+Before correction: 
 Recovery session
 → /branch-selection
 → HTTP 200
 FAIL
-```
 
-After correction:
 
-```text
+After correction: 
 Recovery session
 → /branch-selection
 → HTTP 307
 → /reset-password
 PASS
-```
 
-After normal recovery completion:
 
-```text
+After normal recovery completion: 
 Recovery marker removed
 Local recovery session signed out
 Normal /login succeeds
 /branch-selection reached
 PASS
-```
+
 
 ### Security Result
 
@@ -6744,9 +6668,7 @@ verifies:
 - absence of an active recovery marker
 - exact `customer` application role
 
-Failure behavior:
-
-```text
+Failure behavior: 
 No valid authentication
 → /login
 
@@ -6755,7 +6677,7 @@ Active password recovery
 
 Invalid/non-customer application role
 → /auth/error
-```
+
 
 ### AUTH-4B — Server-Validated Active Branch Session Selection
 
@@ -6767,13 +6689,11 @@ Branch data is loaded only from:
 
 `public.public_active_branches`
 
-Selected fields:
-
-```text
+Selected fields: 
 id
 name
 address
-```
+
 
 No direct `public.branches` query was introduced.
 
@@ -6794,15 +6714,13 @@ Cookie:
 
 `swiftpress_selected_branch`
 
-Verified properties:
-
-```text
+Verified properties: 
 HttpOnly: true
 SameSite: Lax
 Path: /
 Expires: Session
 Secure: false locally / true in production
-```
+
 
 The cookie is not authoritative business state.
 
@@ -6828,9 +6746,7 @@ branch separately.
 
 ### Verification
 
-Static/security gate:
-
-```text
+Static/security gate: 
 Exact 7-file boundary: PASS
 No staged files before architecture review: PASS
 Customer-role checks: PASS
@@ -6838,19 +6754,15 @@ Safe branch-view usage: PASS
 Forbidden direct-table patterns: PASS
 Cookie contract: PASS
 git diff --check: PASS
-```
 
-Application build gate:
 
-```text
+Application build gate: 
 TypeScript: PASS
 ESLint: PASS
 Production build: PASS
-```
 
-Database dependencies:
 
-```text
+Database dependencies: 
 Migrations: 39
 Permanent tests: 36
 
@@ -6866,11 +6778,9 @@ Full suite:
 36 files
 1,921 assertions
 PASS
-```
 
-Runtime:
 
-```text
+Runtime: 
 A — unauthenticated route protection: PASS
 B — Google Registered Customer: PASS
 C — first branch selection: PASS
@@ -6880,19 +6790,15 @@ F — invalid OAuth callback regression: PASS
 G — password-recovery isolation: PASS
 H — normal email/password admission: PASS
 I — responsive and keyboard usability: PASS
-```
+
 
 ### Git Verification
 
 Implementation commit:
-
-```text
 affc0d76196d29dc15e05462c42fc622a4186b60
-```
+
 
 Committed files:
-
-```text
 M app/auth/callback/route.ts
 A app/branch-selection/actions.ts
 A app/branch-selection/branch-selection-form.tsx
@@ -6900,37 +6806,23 @@ A app/branch-selection/page.tsx
 M app/login/actions.ts
 A lib/auth/registered-customer.ts
 A lib/auth/selected-branch.ts
-```
 
 Post-push synchronization:
-
-```text
-Local:
-affc0d76196d29dc15e05462c42fc622a4186b60
-
-Remote:
-affc0d76196d29dc15e05462c42fc622a4186b60
-
-Ahead/behind:
-0 0
-
-Working tree:
-clean
-```
+Local: affc0d76196d29dc15e05462c42fc622a4186b60
+Remote: affc0d76196d29dc15e05462c42fc622a4186b60
+Ahead/behind: 0 0
+Working tree: clean
 
 ### Database Baseline After AUTH PACKAGE 4
 
 AUTH PACKAGE 4 introduces no migration or permanent database test.
 
 The database baseline remains:
-
-```text
 Application tables: 40 of 40
 Migrations: 39
 Permanent tests: 36
 Passing assertions: 1,921
 RLS-enabled application tables: 0
-```
 
 ### Intentionally Deferred
 
@@ -7156,10 +7048,49 @@ The frontend therefore still does not receive authoritative control over
 service activation or protected order workflow state.
 
 ### Row Level Security State
-
 DBSEC-3A does not enable RLS.
+Verified application-table RLS count remains: 0
 
-Verified application-table RLS count remains:
+## AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
 
-```text
-0
+### Status
+
+Completed, architecture-reviewed, verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 9, 2026
+
+### Functional Module
+
+Authentication
+
+### Delivery Slice
+
+Slice A.2 — Authentication & Authorization Foundation
+
+### Package
+
+AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session
+Exit
+
+### Package Slice
+
+AUTH-5A — Customer Dashboard, Active-Branch Revalidation, and Sign-Out Hygiene
+
+### Branch
+
+`module-auth`
+
+### Implementation Commit
+
+- Commit:
+  `9e7b9cd5941add20a74445d5258f64479099426a`
+- Message:
+  `feat(auth): add protected customer application entry`
+
+### Implementation Size
+9 files changed
+362 insertions
+101 deletions

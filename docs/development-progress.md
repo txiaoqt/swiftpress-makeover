@@ -34,7 +34,7 @@ As of August 9, 2026:
   complete through AUTH PACKAGE 5
 - Authentication module integration:
   pending final module completion and integration review
-  
+
 ### Database Baseline
 
 - Application tables:
@@ -1323,10 +1323,10 @@ This candidate is not yet authorized for implementation and must first undergo t
 
 ## Migration 28 — Initialize Branch Inventory
 
-**Status:** Completed, verified, committed, and pushed  
-**Completion date:** August 5, 2026  
-**Branch:** `database-architecture`  
-**Commit:** `dccf2d0dcd7074da07551b5be88205fc50f5cb48`  
+**Status:** Completed, verified, committed, and pushed
+**Completion date:** August 5, 2026
+**Branch:** `database-architecture`
+**Commit:** `dccf2d0dcd7074da07551b5be88205fc50f5cb48`
 **Commit message:** `feat(db): initialize branch inventory`
 
 ### Files added
@@ -5569,7 +5569,7 @@ AUTH PACKAGE 1 was implemented as three tightly related slices:
 2. AUTH-1B — Registered-Customer Email/Password Sign Up
 3. AUTH-1C — Registered-Customer Email/Password Sign In
 
-### Files Created 
+### Files Created
 app/login/actions.ts
 app/login/page.tsx
 app/register/actions.ts
@@ -5580,12 +5580,12 @@ lib/supabase/proxy.ts
 lib/supabase/server.ts
 proxy.ts
 
-### Files Modified 
+### Files Modified
 package.json
 package-lock.json
 supabase/config.toml
 
-### Implementation Size 
+### Implementation Size
 12 files changed
 616 insertions
 26 deletions
@@ -5595,7 +5595,7 @@ No migration or permanent pgTAP test was created or modified.
 ### Authentication Dependencies
 
 AUTH PACKAGE 1 introduced the approved Supabase SSR dependency and established
-the following verified package baseline: 
+the following verified package baseline:
 Next.js                 16.2.10
 React                   19.2.4
 @supabase/ssr           0.12.4
@@ -5629,7 +5629,7 @@ The reviewed framework areas included:
 
 ### Supabase SSR Foundation
 
-The package implemented: 
+The package implemented:
 lib/supabase/config.ts
 lib/supabase/client.ts
 lib/supabase/server.ts
@@ -5646,7 +5646,7 @@ The foundation provides:
 - session-refresh support
 - server-side identity verification through `auth.getClaims()`
 
-The obsolete primitive: 
+The obsolete primitive:
 lib/supabase.ts
 
 
@@ -5677,17 +5677,17 @@ No hosted Supabase Auth configuration was changed.
 
 ### Registered-Customer Sign Up
 
-The route: 
+The route:
 /register
 
 
 was implemented.
 
-Signup uses: 
+Signup uses:
 supabase.auth.signUp()
 
 
-The application supplies only: 
+The application supplies only:
 full_name
 swiftpress_account_type = customer
 
@@ -5716,13 +5716,13 @@ After the local verification link was used, the account was confirmed.
 
 ### Registered-Customer Sign In
 
-The route: 
+The route:
 /login
 
 
 was implemented.
 
-Sign-in uses: 
+Sign-in uses:
 supabase.auth.signInWithPassword()
 
 
@@ -5735,7 +5735,7 @@ Registered-Customer workflow are not yet implemented.
 ### Customer Profile Verification
 
 The completed local signup and verification flow produced one matching
-application profile with: 
+application profile with:
 email_confirmed = true
 role            = customer
 branch_id       = NULL
@@ -5758,7 +5758,7 @@ AUTH PACKAGE 1 introduced no:
 - deprecated Supabase Auth Helpers dependency
 - server authorization based on blindly trusted `getSession()`
 
-The Proxy session foundation uses: 
+The Proxy session foundation uses:
 supabase.auth.getClaims()
 
 
@@ -5770,24 +5770,24 @@ Row Level Security remains mandatory future work.
 
 ### Verification Results
 
-TypeScript: 
+TypeScript:
 PASS
 
 
-ESLint: 
+ESLint:
 PASS
 
 
-Production build: 
+Production build:
 PASS
 
 
-Authentication routes: 
+Authentication routes:
 /register -> HTTP 200
 /login    -> HTTP 200
 
 
-Registered-Customer functional verification: 
+Registered-Customer functional verification:
 Signup: PASS
 Unverified sign-in rejection: PASS
 Mailpit email verification: PASS
@@ -5797,19 +5797,19 @@ Customer profile provisioning: PASS
 Responsive usability: PASS
 
 
-Immutable Test 033: 
+Immutable Test 033:
 Files=1
 Tests=37
 PASS
 
 
-Immutable Test 034: 
+Immutable Test 034:
 Files=1
 Tests=7
 PASS
 
 
-Complete permanent database suite: 
+Complete permanent database suite:
 Files=34
 Tests=1881
 PASS
@@ -5817,15 +5817,15 @@ PASS
 
 ### Git Verification
 
-Implementation commit: 
+Implementation commit:
 ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4
 
 
-Implementation commit message: 
+Implementation commit message:
 feat(auth): add registered customer email authentication
 
 
-Post-push implementation synchronization: 
+Post-push implementation synchronization:
 Local module-auth implementation HEAD:
 ecb181a11fcb9cab83c04b6e9e37afe5192ca7c4
 
@@ -5840,7 +5840,7 @@ Ahead/behind:
 
 AUTH PACKAGE 1 did not add database migrations or permanent pgTAP tests.
 
-The database baseline therefore remains: 
+The database baseline therefore remains:
 Application tables: 40 of 40
 Migrations: 37
 Permanent tests: 34
@@ -6191,7 +6191,7 @@ Source:
 
 `public.branches`
 
-Exposed columns: 
+Exposed columns:
 id       uuid
 name     text
 address  text
@@ -6219,16 +6219,16 @@ record in order to display branch-selection choices.
 
 ### View Privileges
 
-`PUBLIC`: 
+`PUBLIC`:
 No privilege
 
 
-`anon`: 
+`anon`:
 SELECT only
 non-grantable
 
 
-`authenticated`: 
+`authenticated`:
 SELECT only
 non-grantable
 
@@ -6257,7 +6257,7 @@ Verified direct table privileges remain absent for:
 
 Verified direct column-level `SELECT` privileges also remain absent.
 
-The approved browser branch-read path is: 
+The approved browser branch-read path is:
 Browser
   ↓
 public.public_active_branches
@@ -6268,7 +6268,7 @@ address
 active rows only
 
 
-The prohibited path remains: 
+The prohibited path remains:
 Browser
   X
 public.branches
@@ -6284,7 +6284,7 @@ DBSEC-2A does not:
 - alter an RLS policy
 - drop an RLS policy
 
-Verified RLS-enabled application-table count: 
+Verified RLS-enabled application-table count:
 0
 
 
@@ -6296,7 +6296,7 @@ Permanent Test:
 
 `036_public_active_branches_view.test.sql`
 
-Assertion count: 
+Assertion count:
 15
 
 
@@ -6320,7 +6320,7 @@ It verifies:
 
 ### Static Verification
 
-Final static verification established: 
+Final static verification established:
 Migrations: 39
 Permanent tests: 36
 Exact two-file boundary: PASS
@@ -6332,41 +6332,41 @@ No staged files before architecture approval: PASS
 
 ### Runtime Verification
 
-Local Supabase reset: 
+Local Supabase reset:
 PASS
 39 migrations applied
 
 
-Database lint: 
+Database lint:
 PASS
 No schema errors found
 
 
-Permanent Test 036: 
+Permanent Test 036:
 Files=1
 Tests=15
 Result: PASS
 
 
-Foundational Test 001: 
+Foundational Test 001:
 Files=1
 Tests=55
 Result: PASS
 
 
-Migration 37 lockdown regression Test 034: 
+Migration 37 lockdown regression Test 034:
 Files=1
 Tests=7
 Result: PASS
 
 
-Migration 38 authorization-context regression Test 035: 
+Migration 38 authorization-context regression Test 035:
 Files=1
 Tests=25
 Result: PASS
 
 
-Complete permanent database suite: 
+Complete permanent database suite:
 Files=36
 Tests=1921
 Result: PASS
@@ -6374,7 +6374,7 @@ Result: PASS
 
 ### Final Architecture Review
 
-Post-implementation architecture review: 
+Post-implementation architecture review:
 APPROVED
 
 
@@ -6387,20 +6387,20 @@ No source correction was required before staging.
 
 ### Git Verification
 
-Implementation commit: 
+Implementation commit:
 ec9cf220f08a9cfaa526a161e54db09e7b54f03a
 
 
-Implementation message: 
+Implementation message:
 feat(db): add public active branches view
 
 
-Committed files: 
+Committed files:
 supabase/migrations/20260808151202_create_public_active_branches_view.sql
 supabase/tests/database/036_public_active_branches_view.test.sql
 
 
-Post-push synchronization: 
+Post-push synchronization:
 Local:
 ec9cf220f08a9cfaa526a161e54db09e7b54f03a
 
@@ -6414,7 +6414,7 @@ Working tree:
 clean
 
 
-### Database Baseline After DBSEC-2A 
+### Database Baseline After DBSEC-2A
 Application tables: 40 of 40
 Migrations: 39
 Permanent tests: 36
@@ -6519,15 +6519,15 @@ August 9, 2026
 
 ### Correction
 
-The password-recovery authorization marker path changed from: 
+The password-recovery authorization marker path changed from:
 /reset-password
 
 
-to: 
+to:
 /
 
 
-All other recovery-marker controls remain unchanged: 
+All other recovery-marker controls remain unchanged:
 HttpOnly: true
 SameSite: Lax
 Secure: production only
@@ -6548,14 +6548,14 @@ and keep recovery-only sessions isolated.
 
 ### Runtime Verification
 
-Before correction: 
+Before correction:
 Recovery session
 → /branch-selection
 → HTTP 200
 FAIL
 
 
-After correction: 
+After correction:
 Recovery session
 → /branch-selection
 → HTTP 307
@@ -6563,7 +6563,7 @@ Recovery session
 PASS
 
 
-After normal recovery completion: 
+After normal recovery completion:
 Recovery marker removed
 Local recovery session signed out
 Normal /login succeeds
@@ -6668,7 +6668,7 @@ verifies:
 - absence of an active recovery marker
 - exact `customer` application role
 
-Failure behavior: 
+Failure behavior:
 No valid authentication
 → /login
 
@@ -6689,7 +6689,7 @@ Branch data is loaded only from:
 
 `public.public_active_branches`
 
-Selected fields: 
+Selected fields:
 id
 name
 address
@@ -6714,7 +6714,7 @@ Cookie:
 
 `swiftpress_selected_branch`
 
-Verified properties: 
+Verified properties:
 HttpOnly: true
 SameSite: Lax
 Path: /
@@ -6746,7 +6746,7 @@ branch separately.
 
 ### Verification
 
-Static/security gate: 
+Static/security gate:
 Exact 7-file boundary: PASS
 No staged files before architecture review: PASS
 Customer-role checks: PASS
@@ -6756,13 +6756,13 @@ Cookie contract: PASS
 git diff --check: PASS
 
 
-Application build gate: 
+Application build gate:
 TypeScript: PASS
 ESLint: PASS
 Production build: PASS
 
 
-Database dependencies: 
+Database dependencies:
 Migrations: 39
 Permanent tests: 36
 
@@ -6780,7 +6780,7 @@ Full suite:
 PASS
 
 
-Runtime: 
+Runtime:
 A — unauthenticated route protection: PASS
 B — Google Registered Customer: PASS
 C — first branch selection: PASS

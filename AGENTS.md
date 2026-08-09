@@ -1092,7 +1092,7 @@ AUTH PACKAGE 4 does not authorize the next package automatically.
 A fresh independent architecture review is required before the next
 dependency-safe implementation package.
 
- 
+
 ## Registered-Customer Profile Provisioning Foundation
 
 Migration 36 and Permanent Test 033 are complete, verified, committed, pushed,

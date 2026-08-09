@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
+import { clearCustomerTransientSessionState } from '../../lib/auth/customer-session-state'
 import { createClient } from '../../lib/supabase/server'
 
 export type LoginActionState = {
@@ -24,22 +25,30 @@ export async function loginAction(
   _previousState: LoginActionState,
   formData: FormData,
 ): Promise<LoginActionState> {
-  const email = readText(formData, 'email').trim().toLowerCase()
-  const password = readText(formData, 'password')
+  const email = readText(formData, 'email')
+    .trim()
+    .toLowerCase()
+
+  const password = readText(
+    formData,
+    'password',
+  )
 
   if (!isValidEmail(email) || !password) {
     return {
       status: 'error',
-      message: 'Enter your email address and password.',
+      message:
+        'Enter your email address and password.',
     }
   }
 
   const supabase = await createClient()
 
-  const { error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  })
+  const { error } =
+    await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
 
   if (error) {
     return {
@@ -48,6 +57,8 @@ export async function loginAction(
         'Unable to sign in. Check your email and password and make sure your email has been verified.',
     }
   }
+
+  await clearCustomerTransientSessionState()
 
   revalidatePath('/', 'layout')
 

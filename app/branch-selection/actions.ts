@@ -67,5 +67,5 @@ export async function selectBranchAction(
 
   await setSelectedBranchId(branch.id)
 
-  redirect('/branch-selection')
+  redirect('/dashboard')
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { clearCustomerTransientSessionState } from '../../../lib/auth/customer-session-state'
 import { getSiteUrl } from '../../../lib/supabase/config'
 import { createClient } from '../../../lib/supabase/server'
 
@@ -36,7 +37,9 @@ export async function GET(request: Request) {
   const {
     data: exchangeData,
     error: exchangeError,
-  } = await supabase.auth.exchangeCodeForSession(code)
+  } = await supabase.auth.exchangeCodeForSession(
+    code,
+  )
 
   if (
     exchangeError ||
@@ -45,6 +48,8 @@ export async function GET(request: Request) {
   ) {
     return rejectEstablishedSession(supabase)
   }
+
+  await clearCustomerTransientSessionState()
 
   const {
     data: claimsData,
@@ -59,7 +64,8 @@ export async function GET(request: Request) {
   }
 
   if (
-    claimsData.claims.sub !== exchangeData.user.id
+    claimsData.claims.sub !==
+    exchangeData.user.id
   ) {
     return rejectEstablishedSession(supabase)
   }
@@ -67,7 +73,8 @@ export async function GET(request: Request) {
   const {
     data: identitiesData,
     error: identitiesError,
-  } = await supabase.auth.getUserIdentities()
+  } =
+    await supabase.auth.getUserIdentities()
 
   if (
     identitiesError ||
@@ -123,5 +130,7 @@ export async function GET(request: Request) {
     return rejectEstablishedSession(supabase)
   }
 
-  return applicationRedirect('/branch-selection')
+  return applicationRedirect(
+    '/branch-selection',
+  )
 }

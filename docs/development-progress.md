@@ -10,30 +10,54 @@ As of August 9, 2026:
   Vertical Slice A — Shared Application and Authorization Foundation
 - Current sub-slice:
   Slice A.2 — Authentication & Authorization Foundation
-- Current active functional module:
+- Latest completed functional module:
   Authentication
-- Current module branch:
-  `module-auth`
+- Authentication functional-module state:
+  complete for the approved Registered-Customer Authentication scope
+- Authentication portion of Slice A.2:
+  complete and integrated
+- Current working and integration branch:
+  `database-architecture`
 - Latest completed Authentication package:
   AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
 - Latest completed Authentication slice:
   AUTH-5A — Customer Dashboard, Active-Branch Revalidation, and Sign-Out Hygiene
-- Latest verified application implementation commit:
+- Latest verified Authentication implementation commit:
   `9e7b9cd5941add20a74445d5258f64479099426a`
-- Latest application implementation commit message:
+- Latest Authentication implementation commit message:
   `feat(auth): add protected customer application entry`
-- Local `module-auth` HEAD after AUTH PACKAGE 5 implementation push:
-  `9e7b9cd5941add20a74445d5258f64479099426a`
-- Remote `origin/module-auth` HEAD after AUTH PACKAGE 5 implementation push:
-  `9e7b9cd5941add20a74445d5258f64479099426a`
-- Branch synchronization:
-  0 ahead and 0 behind
-- Working tree immediately after AUTH PACKAGE 5 implementation synchronization:
-  clean
-- Authentication package implementation:
+- Authentication packages:
   complete through AUTH PACKAGE 5
-- Authentication module integration:
-  pending final module completion and integration review
+- Authentication module completion review:
+  PASS
+- Authentication integration source:
+  `module-auth`
+- Authentication integration target:
+  `database-architecture`
+- Authentication integration method:
+  fast-forward only
+- Reviewed Authentication integration checkpoint:
+  `fb7b377ffd94c7ab5cd4b06209775bd6f023c913`
+- Integration-history result:
+  no merge commit, squash, or rebase was introduced
+- Post-integration TypeScript verification:
+  PASS
+- Post-integration ESLint verification:
+  PASS
+- Post-integration Next.js production build:
+  PASS
+- Post-integration local Supabase reset:
+  PASS; all 40 migrations applied
+- Post-integration database lint:
+  PASS; no schema errors
+- Post-integration permanent database suite:
+  PASS; 37 files and 1,938 assertions
+- RLS-enabled application-table count:
+  0
+- Next functional module or implementation package:
+  not yet selected; requires a fresh dependency-safe architecture review
+- `database-architecture` integration into `dev`:
+  not yet performed
 
 ### Database Baseline
 
@@ -85,13 +109,13 @@ As of August 9, 2026:
   PASS; 37 files and 1,938 assertions
 - DBSEC-3A live catalog review:
   PASS
-- Local `module-auth` implementation HEAD after DBSEC-3A push:
+- DBSEC-3A implementation checkpoint:
   `c32766174a7e019b8730ba1f942b197893b709a9`
-- Remote `origin/module-auth` implementation HEAD after DBSEC-3A push:
-  `c32766174a7e019b8730ba1f942b197893b709a9`
-- Branch synchronization:
+- DBSEC-3A synchronization at that checkpoint:
+  local `module-auth` and `origin/module-auth` matched
+- DBSEC-3A ahead/behind at that checkpoint:
   0 ahead and 0 behind
-- Working tree immediately after DBSEC-3A implementation synchronization:
+- DBSEC-3A working tree at that checkpoint:
   clean
 - Remote Supabase database deployment:
   not performed
@@ -181,6 +205,7 @@ As of August 9, 2026:
 - `/auth/recovery`
 - `/reset-password`
 - `/auth/callback`
+- `/auth/error`
 - `/branch-selection`
 - `/dashboard`
 
@@ -233,16 +258,18 @@ PASS
 
 Browser-facing direct access to the application base tables remains locked down.
 
-Branch discovery uses:
+Approved browser-facing discovery surfaces are:
 
-`public.public_active_branches`
+- `public.public_active_branches`
+- `public.public_service_catalog`
 
-and does not directly query:
+Browser-facing code does not directly query:
 
-`public.branches`
+- `public.branches`
+- `public.services`
 
 Password-recovery sessions are isolated from normal protected
-Registered-Customer branch-selection entry.
+Registered-Customer application entry.
 
 Normal Registered-Customer application entry requires exact role:
 
@@ -255,42 +282,111 @@ Registered-Customer branch selection does not modify:
 
 `public.profiles.branch_id`
 
+Protected Dashboard access revalidates the selected branch against the active
+branch safe view.
+
+Normal sign-out removes transient selected-branch and password-recovery state
+before local Supabase sign-out.
+
 RLS-enabled application-table count remains:
 
 `0`
 
+Row Level Security and its required policies remain mandatory future
+authorization/security work.
+
 ### Current Authentication Module Status
 
-Authentication remains in progress.
+The Registered-Customer Authentication functional module is complete for the
+currently approved Authentication scope.
 
-Completed through:
+Completed Authentication packages:
 
-AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection.
+- AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
+- AUTH PACKAGE 2 — Registered-Customer Password Recovery
+- AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission
+- AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
+- AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
 
-The next application dependency requires a fresh architecture review.
+The completed module provides:
 
-Still deferred:
+- Supabase-managed Registered-Customer identity
+- email/password registration and verified sign-in
+- password recovery and protected password reset
+- Google OAuth
+- exact customer-role admission
+- password-recovery session isolation
+- protected active-branch selection
+- temporary server-controlled selected-branch state
+- protected `/dashboard`
+- live selected active-branch revalidation
+- authenticated customer navigation
+- Change Branch navigation
+- explicit local sign-out
+- transient selected-branch and recovery-state cleanup
+- fail-closed handling for unauthenticated, recovery, non-customer, missing-
+  branch, and inactive-branch states
 
-- dedicated email-verification completion UX/callback handling where required
-- general authenticated sign-out/navigation integration
-- general role-aware routing
-- broader protected-route enforcement
-- Registered-Customer dashboard
-- authenticated ordering workflow
+The final Authentication module completion and integration review passed.
+
+Integration source:
+
+`module-auth`
+
+Integration target:
+
+`database-architecture`
+
+Integration method:
+
+`fast-forward only`
+
+Reviewed integration checkpoint:
+
+`fb7b377ffd94c7ab5cd4b06209775bd6f023c913`
+
+Post-integration application verification:
+
+- TypeScript — PASS
+- ESLint — PASS
+- Next.js production build — PASS
+
+Post-integration database verification:
+
+- local Supabase reset — PASS
+- 40 migrations
+- database lint — PASS
+- 37 permanent database test files
+- 1,938 assertions — PASS
+
+Authentication completion does not complete all SwiftPress authorization,
+ordering, Storage, staff, Guest, deployment, or RLS work.
+
+Still deferred to separately reviewed packages:
+
+- Row Level Security
+- RLS policies
+- customer ownership enforcement
+- Guest authorization
+- Branch Admin authorization
+- Super Admin authorization
+- required Storage authorization and policies
 - service selection
 - submission creation
 - file upload
-- first-upload branch locking
-- customer ownership enforcement
-- staff route authorization
-- Row Level Security
-- RLS policies
-- required Storage policies
-- hosted/production Authentication configuration
+- first-file-upload branch locking
+- protected ordering workflows
+- hosted Supabase Authentication configuration
+- production redirect configuration
 - application deployment
 - final UI/Design Fidelity Pass
 
-No remote Supabase database deployment was performed.
+No remote Supabase database deployment was performed as part of Authentication.
+
+`database-architecture` has not yet been integrated into `dev`.
+
+The next dependency-safe implementation package requires a fresh architecture
+review.
 
 
 
@@ -408,9 +504,15 @@ The vertical delivery strategy remains active.
 Slice A.1 — Public Application Foundation, Homepage, and Shared Error Experience
 is complete.
 
-Slice A.2 — Authentication & Authorization Foundation remains in progress.
+Slice A.2 — Authentication & Authorization Foundation remains in progress as
+an overall authorization/security slice because Row Level Security, ownership
+policies, Guest authorization, staff authorization, and related protected
+application-data access remain future work.
 
-Completed work on `module-auth` now includes:
+The Registered-Customer Authentication functional module within Slice A.2 is
+complete and integrated into `database-architecture`.
+
+Completed Authentication and directly supporting security work includes:
 
 - AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
 - AUTH PACKAGE 2 — Registered-Customer Password Recovery
@@ -419,16 +521,18 @@ Completed work on `module-auth` now includes:
 - DB SECURITY PACKAGE 2 — Public Active Branch Read Surface
 - AUTH SECURITY CORRECTION 1 — Password-Recovery Marker Route Scope
 - AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
+- DB SECURITY PACKAGE 3 — Public Service Catalog Read Surface
+- AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
 
-The current database baseline remains:
-Application tables: 40 of 40
-Migrations: 39
-Permanent tests: 36
-Passing assertions: 1,921
-RLS-enabled application tables: 0
+The current database baseline is:
 
+- Application tables: 40 of 40
+- Migrations: 40
+- Permanent tests: 37
+- Passing assertions: 1,938
+- RLS-enabled application tables: 0
 
-The completed Registered-Customer Authentication foundation now supports:
+The completed Registered-Customer Authentication module now supports:
 
 - email/password registration
 - required email verification
@@ -441,13 +545,39 @@ The completed Registered-Customer Authentication foundation now supports:
 - protected active-branch selection
 - temporary selected-branch session state
 - server-side active-branch revalidation
+- protected Registered-Customer Dashboard
+- authenticated customer navigation
+- Change Branch navigation
+- explicit local sign-out
+- transient Authentication-state cleanup
 
-Registered-Customer branch selection itself is now implemented.
+The Authentication integration path completed as:
 
-The authenticated ordering workflow after branch selection remains unimplemented.
+`module-auth → fast-forward integration → database-architecture`
+
+Reviewed Authentication integration checkpoint:
+
+`fb7b377ffd94c7ab5cd4b06209775bd6f023c913`
+
+Post-integration verification passed for:
+
+- TypeScript
+- ESLint
+- Next.js production build
+- local Supabase reset
+- all 40 migrations
+- database lint
+- the complete 37-file / 1,938-assertion permanent database suite
+
+The Registered-Customer authenticated ordering workflow after Dashboard entry
+remains unimplemented.
+
+Service Selection, submission creation, file upload, first-upload branch
+locking, pricing/configuration, payment, tracking, claiming, and related
+authorization remain later dependency-safe workflow work.
 
 A fresh independent architecture review is required before the next
-dependency-safe implementation package.
+implementation package is selected.
 
 ## Migration 20 — Claim Tokens
 
@@ -7094,3 +7224,292 @@ AUTH-5A — Customer Dashboard, Active-Branch Revalidation, and Sign-Out Hygiene
 9 files changed
 362 insertions
 101 deletions
+
+### Implementation Files
+
+Modified:
+
+- `app/auth/callback/route.ts`
+- `app/branch-selection/actions.ts`
+- `app/branch-selection/page.tsx`
+- `app/login/actions.ts`
+
+Created:
+
+- `app/dashboard/page.tsx`
+- `components/layout/customer-header.tsx`
+- `lib/auth/customer-session-state.ts`
+- `lib/auth/customer-sign-out.ts`
+- `lib/auth/registered-customer-branch.ts`
+
+### Functional Contract
+
+AUTH PACKAGE 5 completes the approved Registered-Customer Authentication
+application-entry and session-exit sequence.
+
+Normal email/password and successful Google OAuth session establishment clear
+stale selected-branch and password-recovery transient state before the new
+normal customer application session continues.
+
+Protected Dashboard access requires:
+
+1. a verified authenticated Registered Customer
+2. no active password-recovery session
+3. exact application role `customer`
+4. a selected branch UUID
+5. successful live revalidation of that branch through
+   `public.public_active_branches`
+
+A missing selected branch or a branch that is no longer active redirects to:
+
+`/branch-selection`
+
+A database/query failure during branch revalidation fails closed rather than
+being treated as an ordinary inactive-branch condition.
+
+Successful branch selection redirects to:
+
+`/dashboard`
+
+The authenticated customer header provides:
+
+- Change Branch
+- Sign Out
+
+Sign-out removes transient customer session state before performing local
+Supabase sign-out and redirecting to:
+
+`/login`
+
+### Security and Data-Integrity Boundary
+
+AUTH PACKAGE 5 does not:
+
+- grant direct application-table access
+- expose the service-role key
+- use the selected-branch cookie as an authorization credential
+- permanently assign the customer through `public.profiles.branch_id`
+- implement Service Selection
+- query `public.public_service_catalog` from the Dashboard
+- create an order or order submission
+- lock a branch on first file upload
+- implement file upload
+- implement Row Level Security
+- create RLS policies
+- perform a remote Supabase database deployment
+
+Selected branch state remains non-authoritative until a later approved order
+workflow revalidates and persists the branch according to the system contract.
+
+### AUTH PACKAGE 5 Verification
+
+Application verification:
+
+- static Authentication/security gate — PASS
+- exact nine-file implementation boundary — PASS
+- TypeScript — PASS
+- ESLint — PASS
+- Next.js production build — PASS
+- architecture post-implementation review — APPROVED
+
+Database verification:
+
+- local Supabase reset — PASS
+- migrations — 40
+- database lint — PASS
+- Permanent Test 033 — 37 assertions, PASS
+- Permanent Test 034 — 7 assertions, PASS
+- Permanent Test 035 — 25 assertions, PASS
+- Permanent Test 036 — 15 assertions, PASS
+- Permanent Test 037 — 17 assertions, PASS
+- complete permanent suite — 37 files / 1,938 assertions, PASS
+- RLS-enabled application tables — 0
+
+Runtime verification:
+
+- scenarios A through W — 23 of 23 PASS
+- mobile — PASS
+- tablet — PASS
+- desktop — PASS
+- keyboard navigation — PASS
+- visible focus states — PASS
+
+No remote Supabase database deployment was performed.
+
+### AUTH PACKAGE 5 Completion Decision
+
+AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session
+Exit is complete.
+
+Its implementation is architecture-reviewed, security-reviewed, verified,
+committed, pushed, and synchronized.
+
+The Authentication functional module completion review was then performed
+against the complete AUTH PACKAGE 1 through AUTH PACKAGE 5 history and its
+required database/security prerequisites.
+
+## Authentication Module Completion and Integration Closure — August 9, 2026
+
+### Status
+
+The Registered-Customer Authentication functional module is complete,
+architecture-reviewed, integrated, and post-integration verified.
+
+### Completed Package Sequence
+
+1. AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
+2. AUTH PACKAGE 2 — Registered-Customer Password Recovery
+3. AUTH PACKAGE 3 — Registered-Customer Google OAuth Admission
+4. AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
+5. AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
+
+Supporting Authentication/security prerequisites completed during the module
+include:
+
+- browser-facing application base-table access lockdown
+- authorization-helper JWT request-context correction
+- public-safe active-branch read surface
+- password-recovery marker route-scope correction
+- public-safe active-service catalog read surface
+
+### Final Authentication Implementation
+
+AUTH PACKAGE 5 implementation commit:
+
+`9e7b9cd5941add20a74445d5258f64479099426a`
+
+Implementation message:
+
+`feat(auth): add protected customer application entry`
+
+Implementation size:
+
+- 9 files changed
+- 362 insertions
+- 101 deletions
+
+### Authentication Module Completion Review
+
+The completed Authentication history and its required database/security
+prerequisites passed the final module completion and integration review.
+
+The reviewed source branch was:
+
+`module-auth`
+
+Reviewed source checkpoint:
+
+`fb7b377ffd94c7ab5cd4b06209775bd6f023c913`
+
+The pre-integration lineage review confirmed that the existing
+`database-architecture` history was an ancestor of the reviewed
+`module-auth` history.
+
+The integration was therefore eligible for fast-forward integration.
+
+### Integration Result
+
+Integration target:
+
+`database-architecture`
+
+Integration method:
+
+`fast-forward only`
+
+No merge commit was introduced.
+
+No squash was performed.
+
+No rebase was performed.
+
+No Git history rewrite was performed.
+
+Reviewed integration checkpoint:
+
+`fb7b377ffd94c7ab5cd4b06209775bd6f023c913`
+
+At that reviewed checkpoint:
+
+- local `database-architecture` matched the reviewed Authentication source
+- `origin/database-architecture` matched the reviewed Authentication source
+- `origin/module-auth` remained at the same reviewed checkpoint
+- ahead/behind was `0 0`
+- the working tree was clean
+
+### Post-Integration Application Verification
+
+The integrated `database-architecture` branch passed:
+
+- TypeScript — PASS
+- ESLint — PASS
+- Next.js production build — PASS
+
+### Post-Integration Database Verification
+
+The integrated branch passed:
+
+- local Supabase reset — PASS
+- migrations applied — 40
+- database lint — PASS
+- schema errors — 0
+- permanent database test files — 37
+- passing assertions — 1,938
+
+No remote Supabase database deployment was performed.
+
+### Final Authentication Decision
+
+The Registered-Customer Authentication functional module is:
+
+- FUNCTIONALLY COMPLETE
+- ARCHITECTURE-REVIEWED
+- SECURITY-REVIEWED
+- INTEGRATED INTO `database-architecture`
+- POST-INTEGRATION VERIFIED
+
+Authentication completion covers the approved Registered-Customer identity,
+session, recovery, Google OAuth, customer-only admission, branch-selection,
+protected Dashboard-entry, branch-revalidation, navigation, transient-state
+cleanup, and local sign-out scope.
+
+It does not declare the entire SwiftPress authorization/security architecture
+complete.
+
+### Remaining Mandatory Work
+
+Separate future architecture-reviewed work still includes:
+
+- Row Level Security on the required application tables
+- RLS policies
+- customer ownership enforcement
+- Guest authorization
+- Branch Admin authorization
+- Super Admin authorization
+- required Storage policies
+- Service Selection
+- submission creation
+- file upload
+- first-file-upload branch locking
+- configuration and pricing workflow
+- payment and final order creation
+- tracking and notifications
+- claiming and release workflows
+- protected workflow functions still required by later slices
+- hosted Supabase Authentication configuration
+- production application configuration
+- application deployment
+- final UI/Design Fidelity Pass
+
+### Next Development Boundary
+
+No next functional module or implementation package is declared by this
+documentation update.
+
+The next dependency-safe candidate must be selected through a fresh repository
+and architecture review.
+
+`database-architecture` has not yet been integrated into `dev`.
+
+That integration remains a separate reviewed step and must not occur solely
+because the Authentication module is complete.

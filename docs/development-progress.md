@@ -7,64 +7,74 @@ As of August 11, 2026:
 - Project phase:
   Phase 3 — Post-Table Database Implementation
 - Delivery track:
-  Vertical Slice A — Shared Application and Authorization Foundation
-- Current sub-slice:
-  Slice A.2 — Authentication & Authorization Foundation
-- Latest completed functional module:
-  Authentication
-- Authentication functional-module state:
-  complete for the approved Registered-Customer Authentication scope
-- Authentication portion of Slice A.2:
-  complete and integrated
-- Current working and integration branch:
+  Vertical Slice B — Registered and Walk-in Order Intake
+- Current functional module:
+  Registered Customer
+- Current development branch:
+  `module-registered-customer`
+- Module source branch:
   `database-architecture`
-- Latest completed authorization package:
-  RC-ORDER-AUTHZ-2 — Protected Registered-Customer Pre-Upload Branch Reassignment
+- Module source checkpoint:
+  `605734195038af7ce569ef19d8626430d3cf6c75`
+- Latest completed implementation package:
+  RC-ORDER-ENTRY-1 — Registered-Customer Service Selection, Protected Submission Creation, and Pre-Upload Branch Synchronization
 - Latest implementation commit:
-  `6a927c193b47852936bcb36818588a366233b2a8`
+  `74913e9da1103b486543e52d176a1b768644bb8a`
 - Latest implementation commit message:
-  `feat(db): protect pre-upload branch reassignment`
-- RC-ORDER-AUTHZ-2 architecture review:
+  `feat(order): add registered customer draft entry`
+- Architecture review:
   APPROVED
+- Registered-Customer Authentication:
+  complete and integrated
+- Registered-Customer service selection:
+  implemented
+- Protected Registered-Customer submission creation:
+  implemented and integrated
+- Registered-Customer order-setup handoff:
+  implemented
+- Protected pre-upload branch reassignment:
+  implemented and integrated
+- Session/persisted branch distinction:
+  enforced in the application
+- Customer-facing pre-payment terminology:
+  `order setup`
 - Application tables:
   40 of 40
 - Local database migrations:
   42
 - Permanent database pgTAP test files:
   39
-- Passing local database assertions:
+- Passing database assertions:
   2,034
 - Current RLS-enabled application-table count:
   1
 - RLS-enabled application table:
   `public.order_submissions`
-- Registered-Customer protected draft creation:
-  implemented and verified
-- Registered-Customer protected pre-upload branch reassignment:
-  implemented and verified
-- Browser-facing direct application-base-table privilege lockdown:
-  preserved
 - Hosted Supabase staging migrations:
   40
 - Hosted Migration 41 deployment:
   not performed
 - Hosted Migration 42 deployment:
   not performed
+- First-file upload:
+  not implemented
 - First-file branch locking:
-  not yet implemented
-- Storage/file-upload authorization:
+  not implemented
+- Supabase Storage authorization:
   incomplete
-- Application-wide authorization:
+- `order_files` authorization:
   incomplete
-- Guest authorization:
+- Guest/Walk-in intake:
   incomplete
 - Branch Admin authorization:
   incomplete
 - Super Admin authorization:
   incomplete
+- `module-registered-customer -> database-architecture`:
+  not performed
 - `database-architecture -> dev`:
   not performed
-- Final production deployment:
+- Production deployment:
   not performed
 
 ### Database Baseline
@@ -77,46 +87,42 @@ As of August 11, 2026:
   39
 - Passing database assertions:
   2,034
-- Latest completed migration:
+- Latest completed database migration:
   `20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
 - Latest permanent database test:
   `039_registered_customer_pre_upload_branch_reassignment.test.sql`
-- Latest database implementation commit:
+- Latest database/security implementation commit:
   `6a927c193b47852936bcb36818588a366233b2a8`
-- Latest database implementation commit message:
-  `feat(db): protect pre-upload branch reassignment`
-- Protected Registered-Customer draft creator:
+- Protected Registered-Customer submission creator:
   `public.create_registered_customer_submission(uuid, text)`
-- Latest protected ordering function:
+- Protected Registered-Customer pre-upload branch reassignment:
   `public.change_registered_customer_submission_branch(uuid, uuid)`
-- RLS-enabled application tables:
-  1
-- Current RLS table:
+- Current RLS-enabled application table:
   `public.order_submissions`
+- Current RLS-enabled application-table count:
+  1
 - Browser-facing direct application-table privileges:
   zero
-- Local Supabase reset:
-  PASS; all 42 migrations applied
+- Local database reset:
+  PASS through 42 migrations
 - Local database lint:
-  PASS; no schema errors
-- Permanent Test 039:
-  PASS; 45 assertions
-- Permanent Test 038:
-  PASS unchanged; 51 assertions
-- Required immutable regression tests:
   PASS
-- Complete local permanent database suite:
+- Tests 034 through 039:
+  PASS
+- Complete permanent database suite:
   PASS; 39 files and 2,034 assertions
 - Full-suite failures:
   0
-- Hosted staging migration synchronization:
-  PASS through Migration 40
-- Hosted Migration 41 deployment:
-  not performed
-- Hosted Migration 42 deployment:
-  not performed
-- Production database deployment:
-  not performed
+- RC-ORDER-ENTRY-1 database migration changes:
+  none
+- RC-ORDER-ENTRY-1 permanent test changes:
+  none
+- Hosted staging database:
+  synchronized through Migration 40
+- Hosted Migration 41:
+  not deployed
+- Hosted Migration 42:
+  not deployed
 
 ### Completed Authentication Work
 

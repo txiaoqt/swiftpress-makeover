@@ -95,59 +95,73 @@ As of August 11, 2026:
 - Current phase:
   Phase 3 — Post-Table Database Implementation
 - Current delivery track:
-  Vertical Slice A — Shared Application and Authorization Foundation
-- Current sub-slice:
-  Slice A.2 — Authentication & Authorization Foundation
-- Latest completed functional module:
-  Authentication
-- Authentication functional-module state:
-  complete for the approved Registered-Customer Authentication scope
-- Authentication portion of Slice A.2:
-  complete and integrated
-- Current working and integration branch:
+  Vertical Slice B — Registered and Walk-in Order Intake
+- Current functional-module focus:
+  Registered Customer
+- Current module-development branch:
+  `module-registered-customer`
+- Module branch source:
   `database-architecture`
-- Latest completed authorization package:
-  RC-ORDER-AUTHZ-2 — Protected Registered-Customer Pre-Upload Branch Reassignment
-- Latest authorization implementation commit:
-  `6a927c193b47852936bcb36818588a366233b2a8`
-- Latest authorization implementation commit message:
-  `feat(db): protect pre-upload branch reassignment`
-- RC-ORDER-AUTHZ-2 architecture review:
+- Module branch source checkpoint:
+  `605734195038af7ce569ef19d8626430d3cf6c75`
+- Latest completed implementation package:
+  RC-ORDER-ENTRY-1 — Registered-Customer Service Selection, Protected Submission Creation, and Pre-Upload Branch Synchronization
+- Latest implementation commit:
+  `74913e9da1103b486543e52d176a1b768644bb8a`
+- Latest implementation commit message:
+  `feat(order): add registered customer draft entry`
+- RC-ORDER-ENTRY-1 architecture review:
   APPROVED
-- Registered-Customer protected draft creation:
-  implemented and verified
+- RC-ORDER-ENTRY-1 implementation branch:
+  `module-registered-customer`
+- RC-ORDER-ENTRY-1 Git synchronization:
+  local and `origin/module-registered-customer` synchronized
+- Registered-Customer Authentication:
+  complete and integrated
+- Registered-Customer protected submission creation:
+  implemented and integrated into the application
 - Registered-Customer protected pre-upload branch reassignment:
-  implemented and verified
-- First RLS-enabled application table:
-  `public.order_submissions`
-- Current RLS-enabled application-table count:
-  1
+  implemented and integrated into the application
+- Registered-Customer Service Selection:
+  implemented
+- Registered-Customer order-setup handoff:
+  implemented
+- Registered-Customer draft-aware/internal submission-aware branch synchronization:
+  implemented
+- Customer-facing terminology:
+  uses `order setup`; internal `draft` terminology remains implementation/database terminology only
 - Browser-facing direct application-base-table privilege lockdown:
   preserved
-- Current permanent database suite:
-  PASS; 39 files and 2,034 assertions
-- Current local database migrations:
+- Application database migrations:
   42
-- Hosted staging database migrations:
-  40
-- Migration 41 hosted Supabase deployment:
-  not performed
-- Migration 42 hosted Supabase deployment:
-  not performed
-- Pre-first-upload Registered-Customer branch-change database boundary:
-  complete
-- First-file-upload branch locking:
+- Permanent database pgTAP test files:
+  39
+- Passing database assertions:
+  2,034
+- Current RLS-enabled application-table count:
+  1
+- Current RLS-enabled application table:
+  `public.order_submissions`
+- First-file upload:
   not yet implemented
-- Storage/file-upload authorization:
+- First-file branch locking:
+  not yet implemented
+- Supabase Storage authorization:
+  not yet implemented
+- `order_files` authorization:
   not yet implemented
 - Application-wide authorization:
-  still incomplete; later dependency-safe RLS and workflow packages remain mandatory
-- Generic Registered/Guest submission validator:
+  still incomplete
+- Guest/Walk-in order intake:
   not yet implemented
-- Protected service lifecycle concurrency:
-  not yet implemented
-- `database-architecture` integration into `dev`:
-  not yet performed and not authorized by this package
+- Branch Admin authorization:
+  incomplete
+- Super Admin authorization:
+  incomplete
+- `module-registered-customer -> database-architecture` integration:
+  not performed and not authorized by RC-ORDER-ENTRY-1 completion
+- `database-architecture -> dev` integration:
+  not performed
 - Production deployment:
   not performed
 
@@ -163,10 +177,6 @@ Authentication integration source:
 Authentication integration target:
 
 `database-architecture`
-
-Authentication integration method:
-
-`fast-forward only`
 
 Reviewed Authentication integration checkpoint:
 
@@ -196,19 +206,27 @@ Hosted Supabase region:
 
 `ap-southeast-1`
 
-Hosted staging currently remains at the previously deployed database baseline:
+Hosted Supabase staging remains synchronized through:
 
-- 40 migrations synchronized
+`Migration 40`
+
+Hosted staging database baseline remains:
+
+- 40 migrations
 - 37 permanent pgTAP files
 - 1,938 passing assertions
 - database lint PASS
-- protected-function-owner security gate PASS
 - hosted Authentication QA PASS
 
-Migrations 41 and 42 have not been deployed to hosted Supabase.
+Migrations 41 and 42 remain local/repository-only at this checkpoint.
 
-Git push of repository migration files is not equivalent to remote Supabase
-database migration deployment.
+RC-ORDER-ENTRY-1 is application code committed to:
+
+`module-registered-customer`
+
+It does not perform a hosted Supabase database migration.
+
+Git push is not remote database deployment.
 
 ### Database Baseline
 
@@ -220,64 +238,38 @@ database migration deployment.
   39
 - Passing database assertions:
   2,034
-- Latest completed migration:
+- Latest completed database migration:
   `20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
 - Latest permanent database test:
   `039_registered_customer_pre_upload_branch_reassignment.test.sql`
-- Latest database implementation commit:
+- Latest database/security implementation commit:
   `6a927c193b47852936bcb36818588a366233b2a8`
-- Latest database implementation commit message:
-  `feat(db): protect pre-upload branch reassignment`
-- Protected Registered-Customer draft creator:
+- Protected Registered-Customer submission creator:
   `public.create_registered_customer_submission(uuid, text)`
-- Latest protected ordering function:
+- Protected Registered-Customer pre-upload branch reassignment:
   `public.change_registered_customer_submission_branch(uuid, uuid)`
-- First RLS-enabled application table:
+- Current RLS-enabled application table:
   `public.order_submissions`
 - Current RLS-enabled application-table count:
   1
-- `FORCE ROW LEVEL SECURITY` on `public.order_submissions`:
-  disabled
-- Registered-Customer own-row policy:
-  `order_submissions_registered_customer_select_own`
-- Protected-owner Registered-draft insertion policy:
-  `order_submissions_protected_owner_insert_registered`
-- Protected-owner Registered-Customer SELECT policy:
-  `order_submissions_protected_owner_select_registered_customer`
-- Protected-owner pre-upload branch UPDATE policy:
-  `order_submissions_protected_owner_update_pre_upload_branch`
 - Browser-facing application-base-table privileges:
   zero for `PUBLIC`, `anon`, and `authenticated`
-- Protected function owner:
-  `swiftpress_function_owner`
-- Protected-owner RLS bypass:
-  disabled
-- Protected-owner order-submission UPDATE capability added by Migration 42:
-  `branch_id` only
-- Protected-owner table-level `order_submissions` SELECT:
-  none
-- Protected-owner table-level `order_submissions` UPDATE:
-  none
 - Local Supabase reset:
-  PASS; all 42 migrations applied
+  PASS through all 42 migrations
 - Local database lint:
   PASS; no schema errors
-- Permanent Test 039:
-  PASS; 45 assertions
-- Permanent Test 038:
-  PASS unchanged; 51 assertions
-- Required immutable regression tests:
+- Permanent Tests 034 through 039:
   PASS
-- Complete local permanent database suite:
+- Complete permanent database suite:
   PASS; 39 files and 2,034 assertions
-- `git diff --check`:
-  PASS
-- RC-ORDER-AUTHZ-2 implementation boundary:
-  PASS; exactly Migration 42 and Permanent Test 039
-- RC-ORDER-AUTHZ-2 implementation commit:
-  `6a927c193b47852936bcb36818588a366233b2a8`
-- RC-ORDER-AUTHZ-2 Git synchronization:
-  local and `origin/database-architecture` synchronized at the implementation commit
+- Full-suite failures:
+  0
+- RC-ORDER-ENTRY-1 database changes:
+  none
+- RC-ORDER-ENTRY-1 migration count change:
+  none
+- RC-ORDER-ENTRY-1 permanent-test count change:
+  none
 - Hosted Migration 41 deployment:
   not performed
 - Hosted Migration 42 deployment:
@@ -6065,6 +6057,421 @@ operation.
 
 `database-architecture -> dev` also remains separately reviewed and
 unauthorized by RC-ORDER-AUTHZ-2 completion.
+
+## RC-ORDER-ENTRY-1 — Registered-Customer Service Selection, Protected Submission Creation, and Pre-Upload Branch Synchronization
+
+RC-ORDER-ENTRY-1 is complete, architecture-reviewed, verified, committed,
+pushed, and synchronized on the dedicated Registered-Customer module branch.
+
+### Module Branch
+
+Development branch:
+
+`module-registered-customer`
+
+Source branch:
+
+`database-architecture`
+
+Source checkpoint:
+
+`605734195038af7ce569ef19d8626430d3cf6c75`
+
+The module branch was created before the RC-ORDER-ENTRY-1 implementation was
+committed.
+
+Registered-Customer module development continues on:
+
+`module-registered-customer`
+
+until a later module-completion Architecture review authorizes integration.
+
+RC-ORDER-ENTRY-1 has not been merged into:
+
+`database-architecture`
+
+### Implementation Commit
+
+Commit:
+
+`74913e9da1103b486543e52d176a1b768644bb8a`
+
+Message:
+
+`feat(order): add registered customer draft entry`
+
+Synchronization:
+
+- local `module-registered-customer` = implementation commit
+- `origin/module-registered-customer` = implementation commit
+- ahead = 0
+- behind = 0
+- working tree clean
+
+### Implementation Files
+
+Created:
+
+- `app/order/new/page.tsx`
+- `app/order/new/actions.ts`
+- `app/order/new/service-selection-form.tsx`
+- `app/order/draft/[submissionId]/page.tsx`
+- `lib/order/registered-customer-submission.ts`
+
+Modified:
+
+- `app/dashboard/page.tsx`
+- `app/branch-selection/page.tsx`
+- `app/branch-selection/branch-selection-form.tsx`
+- `app/branch-selection/actions.ts`
+
+Implementation boundary:
+
+`9 files`
+
+No migration, permanent database test, architecture document, environment file,
+package file, or Supabase configuration file was changed.
+
+### Registered-Customer Service Selection
+
+The Dashboard now provides:
+
+`Start an Order`
+
+which enters:
+
+`/order/new`
+
+The Service Selection page requires a verified Registered Customer and active
+selected branch through the existing branch-aware authorization guard.
+
+Service discovery uses only:
+
+`public.public_service_catalog`
+
+Required projection:
+
+- `code`
+- `display_name`
+- `allows_registered_orders`
+- `sort_order`
+
+Registered-Customer service discovery is filtered to:
+
+`allows_registered_orders = true`
+
+Presentation order uses:
+
+1. `sort_order`
+2. `code`
+
+The application does not query:
+
+- `public.services`
+- pricing tables
+- configuration tables
+
+The Service Selection UI does not display authoritative pricing.
+
+### Protected Submission Creation
+
+The Service Selection Server Action independently revalidates:
+
+- current Registered-Customer authorization
+- selected active branch
+- selected service
+- Registered-Customer service eligibility
+
+The application persists the pre-payment order setup only through:
+
+`public.create_registered_customer_submission(uuid, text)`
+
+Caller-controlled RPC inputs are limited to:
+
+- `p_branch_id`
+- `p_service_code`
+
+The application does not directly INSERT into:
+
+`public.order_submissions`
+
+The RPC return value is validated as a submission UUID before routing.
+
+Successful creation redirects through the fixed internal route:
+
+`/order/draft/<submission UUID>`
+
+The route name contains the internal technical term `draft`.
+
+Customer-facing UI does not present the pre-payment state as a draft order.
+
+### Customer-Facing Order-Setup Terminology
+
+SwiftPress distinguishes internal submission lifecycle terminology from
+customer-facing terminology.
+
+Internal database/application terminology may continue to use:
+
+- `draft`
+- `order_submissions.status = 'draft'`
+- `DraftHandoffPage`
+- `createRegisteredCustomerDraftAction`
+- `registeredCustomerDraftPath`
+- `registeredCustomerDraftBranchSelectionPath`
+- `/order/draft/[submissionId]`
+
+Customer-facing Registered-Customer UI uses:
+
+`order setup`
+
+rather than:
+
+`draft order`
+
+A Registered Customer does not yet have a final SwiftPress order merely
+because an `order_submissions` row exists.
+
+Final Registered-Customer order creation remains behind later approved
+configuration/payment-success boundaries.
+
+### Order-Setup Handoff
+
+The order-setup handoff route:
+
+`/order/draft/[submissionId]`
+
+requires an authenticated Registered Customer and validates UUID syntax.
+
+The route intentionally does not directly read:
+
+`public.order_submissions`
+
+Therefore it does not claim that a route UUID proves:
+
+- the submission exists
+- the current customer owns it
+- a particular lifecycle state exists
+- authoritative branch/service/status information
+
+The page explains that protected actions perform the authoritative access
+verification.
+
+No direct protected submission read was introduced merely to support the
+handoff screen.
+
+### Submission-Aware Pre-Upload Branch Synchronization
+
+RC-ORDER-ENTRY-1 integrates the previously implemented protected function:
+
+`public.change_registered_customer_submission_branch(uuid, uuid)`
+
+The existing generic branch-selection flow remains available when no
+submission context is supplied.
+
+When a valid submission context is supplied:
+
+1. the requested target branch is validated through the existing
+   `public.public_active_branches` safe view;
+2. the application calls
+   `change_registered_customer_submission_branch`;
+3. the protected database operation validates ownership, lifecycle, lock
+   state, and target branch;
+4. only after successful protected reassignment does the application update
+   the current selected-branch session cookie;
+5. the customer returns to the same fixed order-setup route.
+
+The application never changes the selected-branch cookie first.
+
+A failed protected reassignment leaves the selected-branch cookie unchanged.
+
+### Session Branch Versus Persisted Submission Branch
+
+The selected-branch cookie represents current ordering-session state.
+
+It is not authoritative submission state.
+
+When branch selection is opened with submission context:
+
+- the UI labels the existing cookie-backed value as:
+  `Current session branch`
+- it explicitly states that this value is not being presented as the stored
+  branch of the order setup;
+- it does not automatically preselect the session branch as the target branch.
+
+When no submission context is present, the existing generic branch-selection
+behavior is preserved, including normal current-session branch preselection.
+
+### Submission-Identifier Security
+
+A submission UUID used in routing is not an authorization credential.
+
+The application validates UUID syntax, but ownership is determined only by the
+protected database operation.
+
+For another customer's or nonexistent submission:
+
+`P0002`
+
+is mapped to one generic customer-safe unavailable/inaccessible response.
+
+The application does not reveal which condition occurred.
+
+### Protected Error Handling
+
+Expected protected-database failures are mapped to safe application behavior.
+
+`42501`:
+
+uses the existing fixed authorization failure path.
+
+`P0002`:
+
+uses generic unavailable/inaccessible order-setup messaging.
+
+`55000`:
+
+informs the customer that the order setup can no longer change branches and
+that another order setup is required when another branch is needed.
+
+Unexpected database errors are not rendered directly.
+
+Raw:
+
+- PostgreSQL messages
+- PostgREST messages
+- SQLSTATE details
+
+are not exposed to the customer.
+
+### Direct Database Access Boundary
+
+RC-ORDER-ENTRY-1 does not weaken Migration 37.
+
+Application code does not directly access protected application base tables for
+submission persistence or mutation.
+
+It does not directly:
+
+- INSERT `order_submissions`
+- UPDATE `order_submissions`
+- read authoritative submission state from `order_submissions`
+- use service-role credentials
+
+The protected RPC boundaries established by RC-ORDER-AUTHZ-1 and
+RC-ORDER-AUTHZ-2 remain authoritative.
+
+### Accessibility and Application Verification
+
+Verified:
+
+- semantic service-selection `fieldset` and `legend`
+- associated radio labels
+- keyboard-operable controls
+- pending-state disablement
+- accessible error alerts
+- visible focus styles
+- responsive application classes
+- draft-aware/internal submission-aware branch selection without automatic
+  session-branch preselection
+
+Physical keyboard and device-size visual QA remains a manual fidelity/review
+activity when browser automation is unavailable.
+
+### Framework Verification
+
+Installed Next.js 16.2.10 documentation was reviewed for:
+
+- App Router pages
+- dynamic routes
+- `params`
+- `searchParams`
+- forms
+- Server Actions
+- error handling
+- redirects
+- `notFound`
+- `Link`
+
+Verification results:
+
+- TypeScript:
+  PASS
+- ESLint:
+  PASS
+- production build:
+  PASS
+- application routes:
+  all generated successfully
+- order routes:
+  recognized as dynamic where expected
+
+An initial sandboxed production-build attempt encountered:
+
+`spawn EPERM`
+
+after successful compilation.
+
+The identical build passed with the required environment access.
+
+This was treated as an infrastructure/sandbox event rather than an
+implementation failure.
+
+### Runtime Verification
+
+Verified application scenarios:
+
+- protected Registered-Customer Service Selection:
+  PASS
+- missing selected branch redirect:
+  PASS
+- protected submission creation:
+  PASS
+- stale service rejection:
+  PASS
+- stale branch rejection:
+  PASS
+- existing generic branch selection:
+  PASS
+- protected submission-aware branch reassignment:
+  PASS
+- persisted branch updated before session-cookie observation:
+  PASS
+- inaccessible/nonexistent submission non-disclosure:
+  PASS
+- failed protected reassignment leaves cookie unchanged:
+  PASS
+- locked submission rejection:
+  PASS
+- browser base-table mutation denial:
+  PASS through permanent database regression tests
+- semantic/accessibility markup verification:
+  PASS
+
+### Database Regression Verification
+
+RC-ORDER-ENTRY-1 creates no database migration.
+
+Migration count remains:
+
+`42`
+
+Permanent database test count remains:
+
+`39`
+
+Targeted Tests 034 through 039:
+
+`PASS`
+
+Targeted assertion total:
+
+`160`
+
+Complete permanent database suite:
+``text
+Files:       39
+Assertions:  2,034
+Failures:    0
 
 ## 10. Next.js Rules
 

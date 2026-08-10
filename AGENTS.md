@@ -4,8 +4,6 @@
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
----
-
 # SwiftPress Codex Instructions
 
 ## 1. Role
@@ -92,7 +90,7 @@ The Final Physical Database Schema Design is Version 3.2.
 
 ## Current Verified Project Checkpoint
 
-As of August 9, 2026:
+As of August 10, 2026:
 
 - Current phase:
   Phase 3 — Post-Table Database Implementation
@@ -108,6 +106,10 @@ As of August 9, 2026:
   complete and integrated
 - Current working and integration branch:
   `database-architecture`
+- Staging deployment source checkpoint:
+  `a49125d6b0655905be8b63814f7f93984c16496a`
+- Staging deployment source message:
+  `docs: close authentication module integration`
 - Latest completed Authentication package:
   AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
 - Latest completed Authentication slice:
@@ -122,8 +124,6 @@ As of August 9, 2026:
   `9e7b9cd5941add20a74445d5258f64479099426a`
 - Latest Authentication implementation commit message:
   `feat(auth): add protected customer application entry`
-- Previous Authentication implementation commit:
-  `affc0d76196d29dc15e05462c42fc622a4186b60`
 - Authentication module completion review:
   PASS
 - Authentication integration source:
@@ -140,16 +140,54 @@ As of August 9, 2026:
   PASS
 - Authentication post-integration database verification:
   PASS
-- Database baseline after Authentication integration:
-  40 migrations, 37 permanent pgTAP files, 1,938 passing assertions
+- Hosted staging deployment:
+  COMPLETE AND VERIFIED
+- Hosted staging classification:
+  staging / pre-production only
+- Vercel staging project:
+  `swiftpress-staging`
+- Stable staging application URL:
+  `https://swiftpress-staging.vercel.app`
+- Vercel staging source branch:
+  `database-architecture`
+- Hosted Supabase staging project reference:
+  `ybsxpfqkniikufbxotup`
+- Hosted Supabase region:
+  `ap-southeast-1`
+- Hosted database migration synchronization:
+  PASS; all 40 migrations synchronized
+- Hosted database lint:
+  PASS; no schema errors
+- Hosted permanent database suite:
+  PASS; 37 files and 1,938 assertions
+- Hosted Authentication QA:
+  PASS
+- Hosted email/password registration and verification:
+  PASS
+- Hosted password recovery:
+  PASS
+- Hosted Google OAuth:
+  PASS
+- Hosted branch-selection and Dashboard flow:
+  PASS
+- Hosted session/navigation/sign-out flow:
+  PASS
+- External-device Authentication QA:
+  PASS
+- Custom SMTP:
+  Brevo configured and external Gmail delivery verified
+- Final hosted protected-function-owner security gate:
+  PASS
 - Current RLS-enabled application-table count:
   0
+- Production deployment:
+  not performed and not approved by staging completion
 - Remaining authorization/security work:
   still requires separately reviewed packages
 - Next functional module or implementation package:
   not yet selected; requires a fresh dependency-safe architecture review
 - `database-architecture` integration into `dev`:
-  not yet performed and not authorized by Authentication completion alone
+  not yet performed and not authorized by Authentication or staging completion
 
 ### Database Baseline
 
@@ -202,32 +240,26 @@ As of August 9, 2026:
   mandatory but intentionally not yet implemented
 - Latest local Supabase reset:
   PASS; all 40 migrations applied successfully
-- Database lint:
+- Local database lint:
   PASS; no schema errors found
-- Targeted Permanent Test 037:
-  PASS; 1 file and 17 assertions
-- Regression Test 002:
-  PASS; 65 assertions
-- Regression Test 031:
-  PASS; 41 assertions
-- Regression Test 034:
-  PASS; 7 assertions
-- Regression Test 036:
-  PASS; 15 assertions
-- Complete permanent database suite:
+- Complete local permanent database suite:
   PASS; 37 files and 1,938 assertions
-- DBSEC-3A catalog review:
+- Hosted staging migration synchronization:
+  PASS; migrations 1 through 40 synchronized
+- Hosted staging database lint:
+  PASS; no schema errors
+- Hosted staging permanent database suite:
+  PASS; 37 files and 1,938 assertions
+- Hosted staging protected-function-owner catalog review:
   PASS
-- DBSEC-3A post-implementation synchronization at its completion checkpoint:
-  local `module-auth` and `origin/module-auth` matched at
-  `c32766174a7e019b8730ba1f942b197893b709a9`
-- DBSEC-3A ahead/behind at that checkpoint:
-  `0 0`
-- DBSEC-3A working tree at that checkpoint:
-  clean
-- Remote Supabase database deployment:
+- Hosted Supabase project reference:
+  `ybsxpfqkniikufbxotup`
+- Hosted Supabase region:
+  `ap-southeast-1`
+- Hosted database classification:
+  staging / pre-production only
+- Production database deployment:
   not performed
-
 
 ### Authentication Dependency Baseline
 
@@ -987,8 +1019,10 @@ Google OAuth credentials remain local environment configuration.
 
 `.env` and `.env.local` must never be committed or exposed.
 
-Hosted Supabase Auth configuration and production application URLs remain
-deployment-time work.
+Hosted staging Supabase Auth configuration is complete and verified.
+
+Final production Authentication redirect, domain, and application
+configuration remain future deployment-time work.
 
 ### Current Security State
 
@@ -1155,9 +1189,9 @@ Still mandatory as separate future work:
 - submission creation
 - file upload
 - first-file-upload branch locking
-- hosted Supabase Authentication configuration
-- production Authentication redirect configuration
-- application deployment
+- production Authentication configuration and hardening
+- production SMTP/domain configuration
+- production application deployment
 - final UI/Design Fidelity Pass
 
 No additional Authentication package is authorized automatically.
@@ -4344,14 +4378,11 @@ database-architecture development line.
 ### Supabase SSR Foundation
 
 The approved Supabase application-client structure is:
-
-```text
 lib/supabase/config.ts
 lib/supabase/client.ts
 lib/supabase/server.ts
 lib/supabase/proxy.ts
 proxy.ts
-```
 
 Server-side Authentication verification uses:
 
@@ -4804,9 +4835,9 @@ Still mandatory as separate future work:
 - submission creation
 - file upload
 - first-file-upload branch locking
-- hosted Supabase Authentication configuration
-- production Authentication redirect configuration
-- application deployment
+- production Authentication configuration and hardening
+- production SMTP/domain configuration
+- production application deployment
 - final UI/Design Fidelity Pass
 
 No additional Authentication package is authorized automatically.
@@ -5151,9 +5182,13 @@ Separate future work still includes:
 - submission and file-upload authorization
 - first-file-upload branch locking
 - protected ordering workflows
-- hosted Supabase Authentication configuration
-- production Authentication configuration
-- application deployment
+- configuration and pricing workflows
+- payment and final order creation
+- tracking and notifications
+- claiming, release, and completion workflows
+- production Authentication configuration and hardening
+- production SMTP/domain configuration
+- production application deployment
 - final UI/Design Fidelity Pass
 
 The current RLS-enabled application-table count remains:
@@ -5167,6 +5202,172 @@ A separate integration review is required before any
 
 The next dependency-safe implementation package must be selected through a
 fresh repository and architecture review.
+
+### Hosted Staging Deployment and Authentication QA Closure
+
+The SwiftPress hosted staging environment was completed and verified on
+August 10, 2026.
+
+#### Staging application
+
+- Vercel project:
+  `swiftpress-staging`
+- Stable staging URL:
+  `https://swiftpress-staging.vercel.app`
+- Vercel Production-environment branch tracking:
+  `database-architecture`
+- Deployed source checkpoint:
+  `a49125d6b0655905be8b63814f7f93984c16496a`
+- Deployment:
+  PASS
+- SwiftPress application load:
+  PASS
+
+The use of Vercel's Production environment inside the dedicated
+`swiftpress-staging` project does not classify SwiftPress itself as
+production-ready.
+
+The environment is staging / pre-production only.
+
+#### Hosted Supabase staging
+
+- Project reference:
+  `ybsxpfqkniikufbxotup`
+- Region:
+  `ap-southeast-1`
+- Migrations:
+  40 of 40 synchronized
+- Linked database lint:
+  PASS
+- Linked permanent database suite:
+  PASS; 37 files and 1,938 assertions
+
+Migration 38 required a hosted execution-context compatibility workaround.
+
+The committed migration was not modified.
+
+The successful linked deployment used the existing linked project together
+with the `SUPABASE_DB_PASSWORD` environment variable so the CLI used the
+intended password-authenticated database context.
+
+Do not record the password value in source control, documentation, prompts,
+screenshots, logs, or terminal commands.
+
+After Migrations 38 through 40 completed, the CLI emitted a non-blocking
+catalog/cache warning related to the optional pg-delta certificate/cache
+operation.
+
+Subsequent migration synchronization, linked database lint, and the complete
+linked pgTAP suite all passed, so that warning is not treated as a failed
+database deployment.
+
+#### Final hosted protected-owner security gate
+
+The final hosted catalog review returned exactly one membership row for
+`swiftpress_function_owner` and verified:
+
+- `swiftpress_function_owner` has no `CREATE` privilege on schema `public`
+- member role is `postgres`
+- grantor role is `supabase_admin`
+- `admin_option = true`
+- `inherit_option = false`
+- `set_option = false`
+
+Result:
+
+`PASS`
+
+No temporary `postgres`-granted residual membership was present.
+
+#### Hosted Authentication configuration
+
+Supabase staging Auth uses:
+
+- Site URL:
+  `https://swiftpress-staging.vercel.app`
+- Application OAuth callback:
+  `https://swiftpress-staging.vercel.app/auth/callback`
+- Password-recovery callback:
+  `https://swiftpress-staging.vercel.app/auth/recovery`
+- Hosted Supabase Google OAuth callback:
+  `https://ybsxpfqkniikufbxotup.supabase.co/auth/v1/callback`
+
+Google OAuth is configured and runtime-verified.
+
+Brevo custom SMTP is configured for staging Auth email delivery.
+
+External Gmail delivery, email confirmation, and password-recovery delivery
+were verified successfully.
+
+Do not store or expose:
+
+- the Google OAuth Client Secret
+- the Brevo SMTP key
+- the Supabase database password
+- Supabase service-role credentials
+- access tokens
+- private JWT credentials
+
+#### Hosted Authentication QA
+
+Hosted staging QA passed for:
+
+- email/password registration
+- external confirmation-email delivery
+- email verification
+- verified customer sign-in
+- password-recovery request
+- external recovery-email delivery
+- recovery callback
+- password replacement
+- login with the new password
+- Google OAuth
+- customer-only admission
+- first branch selection
+- Dashboard entry
+- Dashboard refresh/session persistence
+- Change Branch
+- alternate branch selection
+- sign-out
+- protected-route rejection after sign-out
+- external-device access and Authentication flow
+
+Temporary active branches created for hosted QA are staging fixtures only and
+must not be interpreted as production operational branch data.
+
+#### Environment separation
+
+Local development remains pointed at local Supabase.
+
+The Vercel staging environment remains pointed at the hosted staging Supabase
+project.
+
+Do not replace local Supabase environment values with hosted values merely
+because staging exists.
+
+Future module development may continue locally and on approved module branches
+while the stable staging deployment remains available for QA.
+
+#### Remaining security boundary
+
+Hosted staging completion does not complete SwiftPress authorization.
+
+The current RLS-enabled application-table count remains:
+
+`0`
+
+RLS, ownership policies, Guest authorization, Branch Admin authorization,
+Super Admin authorization, Storage authorization, protected order workflows,
+and other deferred security work remain mandatory.
+
+Use staging test data and test accounts only.
+
+Do not classify this environment as final production.
+
+Do not perform `database-architecture -> dev` integration solely because
+staging deployment passed.
+
+A separate integration review remains required.
 
 ## 10. Next.js Rules
 
@@ -5571,8 +5772,6 @@ After Codex reports completion:
 ## 20. Final Operating Principle
 
 Use this workflow for every remaining SwiftPress task:
-
-```text
 Architecture identifies the next dependency-safe incomplete end-to-end
 workflow slice, prioritizing the current approved delivery target
 → Codex performs a read-only repository, document, and cross-layer dependency
@@ -5586,7 +5785,6 @@ review
 → Local and remote synchronization is verified
 → Progress documentation is updated
 → The next dependency-safe workflow slice begins
-```
 
 This workflow remains applicable through:
 

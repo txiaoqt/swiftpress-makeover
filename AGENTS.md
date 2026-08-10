@@ -107,15 +107,17 @@ As of August 11, 2026:
 - Current working and integration branch:
   `database-architecture`
 - Latest completed authorization package:
-  RC-ORDER-AUTHZ-1 — Protected Registered-Customer Draft Submission Security Foundation
+  RC-ORDER-AUTHZ-2 — Protected Registered-Customer Pre-Upload Branch Reassignment
 - Latest authorization implementation commit:
-  `346e907c430b4aa3d239d6cdaecd2daf2d595136`
+  `6a927c193b47852936bcb36818588a366233b2a8`
 - Latest authorization implementation commit message:
-  `feat(db): secure registered customer draft creation`
-- RC-ORDER-AUTHZ-1 architecture review:
+  `feat(db): protect pre-upload branch reassignment`
+- RC-ORDER-AUTHZ-2 architecture review:
   APPROVED
-- Registered-Customer draft creation:
-  protected database RPC implemented and verified
+- Registered-Customer protected draft creation:
+  implemented and verified
+- Registered-Customer protected pre-upload branch reassignment:
+  implemented and verified
 - First RLS-enabled application table:
   `public.order_submissions`
 - Current RLS-enabled application-table count:
@@ -123,19 +125,23 @@ As of August 11, 2026:
 - Browser-facing direct application-base-table privilege lockdown:
   preserved
 - Current permanent database suite:
-  PASS; 38 files and 1,989 assertions
+  PASS; 39 files and 2,034 assertions
 - Current local database migrations:
-  41
+  42
 - Hosted staging database migrations:
   40
 - Migration 41 hosted Supabase deployment:
   not performed
-- Application-wide authorization:
-  still incomplete; later dependency-safe RLS and workflow packages remain mandatory
-- Pre-first-upload Registered-Customer branch-change lifecycle:
-  still requires a later Architecture-approved solution before persisted draft UI integration can make branch selection effectively immutable
+- Migration 42 hosted Supabase deployment:
+  not performed
+- Pre-first-upload Registered-Customer branch-change database boundary:
+  complete
+- First-file-upload branch locking:
+  not yet implemented
 - Storage/file-upload authorization:
   not yet implemented
+- Application-wide authorization:
+  still incomplete; later dependency-safe RLS and workflow packages remain mandatory
 - Generic Registered/Guest submission validator:
   not yet implemented
 - Protected service lifecycle concurrency:
@@ -199,32 +205,33 @@ Hosted staging currently remains at the previously deployed database baseline:
 - protected-function-owner security gate PASS
 - hosted Authentication QA PASS
 
-RC-ORDER-AUTHZ-1 Migration 41 has not been deployed to hosted Supabase by this
-local implementation package.
+Migrations 41 and 42 have not been deployed to hosted Supabase.
 
-Git push of the repository implementation commit is not equivalent to a remote
-Supabase database migration deployment.
+Git push of repository migration files is not equivalent to remote Supabase
+database migration deployment.
 
 ### Database Baseline
 
 - Application tables completed:
   40 of 40
 - Migration files completed:
-  41
+  42
 - Permanent database pgTAP test files:
-  38
+  39
 - Passing database assertions:
-  1,989
+  2,034
 - Latest completed migration:
-  `20260810120000_create_registered_customer_draft_submission_security.sql`
+  `20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
 - Latest permanent database test:
-  `038_registered_customer_draft_submission_security.test.sql`
+  `039_registered_customer_pre_upload_branch_reassignment.test.sql`
 - Latest database implementation commit:
-  `346e907c430b4aa3d239d6cdaecd2daf2d595136`
+  `6a927c193b47852936bcb36818588a366233b2a8`
 - Latest database implementation commit message:
-  `feat(db): secure registered customer draft creation`
-- Latest protected ordering function:
+  `feat(db): protect pre-upload branch reassignment`
+- Protected Registered-Customer draft creator:
   `public.create_registered_customer_submission(uuid, text)`
+- Latest protected ordering function:
+  `public.change_registered_customer_submission_branch(uuid, uuid)`
 - First RLS-enabled application table:
   `public.order_submissions`
 - Current RLS-enabled application-table count:
@@ -235,42 +242,45 @@ Supabase database migration deployment.
   `order_submissions_registered_customer_select_own`
 - Protected-owner Registered-draft insertion policy:
   `order_submissions_protected_owner_insert_registered`
+- Protected-owner Registered-Customer SELECT policy:
+  `order_submissions_protected_owner_select_registered_customer`
+- Protected-owner pre-upload branch UPDATE policy:
+  `order_submissions_protected_owner_update_pre_upload_branch`
 - Browser-facing application-base-table privileges:
   zero for `PUBLIC`, `anon`, and `authenticated`
-- Protected creator execution:
-  `authenticated` and function owner only
 - Protected function owner:
   `swiftpress_function_owner`
 - Protected-owner RLS bypass:
   disabled
-- Protected-owner direct service reads:
-  `public.services.code` and `public.services.is_active`
-- Protected-owner Registered-order eligibility reads:
-  `public.public_service_catalog.code` and
-  `public.public_service_catalog.allows_registered_orders`
-- Protected-owner `order_submissions` INSERT capability:
-  limited by Migration 41 to the trusted initial draft columns
-- New service UPDATE authority:
+- Protected-owner order-submission UPDATE capability added by Migration 42:
+  `branch_id` only
+- Protected-owner table-level `order_submissions` SELECT:
+  none
+- Protected-owner table-level `order_submissions` UPDATE:
   none
 - Local Supabase reset:
-  PASS; all 41 migrations applied
+  PASS; all 42 migrations applied
 - Local database lint:
   PASS; no schema errors
+- Permanent Test 039:
+  PASS; 45 assertions
 - Permanent Test 038:
-  PASS; 51 assertions
-- Immutable Test 032:
-  PASS unchanged; 52 assertions
-- Immutable Test 034:
-  PASS unchanged; 7 assertions
-- Immutable Test 037:
-  PASS unchanged; 17 assertions
+  PASS unchanged; 51 assertions
+- Required immutable regression tests:
+  PASS
 - Complete local permanent database suite:
-  PASS; 38 files and 1,989 assertions
+  PASS; 39 files and 2,034 assertions
 - `git diff --check`:
   PASS
-- RC-ORDER-AUTHZ-1 implementation boundary:
-  PASS; exactly Migration 41 and Permanent Test 038
+- RC-ORDER-AUTHZ-2 implementation boundary:
+  PASS; exactly Migration 42 and Permanent Test 039
+- RC-ORDER-AUTHZ-2 implementation commit:
+  `6a927c193b47852936bcb36818588a366233b2a8`
+- RC-ORDER-AUTHZ-2 Git synchronization:
+  local and `origin/database-architecture` synchronized at the implementation commit
 - Hosted Migration 41 deployment:
+  not performed
+- Hosted Migration 42 deployment:
   not performed
 
 ### Authentication Dependency Baseline
@@ -5694,6 +5704,367 @@ operation.
 
 `database-architecture -> dev` also remains separately reviewed and
 unauthorized by RC-ORDER-AUTHZ-1 completion.
+
+## RC-ORDER-AUTHZ-2 — Protected Registered-Customer Pre-Upload Branch Reassignment
+
+RC-ORDER-AUTHZ-2 is complete, architecture-reviewed, locally verified,
+committed, pushed, and synchronized.
+
+### Implementation Files
+
+Migration 42:
+
+`supabase/migrations/20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
+
+Permanent Test 039:
+
+`supabase/tests/database/039_registered_customer_pre_upload_branch_reassignment.test.sql`
+
+### Implementation Commit
+
+Commit:
+
+`6a927c193b47852936bcb36818588a366233b2a8`
+
+Message:
+
+`feat(db): protect pre-upload branch reassignment`
+
+### Protected Branch-Reassignment Function
+
+Migration 42 creates:
+
+`public.change_registered_customer_submission_branch(uuid, uuid)`
+
+The caller supplies only:
+
+- submission UUID
+- target branch UUID
+
+The database derives and verifies:
+
+- authenticated application identity
+- exact customer role
+- Registered-Customer ownership
+- draft lifecycle state
+- branch-lock state
+- configuration-lock state
+- target branch existence
+- target branch active state
+
+Another customer's submission is not disclosed.
+
+A nonexistent submission and another customer's submission use the same
+approved not-found boundary.
+
+### Pre-Upload Branch Lifecycle
+
+A Registered Customer may change the branch of their own Registered draft only
+while:
+
+- `status = 'draft'`
+- `branch_locked_at IS NULL`
+- `configuration_locked_at IS NULL`
+
+The target branch must exist and remain active.
+
+A same-branch request succeeds without performing an unnecessary UPDATE.
+
+The protected operation changes only:
+
+`branch_id`
+
+apart from normal database-maintained `updated_at` behavior.
+
+It does not modify:
+
+- `customer_id`
+- `guest_session_id`
+- `service_code`
+- `order_type`
+- `status`
+- quantity
+- page count
+- monetary values
+- calculation snapshot
+- `branch_locked_at`
+- `configuration_locked_at`
+- expiry
+
+### Concurrency Boundary
+
+Target-branch validation uses the existing protected branch-row locking
+foundation.
+
+The final branch UPDATE is guarded by the submission's current lifecycle and
+lock state.
+
+If another protected operation changes the submission into a locked or
+non-mutable state before the guarded UPDATE succeeds, branch reassignment fails
+closed instead of overwriting newer state.
+
+Future first-file-upload branch locking must coordinate through the same
+submission-row lifecycle.
+
+Required future behavior:
+
+- if branch reassignment completes first, first upload must lock and use the
+  newly persisted branch;
+- if first upload establishes `branch_locked_at` first, later branch
+  reassignment must fail.
+
+### Row Level Security
+
+Migration 42 preserves all Migration 41 policies and adds:
+
+`order_submissions_protected_owner_select_registered_customer`
+
+and:
+
+`order_submissions_protected_owner_update_pre_upload_branch`
+
+The UPDATE policy applies to:
+
+`swiftpress_function_owner`
+
+It does not provide direct browser UPDATE authority.
+
+The final approved UPDATE-policy identifier is:
+
+`order_submissions_protected_owner_update_pre_upload_branch`
+
+### PostgreSQL Identifier Correction
+
+The originally approved policy identifier was:
+
+`order_submissions_protected_owner_update_registered_pre_upload_branch`
+
+That identifier exceeded PostgreSQL's identifier-length limit and was
+truncated during the initial local reset.
+
+Implementation stopped before acceptance.
+
+Architecture approved the shorter exact identifier:
+
+`order_submissions_protected_owner_update_pre_upload_branch`
+
+Migration 42 and Permanent Test 039 were corrected while still uncommitted.
+
+The former truncated identifier is absent from the final verified catalog.
+
+### Least-Privilege Database Authority
+
+Migration 42 adds the required protected-owner submission SELECT-column
+capabilities for branch reassignment.
+
+Migration 42 adds column-level UPDATE capability on:
+
+`public.order_submissions.branch_id`
+
+It does not add table-level `order_submissions` SELECT or UPDATE authority.
+
+Migration 37's direct browser base-table lockdown remains intact.
+
+Direct browser UPDATE remains denied.
+
+The protected owner remains:
+
+- NOLOGIN
+- NOINHERIT
+- NOSUPERUSER
+- NOCREATEDB
+- NOCREATEROLE
+- NOREPLICATION
+- NOBYPASSRLS
+
+No persistent protected-owner `CREATE` privilege on schema `public` was added.
+
+No unsafe persistent role membership was introduced.
+
+### Permanent Test 039
+
+Permanent Test 039 contains:
+
+`45 assertions`
+
+It verifies:
+
+- exact protected-function catalog contract
+- execution ACL
+- protected-owner SELECT policy
+- protected-owner pre-upload UPDATE policy
+- required five SELECT-column capabilities
+- `UPDATE(branch_id)` capability
+- absence of table-level submission SELECT
+- absence of table-level submission UPDATE
+- browser privilege lockdown
+- successful customer branch reassignment
+- same-branch no-op behavior
+- customer ownership isolation
+- missing submission handling
+- customer authorization failures
+- target-branch validation
+- branch-lock rejection
+- configuration-lock rejection
+- non-draft rejection
+- direct authenticated UPDATE denial
+- function-specific field integrity
+- final guarded-update behavior
+
+Before commit, Test 039 was corrected so it does not permanently prohibit
+future Architecture-approved narrow column-level UPDATE grants.
+
+Future protected workflows may legitimately require separately reviewed narrow
+UPDATE authority for fields such as:
+
+- `branch_locked_at`
+- `configuration_locked_at`
+- `status`
+
+Test 039 therefore protects this function's required capabilities and behavior
+without freezing the complete future cumulative privilege set.
+
+Migration 42 itself remains limited to `UPDATE(branch_id)`.
+
+Once committed, Migration 42 and Permanent Test 039 are immutable.
+
+### Verification
+
+- Local Supabase reset:
+  PASS; all 42 migrations applied
+- Database lint:
+  PASS; no schema errors
+- Permanent Test 039:
+  PASS; 45 assertions
+- Permanent Test 038:
+  PASS unchanged; 51 assertions
+- Immutable Tests 004, 024, 028, 029, and 031 through 038:
+  PASS
+- Complete permanent database suite:
+  PASS; 39 files and 2,034 assertions
+- Full-suite failures:
+  0
+- `git diff --check`:
+  PASS
+- Architecture final review:
+  APPROVED
+- Implementation-file boundary:
+  PASS; exactly 2 files
+
+### Intermediate Verification Events
+
+The first local reset exposed the PostgreSQL policy-name truncation issue.
+
+This was an implementation-contract naming conflict rather than a failed
+database design.
+
+Architecture approved the bounded shorter name and verification continued.
+
+The initial sandboxed Git fetch and first local Docker reset also encountered
+environment-access restrictions.
+
+The approved retries succeeded.
+
+These environment events did not represent database implementation failures.
+
+### Test-Durability Correction
+
+After the first complete verification pass, Architecture identified one
+future-freezing assertion in Permanent Test 039.
+
+The assertion permanently prohibited future narrow UPDATE-column grants on
+`public.order_submissions`.
+
+That assertion was removed before commit.
+
+The final Test 039 therefore contains:
+
+`45 assertions`
+
+instead of the earlier:
+
+`46 assertions`
+
+The final complete suite contains:
+
+`2,034 assertions`
+
+instead of the earlier:
+
+`2,035 assertions`
+
+Migration 42 remained byte-for-byte unchanged during this final
+test-durability correction.
+
+### Deferred Dependencies
+
+RC-ORDER-AUTHZ-2 does not implement:
+
+- Service Selection UI
+- persisted ordering application integration
+- first-file upload
+- first-file branch locking
+- Supabase Storage authorization
+- `order_files` RLS
+- generic Registered/Guest submission validation
+- configuration locking
+- pricing
+- cost calculation
+- payment
+- final order creation
+- queue
+- tracking
+- notifications
+- claim/release
+- inventory deduction
+- Guest authorization
+- Branch Admin authorization
+- Super Admin authorization
+- service lifecycle management
+
+The protected pre-first-upload branch reassignment database boundary is now
+complete.
+
+A fresh dependency-safe Architecture review is required before the next
+implementation package.
+
+### Local Supabase Long-Running Command Rule
+
+For future Codex-run local Supabase verification:
+
+- set `SUPABASE_TELEMETRY_DISABLED=1`
+- use a sufficiently long execution window for the first long-running local
+  reset
+- treat command-window timeout separately from actual process failure
+- never launch overlapping resets
+- determine original process state before retry
+- do not use `supabase status` as proof that a timed-out reset ended
+- stop and report when reset state is ambiguous
+- never substitute remote Supabase operations for local verification
+
+Verification reports must distinguish:
+
+- telemetry/sandbox failure
+- command-window timeout
+- actual Supabase process failure
+- actual successful reset
+
+### Deployment Boundary
+
+Migration 42 has been implemented, locally tested, committed, pushed, and
+synchronized in Git.
+
+Migrations 41 and 42 have not been deployed to hosted Supabase.
+
+The hosted staging database remains synchronized through Migration 40.
+
+Git synchronization is not remote database deployment.
+
+Hosted Supabase migration remains a separately approved human-controlled
+operation.
+
+`database-architecture -> dev` also remains separately reviewed and
+unauthorized by RC-ORDER-AUTHZ-2 completion.
 
 ## 10. Next.js Rules
 

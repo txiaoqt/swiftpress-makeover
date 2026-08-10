@@ -12,29 +12,35 @@ As of August 11, 2026:
   Slice A.2 — Authentication & Authorization Foundation
 - Latest completed functional module:
   Authentication
-- Latest completed authorization package:
-  RC-ORDER-AUTHZ-1 — Protected Registered-Customer Draft Submission Security Foundation
+- Authentication functional-module state:
+  complete for the approved Registered-Customer Authentication scope
+- Authentication portion of Slice A.2:
+  complete and integrated
 - Current working and integration branch:
   `database-architecture`
+- Latest completed authorization package:
+  RC-ORDER-AUTHZ-2 — Protected Registered-Customer Pre-Upload Branch Reassignment
 - Latest implementation commit:
-  `346e907c430b4aa3d239d6cdaecd2daf2d595136`
+  `6a927c193b47852936bcb36818588a366233b2a8`
 - Latest implementation commit message:
-  `feat(db): secure registered customer draft creation`
-- RC-ORDER-AUTHZ-1 architecture review:
+  `feat(db): protect pre-upload branch reassignment`
+- RC-ORDER-AUTHZ-2 architecture review:
   APPROVED
 - Application tables:
   40 of 40
 - Local database migrations:
-  41
+  42
 - Permanent database pgTAP test files:
-  38
+  39
 - Passing local database assertions:
-  1,989
+  2,034
 - Current RLS-enabled application-table count:
   1
-- First RLS-enabled application table:
+- RLS-enabled application table:
   `public.order_submissions`
 - Registered-Customer protected draft creation:
+  implemented and verified
+- Registered-Customer protected pre-upload branch reassignment:
   implemented and verified
 - Browser-facing direct application-base-table privilege lockdown:
   preserved
@@ -42,15 +48,13 @@ As of August 11, 2026:
   40
 - Hosted Migration 41 deployment:
   not performed
-- Authentication:
-  complete and integrated
-- Hosted Authentication QA:
-  PASS
-- Deployment classification:
-  staging / pre-production only
-- Application-wide authorization:
-  incomplete
+- Hosted Migration 42 deployment:
+  not performed
+- First-file branch locking:
+  not yet implemented
 - Storage/file-upload authorization:
+  incomplete
+- Application-wide authorization:
   incomplete
 - Guest authorization:
   incomplete
@@ -60,7 +64,7 @@ As of August 11, 2026:
   incomplete
 - `database-architecture -> dev`:
   not performed
-- Final production:
+- Final production deployment:
   not performed
 
 ### Database Baseline
@@ -68,21 +72,23 @@ As of August 11, 2026:
 - Application tables:
   40 of 40 implemented
 - Database migrations:
-  41
+  42
 - Permanent database pgTAP test files:
-  38
+  39
 - Passing database assertions:
-  1,989
+  2,034
 - Latest completed migration:
-  `20260810120000_create_registered_customer_draft_submission_security.sql`
+  `20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
 - Latest permanent database test:
-  `038_registered_customer_draft_submission_security.test.sql`
+  `039_registered_customer_pre_upload_branch_reassignment.test.sql`
 - Latest database implementation commit:
-  `346e907c430b4aa3d239d6cdaecd2daf2d595136`
+  `6a927c193b47852936bcb36818588a366233b2a8`
 - Latest database implementation commit message:
-  `feat(db): secure registered customer draft creation`
-- Latest protected ordering function:
+  `feat(db): protect pre-upload branch reassignment`
+- Protected Registered-Customer draft creator:
   `public.create_registered_customer_submission(uuid, text)`
+- Latest protected ordering function:
+  `public.change_registered_customer_submission_branch(uuid, uuid)`
 - RLS-enabled application tables:
   1
 - Current RLS table:
@@ -90,24 +96,24 @@ As of August 11, 2026:
 - Browser-facing direct application-table privileges:
   zero
 - Local Supabase reset:
-  PASS; all 41 migrations applied
+  PASS; all 42 migrations applied
 - Local database lint:
   PASS; no schema errors
+- Permanent Test 039:
+  PASS; 45 assertions
 - Permanent Test 038:
-  PASS; 51 assertions
-- Immutable Test 032:
-  PASS unchanged; 52 assertions
-- Immutable Test 034:
-  PASS unchanged; 7 assertions
-- Immutable Test 037:
-  PASS unchanged; 17 assertions
+  PASS unchanged; 51 assertions
+- Required immutable regression tests:
+  PASS
 - Complete local permanent database suite:
-  PASS; 38 files and 1,989 assertions
+  PASS; 39 files and 2,034 assertions
+- Full-suite failures:
+  0
 - Hosted staging migration synchronization:
   PASS through Migration 40
-- Hosted staging permanent database suite:
-  PASS at the hosted 40-migration checkpoint; 37 files and 1,938 assertions
-- Migration 41 hosted deployment:
+- Hosted Migration 41 deployment:
+  not performed
+- Hosted Migration 42 deployment:
   not performed
 - Production database deployment:
   not performed
@@ -910,6 +916,665 @@ and architecture review.
 
 The staging deployment and hosted Authentication QA are therefore closed as a
 completed project checkpoint.
+
+
+## RC-ORDER-AUTHZ-1 — Protected Registered-Customer Draft Submission Security Foundation
+
+### Status
+
+RC-ORDER-AUTHZ-1 is:
+
+- IMPLEMENTED
+- LOCALLY VERIFIED
+- ARCHITECTURE-APPROVED
+- COMMITTED
+- PUSHED
+- SYNCHRONIZED
+
+This package establishes the first dependency-safe Registered-Customer ordering
+authorization boundary.
+
+It does not complete the Registered-Customer ordering workflow.
+
+### Implementation Date
+
+August 11, 2026
+
+### Branch
+
+`database-architecture`
+
+### Implementation Commit
+
+`346e907c430b4aa3d239d6cdaecd2daf2d595136`
+
+Commit message:
+
+`feat(db): secure registered customer draft creation`
+
+### Files
+
+Migration 41:
+
+`supabase/migrations/20260810120000_create_registered_customer_draft_submission_security.sql`
+
+Permanent Test 038:
+
+`supabase/tests/database/038_registered_customer_draft_submission_security.test.sql`
+
+No existing migration was modified.
+
+No existing permanent test was modified.
+
+No application source file was modified.
+
+### Protected Registered-Customer Draft Creator
+
+Migration 41 creates:
+
+`public.create_registered_customer_submission(uuid, text)`
+
+The function provides the trusted initial write path for an authenticated
+Registered Customer creating a new `public.order_submissions` draft.
+
+Caller-controlled inputs are limited to:
+
+- selected branch UUID
+- exact service code
+
+Customer identity is derived through the approved authorization-helper path.
+
+The caller does not supply:
+
+- customer ID
+- Guest-session ID
+- order type
+- submission status
+- amounts
+- calculation snapshot
+- branch-lock state
+- configuration-lock state
+- lifecycle timestamps
+- payment state
+- final-order state
+- queue state
+
+The function returns only the newly created submission UUID.
+
+### Customer Authorization
+
+Creation requires an active SwiftPress profile with exact role:
+
+`customer`
+
+The creator fails closed for:
+
+- no usable authenticated identity
+- no matching active application profile
+- inactive profile
+- Branch Admin
+- Super Admin
+- other non-customer application role
+
+Customer ownership is derived from:
+
+`public.current_profile_id()`
+
+and role admission uses:
+
+`public.current_user_role()`
+
+### Branch Validation
+
+The selected branch must:
+
+- be non-null
+- exist
+- be active
+
+Branch admission uses the already-approved protected branch locking capability
+so an approved concurrent branch deactivation cannot pass between validation
+and draft insertion.
+
+The created draft begins with:
+
+`branch_locked_at = NULL`
+
+RC-ORDER-AUTHZ-1 does not implement branch changing or first-file branch
+locking.
+
+A Registered Customer retains the approved ability to change selected branch
+until first file upload.
+
+Before persisted ordering UI integration can make an active draft span branch
+changes, a later Architecture review must approve either:
+
+1. a protected pre-first-upload branch-change operation; or
+2. a draft-creation timing/workflow that preserves the approved branch-change
+   requirement without such an UPDATE path.
+
+Once later first-file upload establishes `branch_locked_at`, another branch
+requires another submission.
+
+### Service Validation
+
+Service-code admission requires:
+
+- non-null input
+- nonblank input
+- no whitespace-containing variant
+- exact canonical service code
+- existing service
+- active service
+- `allows_registered_orders = true`
+
+Whitespace values are rejected rather than trimmed or normalized.
+
+Service authority is intentionally split.
+
+Underlying existence/activity validation uses only:
+
+- `public.services.code`
+- `public.services.is_active`
+
+Registered-Customer eligibility uses:
+
+- `public.public_service_catalog.code`
+- `public.public_service_catalog.allows_registered_orders`
+
+This correction preserves immutable Test 032's cumulative base-table privilege
+contract.
+
+No service UPDATE authority was granted by Migration 41.
+
+Future protected service lifecycle management must make service deactivation
+and new-submission admission concurrency-compatible.
+
+### Row Level Security
+
+Migration 41 enables Row Level Security on:
+
+`public.order_submissions`
+
+`FORCE ROW LEVEL SECURITY` remains disabled.
+
+The package introduces:
+
+`order_submissions_registered_customer_select_own`
+
+and:
+
+`order_submissions_protected_owner_insert_registered`
+
+The customer SELECT policy represents own-row Registered-Customer ownership.
+
+The protected-owner INSERT policy enforces:
+
+- active customer identity
+- trusted customer ownership
+- Registered ownership shape
+- active branch
+- active Registered-eligible service
+- safe initial draft state
+
+No UPDATE policy was introduced.
+
+No DELETE policy was introduced.
+
+No Guest policy was introduced.
+
+No Branch Admin or Super Admin policy was introduced.
+
+Observed application-table RLS count after Migration 41:
+
+`1`
+
+This count is not encoded as a permanent whole-project invariant.
+
+### Migration 37 Lockdown Preservation
+
+Migration 37 remains effective.
+
+Direct application-base-table privilege rows for:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+remain:
+
+`0`
+
+Residual browser application-column privileges also remain:
+
+`0`
+
+Authenticated customers create drafts only through the protected RPC.
+
+Direct authenticated `order_submissions` INSERT remains denied.
+
+Immutable Test 034 passes unchanged.
+
+### Protected-Function Security
+
+The creator is:
+
+- `LANGUAGE plpgsql`
+- `VOLATILE`
+- `SECURITY DEFINER`
+- owned by `swiftpress_function_owner`
+- configured with exact `search_path=pg_catalog`
+
+Execution is available to:
+
+- `authenticated`
+- function owner
+
+No direct execution was granted to:
+
+- `PUBLIC`
+- `anon`
+- `service_role`
+
+The protected owner remains:
+
+- NOLOGIN
+- NOINHERIT
+- NOSUPERUSER
+- NOCREATEDB
+- NOCREATEROLE
+- NOREPLICATION
+- NOBYPASSRLS
+
+No persistent schema-`public` CREATE privilege remains.
+
+No unsafe persistent role membership was introduced.
+
+### Permanent Test 038
+
+Permanent Test 038 contains:
+
+`51 assertions`
+
+It verifies:
+
+- protected creator catalog contract
+- protected creator execution ACL
+- required RLS policies
+- customer-only admission
+- safe draft defaults
+- customer ownership
+- impersonation resistance
+- branch SQLSTATE behavior
+- service SQLSTATE behavior
+- exact canonical service-code behavior
+- tab/space/newline rejection
+- own-row RLS isolation
+- direct authenticated INSERT denial
+- required least-privilege capabilities
+- protected-owner role security
+- Migration 37 compatibility
+- absence of unintended payment/order/queue creation
+
+Test 038 was deliberately corrected before commit so it does not freeze
+temporary future architecture.
+
+It does not permanently require:
+
+- profiles/branches/services RLS to remain disabled
+- project-wide RLS count to remain 1
+- catalog-view SELECT capabilities to remain forever limited to two columns
+- order-submission INSERT capabilities to remain forever limited to five
+  columns
+- all possible future service column UPDATE grants to remain absent
+- the creator function name to never receive an Architecture-approved overload
+
+Once committed, Test 038 is immutable.
+
+Future packages affecting its dependencies must preserve its durable behavior
+rather than weakening the test.
+
+### Full Verification
+
+Local reset:
+
+`PASS`
+
+All:
+
+`41 migrations`
+
+applied successfully.
+
+Database lint:
+
+`PASS`
+
+Schema errors:
+
+`0`
+
+Permanent Test 038:
+
+`PASS — 51 assertions`
+
+Immutable Test 032:
+
+`PASS unchanged — 52 assertions`
+
+Immutable Test 034:
+
+`PASS unchanged — 7 assertions`
+
+Immutable Test 037:
+
+`PASS unchanged — 17 assertions`
+
+Other required immutable regressions:
+
+`PASS`
+
+Complete permanent database suite:
+
+`PASS`
+
+Final suite:
+
+``text
+Files:       38
+Assertions:  1,989
+Failures:    0
+
+## RC-ORDER-AUTHZ-2 — Protected Registered-Customer Pre-Upload Branch Reassignment
+
+### Status
+
+RC-ORDER-AUTHZ-2 is:
+
+- IMPLEMENTED
+- LOCALLY VERIFIED
+- ARCHITECTURE-APPROVED
+- COMMITTED
+- PUSHED
+- SYNCHRONIZED
+
+### Implementation Date
+
+August 11, 2026
+
+### Branch
+
+`database-architecture`
+
+### Implementation Commit
+
+`6a927c193b47852936bcb36818588a366233b2a8`
+
+Commit message:
+
+`feat(db): protect pre-upload branch reassignment`
+
+### Files
+
+Migration 42:
+
+`supabase/migrations/20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
+
+Permanent Test 039:
+
+`supabase/tests/database/039_registered_customer_pre_upload_branch_reassignment.test.sql`
+
+No existing migration was modified.
+
+No existing permanent test was modified.
+
+No application source was modified.
+
+No configuration or environment file was modified.
+
+### Implemented Protected Operation
+
+Migration 42 creates:
+
+`public.change_registered_customer_submission_branch(uuid, uuid)`
+
+The protected operation allows an authenticated Registered Customer to change
+the branch of their own persisted draft before first-file branch locking.
+
+Caller-controlled inputs are limited to:
+
+- submission UUID
+- target branch UUID
+
+The database derives and verifies customer ownership and role from the trusted
+authorization context.
+
+### Mutation Preconditions
+
+Branch reassignment is permitted only when:
+
+- the caller resolves to an active application customer
+- the submission belongs to that customer
+- the submission is Registered
+- `status = 'draft'`
+- `branch_locked_at IS NULL`
+- `configuration_locked_at IS NULL`
+- the target branch exists
+- the target branch is active
+
+A nonexistent submission and another customer's submission use the same
+not-found behavior so cross-customer submission existence is not disclosed.
+
+### Same-Branch Behavior
+
+Selecting the same current active branch succeeds and returns the same
+submission UUID without performing an unnecessary branch UPDATE.
+
+### Database Mutation Boundary
+
+The protected operation changes only:
+
+`order_submissions.branch_id`
+
+apart from normal database-maintained `updated_at` behavior.
+
+It does not alter:
+
+- customer ownership
+- Guest-session identity
+- selected service
+- order type
+- lifecycle status
+- quantity
+- page count
+- monetary values
+- calculation snapshot
+- branch lock
+- configuration lock
+- expiry
+
+### Concurrency Protection
+
+Target-branch admission uses the existing protected branch locking authority.
+
+The final UPDATE rechecks the current submission lifecycle and lock state.
+
+If another protected workflow changes the submission into a locked or
+non-mutable state before branch reassignment completes, the guarded UPDATE
+fails closed rather than overwriting that newer state.
+
+Future first-file upload must coordinate with this same submission-row
+lifecycle.
+
+### RLS and Least Privilege
+
+Migration 42 preserves Migration 41's existing RLS policies and adds:
+
+`order_submissions_protected_owner_select_registered_customer`
+
+and:
+
+`order_submissions_protected_owner_update_pre_upload_branch`
+
+The UPDATE policy applies only to:
+
+`swiftpress_function_owner`
+
+No direct authenticated browser UPDATE policy was introduced.
+
+Direct browser UPDATE of:
+
+`public.order_submissions`
+
+remains denied.
+
+Migration 42 grants the protected owner only the required branch-reassignment
+capabilities.
+
+The migration adds column-level:
+
+`UPDATE(branch_id)`
+
+and no table-level `order_submissions` UPDATE privilege.
+
+### Policy-Name Correction
+
+The originally approved UPDATE-policy identifier:
+
+`order_submissions_protected_owner_update_registered_pre_upload_branch`
+
+exceeded PostgreSQL's identifier-length limit.
+
+The first local reset produced an identifier-truncation notice.
+
+Implementation stopped.
+
+Architecture approved the exact PostgreSQL-compatible replacement:
+
+`order_submissions_protected_owner_update_pre_upload_branch`
+
+Verification after the correction confirmed that the former truncated
+identifier is absent from the final catalog.
+
+### Function Security
+
+The protected function is:
+
+- PL/pgSQL
+- `VOLATILE`
+- `SECURITY DEFINER`
+- owned by `swiftpress_function_owner`
+- configured with `search_path=pg_catalog`
+
+Approved execution:
+
+- `authenticated`
+- function owner
+
+Denied direct execution:
+
+- `PUBLIC`
+- `anon`
+- `service_role`
+
+The protected owner remains:
+
+- NOLOGIN
+- NOINHERIT
+- NOSUPERUSER
+- NOCREATEDB
+- NOCREATEROLE
+- NOREPLICATION
+- NOBYPASSRLS
+
+No protected-owner `CREATE` privilege on schema `public` was introduced.
+
+### Permanent Test 039
+
+Permanent Test 039 contains:
+
+`45 assertions`
+
+It verifies:
+
+- protected function catalog contract
+- execution ACL
+- required RLS policies
+- required five SELECT-column capabilities
+- `UPDATE(branch_id)` capability
+- no table-level submission SELECT
+- no table-level submission UPDATE
+- browser privilege lockdown
+- successful branch reassignment
+- same-branch no-op
+- ownership isolation
+- missing input/resource handling
+- inactive branch rejection
+- inactive/missing profile rejection
+- staff rejection
+- branch-lock rejection
+- configuration-lock rejection
+- non-draft rejection
+- direct browser UPDATE denial
+- field integrity
+- final guarded-update semantics
+
+### Test-Durability Correction
+
+The first approved Test 039 revision contained one assertion that permanently
+prohibited future narrow column-level UPDATE grants on `order_submissions`.
+
+Architecture rejected that future freeze.
+
+The assertion was removed before commit.
+
+The final test protects the capabilities required by this branch-reassignment
+operation without preventing later Architecture-approved protected workflows
+from receiving narrow UPDATE authority for fields such as:
+
+- `branch_locked_at`
+- `configuration_locked_at`
+- `status`
+
+Migration 42 itself remains limited to:
+
+`UPDATE(branch_id)`
+
+The correction changed:
+
+- Test 039 from 46 assertions to 45
+- full suite from 2,035 assertions to 2,034
+
+Migration 42 remained byte-for-byte unchanged during this correction.
+
+### Verification
+
+Local reset:
+
+`PASS — 42 migrations`
+
+Database lint:
+
+`PASS`
+
+Permanent Test 039:
+
+`PASS — 45 assertions`
+
+Permanent Test 038:
+
+`PASS unchanged — 51 assertions`
+
+Required immutable Tests 004, 024, 028, 029, and 031 through 038:
+
+`PASS`
+
+Complete permanent database suite:
+
+``text
+Files:       39
+Assertions:  2,034
+Failures:    0
 
 ## Vertical Implementation Delivery Strategy
 
@@ -8033,370 +8698,3 @@ and architecture review.
 `database-architecture` has not yet been integrated into `dev`.
 
 That integration remains a separate reviewed step and must not occur solely because the Authentication module is complete.
-
-## RC-ORDER-AUTHZ-1 — Protected Registered-Customer Draft Submission Security Foundation
-
-### Status
-
-RC-ORDER-AUTHZ-1 is:
-
-- IMPLEMENTED
-- LOCALLY VERIFIED
-- ARCHITECTURE-APPROVED
-- COMMITTED
-- PUSHED
-- SYNCHRONIZED
-
-This package establishes the first dependency-safe Registered-Customer ordering
-authorization boundary.
-
-It does not complete the Registered-Customer ordering workflow.
-
-### Implementation Date
-
-August 11, 2026
-
-### Branch
-
-`database-architecture`
-
-### Implementation Commit
-
-`346e907c430b4aa3d239d6cdaecd2daf2d595136`
-
-Commit message:
-
-`feat(db): secure registered customer draft creation`
-
-### Files
-
-Migration 41:
-
-`supabase/migrations/20260810120000_create_registered_customer_draft_submission_security.sql`
-
-Permanent Test 038:
-
-`supabase/tests/database/038_registered_customer_draft_submission_security.test.sql`
-
-No existing migration was modified.
-
-No existing permanent test was modified.
-
-No application source file was modified.
-
-### Protected Registered-Customer Draft Creator
-
-Migration 41 creates:
-
-`public.create_registered_customer_submission(uuid, text)`
-
-The function provides the trusted initial write path for an authenticated
-Registered Customer creating a new `public.order_submissions` draft.
-
-Caller-controlled inputs are limited to:
-
-- selected branch UUID
-- exact service code
-
-Customer identity is derived through the approved authorization-helper path.
-
-The caller does not supply:
-
-- customer ID
-- Guest-session ID
-- order type
-- submission status
-- amounts
-- calculation snapshot
-- branch-lock state
-- configuration-lock state
-- lifecycle timestamps
-- payment state
-- final-order state
-- queue state
-
-The function returns only the newly created submission UUID.
-
-### Customer Authorization
-
-Creation requires an active SwiftPress profile with exact role:
-
-`customer`
-
-The creator fails closed for:
-
-- no usable authenticated identity
-- no matching active application profile
-- inactive profile
-- Branch Admin
-- Super Admin
-- other non-customer application role
-
-Customer ownership is derived from:
-
-`public.current_profile_id()`
-
-and role admission uses:
-
-`public.current_user_role()`
-
-### Branch Validation
-
-The selected branch must:
-
-- be non-null
-- exist
-- be active
-
-Branch admission uses the already-approved protected branch locking capability
-so an approved concurrent branch deactivation cannot pass between validation
-and draft insertion.
-
-The created draft begins with:
-
-`branch_locked_at = NULL`
-
-RC-ORDER-AUTHZ-1 does not implement branch changing or first-file branch
-locking.
-
-A Registered Customer retains the approved ability to change selected branch
-until first file upload.
-
-Before persisted ordering UI integration can make an active draft span branch
-changes, a later Architecture review must approve either:
-
-1. a protected pre-first-upload branch-change operation; or
-2. a draft-creation timing/workflow that preserves the approved branch-change
-   requirement without such an UPDATE path.
-
-Once later first-file upload establishes `branch_locked_at`, another branch
-requires another submission.
-
-### Service Validation
-
-Service-code admission requires:
-
-- non-null input
-- nonblank input
-- no whitespace-containing variant
-- exact canonical service code
-- existing service
-- active service
-- `allows_registered_orders = true`
-
-Whitespace values are rejected rather than trimmed or normalized.
-
-Service authority is intentionally split.
-
-Underlying existence/activity validation uses only:
-
-- `public.services.code`
-- `public.services.is_active`
-
-Registered-Customer eligibility uses:
-
-- `public.public_service_catalog.code`
-- `public.public_service_catalog.allows_registered_orders`
-
-This correction preserves immutable Test 032's cumulative base-table privilege
-contract.
-
-No service UPDATE authority was granted by Migration 41.
-
-Future protected service lifecycle management must make service deactivation
-and new-submission admission concurrency-compatible.
-
-### Row Level Security
-
-Migration 41 enables Row Level Security on:
-
-`public.order_submissions`
-
-`FORCE ROW LEVEL SECURITY` remains disabled.
-
-The package introduces:
-
-`order_submissions_registered_customer_select_own`
-
-and:
-
-`order_submissions_protected_owner_insert_registered`
-
-The customer SELECT policy represents own-row Registered-Customer ownership.
-
-The protected-owner INSERT policy enforces:
-
-- active customer identity
-- trusted customer ownership
-- Registered ownership shape
-- active branch
-- active Registered-eligible service
-- safe initial draft state
-
-No UPDATE policy was introduced.
-
-No DELETE policy was introduced.
-
-No Guest policy was introduced.
-
-No Branch Admin or Super Admin policy was introduced.
-
-Observed application-table RLS count after Migration 41:
-
-`1`
-
-This count is not encoded as a permanent whole-project invariant.
-
-### Migration 37 Lockdown Preservation
-
-Migration 37 remains effective.
-
-Direct application-base-table privilege rows for:
-
-- `PUBLIC`
-- `anon`
-- `authenticated`
-
-remain:
-
-`0`
-
-Residual browser application-column privileges also remain:
-
-`0`
-
-Authenticated customers create drafts only through the protected RPC.
-
-Direct authenticated `order_submissions` INSERT remains denied.
-
-Immutable Test 034 passes unchanged.
-
-### Protected-Function Security
-
-The creator is:
-
-- `LANGUAGE plpgsql`
-- `VOLATILE`
-- `SECURITY DEFINER`
-- owned by `swiftpress_function_owner`
-- configured with exact `search_path=pg_catalog`
-
-Execution is available to:
-
-- `authenticated`
-- function owner
-
-No direct execution was granted to:
-
-- `PUBLIC`
-- `anon`
-- `service_role`
-
-The protected owner remains:
-
-- NOLOGIN
-- NOINHERIT
-- NOSUPERUSER
-- NOCREATEDB
-- NOCREATEROLE
-- NOREPLICATION
-- NOBYPASSRLS
-
-No persistent schema-`public` CREATE privilege remains.
-
-No unsafe persistent role membership was introduced.
-
-### Permanent Test 038
-
-Permanent Test 038 contains:
-
-`51 assertions`
-
-It verifies:
-
-- protected creator catalog contract
-- protected creator execution ACL
-- required RLS policies
-- customer-only admission
-- safe draft defaults
-- customer ownership
-- impersonation resistance
-- branch SQLSTATE behavior
-- service SQLSTATE behavior
-- exact canonical service-code behavior
-- tab/space/newline rejection
-- own-row RLS isolation
-- direct authenticated INSERT denial
-- required least-privilege capabilities
-- protected-owner role security
-- Migration 37 compatibility
-- absence of unintended payment/order/queue creation
-
-Test 038 was deliberately corrected before commit so it does not freeze
-temporary future architecture.
-
-It does not permanently require:
-
-- profiles/branches/services RLS to remain disabled
-- project-wide RLS count to remain 1
-- catalog-view SELECT capabilities to remain forever limited to two columns
-- order-submission INSERT capabilities to remain forever limited to five
-  columns
-- all possible future service column UPDATE grants to remain absent
-- the creator function name to never receive an Architecture-approved overload
-
-Once committed, Test 038 is immutable.
-
-Future packages affecting its dependencies must preserve its durable behavior
-rather than weakening the test.
-
-### Full Verification
-
-Local reset:
-
-`PASS`
-
-All:
-
-`41 migrations`
-
-applied successfully.
-
-Database lint:
-
-`PASS`
-
-Schema errors:
-
-`0`
-
-Permanent Test 038:
-
-`PASS — 51 assertions`
-
-Immutable Test 032:
-
-`PASS unchanged — 52 assertions`
-
-Immutable Test 034:
-
-`PASS unchanged — 7 assertions`
-
-Immutable Test 037:
-
-`PASS unchanged — 17 assertions`
-
-Other required immutable regressions:
-
-`PASS`
-
-Complete permanent database suite:
-
-`PASS`
-
-Final suite:
-
-```text
-Files:       38
-Assertions:  1,989
-Failures:    0

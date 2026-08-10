@@ -47,6 +47,24 @@ export default async function DashboardPage() {
               </p>
             </div>
 
+            <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="text-lg font-semibold text-slate-950">
+                Ready to place an order?
+              </h2>
+
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                Select an available service and begin
+                your order setup.
+              </p>
+
+              <Link
+                href="/order/new"
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white outline-none transition hover:bg-teal-900 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+              >
+                Start an Order
+              </Link>
+            </div>
+
             <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5">
               <h2 className="text-lg font-semibold text-slate-950">
                 Branch selection is ready

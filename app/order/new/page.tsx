@@ -37,7 +37,7 @@ function isPublicService(
 }
 
 export default async function NewOrderPage() {
-  const { supabase, branch } =
+  const { supabase } =
     await requireRegisteredCustomerBranch()
 
   const { data, error } = await supabase
@@ -62,14 +62,10 @@ export default async function NewOrderPage() {
       <>
         <CustomerHeader />
 
-        <main className="min-h-screen bg-slate-50 px-5 py-12 sm:px-8">
+        <main className="min-h-screen bg-white px-5 py-16 sm:px-8 sm:py-24">
           <div className="mx-auto w-full max-w-xl">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-700">
-                Registered Customer
-              </p>
-
-              <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-950">
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
+              <h1 className="text-2xl font-bold tracking-tight text-[#19285f]">
                 Services are temporarily unavailable
               </h1>
 
@@ -100,30 +96,21 @@ export default async function NewOrderPage() {
     <>
       <CustomerHeader />
 
-      <main className="min-h-screen bg-slate-50 px-5 py-12 sm:px-8">
-        <div className="mx-auto w-full max-w-2xl">
+      <main className="min-h-screen bg-white px-5 py-14 sm:px-8 sm:py-20 lg:py-24">
+        <div className="mx-auto w-full max-w-[42rem]">
           <section
             aria-labelledby="service-selection-heading"
-            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+            className="w-full"
           >
-            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-700">
-              Start an Order
-            </p>
-
             <h1
               id="service-selection-heading"
-              className="mt-4 text-3xl font-bold tracking-tight text-slate-950"
+              className="text-center text-4xl font-bold tracking-tight text-[#19285f] sm:text-5xl"
             >
-              Select a SwiftPress service
+              Choose a Service
             </h1>
 
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              Choose the service for a new order at{' '}
-              <span className="font-semibold text-slate-800">
-                {branch.name}
-              </span>
-              . Pricing and file options will be
-              confirmed in later steps.
+            <p className="mt-4 text-center text-base leading-7 text-slate-700 sm:text-lg">
+              Select a printing service to get started
             </p>
 
             {services.length > 0 ? (
@@ -131,8 +118,8 @@ export default async function NewOrderPage() {
                 services={services}
               />
             ) : (
-              <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5">
-                <p className="font-semibold text-slate-950">
+              <div className="mt-10 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center">
+                <p className="font-semibold text-[#19285f]">
                   No services are currently available
                 </p>
 
@@ -142,10 +129,10 @@ export default async function NewOrderPage() {
               </div>
             )}
 
-            <div className="mt-8 border-t border-slate-200 pt-6">
+            <div className="mt-10 text-center">
               <Link
                 href="/dashboard"
-                className="rounded-md text-sm font-semibold text-teal-700 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+                className="inline-flex rounded-md text-sm font-semibold text-teal-700 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
               >
                 Return to dashboard
               </Link>

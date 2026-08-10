@@ -15,6 +15,176 @@ type ServiceSelectionFormProps = {
   services: ServiceOption[]
 }
 
+type ServicePresentation = {
+  description: string
+  icon: 'document' | 'palette' | 'book' | 'photo' | 'banner'
+  iconClassName: string
+}
+
+const servicePresentation: Record<
+  string,
+  ServicePresentation
+> = {
+  bw_print: {
+    description: 'Documents, forms',
+    icon: 'document',
+    iconClassName: 'bg-blue-100 text-blue-600',
+  },
+  colored_print: {
+    description: 'Brochures, flyers, posters',
+    icon: 'palette',
+    iconClassName: 'bg-red-100 text-red-600',
+  },
+  book_binding: {
+    description: 'Reports, portfolios, thesis',
+    icon: 'book',
+    iconClassName: 'bg-teal-100 text-teal-700',
+  },
+  photo_print: {
+    description: 'ID photos, portraits',
+    icon: 'photo',
+    iconClassName: 'bg-amber-100 text-amber-600',
+  },
+  tarpaulin_printing: {
+    description: 'Large-format fixed-size printing',
+    icon: 'banner',
+    iconClassName: 'bg-violet-100 text-violet-600',
+  },
+}
+
+const fallbackPresentation: ServicePresentation = {
+  description: 'Printing service',
+  icon: 'document',
+  iconClassName: 'bg-slate-100 text-slate-600',
+}
+
+function ServiceIcon({
+  icon,
+}: Pick<ServicePresentation, 'icon'>) {
+  if (icon === 'palette') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="size-8"
+      >
+        <path
+          d="M12 3a9 9 0 0 0 0 18h1.35a2.15 2.15 0 0 0 1.4-3.78 1.6 1.6 0 0 1 1.04-2.82H18A3 3 0 0 0 21 11.4 8.7 8.7 0 0 0 12 3Z"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <circle cx="7.5" cy="11" r="1.25" fill="currentColor" />
+        <circle cx="10" cy="7" r="1.25" fill="currentColor" />
+        <circle cx="15" cy="7.5" r="1.25" fill="currentColor" />
+      </svg>
+    )
+  }
+
+  if (icon === 'book') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="size-8"
+      >
+        <path
+          d="M5 5.5 14.5 3v15L5 20.5v-15Z"
+          fill="currentColor"
+          opacity=".2"
+        />
+        <path
+          d="M5 5.5 14.5 3v15L5 20.5v-15Zm9.5-1.2H19v15h-4.5M8 7.2l4-1.05"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+
+  if (icon === 'photo') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="size-8"
+      >
+        <rect
+          x="3.5"
+          y="4"
+          width="17"
+          height="16"
+          rx="2"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        />
+        <circle cx="9" cy="9" r="1.5" fill="currentColor" />
+        <path
+          d="m5.5 17 4.2-4.2 2.8 2.8 2.1-2.1 3.9 3.5"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+
+  if (icon === 'banner') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="size-8"
+      >
+        <path
+          d="M4 5h16v11H4V5Zm3 11v3m10-3v3M7 19h10"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="m7 13 3-3 2.3 2.3L15 9.6l2 2.1"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="size-8"
+    >
+      <path
+        d="M6 3.5h8l4 4V20.5H6v-17Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M14 3.5v4h4M9 12h6M9 15.5h6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 const initialState: ServiceSelectionActionState = {
   status: 'idle',
   message: '',
@@ -37,69 +207,81 @@ export function ServiceSelectionForm({
   return (
     <form
       action={formAction}
-      className="mt-8 space-y-6"
+      className="mt-10"
       aria-describedby={errorId}
+      aria-busy={pending}
     >
       <fieldset disabled={pending}>
-        <legend className="text-base font-semibold text-slate-950">
+        <legend className="sr-only">
           Available services
         </legend>
 
-        <p className="mt-1 text-sm leading-6 text-slate-600">
-          Choose one service to begin a new order
-          setup.
-        </p>
-
-        <div className="mt-4 space-y-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {services.map((service) => {
-            const inputId =
-              `service-${service.code}`
+            const presentation =
+              servicePresentation[service.code] ??
+              fallbackPresentation
+            const isTarpaulin =
+              service.code ===
+              'tarpaulin_printing'
 
             return (
-              <label
+              <button
                 key={service.code}
-                htmlFor={inputId}
-                className="flex cursor-pointer gap-3 rounded-xl border border-slate-200 bg-white p-4 outline-none transition hover:border-teal-600 has-[:checked]:border-teal-700 has-[:checked]:ring-2 has-[:checked]:ring-teal-700/20 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-600 has-[:focus-visible]:ring-offset-2"
+                type="submit"
+                name="serviceCode"
+                value={service.code}
+                disabled={pending}
+                aria-disabled={pending}
+                className={`group relative flex min-h-48 w-full flex-col items-start rounded-xl border border-slate-200 bg-white p-5 text-left shadow-[0_3px_10px_rgba(15,23,42,0.14)] outline-none transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_8px_18px_rgba(15,23,42,0.16)] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-3 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 ${isTarpaulin ? 'sm:col-span-2 sm:min-h-32' : ''}`}
               >
-                <input
-                  id={inputId}
-                  type="radio"
-                  name="serviceCode"
-                  value={service.code}
-                  required
-                  className="mt-1 h-4 w-4 accent-teal-700"
-                />
+                <span
+                  className={`grid size-14 place-items-center rounded-2xl ${presentation.iconClassName}`}
+                >
+                  <ServiceIcon
+                    icon={presentation.icon}
+                  />
+                </span>
 
-                <span className="font-semibold text-slate-950">
+                <span
+                  aria-hidden="true"
+                  className="absolute right-5 top-6 text-2xl leading-none text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-[#19285f]"
+                >
+                  ›
+                </span>
+
+                <span className="mt-6 block text-2xl font-bold leading-tight text-[#19285f]">
                   {service.displayName}
                 </span>
-              </label>
+
+                <span className="mt-2 block text-base leading-6 text-slate-500">
+                  {presentation.description}
+                </span>
+              </button>
             )
           })}
         </div>
       </fieldset>
+
+      <p
+        aria-live="polite"
+        className={pending ? 'mt-5 text-center text-sm font-semibold text-slate-600' : 'sr-only'}
+      >
+        {pending
+          ? 'Starting your order setup...'
+          : ''}
+      </p>
 
       {state.status === 'error' ? (
         <p
           id="service-selection-error"
           role="alert"
           aria-live="polite"
-          className="rounded-xl bg-red-50 px-4 py-3 text-sm leading-6 text-red-800"
+          className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm leading-6 text-red-800"
         >
           {state.message}
         </p>
       ) : null}
-
-      <button
-        type="submit"
-        disabled={pending}
-        aria-disabled={pending}
-        className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-800 px-5 py-3 font-semibold text-white outline-none transition hover:bg-teal-900 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {pending
-          ? 'Starting order...'
-          : 'Start order setup'}
-      </button>
     </form>
   )
 }

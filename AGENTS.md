@@ -90,7 +90,7 @@ The Final Physical Database Schema Design is Version 3.2.
 
 ## Current Verified Project Checkpoint
 
-As of August 10, 2026:
+As of August 11, 2026:
 
 - Current phase:
   Phase 3 — Post-Table Database Implementation
@@ -106,159 +106,171 @@ As of August 10, 2026:
   complete and integrated
 - Current working and integration branch:
   `database-architecture`
-- Staging deployment source checkpoint:
-  `a49125d6b0655905be8b63814f7f93984c16496a`
-- Staging deployment source message:
-  `docs: close authentication module integration`
-- Latest completed Authentication package:
-  AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
-- Latest completed Authentication slice:
-  AUTH-5A — Customer Dashboard, Active-Branch Revalidation, and Sign-Out Hygiene
-- Completed Authentication packages:
-  - AUTH PACKAGE 1 — Registered-Customer Email Authentication Foundation
-  - AUTH PACKAGE 2 — Registered-Customer Password Recovery
-  - AUTH PACKAGE 3 — Registered-Customer Google OAuth
-  - AUTH PACKAGE 4 — Registered-Customer Protected Branch Selection
-  - AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
-- Latest verified Authentication implementation commit:
-  `9e7b9cd5941add20a74445d5258f64479099426a`
-- Latest Authentication implementation commit message:
-  `feat(auth): add protected customer application entry`
-- Authentication module completion review:
-  PASS
-- Authentication integration source:
-  `module-auth`
-- Authentication integration target:
-  `database-architecture`
-- Authentication integration method:
-  fast-forward only
-- Reviewed Authentication integration checkpoint:
-  `fb7b377ffd94c7ab5cd4b06209775bd6f023c913`
-- Integration-history result:
-  no merge commit, squash, or rebase was introduced
-- Authentication post-integration application verification:
-  PASS
-- Authentication post-integration database verification:
-  PASS
-- Hosted staging deployment:
-  COMPLETE AND VERIFIED
-- Hosted staging classification:
-  staging / pre-production only
-- Vercel staging project:
-  `swiftpress-staging`
-- Stable staging application URL:
-  `https://swiftpress-staging.vercel.app`
-- Vercel staging source branch:
-  `database-architecture`
-- Hosted Supabase staging project reference:
-  `ybsxpfqkniikufbxotup`
-- Hosted Supabase region:
-  `ap-southeast-1`
-- Hosted database migration synchronization:
-  PASS; all 40 migrations synchronized
-- Hosted database lint:
-  PASS; no schema errors
-- Hosted permanent database suite:
-  PASS; 37 files and 1,938 assertions
-- Hosted Authentication QA:
-  PASS
-- Hosted email/password registration and verification:
-  PASS
-- Hosted password recovery:
-  PASS
-- Hosted Google OAuth:
-  PASS
-- Hosted branch-selection and Dashboard flow:
-  PASS
-- Hosted session/navigation/sign-out flow:
-  PASS
-- External-device Authentication QA:
-  PASS
-- Custom SMTP:
-  Brevo configured and external Gmail delivery verified
-- Final hosted protected-function-owner security gate:
-  PASS
+- Latest completed authorization package:
+  RC-ORDER-AUTHZ-1 — Protected Registered-Customer Draft Submission Security Foundation
+- Latest authorization implementation commit:
+  `346e907c430b4aa3d239d6cdaecd2daf2d595136`
+- Latest authorization implementation commit message:
+  `feat(db): secure registered customer draft creation`
+- RC-ORDER-AUTHZ-1 architecture review:
+  APPROVED
+- Registered-Customer draft creation:
+  protected database RPC implemented and verified
+- First RLS-enabled application table:
+  `public.order_submissions`
 - Current RLS-enabled application-table count:
-  0
-- Production deployment:
-  not performed and not approved by staging completion
-- Remaining authorization/security work:
-  still requires separately reviewed packages
-- Next functional module or implementation package:
-  not yet selected; requires a fresh dependency-safe architecture review
+  1
+- Browser-facing direct application-base-table privilege lockdown:
+  preserved
+- Current permanent database suite:
+  PASS; 38 files and 1,989 assertions
+- Current local database migrations:
+  41
+- Hosted staging database migrations:
+  40
+- Migration 41 hosted Supabase deployment:
+  not performed
+- Application-wide authorization:
+  still incomplete; later dependency-safe RLS and workflow packages remain mandatory
+- Pre-first-upload Registered-Customer branch-change lifecycle:
+  still requires a later Architecture-approved solution before persisted draft UI integration can make branch selection effectively immutable
+- Storage/file-upload authorization:
+  not yet implemented
+- Generic Registered/Guest submission validator:
+  not yet implemented
+- Protected service lifecycle concurrency:
+  not yet implemented
 - `database-architecture` integration into `dev`:
-  not yet performed and not authorized by Authentication or staging completion
+  not yet performed and not authorized by this package
+- Production deployment:
+  not performed
+
+### Authentication and Staging Baseline
+
+The Registered-Customer Authentication functional module remains complete and
+integrated.
+
+Authentication integration source:
+
+`module-auth`
+
+Authentication integration target:
+
+`database-architecture`
+
+Authentication integration method:
+
+`fast-forward only`
+
+Reviewed Authentication integration checkpoint:
+
+`fb7b377ffd94c7ab5cd4b06209775bd6f023c913`
+
+Hosted Authentication QA remains:
+
+`PASS`
+
+Hosted staging remains classified:
+
+`STAGING / PRE-PRODUCTION`
+
+Vercel staging project:
+
+`swiftpress-staging`
+
+Stable staging application URL:
+
+`https://swiftpress-staging.vercel.app`
+
+Hosted Supabase staging project reference:
+
+`ybsxpfqkniikufbxotup`
+
+Hosted Supabase region:
+
+`ap-southeast-1`
+
+Hosted staging currently remains at the previously deployed database baseline:
+
+- 40 migrations synchronized
+- 37 permanent pgTAP files
+- 1,938 passing assertions
+- database lint PASS
+- protected-function-owner security gate PASS
+- hosted Authentication QA PASS
+
+RC-ORDER-AUTHZ-1 Migration 41 has not been deployed to hosted Supabase by this
+local implementation package.
+
+Git push of the repository implementation commit is not equivalent to a remote
+Supabase database migration deployment.
 
 ### Database Baseline
 
 - Application tables completed:
   40 of 40
 - Migration files completed:
-  40
+  41
 - Permanent database pgTAP test files:
-  37
+  38
 - Passing database assertions:
-  1,938
+  1,989
 - Latest completed migration:
-  `20260808202747_create_public_service_catalog_view.sql`
+  `20260810120000_create_registered_customer_draft_submission_security.sql`
 - Latest permanent database test:
-  `037_public_service_catalog_view.test.sql`
+  `038_registered_customer_draft_submission_security.test.sql`
 - Latest database implementation commit:
-  `c32766174a7e019b8730ba1f942b197893b709a9`
+  `346e907c430b4aa3d239d6cdaecd2daf2d595136`
 - Latest database implementation commit message:
-  `feat(db): add public service catalog view`
-- Physical-schema public-safe-view correction prerequisite:
-  `e1d2fedab1528f3b57b68f33ac2cb1c56c138fd2`
-- Physical-schema correction commit message:
-  `docs(architecture): restore public safe view definitions`
-- Latest public-safe database surface:
-  `public.public_service_catalog`
-- Public service-catalog projection:
-  - `code`
-  - `display_name`
-  - `allows_registered_orders`
-  - `allows_walk_in_orders`
-  - `maximum_files`
-  - `maximum_file_size_bytes`
-  - `allowed_extensions`
-  - `allowed_mime_types`
-  - `sort_order`
-- Public service-catalog visibility:
-  only service rows where `is_active = true`
-- Browser-facing service-catalog access:
-  `anon` and `authenticated` receive non-grantable `SELECT` on
-  `public.public_service_catalog`
-- Direct `anon` access to `public.services`:
-  denied
-- Direct `authenticated` access to `public.services`:
-  denied
-- Direct application-table privilege lockdown:
-  remains active
+  `feat(db): secure registered customer draft creation`
+- Latest protected ordering function:
+  `public.create_registered_customer_submission(uuid, text)`
+- First RLS-enabled application table:
+  `public.order_submissions`
 - Current RLS-enabled application-table count:
-  0
-- Row Level Security:
-  mandatory but intentionally not yet implemented
-- Latest local Supabase reset:
-  PASS; all 40 migrations applied successfully
+  1
+- `FORCE ROW LEVEL SECURITY` on `public.order_submissions`:
+  disabled
+- Registered-Customer own-row policy:
+  `order_submissions_registered_customer_select_own`
+- Protected-owner Registered-draft insertion policy:
+  `order_submissions_protected_owner_insert_registered`
+- Browser-facing application-base-table privileges:
+  zero for `PUBLIC`, `anon`, and `authenticated`
+- Protected creator execution:
+  `authenticated` and function owner only
+- Protected function owner:
+  `swiftpress_function_owner`
+- Protected-owner RLS bypass:
+  disabled
+- Protected-owner direct service reads:
+  `public.services.code` and `public.services.is_active`
+- Protected-owner Registered-order eligibility reads:
+  `public.public_service_catalog.code` and
+  `public.public_service_catalog.allows_registered_orders`
+- Protected-owner `order_submissions` INSERT capability:
+  limited by Migration 41 to the trusted initial draft columns
+- New service UPDATE authority:
+  none
+- Local Supabase reset:
+  PASS; all 41 migrations applied
 - Local database lint:
-  PASS; no schema errors found
-- Complete local permanent database suite:
-  PASS; 37 files and 1,938 assertions
-- Hosted staging migration synchronization:
-  PASS; migrations 1 through 40 synchronized
-- Hosted staging database lint:
   PASS; no schema errors
-- Hosted staging permanent database suite:
-  PASS; 37 files and 1,938 assertions
-- Hosted staging protected-function-owner catalog review:
+- Permanent Test 038:
+  PASS; 51 assertions
+- Immutable Test 032:
+  PASS unchanged; 52 assertions
+- Immutable Test 034:
+  PASS unchanged; 7 assertions
+- Immutable Test 037:
+  PASS unchanged; 17 assertions
+- Complete local permanent database suite:
+  PASS; 38 files and 1,989 assertions
+- `git diff --check`:
   PASS
-- Hosted Supabase project reference:
-  `ybsxpfqkniikufbxotup`
-- Hosted Supabase region:
-  `ap-southeast-1`
-- Hosted database classification:
-  staging / pre-production only
-- Production database deployment:
+- RC-ORDER-AUTHZ-1 implementation boundary:
+  PASS; exactly Migration 41 and Permanent Test 038
+- Hosted Migration 41 deployment:
   not performed
 
 ### Authentication Dependency Baseline
@@ -5368,6 +5380,320 @@ Do not perform `database-architecture -> dev` integration solely because
 staging deployment passed.
 
 A separate integration review remains required.
+
+## RC-ORDER-AUTHZ-1 — Protected Registered-Customer Draft Submission Security Foundation
+
+RC-ORDER-AUTHZ-1 is complete, architecture-reviewed, locally verified,
+committed, pushed, and synchronized.
+
+### Implementation Files
+
+Migration 41:
+
+`supabase/migrations/20260810120000_create_registered_customer_draft_submission_security.sql`
+
+Permanent Test 038:
+
+`supabase/tests/database/038_registered_customer_draft_submission_security.test.sql`
+
+### Implementation Commit
+
+Commit:
+
+`346e907c430b4aa3d239d6cdaecd2daf2d595136`
+
+Message:
+
+`feat(db): secure registered customer draft creation`
+
+### Implemented Protected Creator
+
+Migration 41 creates:
+
+`public.create_registered_customer_submission(uuid, text)`
+
+The caller supplies only:
+
+- selected branch UUID
+- exact service code
+
+The database derives and controls:
+
+- Registered-Customer ownership
+- `customer_id`
+- Registered `order_type`
+- Guest-session absence
+- initial draft status
+- initial monetary values
+- calculation snapshot
+- lifecycle and lock fields
+- submission UUID
+
+The creator admits only an active application profile with exact role:
+
+`customer`
+
+Branch Admin, Super Admin, inactive profiles, missing application profiles,
+and missing authenticated identity fail closed.
+
+### Branch Admission
+
+The selected branch must:
+
+- be non-null
+- exist
+- be active
+
+Branch admission uses the existing approved branch-row locking authority so
+protected concurrent branch deactivation cannot pass between branch validation
+and draft insertion.
+
+The created draft starts with:
+
+`branch_locked_at = NULL`
+
+RC-ORDER-AUTHZ-1 does not implement branch changing.
+
+A Registered Customer must continue to have the approved ability to change
+branch before first file upload.
+
+Before persisted draft UI integration can make the selected branch effectively
+immutable, Architecture must approve either:
+
+1. a protected pre-first-upload branch-change operation; or
+2. a draft-creation timing/workflow that preserves the same approved behavior.
+
+Once first-file upload later establishes `branch_locked_at`, branch changing
+must fail and another branch requires a new submission.
+
+### Service Admission
+
+The creator requires an exact canonical service code.
+
+Whitespace-containing values are rejected rather than trimmed or normalized.
+
+Service validation uses split least-privilege authority:
+
+1. `public.services(code, is_active)` verifies existence and active state.
+2. `public.public_service_catalog(code, allows_registered_orders)` verifies
+   Registered-Customer eligibility.
+
+This design preserves immutable Test 032's cumulative base-table service
+privilege contract.
+
+Migration 41 adds no service UPDATE authority.
+
+Future protected service lifecycle work must make service deactivation and
+new-submission admission concurrency-compatible.
+
+### Row Level Security
+
+Migration 41 enables RLS on:
+
+`public.order_submissions`
+
+It does not enable FORCE RLS.
+
+The migration creates:
+
+`order_submissions_registered_customer_select_own`
+
+and:
+
+`order_submissions_protected_owner_insert_registered`
+
+No UPDATE or DELETE policy is introduced by this package.
+
+No Guest, Branch Admin, or Super Admin policy is introduced by this package.
+
+At this checkpoint the verified application-table RLS count is:
+
+`1`
+
+This count is not a permanent test invariant.
+
+### Migration 37 Preservation
+
+Migration 41 does not restore direct browser-facing application-base-table
+privileges.
+
+The following continue to have zero direct application-base-table privileges:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+Authenticated customers use the protected creator rather than direct
+`order_submissions` INSERT authority.
+
+Permanent Test 034 passes unchanged.
+
+### Protected-Function Security
+
+The creator is:
+
+- `LANGUAGE plpgsql`
+- `VOLATILE`
+- `SECURITY DEFINER`
+- owned by `swiftpress_function_owner`
+- configured with `search_path=pg_catalog`
+
+Direct execution is limited to:
+
+- `authenticated`
+- function owner
+
+No new direct execution is granted to:
+
+- `PUBLIC`
+- `anon`
+- `service_role`
+
+The protected owner remains:
+
+- NOLOGIN
+- NOINHERIT
+- NOSUPERUSER
+- NOCREATEDB
+- NOCREATEROLE
+- NOREPLICATION
+- NOBYPASSRLS
+
+It retains no persistent `CREATE` privilege on schema `public` and no unsafe
+persistent role membership.
+
+### Permanent Test 038
+
+Permanent Test 038 contains:
+
+`51 assertions`
+
+It verifies the creator, RLS policies, authorization failures, branch and
+service validation, exact service-code behavior, safe initial state,
+impersonation resistance, browser direct-write denial, own-row RLS behavior,
+function security, and required least-privilege capabilities.
+
+Test 038 deliberately does not freeze temporary future architecture such as:
+
+- profiles/branches/services remaining permanently without RLS
+- the project-wide RLS table count remaining 1
+- the complete future set of protected-owner view SELECT columns
+- the complete future set of submission INSERT columns
+- every future narrow service column UPDATE grant
+- all future function overloads
+
+Once committed, Migration 41 and Permanent Test 038 are immutable.
+
+Future RLS work affecting:
+
+- `public.order_submissions`
+- `public.profiles`
+- `public.branches`
+- `public.services`
+- authorization helpers
+
+must rerun Test 038 where applicable and preserve the protected creator path.
+
+### Generic Submission Validation Boundary
+
+RC-ORDER-AUTHZ-1 does not implement the canonical future:
+
+`validate_submission_owner_and_service`
+
+behavior.
+
+That broader Registered/Guest submission validation remains mandatory before
+Guest submission creation or broader submission mutation paths are opened.
+
+### Verification
+
+- Local Supabase reset:
+  PASS; all 41 migrations applied
+- Database lint:
+  PASS; no schema errors
+- Permanent Test 038:
+  PASS; 51 assertions
+- Immutable Test 032:
+  PASS unchanged; 52 assertions
+- Immutable Test 034:
+  PASS unchanged; 7 assertions
+- Immutable Test 037:
+  PASS unchanged; 17 assertions
+- Required immutable regression tests:
+  PASS
+- Complete permanent suite:
+  PASS; 38 files and 1,989 assertions
+- `git diff --check`:
+  PASS
+- Architecture final review:
+  APPROVED
+- Implementation-file boundary:
+  PASS; exactly 2 files
+
+### Implementation History
+
+The first complete-suite attempt exposed an immutable Test 032 conflict because
+the initial design granted direct SELECT on:
+
+`public.services.allows_registered_orders`
+
+to `swiftpress_function_owner`.
+
+Architecture resolved the conflict without modifying Test 032 by reusing:
+
+`public.public_service_catalog`
+
+for Registered-Customer eligibility.
+
+The corrected implementation retains base-service reads only on:
+
+- `code`
+- `is_active`
+
+and reads Registered eligibility through the existing public-safe service view.
+
+A later final review also corrected Permanent Test 038 so it protects durable
+security requirements without freezing temporary RLS, privilege, or function
+architecture.
+
+The final complete suite passes.
+
+### Local Supabase Long-Running Command Rule
+
+For future Codex-run local Supabase verification:
+
+- set `SUPABASE_TELEMETRY_DISABLED=1`
+- use a sufficiently long execution window on the first
+  `npx supabase db reset --local`
+- treat a Codex command-window timeout separately from an actual Supabase
+  process failure
+- never start another reset while the original reset may still be active
+- determine the original process state before retrying
+- do not use `supabase status` as proof that a timed-out reset terminated
+- if the reset state is ambiguous, stop and report rather than launching a
+  second reset
+- never substitute remote Supabase operations for local verification
+
+Verification reports must distinguish:
+
+- telemetry/sandbox failure
+- command-window timeout
+- actual Supabase process failure
+- actual successful reset
+
+### Deployment Boundary
+
+Migration 41 has been implemented, tested, committed, and pushed to Git.
+
+It has not been deployed to the hosted Supabase staging database.
+
+Git synchronization is not remote database deployment.
+
+Hosted Supabase migration remains a separately approved human-controlled
+operation.
+
+`database-architecture -> dev` also remains separately reviewed and
+unauthorized by RC-ORDER-AUTHZ-1 completion.
 
 ## 10. Next.js Rules
 

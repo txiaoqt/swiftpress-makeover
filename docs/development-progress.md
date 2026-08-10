@@ -2,7 +2,7 @@
 
 ## Current Verified Project Checkpoint
 
-As of August 10, 2026:
+As of August 11, 2026:
 
 - Project phase:
   Phase 3 — Post-Table Database Implementation
@@ -12,95 +12,55 @@ As of August 10, 2026:
   Slice A.2 — Authentication & Authorization Foundation
 - Latest completed functional module:
   Authentication
-- Authentication functional-module state:
-  complete for the approved Registered-Customer Authentication scope
-- Authentication portion of Slice A.2:
-  complete and integrated
+- Latest completed authorization package:
+  RC-ORDER-AUTHZ-1 — Protected Registered-Customer Draft Submission Security Foundation
 - Current working and integration branch:
   `database-architecture`
-- Authentication integration source:
-  `module-auth`
-- Authentication integration target:
-  `database-architecture`
-- Authentication integration method:
-  fast-forward only
-- Reviewed Authentication integration checkpoint:
-  `fb7b377ffd94c7ab5cd4b06209775bd6f023c913`
-- Authentication integration-history result:
-  no merge commit, squash, or rebase was introduced
-- Latest completed Authentication package:
-  AUTH PACKAGE 5 — Registered-Customer Protected Application Entry and Session Exit
-- Latest completed Authentication slice:
-  AUTH-5A — Customer Dashboard, Active-Branch Revalidation, and Sign-Out Hygiene
-- Latest verified Authentication implementation commit:
-  `9e7b9cd5941add20a74445d5258f64479099426a`
-- Latest Authentication implementation commit message:
-  `feat(auth): add protected customer application entry`
-- Authentication module completion review:
+- Latest implementation commit:
+  `346e907c430b4aa3d239d6cdaecd2daf2d595136`
+- Latest implementation commit message:
+  `feat(db): secure registered customer draft creation`
+- RC-ORDER-AUTHZ-1 architecture review:
+  APPROVED
+- Application tables:
+  40 of 40
+- Local database migrations:
+  41
+- Permanent database pgTAP test files:
+  38
+- Passing local database assertions:
+  1,989
+- Current RLS-enabled application-table count:
+  1
+- First RLS-enabled application table:
+  `public.order_submissions`
+- Registered-Customer protected draft creation:
+  implemented and verified
+- Browser-facing direct application-base-table privilege lockdown:
+  preserved
+- Hosted Supabase staging migrations:
+  40
+- Hosted Migration 41 deployment:
+  not performed
+- Authentication:
+  complete and integrated
+- Hosted Authentication QA:
   PASS
-- Post-integration TypeScript verification:
-  PASS
-- Post-integration ESLint verification:
-  PASS
-- Post-integration Next.js production build:
-  PASS
-- Post-integration local Supabase reset:
-  PASS; all 40 migrations applied
-- Post-integration local database lint:
-  PASS; no schema errors
-- Post-integration permanent database suite:
-  PASS; 37 files and 1,938 assertions
-- Staging deployment source checkpoint:
-  `a49125d6b0655905be8b63814f7f93984c16496a`
-- Staging deployment source message:
-  `docs: close authentication module integration`
-- Hosted staging Supabase reconstruction:
-  PASS
-- Hosted migration synchronization:
-  PASS; 40 of 40 migrations
-- Hosted database lint:
-  PASS; no schema errors
-- Hosted permanent database suite:
-  PASS; 37 files and 1,938 assertions
-- Hosted protected-function-owner security gate:
-  PASS
-- Vercel staging deployment:
-  PASS
-- Vercel staging project:
-  `swiftpress-staging`
-- Stable staging URL:
-  `https://swiftpress-staging.vercel.app`
-- Vercel staging source branch:
-  `database-architecture`
-- Hosted Supabase staging project reference:
-  `ybsxpfqkniikufbxotup`
-- Hosted Supabase region:
-  `ap-southeast-1`
-- Hosted email/password Authentication QA:
-  PASS
-- Hosted email confirmation:
-  PASS
-- Hosted password recovery:
-  PASS
-- Hosted Google OAuth:
-  PASS
-- Hosted branch-selection and Dashboard flow:
-  PASS
-- Hosted session/navigation/sign-out flow:
-  PASS
-- External-device Authentication QA:
-  PASS
-- Custom SMTP:
-  Brevo configured and external Gmail delivery verified
 - Deployment classification:
   staging / pre-production only
-- RLS-enabled application-table count:
-  0
-- Next functional module or implementation package:
-  not yet selected; requires a fresh dependency-safe architecture review
-- `database-architecture` integration into `dev`:
-  not yet performed
-- Final production deployment:
+- Application-wide authorization:
+  incomplete
+- Storage/file-upload authorization:
+  incomplete
+- Guest authorization:
+  incomplete
+- Branch Admin authorization:
+  incomplete
+- Super Admin authorization:
+  incomplete
+- `database-architecture -> dev`:
+  not performed
+- Final production:
   not performed
 
 ### Database Baseline
@@ -108,65 +68,47 @@ As of August 10, 2026:
 - Application tables:
   40 of 40 implemented
 - Database migrations:
-  40
+  41
 - Permanent database pgTAP test files:
-  37
+  38
 - Passing database assertions:
-  1,938
+  1,989
 - Latest completed migration:
-  `20260808202747_create_public_service_catalog_view.sql`
+  `20260810120000_create_registered_customer_draft_submission_security.sql`
 - Latest permanent database test:
-  `037_public_service_catalog_view.test.sql`
+  `038_registered_customer_draft_submission_security.test.sql`
 - Latest database implementation commit:
-  `c32766174a7e019b8730ba1f942b197893b709a9`
+  `346e907c430b4aa3d239d6cdaecd2daf2d595136`
 - Latest database implementation commit message:
-  `feat(db): add public service catalog view`
-- Physical-schema prerequisite correction commit:
-  `e1d2fedab1528f3b57b68f33ac2cb1c56c138fd2`
-- Physical-schema correction commit message:
-  `docs(architecture): restore public safe view definitions`
-- Latest public-safe database view:
-  `public.public_service_catalog`
-- Active-service filter:
-  `is_active = true`
-- Direct application-table privilege lockdown:
-  active
-- Direct `anon` access to `public.services`:
-  none
-- Direct `authenticated` access to `public.services`:
-  none
-- Approved `anon` safe-view access:
-  non-grantable `SELECT` on `public.public_service_catalog`
-- Approved `authenticated` safe-view access:
-  non-grantable `SELECT` on `public.public_service_catalog`
-- RLS-enabled application-table count:
-  0
-- Row Level Security:
-  mandatory and not yet implemented
+  `feat(db): secure registered customer draft creation`
+- Latest protected ordering function:
+  `public.create_registered_customer_submission(uuid, text)`
+- RLS-enabled application tables:
+  1
+- Current RLS table:
+  `public.order_submissions`
+- Browser-facing direct application-table privileges:
+  zero
 - Local Supabase reset:
-  PASS; all 40 migrations applied
+  PASS; all 41 migrations applied
 - Local database lint:
-  PASS; no schema errors found
-- Local Permanent Test 037:
-  PASS; 17 assertions
-- Complete local permanent database suite:
-  PASS; 37 files and 1,938 assertions
-- DBSEC-3A live catalog review:
-  PASS
-- Hosted staging migration synchronization:
-  PASS; all 40 local migrations matched the hosted migration history
-- Hosted staging database lint:
   PASS; no schema errors
+- Permanent Test 038:
+  PASS; 51 assertions
+- Immutable Test 032:
+  PASS unchanged; 52 assertions
+- Immutable Test 034:
+  PASS unchanged; 7 assertions
+- Immutable Test 037:
+  PASS unchanged; 17 assertions
+- Complete local permanent database suite:
+  PASS; 38 files and 1,989 assertions
+- Hosted staging migration synchronization:
+  PASS through Migration 40
 - Hosted staging permanent database suite:
-  PASS; 37 files and 1,938 assertions
-- Hosted staging protected-function-owner catalog review:
-  PASS
-- Hosted Supabase staging project reference:
-  `ybsxpfqkniikufbxotup`
-- Hosted Supabase staging region:
-  `ap-southeast-1`
-- Hosted database classification:
-  staging / pre-production only
+  PASS at the hosted 40-migration checkpoint; 37 files and 1,938 assertions
+- Migration 41 hosted deployment:
+  not performed
 - Production database deployment:
   not performed
 
@@ -8090,5 +8032,371 @@ and architecture review.
 
 `database-architecture` has not yet been integrated into `dev`.
 
-That integration remains a separate reviewed step and must not occur solely
-because the Authentication module is complete.
+That integration remains a separate reviewed step and must not occur solely because the Authentication module is complete.
+
+## RC-ORDER-AUTHZ-1 — Protected Registered-Customer Draft Submission Security Foundation
+
+### Status
+
+RC-ORDER-AUTHZ-1 is:
+
+- IMPLEMENTED
+- LOCALLY VERIFIED
+- ARCHITECTURE-APPROVED
+- COMMITTED
+- PUSHED
+- SYNCHRONIZED
+
+This package establishes the first dependency-safe Registered-Customer ordering
+authorization boundary.
+
+It does not complete the Registered-Customer ordering workflow.
+
+### Implementation Date
+
+August 11, 2026
+
+### Branch
+
+`database-architecture`
+
+### Implementation Commit
+
+`346e907c430b4aa3d239d6cdaecd2daf2d595136`
+
+Commit message:
+
+`feat(db): secure registered customer draft creation`
+
+### Files
+
+Migration 41:
+
+`supabase/migrations/20260810120000_create_registered_customer_draft_submission_security.sql`
+
+Permanent Test 038:
+
+`supabase/tests/database/038_registered_customer_draft_submission_security.test.sql`
+
+No existing migration was modified.
+
+No existing permanent test was modified.
+
+No application source file was modified.
+
+### Protected Registered-Customer Draft Creator
+
+Migration 41 creates:
+
+`public.create_registered_customer_submission(uuid, text)`
+
+The function provides the trusted initial write path for an authenticated
+Registered Customer creating a new `public.order_submissions` draft.
+
+Caller-controlled inputs are limited to:
+
+- selected branch UUID
+- exact service code
+
+Customer identity is derived through the approved authorization-helper path.
+
+The caller does not supply:
+
+- customer ID
+- Guest-session ID
+- order type
+- submission status
+- amounts
+- calculation snapshot
+- branch-lock state
+- configuration-lock state
+- lifecycle timestamps
+- payment state
+- final-order state
+- queue state
+
+The function returns only the newly created submission UUID.
+
+### Customer Authorization
+
+Creation requires an active SwiftPress profile with exact role:
+
+`customer`
+
+The creator fails closed for:
+
+- no usable authenticated identity
+- no matching active application profile
+- inactive profile
+- Branch Admin
+- Super Admin
+- other non-customer application role
+
+Customer ownership is derived from:
+
+`public.current_profile_id()`
+
+and role admission uses:
+
+`public.current_user_role()`
+
+### Branch Validation
+
+The selected branch must:
+
+- be non-null
+- exist
+- be active
+
+Branch admission uses the already-approved protected branch locking capability
+so an approved concurrent branch deactivation cannot pass between validation
+and draft insertion.
+
+The created draft begins with:
+
+`branch_locked_at = NULL`
+
+RC-ORDER-AUTHZ-1 does not implement branch changing or first-file branch
+locking.
+
+A Registered Customer retains the approved ability to change selected branch
+until first file upload.
+
+Before persisted ordering UI integration can make an active draft span branch
+changes, a later Architecture review must approve either:
+
+1. a protected pre-first-upload branch-change operation; or
+2. a draft-creation timing/workflow that preserves the approved branch-change
+   requirement without such an UPDATE path.
+
+Once later first-file upload establishes `branch_locked_at`, another branch
+requires another submission.
+
+### Service Validation
+
+Service-code admission requires:
+
+- non-null input
+- nonblank input
+- no whitespace-containing variant
+- exact canonical service code
+- existing service
+- active service
+- `allows_registered_orders = true`
+
+Whitespace values are rejected rather than trimmed or normalized.
+
+Service authority is intentionally split.
+
+Underlying existence/activity validation uses only:
+
+- `public.services.code`
+- `public.services.is_active`
+
+Registered-Customer eligibility uses:
+
+- `public.public_service_catalog.code`
+- `public.public_service_catalog.allows_registered_orders`
+
+This correction preserves immutable Test 032's cumulative base-table privilege
+contract.
+
+No service UPDATE authority was granted by Migration 41.
+
+Future protected service lifecycle management must make service deactivation
+and new-submission admission concurrency-compatible.
+
+### Row Level Security
+
+Migration 41 enables Row Level Security on:
+
+`public.order_submissions`
+
+`FORCE ROW LEVEL SECURITY` remains disabled.
+
+The package introduces:
+
+`order_submissions_registered_customer_select_own`
+
+and:
+
+`order_submissions_protected_owner_insert_registered`
+
+The customer SELECT policy represents own-row Registered-Customer ownership.
+
+The protected-owner INSERT policy enforces:
+
+- active customer identity
+- trusted customer ownership
+- Registered ownership shape
+- active branch
+- active Registered-eligible service
+- safe initial draft state
+
+No UPDATE policy was introduced.
+
+No DELETE policy was introduced.
+
+No Guest policy was introduced.
+
+No Branch Admin or Super Admin policy was introduced.
+
+Observed application-table RLS count after Migration 41:
+
+`1`
+
+This count is not encoded as a permanent whole-project invariant.
+
+### Migration 37 Lockdown Preservation
+
+Migration 37 remains effective.
+
+Direct application-base-table privilege rows for:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+remain:
+
+`0`
+
+Residual browser application-column privileges also remain:
+
+`0`
+
+Authenticated customers create drafts only through the protected RPC.
+
+Direct authenticated `order_submissions` INSERT remains denied.
+
+Immutable Test 034 passes unchanged.
+
+### Protected-Function Security
+
+The creator is:
+
+- `LANGUAGE plpgsql`
+- `VOLATILE`
+- `SECURITY DEFINER`
+- owned by `swiftpress_function_owner`
+- configured with exact `search_path=pg_catalog`
+
+Execution is available to:
+
+- `authenticated`
+- function owner
+
+No direct execution was granted to:
+
+- `PUBLIC`
+- `anon`
+- `service_role`
+
+The protected owner remains:
+
+- NOLOGIN
+- NOINHERIT
+- NOSUPERUSER
+- NOCREATEDB
+- NOCREATEROLE
+- NOREPLICATION
+- NOBYPASSRLS
+
+No persistent schema-`public` CREATE privilege remains.
+
+No unsafe persistent role membership was introduced.
+
+### Permanent Test 038
+
+Permanent Test 038 contains:
+
+`51 assertions`
+
+It verifies:
+
+- protected creator catalog contract
+- protected creator execution ACL
+- required RLS policies
+- customer-only admission
+- safe draft defaults
+- customer ownership
+- impersonation resistance
+- branch SQLSTATE behavior
+- service SQLSTATE behavior
+- exact canonical service-code behavior
+- tab/space/newline rejection
+- own-row RLS isolation
+- direct authenticated INSERT denial
+- required least-privilege capabilities
+- protected-owner role security
+- Migration 37 compatibility
+- absence of unintended payment/order/queue creation
+
+Test 038 was deliberately corrected before commit so it does not freeze
+temporary future architecture.
+
+It does not permanently require:
+
+- profiles/branches/services RLS to remain disabled
+- project-wide RLS count to remain 1
+- catalog-view SELECT capabilities to remain forever limited to two columns
+- order-submission INSERT capabilities to remain forever limited to five
+  columns
+- all possible future service column UPDATE grants to remain absent
+- the creator function name to never receive an Architecture-approved overload
+
+Once committed, Test 038 is immutable.
+
+Future packages affecting its dependencies must preserve its durable behavior
+rather than weakening the test.
+
+### Full Verification
+
+Local reset:
+
+`PASS`
+
+All:
+
+`41 migrations`
+
+applied successfully.
+
+Database lint:
+
+`PASS`
+
+Schema errors:
+
+`0`
+
+Permanent Test 038:
+
+`PASS — 51 assertions`
+
+Immutable Test 032:
+
+`PASS unchanged — 52 assertions`
+
+Immutable Test 034:
+
+`PASS unchanged — 7 assertions`
+
+Immutable Test 037:
+
+`PASS unchanged — 17 assertions`
+
+Other required immutable regressions:
+
+`PASS`
+
+Complete permanent database suite:
+
+`PASS`
+
+Final suite:
+
+```text
+Files:       38
+Assertions:  1,989
+Failures:    0

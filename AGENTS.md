@@ -7645,3 +7645,476 @@ package.
 
 Do not bypass the pending-file validation boundary or treat
 `validation_status = pending` as successful file validation.
+
+## Registered-Customer Protected Upload Context Read Boundary
+
+RC-FILE-AUTHZ-3 — Protected Registered-Customer Upload Context Read Boundary is
+complete, architecture-reviewed, locally verified, committed, pushed, and
+synchronized.
+
+### Implementation Package
+
+Package:
+
+`RC-FILE-AUTHZ-3`
+
+Package classification:
+
+High-risk database / authorization / Row Level Security slice.
+
+Branch:
+
+`module-registered-customer`
+
+Implementation commit:
+
+`ae31e1b799a278bdd9958c3246ea0e8b5400fa58`
+
+Implementation message:
+
+`feat(db): add registered customer upload context read`
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260811150000_create_registered_customer_upload_context_read.sql`
+- `supabase/tests/database/042_registered_customer_upload_context_read.test.sql`
+
+Migration 45 and Permanent Test 042 are committed and immutable.
+
+Do not modify either file in place for future changes. Any future database
+correction requires a separately architecture-reviewed migration and permanent
+regression coverage.
+
+### Protected Upload Context Boundary
+
+Migration 45 creates:
+
+`public.get_registered_customer_upload_context(uuid)`
+
+Formal argument:
+
+`p_submission_id uuid`
+
+Return type:
+
+`jsonb`
+
+Function contract:
+
+- `STABLE`
+- `SECURITY DEFINER`
+- owned by `swiftpress_function_owner`
+- `search_path=pg_catalog`
+- executable by `authenticated`
+- unavailable to `PUBLIC`, `anon`, and `service_role`
+
+The browser receives upload context only through this protected RPC.
+
+Migration 37's application-table lockdown remains intact.
+
+Authenticated browser roles still receive no direct `SELECT` privilege on:
+
+`public.order_files`
+
+and no direct browser application-table read authority was introduced.
+
+### Persisted Upload Context
+
+The function returns authoritative persisted context for one caller-owned
+Registered-Customer order setup.
+
+Returned top-level fields include:
+
+- `submission_id`
+- `branch_id`
+- `service_code`
+- `branch_locked`
+- `maximum_files`
+- `maximum_file_size_bytes`
+- `allowed_extensions`
+- `allowed_mime_types`
+- `file_count`
+- `can_upload_more`
+- `next_file_sequence`
+- `next_storage_object_name`
+- `files`
+
+Each returned active-file entry is limited to:
+
+- `id`
+- `file_sequence`
+- `original_file_name`
+- `mime_type`
+- `extension`
+- `size_bytes`
+- `validation_status`
+
+The RPC does not expose:
+
+- `customer_id`
+- `guest_session_id`
+- `order_id`
+- pricing/totals
+- calculation snapshots
+- private existing Storage object paths
+- Storage bucket metadata
+- preview paths
+- SHA-256 metadata
+- retention metadata
+- deletion metadata
+- payment state
+- order state
+- queue state
+- claim/release state
+
+### Authoritative Context Rules
+
+The upload context uses persisted database state.
+
+It does not treat the selected-branch session cookie as authoritative for an
+existing submission.
+
+Authoritative branch comes from:
+
+`order_submissions.branch_id`
+
+Authoritative service comes from:
+
+`order_submissions.service_code`
+
+Current upload limits and accepted formats come through:
+
+`public.public_service_catalog`
+
+The function revalidates that:
+
+- the caller is an active Registered Customer
+- the submission belongs to the caller
+- the submission remains `draft`
+- `configuration_locked_at IS NULL`
+- the persisted branch remains active
+- the selected service remains active
+- the service still permits Registered-Customer ordering
+
+Another customer's submission and a nonexistent submission intentionally
+produce the same externally observable missing-submission result.
+
+This prevents submission-UUID ownership enumeration.
+
+### order_files Protected Read Policy
+
+Migration 45 creates:
+
+`order_files_protected_owner_select_registered_setup`
+
+on:
+
+`public.order_files`
+
+for:
+
+`SELECT`
+
+to:
+
+`swiftpress_function_owner`
+
+The policy preserves:
+
+- current customer role
+- `storage_scope = registered`
+- pre-order `order_id IS NULL`
+- Registered-Customer submission visibility
+- draft submission lifecycle
+- unlocked configuration
+
+The protected owner remains:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+
+The protected owner does not receive table-level `order_files SELECT`.
+
+Migration 45 adds only the required column-level `order_files` SELECT
+dependencies:
+
+- `id`
+- `submission_id`
+- `file_sequence`
+- `original_file_name`
+- `mime_type`
+- `extension`
+- `size_bytes`
+- `validation_status`
+- `deleted_at`
+
+Authenticated browser users retain zero direct `order_files SELECT`
+capability.
+
+### Physical File-Slot Selection
+
+The upload-context RPC returns the lowest currently unoccupied physical file
+slot between:
+
+`1`
+
+and:
+
+`maximum_files`
+
+It intentionally does not use:
+
+`MAX(file_sequence) + 1`
+
+because physical file slots can contain gaps.
+
+The underlying unique database contract remains:
+
+`UNIQUE(submission_id, file_sequence)`
+
+Deleted rows are not returned in the customer-facing active-file list, but an
+existing physical database slot is still treated as occupied so that the RPC
+does not propose a sequence that would conflict with the unique constraint.
+
+The RPC does not reserve the returned slot.
+
+Storage staging admission and active-file registration remain the authoritative
+write-time validation boundaries.
+
+### Canonical Next Storage Object Name
+
+When an available physical slot exists, the RPC derives:
+
+`registered/<customer-uuid>/<submission-uuid>/<positive-file-sequence>`
+
+and exposes that value as:
+
+`next_storage_object_name`
+
+This is a staging candidate only.
+
+It is not:
+
+- a signed URL
+- a download URL
+- proof of Storage access
+- a reservation
+- an active file record
+
+Migration 43 still revalidates Storage staging admission.
+
+Migration 44 still revalidates active-file registration.
+
+### Read-Only Operation
+
+The upload-context RPC is a read-only `STABLE` operation.
+
+It performs no:
+
+- submission mutation
+- branch lock
+- configuration lock
+- `order_files` mutation
+- Storage mutation
+- validation-state mutation
+- AFA mutation
+- pricing mutation
+- payment mutation
+- order mutation
+
+No submission-level `FOR UPDATE` or `FOR SHARE` locking clause exists in the
+RPC.
+
+Write-time authorization remains authoritative at later mutation boundaries.
+
+### Validation Boundary
+
+Returned file metadata may include:
+
+`validation_status`
+
+but RC-FILE-AUTHZ-3 does not promote or manufacture validation state.
+
+A file marked:
+
+`pending`
+
+must not be treated as:
+
+`valid`
+
+Trusted validation remains separate future work and must cover the approved
+document/image validation requirements before downstream AFA, configuration,
+pricing, payment, or final-order behavior.
+
+### Permanent Verification
+
+Permanent Test 042:
+
+`042_registered_customer_upload_context_read.test.sql`
+
+Assertions:
+
+`50`
+
+Result:
+
+`PASS`
+
+The test covers:
+
+- RPC existence and exact function contract
+- authenticated execution
+- anon/service-role execution denial
+- `order_files` RLS preservation
+- protected-owner setup-file SELECT policy
+- least-privilege column reads
+- zero browser direct `order_files SELECT`
+- protected-owner restricted role attributes
+- empty upload context
+- persisted branch/service context
+- service upload limits
+- empty active-file list
+- canonical first Storage slot
+- branch-lock visibility
+- physical slot-gap handling
+- lowest unused sequence selection
+- full-slot behavior
+- ascending active-file ordering
+- returned-data minimization
+- cross-customer non-enumeration
+- missing-submission rejection
+- NULL argument rejection
+- locked-configuration rejection
+- non-draft rejection
+- inactive-branch rejection
+- inactive-service rejection
+- Branch Admin rejection
+- inactive-customer rejection
+
+Required immutable regressions:
+
+- Test 034 — PASS
+- Test 037 — PASS
+- Test 038 — PASS
+- Test 039 — PASS
+- Test 040 — PASS
+- Test 041 — PASS
+
+Targeted immutable regression assertions:
+
+`196`
+
+Complete permanent database suite:
+
+- `42` files
+- `2,160` assertions
+- `0` failed files
+- `0` failed assertions
+
+Database lint:
+
+`PASS — no schema errors`
+
+### Database Baseline After RC-FILE-AUTHZ-3
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`45`
+
+Permanent database tests:
+
+`42`
+
+Passing assertions:
+
+`2,160`
+
+RLS-enabled SwiftPress application tables:
+
+`2`
+
+Current RLS-enabled SwiftPress application tables remain:
+
+- `public.order_submissions`
+- `public.order_files`
+
+Do not encode the current application-table RLS count as a permanent
+project-wide invariant because future approved RLS packages may increase it.
+
+### Registered-Customer File Intake Dependency Chain
+
+The Registered-Customer file intake foundation now provides:
+
+1. protected Registered submission creation
+2. protected pre-upload branch reassignment
+3. Registered-Customer service-selection entry
+4. private Storage staging admission
+5. protected active-file registration
+6. service file-count and size enforcement
+7. atomic first-active-file branch locking
+8. later-file registration after branch lock
+9. protected persisted upload-context read
+
+The database/security prerequisites for application-level Registered-Customer
+file-upload wiring are now materially stronger.
+
+Any future Upload UI package must still use the existing protected Storage and
+database boundaries rather than introducing browser-authoritative order/file
+state.
+
+### UI Boundary
+
+RC-FILE-AUTHZ-3 contains no application UI.
+
+No Upload mockups were required for this package.
+
+Every future implementation package begins in a fresh Codex chat.
+
+When a future package creates or materially modifies the Registered-Customer
+Upload page, the Architecture package must explicitly name each applicable
+SwiftPress Upload UI reference that must be re-uploaded into that new Codex
+chat.
+
+Codex must never assume it can see visual references from a previous chat.
+
+### Deployment Boundary
+
+RC-FILE-AUTHZ-3 was verified locally only.
+
+Migration 45 was not applied to remote Supabase.
+
+Repository Git synchronization does not constitute Supabase database
+deployment.
+
+Hosted staging remains at its separately tracked deployed database baseline.
+
+### Next Work
+
+RC-FILE-AUTHZ-3 is complete.
+
+No next implementation package is pre-authorized by this documentation.
+
+Architecture must independently review the current:
+
+- `AGENTS.md`
+- system specification
+- physical database schema
+- development progress
+- repository implementation
+- relevant permanent tests
+- Git history/current state
+- applicable Registered-Customer Upload UI references
+
+before selecting the next dependency-safe package.

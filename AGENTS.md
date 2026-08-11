@@ -7226,3 +7226,422 @@ as design inspiration while preserving architecture, security, accessibility,
 and approved business behavior.
 
 Exact final visual fidelity remains part of the later UI/Design Fidelity Pass.
+
+## Registered-Customer Active File Registration and First-File Branch Lock
+
+RC-FILE-AUTHZ-2 — Protected Registered-Customer Active File Registration,
+Service File-Limit Enforcement, and First-File Branch Lock is complete,
+architecture-reviewed, locally verified, committed, pushed, and synchronized.
+
+### Implementation Package
+
+Package:
+
+`RC-FILE-AUTHZ-2`
+
+Package classification:
+
+High-risk database / Storage authorization slice.
+
+Branch:
+
+`module-registered-customer`
+
+Implementation commit:
+
+`38bbc6eedb77495fdef5dc24a7c1b4401811a7fd`
+
+Implementation message:
+
+`feat(db): protect registered customer active file registration`
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260811140000_create_registered_customer_active_file_registration.sql`
+- `supabase/tests/database/041_registered_customer_active_file_registration.test.sql`
+
+Migration 44 and Permanent Test 041 are committed and immutable.
+
+Any future correction requires a separately architecture-reviewed migration and
+permanent regression coverage. Do not edit Migration 44 or Test 041 in place.
+
+### Registered-Customer File Lifecycle Boundary
+
+The Registered-Customer file flow is now:
+
+`private Storage staging`
+→ `protected active-file registration`
+→ `pending order_files row`
+→ `first-file branch lock`
+→ `future trusted file validation`
+→ `future AFA/configuration/pricing/payment`
+
+Migration 43 remains the private Storage staging-admission boundary.
+
+Migration 44 promotes one eligible staged private Storage object into an active
+SwiftPress `public.order_files` record.
+
+Successful active-file registration does not mean the file has passed content
+validation.
+
+New files remain:
+
+`validation_status = pending`
+
+RC-FILE-AUTHZ-2 does not claim successful:
+
+- readability validation
+- corruption detection
+- password-protection detection
+- preview generation
+- DOCX conversion
+- Automated File Analysis
+- pricing
+- payment
+- final order creation
+
+### Protected Registration RPC
+
+Migration 44 creates:
+
+`public.register_registered_customer_staged_file(text, text)`
+
+The function:
+
+- returns `uuid`
+- is `VOLATILE`
+- is `SECURITY DEFINER`
+- is owned by `swiftpress_function_owner`
+- uses `search_path=pg_catalog`
+- is executable by `authenticated`
+- is not directly executable by `PUBLIC`, `anon`, or `service_role`
+
+The caller supplies:
+
+- the staged Storage object path
+- the original customer-visible filename
+
+Authoritative customer identity is derived internally.
+
+The protected operation revalidates:
+
+- active Registered Customer identity
+- caller-owned Registered submission
+- draft submission lifecycle
+- unlocked configuration
+- active persisted branch
+- active Registered-eligible service
+- canonical file slot
+- service `maximum_files`
+- allowed filename extension
+- Storage-recorded MIME type
+- service `allowed_mime_types`
+- Storage-recorded positive file size
+- service `maximum_file_size_bytes`
+- authenticated Storage ownership
+
+Storage metadata is read for authorization and registration purposes only.
+
+Migration 44 does not SQL-insert, SQL-update, or SQL-delete `storage.objects`.
+
+### Submission Read and Concurrency Boundary
+
+The registration RPC reads the caller-owned submission through the existing
+protected-owner SELECT policy.
+
+The submission lookup intentionally does not use:
+
+`SELECT ... FOR UPDATE`
+
+because an already branch-locked submission is intentionally no longer
+UPDATE-visible through the narrow first-file and pre-upload UPDATE policies.
+
+The branch activity lookup retains its approved:
+
+`FOR SHARE`
+
+behavior.
+
+Pre-upload branch reassignment and first-file branch locking remain ordered by
+their conditional mutations of the same `order_submissions` row.
+
+Runtime concurrency verification confirmed a valid serialized outcome:
+
+- first-file registration completed
+- the branch lock was established
+- the concurrent branch reassignment was rejected
+- the original branch remained authoritative
+- no partial or inconsistent database state remained
+
+Future changes to this concurrency boundary require independent Architecture
+review.
+
+### Required Physical-Schema Trigger Functions
+
+Migration 44 implements:
+
+`public.validate_service_file_limit()`
+
+and:
+
+`public.lock_branch_on_first_file()`
+
+Both are:
+
+- trigger functions
+- `VOLATILE`
+- `SECURITY INVOKER`
+- owned by `swiftpress_function_owner`
+- configured with `search_path=pg_catalog`
+- not directly executable by authenticated browser roles
+
+### Required Triggers
+
+Migration 44 creates:
+
+`validate_service_file_limit`
+
+on:
+
+`public.order_files`
+
+as:
+
+`AFTER INSERT FOR EACH ROW`
+
+It enforces:
+
+- file sequence does not exceed service `maximum_files`
+- file size does not exceed service `maximum_file_size_bytes`
+
+The trigger obtains these service limits through:
+
+`public.public_service_catalog`
+
+It does not add new direct `public.services.maximum_files` or
+`public.services.maximum_file_size_bytes` privileges to
+`swiftpress_function_owner`.
+
+The protected owner's direct `public.services` SELECT columns remain exactly:
+
+- `code`
+- `is_active`
+
+Migration 44 also creates:
+
+`lock_submission_branch_after_first_file`
+
+on:
+
+`public.order_files`
+
+as:
+
+`AFTER INSERT FOR EACH ROW`
+
+using:
+
+`public.lock_branch_on_first_file()`
+
+The first active file establishes:
+
+`order_submissions.branch_locked_at`
+
+Later files preserve the original branch-lock timestamp.
+
+Failed first-file insertion must not leave a branch lock behind.
+
+### order_files Authorization Boundary
+
+Migration 44 enables RLS on:
+
+`public.order_files`
+
+The protected insert policy is:
+
+`order_files_protected_owner_insert_registered_pending`
+
+Browser-facing roles retain zero direct base-table privileges on
+`public.order_files`.
+
+The browser cannot bypass the protected registration RPC by directly inserting
+an `order_files` row.
+
+The application-table RLS-enabled set is now:
+
+- `public.order_submissions`
+- `public.order_files`
+
+Application-table RLS count after Migration 44:
+
+`2`
+
+Do not encode this project-wide count as a permanent invariant because future
+approved RLS packages will legitimately increase it.
+
+### Storage Metadata Read Boundary
+
+Migration 44 creates the protected-owner Storage SELECT policy:
+
+`storage_objects_protected_owner_select_staged_order_file`
+
+The earlier over-length policy identifier was rejected during implementation
+because PostgreSQL identifiers are limited to 63 bytes.
+
+The final committed policy name above is authoritative.
+
+The obsolete names must not be reintroduced:
+
+`storage_objects_protected_owner_select_registered_staged_order_file`
+
+`storage_objects_protected_owner_select_registered_staged_order_`
+
+The protected owner receives only the required `storage.objects` metadata reads:
+
+- `bucket_id`
+- `name`
+- `owner_id`
+- `metadata`
+
+It receives no SQL Storage-object INSERT, UPDATE, or DELETE authority from
+RC-FILE-AUTHZ-2.
+
+### First-File Branch Lock Integration
+
+Before the first active file:
+
+- the Registered submission branch may be changed through the existing protected
+  pre-upload branch reassignment boundary when otherwise eligible.
+
+After the first active file:
+
+- `branch_locked_at` is non-NULL
+- protected branch reassignment is rejected
+- later eligible file registration remains allowed
+- later file registration does not replace the original branch-lock timestamp
+
+Migration 42 remains immutable and continues to own the protected pre-upload
+branch-change behavior.
+
+### Permanent Verification Baseline
+
+Permanent Test 041:
+
+- 40 assertions
+- PASS
+
+Required regressions:
+
+- Test 006 — PASS — 72 assertions
+- Test 034 — PASS — 7 assertions
+- Test 038 — PASS — 51 assertions
+- Test 039 — PASS — 45 assertions
+- Test 040 — PASS — 36 assertions
+
+Complete permanent database suite:
+
+- 41 files
+- 2,110 assertions
+- 0 failures
+
+Database lint:
+
+`PASS — no schema errors`
+
+### Runtime Storage Verification
+
+Real local Storage/runtime verification passed:
+
+- R1 — first eligible file registration
+- R2 — branch-change rejection after first file
+- R3 — later eligible file registration
+- R4 — file slot above service maximum rejected
+- R5 — incompatible extension rejected
+- R6 — service-specific size overflow rejected
+- R7 — another customer's object rejected
+- R8 — service-role-created object rejected
+- R9 — direct browser `order_files` write rejected
+- R10 — failed registration transactionality preserved
+- R11 — no premature validation/AFA authority
+- R12 — complete QA cleanup
+- R13 — concurrent first-file registration versus branch reassignment produced a valid serialized outcome
+
+Supplemental MIME verification also confirmed that a staged object with an
+allowed `.pdf` filename but service-incompatible `image/png` Storage MIME
+metadata is rejected without creating an active file or branch lock.
+
+Final QA cleanup confirmed zero temporary:
+
+- branches
+- services
+- Auth users
+- profiles
+- Storage objects
+- submissions
+- temporary harnesses
+
+### Database Baseline After RC-FILE-AUTHZ-2
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`44`
+
+Permanent database test files:
+
+`41`
+
+Passing assertions:
+
+`2,110`
+
+RLS-enabled SwiftPress application tables:
+
+`2`
+
+### Deployment Boundary
+
+RC-FILE-AUTHZ-2 was verified locally only.
+
+No remote Supabase database operation or deployment was performed.
+
+Hosted staging remains at the previously deployed Migration 40 database
+baseline.
+
+Repository Migrations 41, 42, 43, and 44 remain committed but undeployed to
+hosted staging Supabase.
+
+Git push does not equal Supabase database deployment.
+
+### UI Boundary
+
+RC-FILE-AUTHZ-2 contains no UI/page/component implementation.
+
+No Upload mockup was required for this package.
+
+Every future implementation package begins in a fresh Codex chat.
+
+Therefore, when a future package creates or materially changes customer Upload
+UI, the implementation package must explicitly name every required UI/design
+reference that must be re-uploaded into that fresh Codex chat.
+
+Codex must not assume access to visual references from previous chats.
+
+### Next Work
+
+RC-FILE-AUTHZ-2 is complete.
+
+The next implementation package is not pre-authorized by this documentation.
+
+Architecture must independently review the current repository, specification,
+physical schema, progress documentation, relevant tests, Git history, and the
+existing SwiftPress Upload references before selecting the next dependency-safe
+package.
+
+Do not bypass the pending-file validation boundary or treat
+`validation_status = pending` as successful file validation.

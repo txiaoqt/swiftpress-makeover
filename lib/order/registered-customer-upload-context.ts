@@ -1,0 +1,460 @@
+const canonicalUuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+const normalizedExtensionPattern =
+  /^[a-z0-9][a-z0-9+_-]*$/
+
+const normalizedMimePattern =
+  /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/
+
+export const registeredCustomerServiceCodes = [
+  'bw_print',
+  'colored_print',
+  'book_binding',
+  'photo_print',
+  'tarpaulin_printing',
+] as const
+
+export type RegisteredCustomerServiceCode =
+  (typeof registeredCustomerServiceCodes)[number]
+
+export type RegisteredCustomerFileValidationStatus =
+  | 'pending'
+  | 'valid'
+  | 'invalid'
+
+export type RegisteredCustomerUploadFile = {
+  id: string
+  file_sequence: number
+  original_file_name: string
+  mime_type: string
+  extension: string
+  size_bytes: number
+  validation_status: RegisteredCustomerFileValidationStatus
+}
+
+export type RegisteredCustomerUploadContext = {
+  submission_id: string
+  branch_id: string
+  service_code: RegisteredCustomerServiceCode
+  branch_locked: boolean
+  maximum_files: number
+  maximum_file_size_bytes: number
+  allowed_extensions: string[]
+  allowed_mime_types: string[]
+  file_count: number
+  can_upload_more: boolean
+  next_file_sequence: number | null
+  next_storage_object_name: string | null
+  files: RegisteredCustomerUploadFile[]
+}
+
+type CandidateFile = {
+  name: string
+  size: number
+  type: string
+}
+
+export type CandidateFilePreflight =
+  | {
+      ok: true
+      originalFileName: string
+      extension: string
+      mimeType: string
+    }
+  | {
+      ok: false
+      message: string
+    }
+
+function isRecord(
+  value: unknown,
+): value is Record<string, unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value)
+  )
+}
+
+function hasExactKeys(
+  value: Record<string, unknown>,
+  expectedKeys: readonly string[],
+) {
+  const actualKeys = Object.keys(value).sort()
+  const sortedExpectedKeys = [...expectedKeys].sort()
+
+  return (
+    actualKeys.length === sortedExpectedKeys.length &&
+    actualKeys.every(
+      (key, index) => key === sortedExpectedKeys[index],
+    )
+  )
+}
+
+function isCanonicalUuid(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    canonicalUuidPattern.test(value)
+  )
+}
+
+function isPositiveSafeInteger(
+  value: unknown,
+): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value > 0
+  )
+}
+
+function isNonNegativeSafeInteger(
+  value: unknown,
+): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+  )
+}
+
+function isNormalizedList(
+  value: unknown,
+  pattern: RegExp,
+): value is string[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    return false
+  }
+
+  const seen = new Set<string>()
+
+  for (const item of value) {
+    if (
+      typeof item !== 'string' ||
+      item !== item.trim() ||
+      item !== item.toLowerCase() ||
+      !pattern.test(item) ||
+      seen.has(item)
+    ) {
+      return false
+    }
+
+    seen.add(item)
+  }
+
+  return true
+}
+
+function isServiceCode(
+  value: unknown,
+): value is RegisteredCustomerServiceCode {
+  return (
+    typeof value === 'string' &&
+    registeredCustomerServiceCodes.some(
+      (serviceCode) => serviceCode === value,
+    )
+  )
+}
+
+function isValidationStatus(
+  value: unknown,
+): value is RegisteredCustomerFileValidationStatus {
+  return (
+    value === 'pending' ||
+    value === 'valid' ||
+    value === 'invalid'
+  )
+}
+
+function parseUploadFile(
+  value: unknown,
+): RegisteredCustomerUploadFile | null {
+  if (
+    !isRecord(value) ||
+    !hasExactKeys(value, [
+      'id',
+      'file_sequence',
+      'original_file_name',
+      'mime_type',
+      'extension',
+      'size_bytes',
+      'validation_status',
+    ]) ||
+    !isCanonicalUuid(value.id) ||
+    !isPositiveSafeInteger(value.file_sequence) ||
+    typeof value.original_file_name !== 'string' ||
+    value.original_file_name.trim().length === 0 ||
+    typeof value.mime_type !== 'string' ||
+    value.mime_type.trim().length === 0 ||
+    typeof value.extension !== 'string' ||
+    value.extension.trim().length === 0 ||
+    !isPositiveSafeInteger(value.size_bytes) ||
+    !isValidationStatus(value.validation_status)
+  ) {
+    return null
+  }
+
+  return {
+    id: value.id,
+    file_sequence: value.file_sequence,
+    original_file_name: value.original_file_name,
+    mime_type: value.mime_type,
+    extension: value.extension,
+    size_bytes: value.size_bytes,
+    validation_status: value.validation_status,
+  }
+}
+
+export function parseRegisteredCustomerUploadContext(
+  value: unknown,
+  requestedSubmissionId: string,
+): RegisteredCustomerUploadContext | null {
+  if (
+    !isCanonicalUuid(requestedSubmissionId) ||
+    !isRecord(value) ||
+    !hasExactKeys(value, [
+      'submission_id',
+      'branch_id',
+      'service_code',
+      'branch_locked',
+      'maximum_files',
+      'maximum_file_size_bytes',
+      'allowed_extensions',
+      'allowed_mime_types',
+      'file_count',
+      'can_upload_more',
+      'next_file_sequence',
+      'next_storage_object_name',
+      'files',
+    ]) ||
+    value.submission_id !== requestedSubmissionId ||
+    !isCanonicalUuid(value.submission_id) ||
+    !isCanonicalUuid(value.branch_id) ||
+    !isServiceCode(value.service_code) ||
+    typeof value.branch_locked !== 'boolean' ||
+    !isPositiveSafeInteger(value.maximum_files) ||
+    !isPositiveSafeInteger(value.maximum_file_size_bytes) ||
+    !isNormalizedList(
+      value.allowed_extensions,
+      normalizedExtensionPattern,
+    ) ||
+    !isNormalizedList(
+      value.allowed_mime_types,
+      normalizedMimePattern,
+    ) ||
+    !isNonNegativeSafeInteger(value.file_count) ||
+    typeof value.can_upload_more !== 'boolean' ||
+    !Array.isArray(value.files)
+  ) {
+    return null
+  }
+
+  const files: RegisteredCustomerUploadFile[] = []
+  const fileIds = new Set<string>()
+  const fileSequences = new Set<number>()
+
+  for (const rawFile of value.files) {
+    const file = parseUploadFile(rawFile)
+
+    if (
+      !file ||
+      fileIds.has(file.id) ||
+      fileSequences.has(file.file_sequence)
+    ) {
+      return null
+    }
+
+    fileIds.add(file.id)
+    fileSequences.add(file.file_sequence)
+    files.push(file)
+  }
+
+  if (value.file_count !== files.length) {
+    return null
+  }
+
+  if (value.can_upload_more) {
+    if (
+      !isPositiveSafeInteger(value.next_file_sequence) ||
+      value.next_file_sequence > value.maximum_files ||
+      fileSequences.has(value.next_file_sequence) ||
+      typeof value.next_storage_object_name !== 'string' ||
+      value.next_storage_object_name.trim().length === 0
+    ) {
+      return null
+    }
+
+    const pathParts =
+      value.next_storage_object_name.split('/')
+
+    if (
+      pathParts.length !== 4 ||
+      pathParts[0] !== 'registered' ||
+      !isCanonicalUuid(pathParts[1]) ||
+      pathParts[2] !== requestedSubmissionId ||
+      pathParts[3] !== String(value.next_file_sequence)
+    ) {
+      return null
+    }
+  } else if (
+    value.next_file_sequence !== null ||
+    value.next_storage_object_name !== null
+  ) {
+    return null
+  }
+
+  return {
+    submission_id: value.submission_id,
+    branch_id: value.branch_id,
+    service_code: value.service_code,
+    branch_locked: value.branch_locked,
+    maximum_files: value.maximum_files,
+    maximum_file_size_bytes:
+      value.maximum_file_size_bytes,
+    allowed_extensions: value.allowed_extensions,
+    allowed_mime_types: value.allowed_mime_types,
+    file_count: value.file_count,
+    can_upload_more: value.can_upload_more,
+    next_file_sequence: value.next_file_sequence,
+    next_storage_object_name:
+      value.next_storage_object_name,
+    files,
+  }
+}
+
+export function preflightRegisteredCustomerFile(
+  file: CandidateFile,
+  context: Pick<
+    RegisteredCustomerUploadContext,
+    | 'allowed_extensions'
+    | 'allowed_mime_types'
+    | 'maximum_file_size_bytes'
+  >,
+): CandidateFilePreflight {
+  const originalFileName = file.name.trim()
+
+  if (!originalFileName) {
+    return {
+      ok: false,
+      message: 'Choose a file with a usable name.',
+    }
+  }
+
+  if (file.name !== originalFileName) {
+    return {
+      ok: false,
+      message:
+        'Rename the file without leading or trailing spaces, then try again.',
+    }
+  }
+
+  if (
+    originalFileName.includes('/') ||
+    originalFileName.includes('\\')
+  ) {
+    return {
+      ok: false,
+      message:
+        'The file name cannot contain slash characters.',
+    }
+  }
+
+  const finalDotIndex = originalFileName.lastIndexOf('.')
+
+  if (
+    finalDotIndex <= 0 ||
+    finalDotIndex === originalFileName.length - 1
+  ) {
+    return {
+      ok: false,
+      message:
+        'Choose a file with a supported file extension.',
+    }
+  }
+
+  const extension = originalFileName
+    .slice(finalDotIndex + 1)
+    .toLowerCase()
+
+  if (!context.allowed_extensions.includes(extension)) {
+    return {
+      ok: false,
+      message:
+        'That file extension is not supported for this service.',
+    }
+  }
+
+  if (!Number.isSafeInteger(file.size) || file.size <= 0) {
+    return {
+      ok: false,
+      message: 'Choose a file that is not empty.',
+    }
+  }
+
+  if (file.size > context.maximum_file_size_bytes) {
+    return {
+      ok: false,
+      message: `Choose a file no larger than ${formatBytes(
+        context.maximum_file_size_bytes,
+      )}.`,
+    }
+  }
+
+  const mimeType = file.type.trim().toLowerCase()
+
+  if (
+    !mimeType ||
+    !context.allowed_mime_types.includes(mimeType)
+  ) {
+    return {
+      ok: false,
+      message:
+        'That file type is not supported for this service.',
+    }
+  }
+
+  return {
+    ok: true,
+    originalFileName,
+    extension,
+    mimeType,
+  }
+}
+
+export function uploadInputAccept(
+  context: Pick<
+    RegisteredCustomerUploadContext,
+    'allowed_extensions' | 'allowed_mime_types'
+  >,
+) {
+  return [
+    ...context.allowed_extensions.map(
+      (extension) => `.${extension}`,
+    ),
+    ...context.allowed_mime_types,
+  ].join(',')
+}
+
+export function formatBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return 'Unknown size'
+  }
+
+  if (bytes < 1024) {
+    return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}`
+  }
+
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unitIndex = 0
+
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024
+    unitIndex += 1
+  }
+
+  const fractionDigits = value >= 10 ? 0 : 1
+
+  return `${value.toFixed(fractionDigits)} ${units[unitIndex]}`
+}

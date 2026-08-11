@@ -6910,3 +6910,319 @@ workflows.
 
 It must not be used to remove safeguards, bypass architecture review, weaken
 verification, or alter the approved SwiftPress system design.
+
+## Registered-Customer Private Storage Staging Admission Boundary
+
+RC-FILE-AUTHZ-1 — Private Registered-Customer Storage Staging Admission
+Foundation is complete, architecture-reviewed, locally verified, committed,
+pushed, and synchronized.
+
+### Implementation Package
+
+Package:
+
+`RC-FILE-AUTHZ-1`
+
+High-risk security/database slice:
+
+`RC-FILE-AUTHZ-1A — Private Storage Configuration and Registered-Customer Staging Admission`
+
+Branch:
+
+`module-registered-customer`
+
+Implementation commit:
+
+`61cafa1aee405d5f0ca155227d28abfff38a5e33`
+
+Implementation message:
+
+`feat(storage): protect registered customer file staging`
+
+### Implementation Files
+
+Modified:
+
+- `supabase/config.toml`
+
+Created:
+
+- `supabase/migrations/20260811130000_create_registered_customer_storage_staging_admission.sql`
+- `supabase/tests/database/040_registered_customer_storage_staging_admission.test.sql`
+
+Migration 43 and Permanent Test 040 are committed and immutable.
+
+Any correction or extension requires a separately architecture-reviewed package
+and, when database behavior changes, a new timestamped migration and permanent
+test coverage.
+
+### Storage Configuration
+
+SwiftPress local Storage now declares:
+
+- global Storage maximum: `100MiB`
+- bucket: `order-files`
+- bucket visibility: private
+- bucket maximum: `100MiB`
+
+Approved coarse bucket MIME types:
+
+- `application/pdf`
+- `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
+- `image/jpeg`
+- `image/png`
+
+The bucket-level MIME allowlist is a coarse Storage boundary.
+
+Per-service extension, MIME, size, readability, corruption, password-protection,
+and other file-validation requirements remain separate authoritative workflow
+work.
+
+### Registered-Customer Storage Path Contract
+
+The approved Registered-Customer staging path is:
+
+`registered/<customer-uuid>/<submission-uuid>/<positive-sequence>`
+
+The path must not contain customer-provided original filenames.
+
+The sequence:
+
+- starts at `1`
+- must be canonical
+- must not contain leading zeros
+- must not exceed the service `maximum_files`
+
+Examples of invalid final path segments include:
+
+- `0`
+- `01`
+- negative numbers
+- decimal values
+- arbitrary text
+
+Storage-path structure is not sufficient authorization by itself.
+
+Admission is additionally checked by the protected database helper.
+
+### Protected Staging Helper
+
+Migration 43 creates:
+
+`public.can_stage_registered_customer_storage_object(text)`
+
+The function is:
+
+- `LANGUAGE plpgsql`
+- `STABLE`
+- `SECURITY DEFINER`
+- owned by `swiftpress_function_owner`
+- configured with `search_path=pg_catalog`
+
+Direct execution is:
+
+- allowed for `authenticated`
+- denied to `PUBLIC`
+- denied to `anon`
+- denied to `service_role`
+
+The helper fails closed unless the request resolves to:
+
+- the current active Registered Customer
+- that customer's own Registered submission
+- `status = draft`
+- `configuration_locked_at IS NULL`
+- an active persisted submission branch
+- an active service
+- a service currently eligible for Registered ordering
+- a positive canonical file sequence within `maximum_files`
+
+A submission that has already acquired its first-file branch lock may still
+stage later file slots while the submission otherwise remains mutable.
+
+The helper must therefore not require:
+
+`branch_locked_at IS NULL`
+
+for every subsequent file.
+
+### Protected-Owner Least-Privilege Extension
+
+Migration 43 adds only the newly required narrow reads:
+
+- `SELECT(service_code)` on `public.order_submissions`
+- `SELECT(maximum_files)` on `public.public_service_catalog`
+
+This does not grant browser roles direct application-table access.
+
+The protected owner retains:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+- no retained `CREATE` privilege on schema `public`
+
+### Storage Object Policy
+
+Migration 43 creates:
+
+`storage_objects_registered_customer_stage_order_file`
+
+on:
+
+`storage.objects`
+
+The policy allows only:
+
+`INSERT`
+
+for:
+
+`authenticated`
+
+when:
+
+- `bucket_id = 'order-files'`
+- `public.can_stage_registered_customer_storage_object(name)` returns `true`
+
+RC-FILE-AUTHZ-1 does not grant customer Storage:
+
+- `SELECT`
+- `UPDATE`
+- `DELETE`
+- overwrite/upsert authority
+
+Those capabilities require separate architecture review when needed.
+
+### Staged Object Boundary
+
+A successful Storage upload under RC-FILE-AUTHZ-1 creates only a staged private
+Storage object.
+
+It does not by itself create or establish:
+
+- a `public.order_files` row
+- an active SwiftPress order file
+- successful file validation
+- `branch_locked_at`
+- AFA
+- preview generation
+- configuration
+- authoritative cost
+- payment
+- a finalized Registered order
+
+The application must not treat Storage object creation alone as successful file
+registration.
+
+### First-Active-File Dependency
+
+The next required high-risk database/security boundary is:
+
+`RC-FILE-AUTHZ-2 — Protected Active File Registration and Atomic First-File Branch Lock`
+
+That package must revalidate authoritative submission/file state and connect an
+accepted staged object to the active SwiftPress file lifecycle.
+
+The first accepted active file must establish the authoritative submission
+branch lock atomically with the approved file-registration workflow.
+
+Customer-facing Upload UI must not bypass this future boundary.
+
+### Verification Baseline
+
+Permanent Test 040:
+
+- 36 assertions
+- PASS
+
+Required Storage/security regressions:
+
+- 7 files
+- 229 assertions
+- PASS
+
+Complete permanent database suite:
+
+- 40 files
+- 2,070 assertions
+- 0 failures
+
+Local verification also confirmed:
+
+- private bucket behavior
+- valid own-submission staging
+- anonymous denial
+- cross-customer denial
+- cross-submission denial
+- maximum-file-slot enforcement
+- inactive-branch denial
+- configuration-lock denial
+- inactive-service denial
+- Registered-ineligible-service denial
+- disallowed-MIME denial
+- later-slot admission after first-file branch lock
+- authenticated list/read/update/delete denial
+- zero `order_files` rows created by staging
+- no `branch_locked_at` mutation caused by staging
+- complete temporary QA fixture cleanup
+
+### Database Baseline After RC-FILE-AUTHZ-1
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`43`
+
+Permanent database test files:
+
+`40`
+
+Passing assertions:
+
+`2,070`
+
+RLS-enabled application tables remain:
+
+`1`
+
+RC-FILE-AUTHZ-1 adds a policy to Supabase-managed `storage.objects`; it does not
+enable RLS on another SwiftPress application table.
+
+### Deployment Boundary
+
+RC-FILE-AUTHZ-1 was verified locally only.
+
+No remote Supabase database operation or deployment was performed.
+
+The hosted staging database remains at the previously deployed Migration 40
+baseline.
+
+Migrations 41, 42, and 43 remain committed repository work that has not yet been
+applied to hosted staging Supabase.
+
+Git push does not equal Supabase database deployment.
+
+### UI Boundary
+
+RC-FILE-AUTHZ-1 contains no UI/page/component implementation.
+
+Customer-facing Upload UI remains deferred.
+
+When the Upload application package is later implemented, its new Codex chat
+must receive the applicable SwiftPress Upload visual references explicitly.
+Codex must not assume access to images from earlier Codex chats.
+
+If a specific UI state does not have its own visual reference, use the closest
+uploaded SwiftPress Upload references and existing SwiftPress visual language
+as design inspiration while preserving architecture, security, accessibility,
+and approved business behavior.
+
+Exact final visual fidelity remains part of the later UI/Design Fidelity Pass.

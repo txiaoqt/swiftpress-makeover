@@ -8704,3 +8704,337 @@ and architecture review.
 `database-architecture` has not yet been integrated into `dev`.
 
 That integration remains a separate reviewed step and must not occur solely because the Authentication module is complete.
+
+## RC-FILE-AUTHZ-1 — Private Registered-Customer Storage Staging Admission Foundation
+
+### Status
+
+Completed, architecture-reviewed, locally verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 11, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Package Type
+
+High-risk Storage/database authorization package.
+
+The package was intentionally implemented as one security slice rather than
+bundled with application Upload UI, active `order_files` registration, or the
+first-active-file branch-lock transaction.
+
+### Implementation Commit
+
+Commit:
+
+`61cafa1aee405d5f0ca155227d28abfff38a5e33`
+
+Commit message:
+
+`feat(storage): protect registered customer file staging`
+
+Post-push synchronization:
+
+- local HEAD: `61cafa1aee405d5f0ca155227d28abfff38a5e33`
+- remote HEAD: `61cafa1aee405d5f0ca155227d28abfff38a5e33`
+- ahead: `0`
+- behind: `0`
+- working tree: clean
+
+### Implementation Files
+
+Modified:
+
+- `supabase/config.toml`
+
+Created:
+
+- `supabase/migrations/20260811130000_create_registered_customer_storage_staging_admission.sql`
+- `supabase/tests/database/040_registered_customer_storage_staging_admission.test.sql`
+
+No existing migration or permanent database test was modified.
+
+### Migration Ordering Correction
+
+The initial mandatory Supabase CLI command generated:
+
+`20260811075146_create_registered_customer_storage_staging_admission.sql`
+
+That timestamp sorted before existing Migration 42:
+
+`20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
+
+Because RC-FILE-AUTHZ-1 depends on the Migration 42 ownership/RLS foundation,
+Architecture explicitly approved renaming the new empty, untracked migration
+before implementation to:
+
+`20260811130000_create_registered_customer_storage_staging_admission.sql`
+
+No committed or previously applied migration was renamed or modified.
+
+### Storage Configuration
+
+Local Storage now uses:
+
+- global file-size limit: `100MiB`
+- private bucket: `order-files`
+- bucket file-size limit: `100MiB`
+
+Bucket MIME allowlist:
+
+- `application/pdf`
+- `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
+- `image/jpeg`
+- `image/png`
+
+This resolves the previously identified local `50MiB` Storage configuration
+mismatch against the SwiftPress 100 MiB / `104857600` byte file-size baseline.
+
+### Migration 43
+
+Migration 43 creates:
+
+`public.can_stage_registered_customer_storage_object(text)`
+
+The function:
+
+- is `STABLE`
+- is `SECURITY DEFINER`
+- is owned by `swiftpress_function_owner`
+- uses `search_path=pg_catalog`
+- is executable by `authenticated`
+- is not executable by `PUBLIC`, `anon`, or `service_role`
+
+It authorizes only canonical Registered-Customer Storage paths:
+
+`registered/<customer-uuid>/<submission-uuid>/<positive-sequence>`
+
+Admission requires:
+
+- exact active customer identity
+- the customer's own Registered submission
+- draft submission status
+- unlocked configuration
+- active persisted branch
+- active Registered-eligible service
+- canonical positive sequence
+- sequence not exceeding the service `maximum_files`
+
+A branch-locked but otherwise mutable multi-file submission remains eligible for
+later file slots.
+
+Migration 43 grants the protected function owner only:
+
+- `SELECT(service_code)` on `public.order_submissions`
+- `SELECT(maximum_files)` on `public.public_service_catalog`
+
+### Storage Policy
+
+Migration 43 creates:
+
+`storage_objects_registered_customer_stage_order_file`
+
+on:
+
+`storage.objects`
+
+The policy grants authenticated users only controlled `INSERT` admission into:
+
+`order-files`
+
+through the protected staging helper.
+
+RC-FILE-AUTHZ-1 does not introduce authenticated customer Storage:
+
+- `SELECT`
+- `UPDATE`
+- `DELETE`
+- overwrite/upsert authority
+
+### Staged-Object Semantics
+
+A successful RC-FILE-AUTHZ-1 Storage operation creates only a private staged
+object.
+
+It does not:
+
+- create an `order_files` row
+- establish successful file validation
+- lock the submission branch
+- start AFA
+- generate a preview
+- lock configuration
+- calculate authoritative cost
+- establish payment
+- create a finalized Registered order
+
+Local runtime verification confirmed that staging created zero `order_files`
+rows and did not mutate `branch_locked_at`.
+
+### Permanent Test 040
+
+Permanent Test:
+
+`040_registered_customer_storage_staging_admission.test.sql`
+
+Assertions:
+
+`36`
+
+Result:
+
+`PASS`
+
+Coverage includes:
+
+- helper existence and signature
+- owner
+- `SECURITY DEFINER`
+- `STABLE`
+- `search_path`
+- function ACL
+- Storage policy
+- Storage RLS preservation
+- protected-owner least privilege
+- owner role restrictions
+- canonical path behavior
+- customer ownership
+- file-sequence bounds
+- active branch
+- active service
+- Registered-service eligibility
+- configuration lock
+- later-file admission after branch lock
+- Migration 37 browser application-table lockdown
+
+### Verification
+
+Local Supabase restart:
+
+`PASS`
+
+Database reset through Migration 43:
+
+`PASS`
+
+Private bucket synchronization:
+
+`PASS`
+
+Database lint:
+
+`PASS — no schema errors`
+
+Permanent Test 040:
+
+`1 file / 36 assertions / PASS`
+
+Required immutable security regressions:
+
+`7 files / 229 assertions / PASS`
+
+Complete permanent database suite:
+
+`40 files / 2,070 assertions / 0 failures`
+
+Local Storage behavioral QA:
+
+- own eligible submission / slot 1 — PASS
+- anonymous upload — DENIED
+- another customer's path — DENIED
+- another customer's submission — DENIED
+- slot above `maximum_files` — DENIED
+- inactive branch — DENIED
+- configuration-locked submission — DENIED
+- inactive service — DENIED
+- Registered-ineligible service — DENIED
+- `text/plain` — DENIED
+- branch-locked mutable submission / later slot — PASS
+- authenticated list/read/update/delete — DENIED
+
+Temporary QA users, profiles, branches, submissions, and Storage objects were
+removed after verification.
+
+### Database Baseline After RC-FILE-AUTHZ-1
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`43`
+
+Permanent database tests:
+
+`40`
+
+Passing assertions:
+
+`2,070`
+
+RLS-enabled SwiftPress application tables:
+
+`1`
+
+### Security Boundary
+
+RC-FILE-AUTHZ-1 does not implement:
+
+- customer Upload UI
+- application upload code
+- `order_files` active-row registration
+- `order_files` RLS
+- first-active-file branch locking
+- file readability validation
+- corruption validation
+- password-protection validation
+- preview generation
+- DOCX conversion
+- Automated File Analysis
+- configuration
+- authoritative pricing
+- payment
+- signed-file retrieval
+- Guest Storage authorization
+- Branch Admin Storage authorization
+- Super Admin Storage authorization
+- remote Supabase deployment
+
+### Hosted Staging State
+
+RC-FILE-AUTHZ-1 was not deployed to hosted Supabase.
+
+Hosted staging remains at the previously deployed Migration 40 database
+baseline.
+
+Repository Migrations 41, 42, and 43 remain undeployed to hosted staging.
+
+A Git push is not a Supabase database deployment.
+
+### Completion Decision
+
+RC-FILE-AUTHZ-1 is complete.
+
+SwiftPress now has the private Registered-Customer Storage staging-admission
+foundation required before accepted file registration.
+
+The next dependency-safe package requires a fresh independent architecture
+review.
+
+Expected next high-risk security/database package:
+
+`RC-FILE-AUTHZ-2 — Protected Active File Registration and Atomic First-File Branch Lock`
+
+Customer-facing Upload UI remains deferred until the required file-registration
+and first-active-file branch-lock security boundary is implemented and
+approved.

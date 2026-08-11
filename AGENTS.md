@@ -8116,5 +8116,529 @@ Architecture must independently review the current:
 - relevant permanent tests
 - Git history/current state
 - applicable Registered-Customer Upload UI references
+before selecting the next dependency-safe package.
 
+## Registered-Customer Staging Occupancy and Recovery Security
+
+RC-FILE-AUTHZ-4 — Registered-Customer Staging Occupancy Guard and
+Unregistered-Object Recovery is complete, architecture-reviewed, locally
+verified, committed, pushed, and synchronized.
+
+### Implementation Package
+
+Package:
+
+`RC-FILE-AUTHZ-4`
+
+Package classification:
+
+High-risk database / Supabase Storage / authorization / RLS security slice.
+
+Branch:
+
+`module-registered-customer`
+
+Implementation commit:
+
+`c3794dc8284106326d8f950dc418ab1e062e6ea1`
+
+Implementation message:
+
+`feat(storage): protect registered customer staging recovery`
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260812100000_create_registered_customer_staging_recovery_security.sql`
+- `supabase/tests/database/043_registered_customer_staging_recovery_security.test.sql`
+
+Migration 46 and Permanent Test 043 are committed and immutable.
+
+Do not modify either file in place.
+
+Any future database correction requires a separately architecture-reviewed
+migration and corresponding permanent regression coverage.
+
+### Staging-to-Registration Security Boundary
+
+The Registered-Customer file-intake sequence is now:
+
+`protected upload-context read`
+→ `canonical private Storage staging`
+→ `protected active-file registration`
+→ `pending order_files row`
+→ `first-file branch lock`
+→ `future trusted validation`
+
+Migration 46 closes the recovery and concurrency boundary between private
+Storage staging and successful `order_files` registration.
+
+A private object that has been staged but has not successfully become an
+`order_files` record is still temporary staging data.
+
+It is not an active SwiftPress file.
+
+### Physical Slot Occupancy Guard
+
+Migration 46 replaces the effective implementation of:
+
+`public.can_stage_registered_customer_storage_object(text)`
+
+through a new migration rather than editing Migration 43.
+
+The function preserves its existing contract:
+
+- `RETURNS boolean`
+- `STABLE`
+- `SECURITY DEFINER`
+- owner `swiftpress_function_owner`
+- `search_path=pg_catalog`
+- authenticated execution
+- PUBLIC/anon/service-role denial
+
+The helper continues to require:
+
+- active Registered Customer
+- canonical Registered-Customer Storage path
+- caller-owned Registered submission
+- submission status `draft`
+- `configuration_locked_at IS NULL`
+- active persisted branch
+- active Registered-eligible service
+- sequence within current service `maximum_files`
+
+Migration 46 adds the additional physical-slot invariant:
+
+> An existing `order_files(submission_id, file_sequence)` row makes that
+> sequence ineligible for new staging.
+
+This applies even when the existing metadata row has:
+
+`deleted_at IS NOT NULL`
+
+A deleted metadata row still occupies its physical database sequence and must
+not be silently reused.
+
+### General Unregistered-Staging Management Helper
+
+Migration 46 creates:
+
+`public.can_manage_registered_customer_unregistered_storage_object(text)`
+
+Contract:
+
+- `RETURNS boolean`
+- `STABLE`
+- `SECURITY DEFINER`
+- owner `swiftpress_function_owner`
+- `search_path=pg_catalog`
+- authenticated execution only
+
+This is the non-locking helper used by the authenticated Storage SELECT policy.
+
+It permits management only when:
+
+- the caller is an active Registered Customer
+- the path is canonical
+- the path customer UUID equals the current customer
+- the submission belongs to the current customer
+- the submission remains `draft`
+- `configuration_locked_at IS NULL`
+- no matching physical `order_files` sequence exists
+
+Recovery intentionally does not depend on:
+
+- `branch_locked_at IS NULL`
+- current branch activity
+- current service activity
+- current service `maximum_files`
+
+Those rules govern admission of new bytes and must not strand an already-staged
+but still unregistered object.
+
+### Delete-Specific Serialization Helper
+
+Migration 46 also creates:
+
+`public.can_delete_registered_customer_unregistered_storage_object(text)`
+
+Contract:
+
+- `RETURNS boolean`
+- `VOLATILE`
+- `SECURITY DEFINER`
+- owner `swiftpress_function_owner`
+- `search_path=pg_catalog`
+- authenticated execution only
+
+The helper performs:
+
+`can_manage(...)`
+→ transaction-level advisory lock
+→ `can_manage(...)` revalidation
+
+The shared advisory-lock namespace is derived from the exact canonical object
+name using:
+
+`swiftpress:order-files:<object-name>`
+
+and:
+
+`pg_advisory_xact_lock(...)`
+
+The pre-lock result is never treated as final authorization.
+
+After obtaining the lock, deletion authority is revalidated.
+
+### Registration-versus-Recovery Concurrency Contract
+
+Migration 46 also replaces the effective implementation of:
+
+`public.register_registered_customer_staged_file(text,text)`
+
+without editing Migration 44.
+
+Its existing protected registration contract is preserved.
+
+The function remains:
+
+- `RETURNS uuid`
+- `VOLATILE`
+- `SECURITY DEFINER`
+- owner `swiftpress_function_owner`
+- `search_path=pg_catalog`
+- authenticated execution only
+
+Before staging admission and Storage metadata validation, registration now
+acquires the same transaction-level advisory lock used by the delete-specific
+helper.
+
+Registration and unregistered-stage deletion for the same object therefore
+serialize on one shared key.
+
+Only two outcomes are valid.
+
+Registration wins:
+
+- registration succeeds
+- exactly one `order_files` row exists
+- Storage object remains
+- recovery deletion is denied
+
+Deletion wins:
+
+- Storage deletion succeeds
+- registration revalidates after obtaining the lock
+- registration fails because the staged object is gone/unavailable
+- no `order_files` row is created
+- no partial first-file branch lock remains
+
+The forbidden state is:
+
+`order_files row exists`
+AND
+`Storage object is absent`
+
+### Storage Recovery Policies
+
+Migration 46 creates:
+
+`storage_objects_registered_customer_select_unregistered_stage`
+
+for:
+
+`SELECT`
+
+to:
+
+`authenticated`
+
+It requires:
+
+- bucket `order-files`
+- `owner_id = current_profile_id()::text`
+- `can_manage_registered_customer_unregistered_storage_object(name)`
+
+The SELECT path intentionally remains non-locking.
+
+Migration 46 also creates:
+
+`storage_objects_registered_customer_delete_unregistered_stage`
+
+for:
+
+`DELETE`
+
+to:
+
+`authenticated`
+
+It requires:
+
+- bucket `order-files`
+- `owner_id = current_profile_id()::text`
+- `can_delete_registered_customer_unregistered_storage_object(name)`
+
+No authenticated Storage UPDATE policy was introduced.
+
+Therefore RC-FILE-AUTHZ-4 does not authorize overwrite/upsert/replacement.
+
+### Registered-File Protection
+
+Once a matching `order_files` physical slot exists:
+
+- fresh staging into that slot is denied
+- staging-recovery SELECT authority disappears
+- staging-recovery DELETE authority disappears
+
+This applies to active and deleted metadata rows.
+
+RC-FILE-AUTHZ-4 does not implement customer deletion or replacement of a
+registered SwiftPress file.
+
+Registered-file deletion/replacement remains separate future Architecture work.
+
+### Browser and Protected-Owner Boundary
+
+Migration 37's browser application-table lockdown remains intact.
+
+Direct browser application-table privilege count remains zero.
+
+RC-FILE-AUTHZ-4 does not grant browser SQL access to:
+
+- `order_submissions`
+- `order_files`
+- any other SwiftPress application table
+
+The protected function owner remains:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+
+Migration-local ownership-transfer capability is removed before transaction
+completion.
+
+The protected owner ends without permanent `CREATE` privilege or usable role
+membership escalation.
+
+### Storage Mutation Boundary
+
+Application code and protected SQL continue to treat Supabase Storage metadata
+as an authorization/read dependency.
+
+RC-FILE-AUTHZ-4 does not directly SQL-delete:
+
+`storage.objects`
+
+Actual staged-object recovery deletion occurs through the Supabase Storage API.
+
+No remote Storage operation was performed during implementation.
+
+### Permanent Verification
+
+Permanent Test 043:
+
+`043_registered_customer_staging_recovery_security.test.sql`
+
+Assertions:
+
+`43`
+
+Result:
+
+`PASS`
+
+The final test verifies:
+
+- existing staging-helper contract preservation
+- physical `order_files` slot occupancy
+- active-slot restaging denial
+- deleted-metadata-slot restaging denial
+- general recovery-helper contract
+- delete-specific helper contract
+- authenticated-only execution boundaries
+- Storage SELECT policy
+- Storage DELETE policy
+- SELECT → `can_manage(...)`
+- DELETE → `can_delete(...)`
+- shared advisory-lock namespace
+- registration advisory locking
+- delete-helper pre-lock and post-lock revalidation
+- Storage RLS preservation
+- least-privilege protected-owner dependencies
+- Migration 37 browser lockdown
+- protected-owner restricted role attributes
+- branch-lock recovery behavior
+- inactive-branch recovery behavior
+- inactive-service recovery behavior
+- configuration-lock denial
+- non-draft denial
+- cross-customer isolation
+
+Required immutable regressions:
+
+- Test 034 — PASS — 7 assertions
+- Test 037 — PASS — 17 assertions
+- Test 038 — PASS — 51 assertions
+- Test 039 — PASS — 45 assertions
+- Test 040 — PASS — 36 assertions
+- Test 041 — PASS — 40 assertions
+- Test 042 — PASS — 50 assertions
+
+Combined immutable regression assertions:
+
+`246`
+
+Complete permanent database suite:
+
+- `43` files
+- `2,203` assertions
+- `0` failed files
+- `0` failed assertions
+
+Database lint:
+
+`PASS — no schema errors`
+
+### Storage API Runtime Verification
+
+Local Storage/runtime scenarios S1–S12 passed:
+
+- S1 — own eligible staging upload
+- S2 — owner read/list of own unregistered staging
+- S3 — own unregistered-stage deletion
+- S4 — cross-customer isolation
+- S5 — ownerless-object isolation
+- S6 — occupied physical-slot upload denial
+- S7 — later staging/recovery after branch lock
+- S8 — registration removes recovery authority
+- S9 — registered bytes/path/identity preservation
+- S10 — overwrite/upsert denial
+- S11 — active registration and first-lock regression
+- S12 — complete fixture cleanup
+
+### Concurrency Runtime Verification
+
+Mandatory S13 tested concurrent:
+
+`register_registered_customer_staged_file(...)`
+
+against:
+
+Storage API DELETE of the same canonical staged object.
+
+Six synchronized iterations completed:
+
+- registration-wins outcome: `3`
+- deletion-wins outcome: `3`
+- metadata-without-bytes outcome: `0`
+- duplicate physical-slot rows: `0`
+- partial failed-registration branch locks: `0`
+
+Both valid serialization orders were exercised.
+
+No forbidden state occurred.
+
+### QA Cleanup
+
+Final local QA residue:
+
+- Storage objects: `0`
+- QA Auth users: `0`
+- QA profiles: `0`
+- QA services: `0`
+- QA branches: `0`
+- order submissions: `0`
+- order files: `0`
+
+The temporary concurrency harness was removed.
+
+Storage cleanup used the Storage API.
+
+### Database Baseline After RC-FILE-AUTHZ-4
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`46`
+
+Permanent database tests:
+
+`43`
+
+Passing assertions:
+
+`2,203`
+
+RLS-enabled SwiftPress application tables remain:
+
+`2`
+
+Current application-table RLS coverage remains:
+
+- `public.order_submissions`
+- `public.order_files`
+
+Supabase `storage.objects` remains separately protected by Storage RLS and is
+not one of the 40 SwiftPress application tables.
+
+### Registered-Customer File-Intake Foundation
+
+The Registered-Customer file-intake foundation now includes:
+
+1. protected Registered submission creation
+2. protected pre-upload branch reassignment
+3. service-selection/order-setup entry
+4. private Registered-Customer Storage staging
+5. protected active-file registration
+6. service file-count enforcement
+7. service file-size enforcement
+8. first-active-file branch lock
+9. later-file registration with preserved lock timestamp
+10. protected upload-context read
+11. physical staging-slot occupancy protection
+12. safe unregistered-stage recovery
+13. concurrency serialization between registration and staging deletion
+
+### UI Boundary
+
+RC-FILE-AUTHZ-4 contains no application UI.
+
+No UI/design reference was required for this package.
+
+Every future implementation package begins in a fresh Codex chat.
+
+If the next package creates or materially modifies Registered-Customer Upload
+UI, Architecture must explicitly identify every applicable SwiftPress Upload
+reference that must be re-uploaded into that fresh Codex chat.
+
+Codex must not assume access to images from previous chats.
+
+### Deployment Boundary
+
+RC-FILE-AUTHZ-4 was verified locally only.
+
+Migration 46 was not applied to remote Supabase.
+
+Git synchronization is not Supabase database deployment.
+
+Hosted staging remains at its separately tracked deployed database baseline.
+
+### Next Work
+
+RC-FILE-AUTHZ-4 is complete.
+
+No next implementation package is pre-authorized by this documentation.
+
+Architecture must independently review the latest repository evidence,
+governing documents, permanent tests, Git history, and applicable UI references
 before selecting the next dependency-safe package.

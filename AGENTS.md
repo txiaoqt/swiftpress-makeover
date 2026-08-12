@@ -9356,3 +9356,677 @@ Registered-Customer package.
 The expected next workflow dependency is trusted file validation and, where
 applicable, AFA, but that work must still receive a fresh Independent
 Architecture Review before implementation.
+
+## Registered-Customer Trusted File Validation Boundary
+
+RC-FILE-VALIDATION-AUTHZ-1 — Trusted Registered-Customer File Validation
+Boundary is complete, architecture-reviewed, security-corrected, locally
+verified, committed, pushed, and synchronized.
+
+### Package Identification
+
+Package:
+
+`RC-FILE-VALIDATION-AUTHZ-1`
+
+Package classification:
+
+High-risk database/security package — single isolated slice.
+
+Functional module:
+
+Registered Customer
+
+Branch:
+
+`module-registered-customer`
+
+Implementation commit:
+
+`363270844c5b8651b5c5d9193a4b75b3fa70525a`
+
+Implementation message:
+
+`feat(db): add registered customer file validation boundary`
+
+### Implementation Files
+
+Created migration:
+
+`supabase/migrations/20260812100001_create_registered_customer_file_validation_boundary.sql`
+
+Created permanent test:
+
+`supabase/tests/database/044_registered_customer_file_validation_boundary.test.sql`
+
+The migration timestamp intentionally follows the previously committed:
+
+`20260812100000_create_registered_customer_staging_recovery_security.sql`
+
+so the validation boundary appends after the staging-recovery security
+migration in migration execution order.
+
+No existing migration or permanent database test was modified.
+
+No application, dependency, environment, architecture, or UI file was changed
+by this package.
+
+### Validation Workflow Boundary
+
+Registered-Customer file processing now has the following architecture:
+
+`private upload`
+→ `protected active-file registration`
+→ `validation_status = pending`
+→ `trusted server-side file validation`
+→ `valid` or `invalid`
+
+RC-FILE-VALIDATION-AUTHZ-1 establishes only the trusted database boundary for
+the final validation decision.
+
+It does not itself open, parse, inspect, convert, or analyze uploaded files.
+
+The customer browser remains unable to authoritatively mark a file as valid or
+invalid.
+
+### Pending Validation Meaning
+
+`pending` continues to mean:
+
+SwiftPress has securely received and registered the file, but trusted
+server-side validation has not yet accepted or rejected its contents.
+
+A successfully uploaded file is therefore not considered processing-valid
+merely because:
+
+- its extension is supported
+- its browser-reported MIME type is supported
+- its file size is within the configured limit
+- Storage staging succeeded
+- active-file registration succeeded
+
+The future trusted validation processor must inspect the real private file
+bytes before recording a terminal validation result.
+
+### Dedicated File-Validation Owner
+
+Migration 47 creates and uses the dedicated PostgreSQL role:
+
+`swiftpress_file_validation_owner`
+
+Required role properties are:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+
+This role is separate from:
+
+`swiftpress_function_owner`
+
+The shared customer-facing protected-function owner was intentionally not
+broadened for file-validation access.
+
+The dedicated validation owner retains no persistent `CREATE` capability on
+schema `public`.
+
+Ownership-transfer mechanics preserve the established protected-role
+convention and do not leave unsafe inherited/settable authority behind.
+
+### Why a Dedicated Validation Owner Exists
+
+Earlier implementation review found that giving `service_role` direct
+application-table validation-column access would allow a trusted caller to
+bypass the intended validation-completion RPC.
+
+That design was rejected before commit.
+
+The corrected architecture ensures:
+
+- `service_role` may execute the trusted validation RPCs
+- `service_role` receives no new direct SwiftPress application-table
+  validation-write capability
+- direct `order_files` validation mutation by `service_role` is denied
+- database validation lifecycle checks remain centralized in the protected
+  completion RPC
+
+### Trusted Validation Context Function
+
+Migration 47 creates:
+
+`public.get_registered_customer_file_validation_context(uuid)`
+
+Return type:
+
+`jsonb`
+
+Security:
+
+`SECURITY DEFINER`
+
+Owner:
+
+`swiftpress_file_validation_owner`
+
+Search path:
+
+`pg_catalog`
+
+Execution:
+
+- `service_role`: allowed
+- `authenticated`: denied
+- `anon`: denied
+- `PUBLIC`: denied
+
+The function provides the minimum persisted context needed by a future trusted
+file-validation processor.
+
+Returned validation context includes appropriate persisted file, submission,
+service, and current validation metadata without exposing customer profile/Auth
+data.
+
+### Trusted Validation Completion Function
+
+Migration 47 creates:
+
+`public.complete_registered_customer_file_validation(...)`
+
+Return type:
+
+`uuid`
+
+Security:
+
+`SECURITY DEFINER`
+
+Owner:
+
+`swiftpress_file_validation_owner`
+
+Search path:
+
+`pg_catalog`
+
+Execution:
+
+- `service_role`: allowed
+- `authenticated`: denied
+- `anon`: denied
+- `PUBLIC`: denied
+
+This function is the protected database mutation boundary through which a
+future trusted validator records a terminal Registered-Customer file-validation
+result.
+
+### Allowed Validation State Transitions
+
+The protected completion boundary permits:
+
+`pending → valid`
+
+and:
+
+`pending → invalid`
+
+It rejects:
+
+- `pending → pending`
+- `valid → invalid`
+- `invalid → valid`
+- conflicting terminal rewrites
+
+An exact replay of an already-recorded terminal result is treated
+idempotently.
+
+This supports recovery when:
+
+database commit succeeds
+→ validator loses the response
+→ validator safely retries the same result.
+
+A contradictory replay fails closed.
+
+### File-Identity Binding
+
+Validation completion remains bound to the original registered physical file.
+
+The caller must supply the expected persisted original object path.
+
+The database verifies that the expected path still matches the registered file
+identity before accepting the validation result.
+
+The completion boundary does not permit mutation of:
+
+- `id`
+- `submission_id`
+- `order_id`
+- `file_sequence`
+- `storage_scope`
+- `original_file_name`
+- `mime_type`
+- `extension`
+- `size_bytes`
+- `original_bucket`
+- `original_object_path`
+- deletion fields
+- retention fields
+
+### Original Private-Object Integrity
+
+Before terminal completion, the database verifies that the registered original
+private Storage object still exists.
+
+A file metadata row whose registered source bytes have disappeared cannot be
+promoted to a trusted terminal validation result.
+
+This preserves the established SwiftPress prohibition against
+metadata-without-bytes states.
+
+### Validation Result Columns
+
+The dedicated validation boundary may modify only the existing validation
+result fields:
+
+- `sha256_hex`
+- `page_count`
+- `validation_status`
+- `validation_message`
+- `preview_bucket`
+- `preview_object_path`
+- `preview_generated_at`
+
+The role receives no table-level broad `order_files UPDATE`.
+
+Its update authority is restricted to the approved validation-result columns.
+
+### SHA-256 Boundary
+
+When a SHA-256 value is supplied, it must conform to the approved lowercase
+64-character hexadecimal format.
+
+The browser does not authoritatively supply this trusted value.
+
+The actual future trusted validator will calculate it from the real private
+file contents.
+
+### Page-Count Boundary
+
+When page count is supplied, it must be positive.
+
+The validation boundary does not fabricate page counts for formats where no
+trusted page count has yet been established.
+
+### Validation Messages
+
+A valid terminal result must not carry an invalid-file message.
+
+An invalid terminal result requires a nonblank safe validation message.
+
+Future validation processing must not expose through customer-facing
+validation messages:
+
+- stack traces
+- filesystem paths
+- secrets
+- raw parser exceptions
+- protected database internals
+
+### Preview Integrity
+
+Preview metadata obeys the existing paired-state integrity contract.
+
+Preview bucket/object metadata must refer to an existing object in a private
+Storage bucket.
+
+The validation result does not store:
+
+- public Storage URLs
+- permanent signed URLs
+
+A valid DOCX requires the preview metadata required by the governing
+specification because SwiftPress retains the original DOCX while using a
+generated PDF representation for browser preview.
+
+RC-FILE-VALIDATION-AUTHZ-1 does not implement the actual DOCX-to-PDF conversion.
+
+### Storage Metadata Access
+
+`swiftpress_file_validation_owner` receives read-only Storage metadata
+capability required for validation integrity checks.
+
+It does not receive Storage:
+
+- `INSERT`
+- `UPDATE`
+- `DELETE`
+
+Storage existence checks intentionally use read-only queries rather than row
+locking that would require mutation privileges.
+
+The authoritative target `order_files` validation transition remains
+serialized separately at the application-table row.
+
+### Dedicated RLS Policies
+
+Migration 47 adds validation-owner policies targeted only to:
+
+`swiftpress_file_validation_owner`
+
+Policies created:
+
+- `order_files_file_validation_owner_select`
+- `order_files_file_validation_owner_update`
+- `order_submissions_file_validation_owner_select`
+- `storage_objects_file_validation_owner_select_private`
+- `storage_buckets_file_validation_owner_select_private`
+
+These policies do not target:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+- `service_role`
+- `swiftpress_function_owner`
+
+Existing customer-facing authorization policies remain unchanged.
+
+### service_role Boundary
+
+Migration 47 does not grant `service_role` direct application-table validation
+authority.
+
+Verified after migration:
+
+- no direct `order_files SELECT` introduced for the validation workflow
+- no table-level `order_files UPDATE`
+- no UPDATE privilege on the seven validation-result columns
+- no direct `order_submissions SELECT`
+- no direct `services SELECT`
+
+A direct validation update under `service_role` was permanently tested and
+denied.
+
+`service_role` retains its unrelated normal Supabase backend/Storage authority.
+
+Its credential remains server-only and must never be exposed in:
+
+- Client Components
+- browser JavaScript
+- browser-visible environment variables
+- browser network authorization generated from public code
+- repository files
+- logs or documentation
+
+### Existing Protected Owner Remains Unchanged
+
+`swiftpress_function_owner` remains:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+
+Migration 47 does not grant that role broad file-validation table authority.
+
+Existing Registered-Customer RPCs from earlier migrations retain their prior
+security behavior.
+
+### Registered File Lifecycle Requirements
+
+Trusted terminal validation remains limited to an eligible active
+Registered-Customer pre-order file.
+
+The completion boundary protects the relevant lifecycle, including:
+
+- Registered storage scope
+- active file state
+- no finalized order association
+- Registered-Customer submission
+- submission still in technical `draft` setup state
+- branch already locked from active-file registration
+- configuration still unlocked
+- original object identity still matching
+- source bytes still present
+
+Validation cannot be completed through this boundary after configuration has
+been locked.
+
+### Inactive Persisted Service Handling
+
+An already registered file remains validator-visible even if the service later
+becomes inactive.
+
+A current service deactivation does not make an already accepted/persisted
+Registered-Customer file impossible for the trusted validator to finish
+checking.
+
+This is intentionally different from admitting a new customer order for an
+inactive service.
+
+### Validation and AFA Separation
+
+Migration 47 creates no:
+
+- `file_analyses` row
+- `file_page_analyses` row
+- AFA result
+- page-analysis result
+
+Validation remains stored on:
+
+`order_files`
+
+AFA lifecycle remains separately stored on:
+
+`file_analyses`
+
+and:
+
+`file_page_analyses`
+
+where applicable.
+
+Photo Print and Tarpaulin continue to receive no fabricated AFA row merely
+because their files are validated.
+
+### Validation Is Not Yet Automatic Processing
+
+RC-FILE-VALIDATION-AUTHZ-1 creates the trusted database doorway but does not
+yet create the processor that uses it.
+
+Still future work includes:
+
+- reading private uploaded bytes in the trusted backend
+- real format/content detection
+- PDF readability checks
+- PDF corruption detection
+- PDF password-protection detection
+- DOCX structural validation
+- image decoding/validation
+- service-specific file compatibility checks
+- SHA-256 computation from real bytes
+- trusted page counting
+- DOCX-to-PDF preview conversion
+- preview upload
+- automatic invocation after customer upload
+- customer UI transition from Pending validation to Valid/Invalid
+- invalid-file replacement/removal workflow
+
+The intended customer experience remains one continuous workflow:
+
+`Choose file`
+→ `Uploading`
+→ `Validating`
+→ `Valid`
+
+or:
+
+`Choose file`
+→ `Uploading`
+→ `Validating`
+→ `Invalid + safe reason`
+
+There is no planned customer-facing manual `Validate File` action.
+
+### Permanent Test 044
+
+Permanent Test 044:
+
+`044_registered_customer_file_validation_boundary.test.sql`
+
+contains:
+
+`52`
+
+passing assertions.
+
+It permanently verifies the corrected validation boundary, including:
+
+- dedicated validation owner existence
+- dedicated owner restrictive role attributes
+- no persistent schema CREATE
+- trusted function identities
+- `SECURITY DEFINER`
+- dedicated function ownership
+- `search_path=pg_catalog`
+- service-role EXECUTE
+- browser-role EXECUTE denial
+- service-role direct validation-update denial
+- dedicated-owner least privileges
+- dedicated RLS targeting
+- Registered-file eligibility
+- context minimization
+- pending-to-valid
+- pending-to-invalid
+- terminal rewrite rejection
+- exact idempotent replay
+- conflicting replay rejection
+- original object-path binding
+- original byte existence
+- SHA-256 integrity
+- page-count integrity
+- validation-message integrity
+- preview metadata integrity
+- private preview bucket requirement
+- preview-object existence
+- valid DOCX preview requirement
+- immutable registration-field preservation
+- configuration-lock protection
+- inactive persisted-service visibility
+- zero `file_analyses` writes
+- zero `file_page_analyses` writes
+
+### Verification
+
+Migration 47 local reset:
+
+PASS through all `47` migrations.
+
+A post-migration local Supabase/Docker restart returned a transient HTTP 502.
+
+The database itself was subsequently confirmed healthy with all 47 migrations
+applied.
+
+The configured local-only `order-files` bucket omitted by that restart was
+restored for local verification.
+
+No repository or remote Supabase state was changed by that local recovery.
+
+Database lint:
+
+PASS — no schema errors.
+
+Permanent Test 044:
+
+`52 / 52` PASS.
+
+Focused regression verification included:
+
+- Test 006 — order_files
+- Test 010 — file_analyses
+- Test 011 — file_page_analyses
+- Test 024 — protected-function security foundation
+- Test 034 — application base-table lockdown
+- Tests 038–044 — Registered-Customer submission/file authorization chain
+
+Focused regressions:
+
+PASS.
+
+Complete permanent database suite:
+
+- files: `44`
+- assertions: `2,255`
+- failed files: `0`
+- failed assertions: `0`
+
+`git diff --check`:
+
+PASS.
+
+### Current Database Baseline
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`47`
+
+Permanent database tests:
+
+`44`
+
+Passing assertions:
+
+`2,255`
+
+Current application-table RLS remains based on the existing protected
+application-table architecture, now supplemented by the dedicated
+file-validation-owner policies required for trusted server-side validation.
+
+### Deployment Boundary
+
+RC-FILE-VALIDATION-AUTHZ-1 was implemented and verified against local Supabase.
+
+No remote Supabase database or Storage mutation occurred.
+
+No deployment occurred.
+
+Git synchronization does not deploy Migration 47.
+
+Hosted staging remains at its separately documented deployed database
+checkpoint until an explicit human-approved deployment occurs.
+
+### Next Work
+
+RC-FILE-VALIDATION-AUTHZ-1 is complete.
+
+No next implementation package is pre-authorized by this documentation.
+
+The next expected workflow dependency is the actual trusted file-validation
+processor and its automatic integration with the existing customer upload
+experience.
+
+That work must still receive a fresh Independent Architecture Review against:
+
+- current AGENTS.md
+- current system specification
+- current physical database schema
+- current development progress
+- Migration 47
+- Test 044
+- RC-FILE-UPLOAD-1 implementation
+- current Git history/state
+- applicable UI/design references
+
+before implementation is approved.

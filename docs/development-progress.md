@@ -10265,3 +10265,547 @@ versus recovery-deletion race.
 The next implementation package must be chosen through a fresh Independent
 Architecture Review.
 No next package is pre-authorized by this progress entry.
+
+## RC-FILE-UPLOAD-1 — Registered-Customer Private File Upload, Protected Registration, and Recovery UX
+
+### Status
+
+Completed, architecture-reviewed, application-verified, database-regression
+verified, authenticated-browser verified, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 12, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Package Classification
+
+Bounded three-slice application integration package.
+
+Slices:
+
+- RC-FILE-UPLOAD-1A — protected upload-context hydration and service-aware
+  Upload page
+- RC-FILE-UPLOAD-1B — private Storage upload and protected active-file
+  registration
+- RC-FILE-UPLOAD-1C — failure reconciliation, unregistered-stage recovery,
+  accessibility, and responsive runtime states
+
+### Implementation Commit
+
+Commit:
+
+`1b81c75744b089d150a69ff850082a120c60d09c`
+
+Commit message:
+
+`feat(order): add registered customer file upload`
+
+Verified post-push state:
+
+- local HEAD: `1b81c75744b089d150a69ff850082a120c60d09c`
+- remote HEAD: `1b81c75744b089d150a69ff850082a120c60d09c`
+- ahead: `0`
+- behind: `0`
+- working tree: clean
+
+### Implementation Files
+
+Modified:
+
+- `app/order/draft/[submissionId]/page.tsx`
+
+Created:
+
+- `app/order/draft/[submissionId]/registered-customer-file-upload.tsx`
+- `app/order/draft/[submissionId]/loading.tsx`
+- `lib/order/registered-customer-upload-context.ts`
+
+No database migration or permanent pgTAP test was added.
+
+### Protected Upload Page
+
+`/order/draft/[submissionId]` now implements the Registered-Customer File
+Upload stage.
+
+Persisted order/file context is loaded exclusively through:
+
+`public.get_registered_customer_upload_context(uuid)`
+
+The page resolves branch/service presentation only through:
+
+- `public.public_active_branches`
+- `public.public_service_catalog`
+
+It does not directly read protected base tables.
+
+Customer-facing terminology remains:
+
+`order setup`
+
+rather than exposing the internal pre-payment `draft` status as a customer
+Draft Order concept.
+
+### Upload Context Validation
+
+A dedicated application parser validates Migration 45's JSON response.
+
+It recognizes exactly:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+The parser verifies:
+
+- persisted submission
+- persisted branch
+- service code
+- branch-lock state
+- current file limits
+- current allowed formats
+- active file count
+- active file metadata
+- validation states
+- next physical slot
+- canonical next private Storage object name
+
+The parser does not incorrectly reject historical persisted file sequences
+solely because a service's current maximum may later become smaller.
+
+### Private Browser Storage Upload
+
+The Client Component stages bytes through authenticated Supabase Storage:
+
+`order-files`
+
+using the exact protected:
+
+`next_storage_object_name`
+
+and:
+
+`upsert: false`
+
+The application does not create public or permanent signed file URLs.
+
+### Protected File Registration
+
+Successful Storage staging is followed by:
+
+`public.register_registered_customer_staged_file(text,text)`
+
+The browser supplies only:
+
+- canonical object name
+- original filename
+
+The protected database layer remains authoritative for:
+
+- customer identity
+- submission ownership
+- persisted branch
+- service
+- physical sequence
+- Storage owner
+- MIME
+- size
+- pending validation state
+- first-file branch lock
+
+### Pending Validation Boundary
+
+A successfully registered file is shown as:
+
+`Pending validation`
+
+RC-FILE-UPLOAD-1 intentionally ends before trusted content validation.
+
+No file is declared:
+
+- readable
+- valid
+- analyzed
+- preview-ready
+- print-ready
+
+merely because upload and registration succeeded.
+
+### Multiple Files
+
+One browser operation is active at a time.
+
+Multi-file services use:
+
+upload
+→ registration
+→ authoritative route refresh
+→ newly returned next slot
+→ next upload
+
+This prevents multiple client operations from sharing one stale physical slot.
+
+### Tarpaulin Runtime
+
+Tarpaulin successfully registered its first permitted file.
+
+After authoritative refresh, no second slot remained.
+
+The Upload UI therefore presented the file-limit state without implementing
+premature Tarpaulin configuration.
+
+### Branch Lock Runtime
+
+Before the first active registered file:
+
+- branch-change lifecycle remained available
+
+After first successful file registration:
+
+- branch became locked
+- existing saved pre-upload branch-change route could not change the persisted
+  submission branch
+- original persisted branch remained authoritative
+
+### Failure Reconciliation
+
+The client does not treat a failed registration response as definitive proof
+that registration failed.
+
+It rechecks protected context first.
+
+If the expected physical sequence already exists:
+
+- result is registered
+- recovery DELETE is not requested
+
+If the sequence remains unregistered:
+
+- exact staged-object recovery is requested
+- context is reread afterward
+- a concurrent registration result is recognized if present
+
+If the final state cannot be safely reconciled:
+
+- automatic retry stops
+- customer is instructed to refresh
+
+### R13-A Runtime Verification
+
+Human browser QA deliberately blocked the registration request after successful
+private Storage staging.
+
+Observed:
+
+- registration blocked by DevTools
+- protected context reread
+- no registered sequence
+- exact staged-object recovery deletion
+- second protected context reread
+- customer returned to retryable state
+
+Direct local verification:
+
+- status: `draft`
+- `branch_locked_at`: `NULL`
+- `configuration_locked_at`: `NULL`
+- registered file count: `0`
+- remaining staged Storage objects: `0`
+
+Result:
+
+`PASS`
+
+### R13-B Runtime Verification
+
+A QA-only actual browser/client harness deterministically exercised successful
+backend registration followed by synthetic loss of the successful browser
+response.
+
+Three fresh iterations produced:
+
+- backend registration commit: `3/3`
+- synthetic post-success response loss: `3/3`
+- authoritative context reread: `3/3`
+- expected sequence found: `3/3`
+- reconciliation result registered: `3/3`
+- recovery DELETE attempts: `0`
+- one `order_files` row per iteration
+- one private Storage object per iteration
+- `validation_status = pending`
+- `branch_locked_at IS NOT NULL`
+- `configuration_locked_at IS NULL`
+- duplicate slots: `0`
+- metadata-without-bytes outcomes: `0`
+- refresh persistence: PASS
+
+Result:
+
+`PASS`
+
+### Complete Runtime QA
+
+- R2 — B&W first-file upload: PASS
+- R3 — second supported document: PASS
+- R4 — unsupported extension: PASS
+- R5 — zero-byte file: PASS
+- R6 — maximum-size UX: PASS
+- R7 — Photo Print: PASS
+- R8 — Tarpaulin one-file behavior: PASS
+- R9 — protected branch-lock integration: PASS
+- R10 — cross-customer route isolation: PASS
+- R11 — registered-file recovery protection: PASS
+- R12 — refresh persistence: PASS
+- R13-A — registration-failure reconciliation: PASS
+- R13-B — registration-success response-loss reconciliation: PASS
+- R14 — functional accessibility: PASS
+- R15 — responsive usability: PASS
+- R16 — private-file browser/network boundary: PASS
+
+### R16 Private-File Verification
+
+The final isolated actual-browser rerun observed:
+
+- private Storage staging HTTP 200
+- registration RPC HTTP 200
+- Next.js route refresh
+- filename visible in Current files after approximately 1.6 seconds
+- protected context `file_count = 1`
+- exactly one `order_files` row
+- exactly one private Storage object
+- validation state `pending`
+- `deleted_at IS NULL`
+- branch locked
+- configuration unlocked
+- duplicate slots: zero
+- metadata-without-bytes: zero
+- recovery DELETE attempts: zero
+
+The earlier 30-second R16 harness timeout was a QA observation false negative.
+
+No application defect was found.
+
+### R16 Security Boundary
+
+Verified:
+
+- authenticated private Storage API used
+- protected registration RPC used
+- protected context reloaded through the server route
+- no public Storage URL
+- no permanent signed URL
+- no service-role credential in browser requests
+- no customer-visible private Storage path
+- no privileged secret exposure
+- no raw protected error
+- no direct browser request to:
+  - `order_files`
+  - `order_submissions`
+  - `branches`
+  - `services`
+
+### Functional Accessibility
+
+Verified:
+
+- keyboard file selection
+- visible focus
+- error focus
+- status text
+- disabled/busy controls
+- duplicate-operation prevention
+- no drag/drop-only workflow
+- no color-only validation meaning
+
+### Responsive Verification
+
+Upload workflow remained usable at:
+
+- desktop
+- tablet
+- mobile
+
+This is functional responsive completion only.
+
+Exact final visual fidelity remains deferred to the dedicated UI/Design
+Fidelity Pass.
+
+The current page remains intentionally modifiable during that later pass.
+
+### UI References
+
+The package used the supplied Upload references:
+
+- `Order Upload (B&W and Colored).png`
+- `Order Upload (Bookbinding ).png`
+- `Order Upload (Loose Photo Print).png`
+- `Order Upload (Loose Photo Print) - SCROLLED.png`
+- `Order Upload (Package Photo Print).png`
+- `Order Upload (Package Photo Print)-SCROLLED.png`
+
+No exact Tarpaulin Upload reference was supplied.
+
+Tarpaulin therefore reused the established SwiftPress Upload visual language
+without inventing unsupported configuration.
+
+Future Codex UI packages must receive applicable references again because each
+implementation package begins in a fresh Codex chat.
+
+If an exact page/component/state reference is not supplied, Codex may take
+visual inspiration from other existing SwiftPress pages and supplied design
+references, but that does not authorize changes to functionality, security,
+accessibility, architecture, business rules, or approved scope.
+
+### Application Verification
+
+- TypeScript: PASS
+- ESLint: PASS
+- production build: PASS
+- `git diff --check`: PASS
+- database lint: PASS
+
+Targeted permanent database regressions:
+
+- Test 038 — 51 PASS
+- Test 039 — 45 PASS
+- Test 040 — 36 PASS
+- Test 041 — 40 PASS
+- Test 042 — 50 PASS
+- Test 043 — 43 PASS
+
+Combined targeted assertions:
+
+`265`
+
+Complete permanent suite:
+
+- files: `43`
+- assertions: `2,203`
+- failed files: `0`
+- failed assertions: `0`
+
+### Database Baseline
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`46`
+
+Permanent database tests:
+
+`43`
+
+Passing assertions:
+
+`2,203`
+
+RLS-enabled SwiftPress application tables:
+
+`2`
+
+Current application-table RLS coverage remains:
+
+- `public.order_submissions`
+- `public.order_files`
+
+### Registered-Customer File Intake Completion
+
+Completed file-intake foundation now includes:
+
+- protected submission creation
+- protected pre-upload branch reassignment
+- service-selection/order-setup entry
+- private Storage staging
+- protected active-file registration
+- file-count enforcement
+- file-size enforcement
+- first-file branch lock
+- later-file branch-lock preservation
+- protected upload-context read
+- physical-slot staging guard
+- unregistered-stage recovery
+- registration/delete concurrency serialization
+- actual customer Upload page
+- authenticated private browser Storage upload
+- protected registration wiring
+- dynamic current service constraints
+- active-file presentation
+- Pending validation presentation
+- ambiguous-failure reconciliation
+- accessible upload states
+- responsive upload workflow
+
+### Still Pending After RC-FILE-UPLOAD-1
+
+Not yet implemented:
+
+- trusted file-content validation
+- corruption detection
+- password-protection detection
+- trusted PDF/DOCX/image inspection
+- SHA-256 computation
+- preview generation
+- DOCX conversion
+- validation-state promotion
+- Automated File Analysis
+- `file_analyses`
+- `file_page_analyses`
+- service configuration workflow
+- finishing workflow
+- Photo Print configuration
+- Tarpaulin configuration
+- authoritative cost calculation
+- payment
+- final order creation
+- registered-file deletion/replacement
+- Guest file authorization
+- staff file authorization
+
+### Local QA Fixture Boundary
+
+Local browser QA required temporary active branch/service/customer/file data.
+
+Codex-created R13/R16 Auth, profile, submission, file, Storage, browser-profile,
+dependency, script, and harness artifacts were removed after testing.
+
+Manually-created local branch/service QA fixtures may remain temporarily for
+subsequent local module testing.
+
+They are not committed repository state and were not deployed remotely.
+
+### Hosted Deployment Boundary
+
+RC-FILE-UPLOAD-1 was verified against local Supabase only.
+
+No remote Supabase database or Storage mutation occurred.
+
+Git synchronization does not deploy local Migrations 41–46.
+
+Hosted staging remains at its separately tracked deployed database baseline.
+
+### Completion Decision
+
+RC-FILE-UPLOAD-1 is complete.
+
+Registered Customers can now securely stage supported files to private
+Storage, register them through protected backend authority, see authoritative
+pending file state, preserve first-file branch locking, and recover safely
+from ambiguous upload failures.
+
+The next implementation package must be selected by a fresh Independent
+Architecture Review.
+
+Trusted file validation and AFA are the next expected workflow dependency, but
+they are not pre-authorized by this documentation entry.

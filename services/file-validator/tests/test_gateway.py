@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from uuid import UUID
+
+import pytest
+
+from app.models import Completion, ValidationStatus
+from app.settings import Settings
+from app.supabase_gateway import (
+    GatewayUnavailable,
+    PreviewState,
+    SupabaseGateway,
+    _is_not_found,
+)
+
+
+FILE_ID = UUID("00000000-0000-0000-0000-000000000401")
+
+
+def settings() -> Settings:
+    return Settings.model_validate(
+        {
+            "SUPABASE_URL": "http://127.0.0.1:54321",
+            "SUPABASE_SERVICE_ROLE_KEY": "server-only-test-key",
+            "SWIFTPRESS_VALIDATOR_SHARED_SECRET": "internal-test-secret",
+            "LIBREOFFICE_BINARY": "/usr/bin/libreoffice",
+        }
+    )
+
+
+class Query:
+    def __init__(self, data=None, error: Exception | None = None) -> None:
+        self.data = data
+        self.error = error
+
+    def execute(self):
+        if self.error:
+            raise self.error
+        return SimpleNamespace(data=self.data)
+
+
+class Bucket:
+    def __init__(self) -> None:
+        self.downloaded: list[str] = []
+        self.uploaded: list[dict[str, object]] = []
+        self.content = b"private bytes"
+        self.download_error: Exception | None = None
+
+    def download(self, path: str) -> bytes:
+        self.downloaded.append(path)
+        if self.download_error:
+            raise self.download_error
+        return self.content
+
+    def upload(self, **kwargs):
+        self.uploaded.append(kwargs)
+        return SimpleNamespace()
+
+
+class Storage:
+    def __init__(self, bucket: Bucket) -> None:
+        self.bucket = bucket
+        self.names: list[str] = []
+
+    def from_(self, name: str) -> Bucket:
+        self.names.append(name)
+        return self.bucket
+
+
+class Client:
+    def __init__(self, context_data: dict[str, object]) -> None:
+        self.context_data = context_data
+        self.rpc_calls: list[tuple[str, dict[str, object]]] = []
+        self.rpc_error: Exception | None = None
+        self.bucket = Bucket()
+        self.storage = Storage(self.bucket)
+
+    def rpc(self, name: str, parameters: dict[str, object]) -> Query:
+        self.rpc_calls.append((name, parameters))
+        data = self.context_data if name.startswith("get_") else str(FILE_ID)
+        return Query(data, self.rpc_error)
+
+
+def context_data() -> dict[str, object]:
+    return {
+        "file_id": str(FILE_ID),
+        "submission_id": "00000000-0000-0000-0000-000000000402",
+        "service_code": "bw_print",
+        "original_file_name": "safe.pdf",
+        "mime_type": "application/pdf",
+        "extension": "pdf",
+        "size_bytes": 13,
+        "original_bucket": "order-files",
+        "original_object_path": "registered/customer/submission/1",
+        "validation_status": "pending",
+        "validation_message": None,
+        "sha256_hex": None,
+        "page_count": None,
+        "preview_bucket": None,
+        "preview_object_path": None,
+        "preview_generated_at": None,
+        "maximum_file_size_bytes": 104857600,
+        "allowed_extensions": ["pdf", "docx"],
+        "allowed_mime_types": [
+            "application/pdf",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ],
+    }
+
+
+def gateway() -> tuple[SupabaseGateway, Client]:
+    fake_client = Client(context_data())
+    return SupabaseGateway(settings(), fake_client), fake_client  # type: ignore[arg-type]
+
+
+def test_context_uses_only_approved_rpc_and_parameter() -> None:
+    subject, client = gateway()
+    context = subject.get_validation_context(FILE_ID)
+    assert context.file_id == FILE_ID
+    assert client.rpc_calls == [
+        ("get_registered_customer_file_validation_context", {"p_file_id": str(FILE_ID)})
+    ]
+
+
+def test_invalid_context_fails_closed() -> None:
+    subject, client = gateway()
+    client.context_data = {"file_id": str(FILE_ID)}
+    with pytest.raises(GatewayUnavailable):
+        subject.get_validation_context(FILE_ID)
+
+
+def test_nonpositive_trusted_size_fails_closed() -> None:
+    subject, client = gateway()
+    client.context_data["size_bytes"] = 0
+    with pytest.raises(GatewayUnavailable):
+        subject.get_validation_context(FILE_ID)
+
+
+def test_original_download_uses_trusted_bucket_and_path() -> None:
+    subject, client = gateway()
+    assert subject.download_original("order-files", "registered/source/1") == b"private bytes"
+    assert client.storage.names == ["order-files"]
+    assert client.bucket.downloaded == ["registered/source/1"]
+
+
+def test_preview_not_found_is_distinct_from_infrastructure_failure() -> None:
+    subject, client = gateway()
+    not_found = RuntimeError("not found")
+    not_found.status_code = 404  # type: ignore[attr-defined]
+    client.bucket.download_error = not_found
+    assert subject.lookup_preview("order-files", "preview.pdf").state is PreviewState.ABSENT
+    client.bucket.download_error = RuntimeError("network unavailable")
+    with pytest.raises(GatewayUnavailable):
+        subject.lookup_preview("order-files", "preview.pdf")
+
+
+def test_preview_upload_is_pdf_and_never_upserts() -> None:
+    subject, client = gateway()
+    subject.upload_preview("order-files", "validation-previews/file.pdf", b"pdf")
+    assert client.bucket.uploaded == [
+        {
+            "path": "validation-previews/file.pdf",
+            "file": b"pdf",
+            "file_options": {"content-type": "application/pdf", "upsert": "false"},
+        }
+    ]
+
+
+def test_completion_uses_exact_migration_47_rpc_parameters() -> None:
+    subject, client = gateway()
+    generated_at = datetime(2026, 8, 12, tzinfo=UTC)
+    completion = Completion(
+        file_id=FILE_ID,
+        expected_original_object_path="registered/source/1",
+        validation_status=ValidationStatus.VALID,
+        sha256_hex="a" * 64,
+        page_count=1,
+        preview_bucket="order-files",
+        preview_object_path="validation-previews/file.pdf",
+        preview_generated_at=generated_at,
+    )
+    subject.complete_validation(completion)
+    name, parameters = client.rpc_calls[0]
+    assert name == "complete_registered_customer_file_validation"
+    assert set(parameters) == {
+        "p_file_id",
+        "p_expected_original_object_path",
+        "p_validation_status",
+        "p_sha256_hex",
+        "p_page_count",
+        "p_validation_message",
+        "p_preview_bucket",
+        "p_preview_object_path",
+        "p_preview_generated_at",
+    }
+    assert parameters["p_expected_original_object_path"] == "registered/source/1"
+
+
+def test_gateway_has_no_application_table_api() -> None:
+    subject, client = gateway()
+    assert not hasattr(subject, "table")
+    assert client.rpc_calls == []
+
+
+@pytest.mark.parametrize("value", [404, "404", "NoSuchKey", "not_found"])
+def test_explicit_not_found_codes_are_recognized(value: object) -> None:
+    error = RuntimeError("safe")
+    error.code = value  # type: ignore[attr-defined]
+    assert _is_not_found(error) is True

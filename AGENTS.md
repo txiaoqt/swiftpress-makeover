@@ -10028,5 +10028,598 @@ That work must still receive a fresh Independent Architecture Review against:
 - RC-FILE-UPLOAD-1 implementation
 - current Git history/state
 - applicable UI/design references
-
 before implementation is approved.
+
+## RC-FILE-VALIDATION-1 — Trusted Registered-Customer File Validation Processor
+
+### Status
+
+Completed, architecture-reviewed, security-reviewed, mechanically verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 13, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package
+
+RC-FILE-VALIDATION-1 — Trusted Registered-Customer File Validation Processor
+
+### Approved Slice
+
+RC-FILE-VALIDATION-1A — Private-Byte Validation, DOCX Preview Generation, and
+Protected Terminal Completion
+
+### Branch
+
+`module-registered-customer`
+
+### Implementation Commit
+
+`af173bcac500a96ddab676ce3ca56826d0bddf11`
+
+Commit message:
+
+`feat(validation): add trusted registered customer file validator`
+
+### Implementation Boundary
+
+RC-FILE-VALIDATION-1 created exactly 15 files:
+
+- `services/file-validator/.dockerignore`
+- `services/file-validator/.env.example`
+- `services/file-validator/.gitignore`
+- `services/file-validator/Dockerfile`
+- `services/file-validator/app/__init__.py`
+- `services/file-validator/app/docx_preview.py`
+- `services/file-validator/app/main.py`
+- `services/file-validator/app/models.py`
+- `services/file-validator/app/settings.py`
+- `services/file-validator/app/supabase_gateway.py`
+- `services/file-validator/app/validator.py`
+- `services/file-validator/requirements.txt`
+- `services/file-validator/tests/test_api.py`
+- `services/file-validator/tests/test_gateway.py`
+- `services/file-validator/tests/test_validator.py`
+
+Implementation size:
+
+- 15 files changed
+- 1,874 insertions
+
+No previously tracked repository file was modified by the implementation
+commit.
+
+### Processing Technology
+
+The trusted file-validation processor uses:
+
+- Python 3.12
+- FastAPI
+- Uvicorn
+- Supabase Python client
+- Pydantic Settings
+- pypdf
+- Pillow
+- python-docx
+- LibreOffice headless
+- pytest
+
+The processor is isolated under:
+
+`services/file-validator/`
+
+and runs as a non-root container user.
+
+### Server-Only Configuration
+
+The processor requires exactly:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SWIFTPRESS_VALIDATOR_SHARED_SECRET`
+- `LIBREOFFICE_BINARY`
+
+`.env.example` contains placeholders only.
+
+No real `.env` file, service-role key, validator shared secret, JWT, database
+password, or other runtime credential is committed.
+
+Validator credentials remain server-only and must never use a
+`NEXT_PUBLIC_` prefix.
+
+### Internal API Boundary
+
+The service exposes:
+
+- `GET /healthz`
+- `POST /v1/validate`
+
+The validation request accepts only:
+
+`file_id`
+
+The caller cannot supply authoritative service, MIME, extension, branch,
+Storage path, size, validation state, or other trusted validation facts.
+
+`POST /v1/validate` requires the internal shared secret through a Bearer
+authorization header.
+
+Shared-secret comparison is constant-time.
+
+FastAPI:
+
+- `/docs`
+- `/redoc`
+- `/openapi.json`
+
+are disabled.
+
+### Trusted Database Boundary
+
+`services/file-validator/app/supabase_gateway.py` is the sole service-role
+boundary.
+
+Application-database access is restricted to the committed Migration 47 RPCs:
+
+- `get_registered_customer_file_validation_context(uuid)`
+- `complete_registered_customer_file_validation(...)`
+
+The validator does not directly query or mutate SwiftPress application tables.
+
+It does not directly access:
+
+- `order_files`
+- `order_submissions`
+- `services`
+- `file_analyses`
+- `file_page_analyses`
+
+through ordinary table APIs.
+
+Migration 47 remains the protected database authority for trusted validation
+context and terminal validation completion.
+
+### Private Storage Boundary
+
+Original customer files remain private.
+
+The processor downloads the registered original through trusted server-side
+Storage access.
+
+It does not create:
+
+- public file URLs
+- permanent signed URLs
+- browser-readable service-role access
+
+The original uploaded object is not replaced by validation.
+
+### Supported Validation
+
+The validator supports the established SwiftPress formats:
+
+B&W Print:
+- PDF
+- DOCX
+
+Colored Print:
+- PDF
+- DOCX
+
+Book Binding:
+- PDF
+- DOCX
+
+Photo Print:
+- JPG
+- JPEG
+- PNG
+
+Tarpaulin Printing:
+- PDF
+- DOCX
+- PNG
+- JPG
+- JPEG
+
+Validation reconciles:
+
+- actual private bytes
+- persisted registered byte count
+- current maximum file size
+- actual detected format
+- persisted extension
+- persisted MIME type
+- trusted allowed extensions
+- trusted allowed MIME types
+- selected service compatibility
+
+### Source-Byte Integrity
+
+A downloaded file must match the registered persisted byte count before a
+terminal validation result is trusted.
+
+A persisted/downloaded size mismatch remains:
+
+`pending`
+
+and retryable.
+
+A positive registered size combined with an unexpected zero-byte Storage
+download is therefore treated as integrity uncertainty, not as a customer
+content failure.
+
+The trusted validation context requires:
+
+`size_bytes > 0`
+
+An impossible non-positive registered size fails closed.
+
+SHA-256 is calculated from the actual original private bytes after source-byte
+integrity has been established.
+
+Trusted SHA-256 information is retained for terminal Invalid results when the
+original bytes were authoritatively established.
+
+Reliable page-count information is also retained for Invalid results when it
+was conclusively determined.
+
+### PDF Validation
+
+PDF validation verifies:
+
+- actual PDF format
+- readability
+- positive page count
+- corruption handling
+- password/encryption rejection
+
+Password-protected PDF files are terminally Invalid with a safe controlled
+message.
+
+Image-only/scanned PDFs are not rejected merely because they contain no
+extractable text.
+
+Validation does not require PDF text extraction.
+
+### Image Validation
+
+JPG/JPEG and PNG files are decoded with Pillow.
+
+Validation requires:
+
+- matching decoder format
+- successful verification
+- successful image load
+- positive image dimensions
+
+A valid image has:
+
+`page_count = 1`
+
+No DOCX-style generated PDF preview is created for a normal JPEG or PNG.
+
+### DOCX Validation
+
+DOCX validation verifies the OOXML/ZIP structure before LibreOffice
+conversion.
+
+Required structures include:
+
+- `[Content_Types].xml`
+- `_rels/.rels`
+- `word/document.xml`
+
+The processor checks package integrity, encryption indicators, decompressed
+package size, CRC validity, and python-docx readability.
+
+Password/encrypted DOCX packages are rejected safely.
+
+The validator does not arbitrarily extract customer-controlled archive paths
+onto the host filesystem.
+
+### DOCX Preview Processing
+
+A structurally valid DOCX is converted to PDF using headless LibreOffice.
+
+The original DOCX remains the production source.
+
+The generated preview is stored privately in the existing:
+
+`order-files`
+
+bucket under the deterministic server-only path:
+
+`validation-previews/registered/<submission_id>/<file_id>.pdf`
+
+The generated preview:
+
+- does not replace the original
+- uses `application/pdf`
+- is validated as a readable PDF before trusted completion
+- is reused on safe retry when the deterministic object already exists
+- is not blindly overwritten
+- is not exposed through a public/permanent signed URL
+
+### LibreOffice Security Boundary
+
+LibreOffice processes untrusted customer document content with:
+
+- `shell = false`
+- generated safe local filenames
+- isolated temporary directories
+- isolated LibreOffice user profile
+- bounded execution timeout
+- deterministic cleanup
+
+The LibreOffice child process receives an explicit restricted environment.
+
+It does not inherit:
+
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SWIFTPRESS_VALIDATOR_SHARED_SECRET`
+- `SUPABASE_URL`
+
+from the validator process.
+
+The child environment is limited to operating-system values needed for
+conversion, including controlled PATH, HOME, TMPDIR, and locale state.
+
+### Failure Classification
+
+Conclusive customer/content failures may become:
+
+`invalid`
+
+Infrastructure or integrity uncertainty remains:
+
+`pending`
+
+and retryable.
+
+Examples that remain Pending include:
+
+- Supabase/RPC availability failure
+- private Storage download failure
+- registered/downloaded byte-count mismatch
+- LibreOffice missing or unable to start
+- LibreOffice timeout
+- nonzero LibreOffice process exit
+- preview Storage upload uncertainty
+- terminal-completion RPC uncertainty when no terminal winner can be
+  re-established
+
+A normal LibreOffice zero exit that conclusively produces no required preview
+may be treated as an Invalid content result.
+
+Generated output that exists but fails trusted PDF validation is Invalid.
+
+Infrastructure uncertainty must not falsely blame the customer file.
+
+### Tarpaulin Validation
+
+Tarpaulin Printing permits exactly one printable design/page.
+
+For PDF and DOCX:
+
+`page_count` must equal exactly:
+
+`1`
+
+A multi-page Tarpaulin PDF or DOCX is Invalid.
+
+For a multi-page Tarpaulin Invalid result, the validator retains:
+
+- the trusted SHA-256 of the original file
+- the reliably established page count
+
+For DOCX, the page count comes from the generated PDF.
+
+Invalid Tarpaulin DOCX content does not receive valid preview metadata.
+
+### Terminal Completion
+
+Terminal validation state is written only through:
+
+`complete_registered_customer_file_validation(...)`
+
+Terminal states are:
+
+- `valid`
+- `invalid`
+
+Retryable infrastructure uncertainty does not call terminal completion.
+
+If terminal completion encounters a race or ambiguous dependency failure, the
+processor rereads trusted validation context once.
+
+If another trusted actor already completed the file, the terminal winner is
+returned.
+
+Otherwise the file remains Pending/retryable.
+
+### AFA Isolation
+
+RC-FILE-VALIDATION-1 does not create or mutate:
+
+- `file_analyses`
+- `file_page_analyses`
+
+Validation remains a separate prerequisite before Automated File Analysis.
+
+Photo Print and Tarpaulin Printing remain validation-only and do not receive
+AFA rows.
+
+### Architecture Correction 1
+
+Direct post-implementation source review identified four issues before Git
+closure.
+
+All were corrected within the original approved 15-file boundary.
+
+Correction 1 established:
+
+1. LibreOffice child-process secret isolation.
+2. registered/downloaded byte-count reconciliation before zero-byte
+   classification.
+3. preservation of trusted SHA-256 and reliable page counts on Invalid
+   terminal results.
+4. conservative infrastructure classification for nonzero LibreOffice exits.
+
+No migration, pgTAP test, Next.js file, additional repository file, or remote
+deployment was required by the correction.
+
+### Final Verification
+
+Docker:
+
+- `swiftpress-file-validator:qa` rebuilt successfully
+- runtime uses the non-root `validator` user
+
+Python:
+
+- 55 tests
+- 55 passed
+- 0 failed
+
+Real LibreOffice:
+
+- single-page DOCX conversion — PASS
+- generated PDF readability — PASS
+- multi-page DOCX conversion — PASS
+- restricted child environment — PASS
+
+Local integration Gate F:
+
+- I1 unauthorized endpoint — PASS
+- I2 valid Registered-Customer PDF — PASS
+- I3 valid Registered-Customer DOCX/private deterministic preview — PASS
+- I4 corrupt PDF — PASS
+- I5 password-protected PDF — PASS
+- I6 Photo Print JPEG — PASS
+- I7 Photo Print PNG — PASS
+- I8 one-page Tarpaulin PDF — PASS
+- I9 multi-page Tarpaulin PDF — PASS
+- I10 multi-page Tarpaulin DOCX — PASS
+- I11 retry/idempotency — PASS
+- I12 controlled infrastructure failure remains Pending — PASS
+- I13 AFA isolation — PASS
+
+Gate F:
+
+- scenario result — PASS
+- cleanup — PASS
+- temporary harness deleted
+
+Static/security verification:
+
+- PASS
+- no committed secrets
+- no real `.env`
+- no direct application-table access
+- no AFA mutation
+- no public/permanent signed file URL
+- no unsafe shell interpolation
+- restricted LibreOffice environment confirmed
+- temporary conversion cleanup confirmed
+
+Database regression evidence remains:
+
+- migrations: 47
+- permanent pgTAP test files: 44
+- Test 044: 52/52 PASS
+- complete suite: 44 files / 2,255 assertions / 0 failures
+
+Application regression evidence remains:
+
+- TypeScript — PASS
+- ESLint — PASS
+- Next.js production build — PASS
+- `git diff --check` — PASS
+
+### Git Closure
+
+Implementation commit:
+
+`af173bcac500a96ddab676ce3ca56826d0bddf11`
+
+Commit message:
+
+`feat(validation): add trusted registered customer file validator`
+
+Post-push synchronization:
+
+- local HEAD:
+  `af173bcac500a96ddab676ce3ca56826d0bddf11`
+- remote HEAD:
+  `af173bcac500a96ddab676ce3ca56826d0bddf11`
+- ahead:
+  `0`
+- behind:
+  `0`
+- working tree:
+  clean
+
+### Deployment Boundary
+
+The implementation commit was pushed to Git only.
+
+No remote Supabase database operation or deployment was performed by this
+package.
+
+The hosted Supabase deployment remains separately tracked from the local
+Migration 41–47 development state.
+
+### Current Registered-Customer File Workflow
+
+The implemented technical sequence is now:
+
+private customer upload
+→ protected active-file registration
+→ `pending`
+→ trusted server-side byte validation
+→ `valid` or `invalid`
+
+For DOCX:
+
+private original DOCX
+→ trusted validation
+→ isolated LibreOffice conversion
+→ private deterministic PDF preview
+→ protected terminal validation completion
+
+Validation now has a real trusted processor rather than only a database
+boundary.
+
+### Still Not Implemented
+
+RC-FILE-VALIDATION-1 does not yet implement:
+
+- automatic application-side invocation immediately after upload
+- customer-facing automatic `Validating` state orchestration
+- final customer `Valid` / `Invalid` result interface
+- invalid-file replacement/removal workflow
+- Automated File Analysis processing
+- Automated Cost Computation
+- pricing
+- payment
+- order finalization
+
+The intended customer experience remains:
+
+Choose File
+→ Uploading
+→ Validating
+→ Valid or Invalid
+
+There must not be a customer-facing manual Validate button.
+
+The next package is not pre-authorized.
+
+A fresh independent Architecture Review is required before selecting or
+implementing the next package.

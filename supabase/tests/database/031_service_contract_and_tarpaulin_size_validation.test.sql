@@ -722,6 +722,9 @@ SELECT lives_ok(
         'tarpaulin',
         'production_window'
       )
+    ON CONFLICT (code)
+    DO UPDATE SET
+      maximum_files = EXCLUDED.maximum_files
   $$,
   'all five approved service operational contracts are accepted'
 );

@@ -555,7 +555,11 @@ INSERT INTO public.services (
 VALUES
   ('bw_print', 'Eligible B&W 038', true, true, true, true, 10, ARRAY['pdf'], ARRAY['application/pdf'], 'standard', 'queue_based'),
   ('photo_print', 'Inactive Photo 038', false, true, true, false, 10, ARRAY['jpg'], ARRAY['image/jpeg'], 'standard', 'queue_based'),
-  ('book_binding', 'Ineligible Binding 038', true, false, true, true, 10, ARRAY['pdf'], ARRAY['application/pdf'], 'standard', 'queue_based');
+  ('book_binding', 'Ineligible Binding 038', true, false, true, true, 10, ARRAY['pdf'], ARRAY['application/pdf'], 'standard', 'queue_based')
+ON CONFLICT (code)
+DO UPDATE SET
+  is_active = EXCLUDED.is_active,
+  allows_registered_orders = EXCLUDED.allows_registered_orders;
 
 -- ============================================================
 -- SUCCESS, TRUSTED OWNERSHIP, AND SAFE DEFAULTS

@@ -489,7 +489,11 @@ INSERT INTO public.services (
 VALUES (
   'bw_print', 'Eligible B&W 039', true, true, true, true, 10,
   ARRAY['pdf'], ARRAY['application/pdf'], 'standard', 'queue_based'
-);
+)
+ON CONFLICT (code)
+DO UPDATE SET
+  is_active = EXCLUDED.is_active,
+  allows_registered_orders = EXCLUDED.allows_registered_orders;
 
 SELECT pg_catalog.set_config(
   'request.jwt.claims',

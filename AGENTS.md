@@ -7177,82 +7177,365 @@ permanent test:
 
 This whole-system durability rule applies to every remaining SwiftPress package.
 
-### Persistent Service-Catalog Compatibility Finding
+### Persistent Service-Catalog Compatibility Resolution
 
 Persistent initialization of the five approved service records remains part of
 the intended SwiftPress architecture.
 
-The attempted uncommitted package:
+The previously attempted uncommitted package:
 
 `RC-SERVICE-SEED-1 — Persistent Core Service Catalog Seed Foundation`
 
-was rejected before staging or commitment because permanent Test 031 exposed a
-duplicate-primary-key fixture conflict once the five service rows already
-existed.
+was rejected before staging or commitment because its future persistent service
+state exposed duplicate-primary-key fixture conflicts in existing permanent
+tests.
 
-The rejected migration and test were removed completely.
+No rejected RC-SERVICE-SEED-1 migration, test, or commit remains in Git history.
 
-No rejected RC-SERVICE-SEED-1 file or commit remains in Git history.
+Architecture investigation established that:
 
-Architecture investigation determined:
-
-- persistent service initialization itself is still required
+- persistent service initialization itself is valid and remains required
 - Migration 34 `validate_service_contract()` remains valid
-- Test 031's business assertions remain valid
-- the defect is specifically Test 031's successful five-service fixture
-- that fixture was written while the service table was intentionally unseeded
-- the fixture is not durable once the five approved service rows persist
-- Colored Print `maximum_files = 12` is an intentional Test 031 configuration
-  value
-- Book Binding `maximum_files = 8` is an intentional Test 031 configuration
-  value
+- the business and security assertions in Tests 031, 038, and 039 remain valid
+- the defects were test-fixture durability defects caused by temporary
+  assumptions that the relevant `public.services` primary keys did not yet
+  exist
 
-Therefore:
+The approved maintenance package:
 
-`ON CONFLICT DO NOTHING`
+`DBTEST-SERVICE-SEED-COMPAT-2 — Cross-Test Persistent-Service Fixture Durability Correction`
 
-is not an acceptable Test 031 correction because it could weaken the legal
-configuration-variation proof.
+is completed, architecture-reviewed, mechanically verified, committed, pushed,
+and synchronized.
 
-The separately approved clean correction direction is:
+Maintenance commit:
 
-`DBTEST-SERVICE-SEED-COMPAT-1 — Permanent Test 031 Seed-Compatibility Correction`
+`0212903edabfe53736b5c88bca2086b18846ec5f`
 
-The correction must:
+Commit message:
 
-- modify only Test 031
-- preserve all 41 assertions
-- preserve all assertion descriptions
-- preserve all SQLSTATE expectations
-- preserve all invalid-service scenarios
-- preserve the intentional configurable values
-- change only the successful five-service fixture to
-  `ON CONFLICT (code) DO UPDATE`
-- update only fields already controlled by that fixture
-- leave Migration 34 and all production database behavior unchanged
+`test(db): make service fixtures seed-compatible`
 
-Before persistent service initialization is retried, the corrected test must
-pass both:
+Modified files:
 
-Current unseeded repository state
-→ Test 031 41/41
-→ complete permanent suite PASS
+- `supabase/tests/database/031_service_contract_and_tarpaulin_size_validation.test.sql`
+- `supabase/tests/database/038_registered_customer_draft_submission_security.test.sql`
+- `supabase/tests/database/039_registered_customer_pre_upload_branch_reassignment.test.sql`
 
-Future pre-seeded simulation
-→ canonical five services already present
-→ Test 002 PASS
-→ Test 031 41/41
-→ complete permanent suite PASS
+No migration was created or modified.
 
-If another permanent test fails only because persistent service data exists,
-the maintenance task must stop and return to Architecture rather than
-silently expanding scope.
+No production function, trigger, RLS policy, privilege, service contract,
+application code, backend code, or database behavior was changed.
 
-Manual production service-row entry remains an emergency operational fallback,
-not the preferred permanent architecture.
+#### Test 031 Durability Correction
 
-Repeatable persistent service initialization remains mandatory before final
-deployment readiness.
+Test 031 retains exactly:
+
+`41`
+
+assertions.
+
+Its successful five-service operational-contract fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  maximum_files = EXCLUDED.maximum_files
+```
+
+Only `maximum_files` is updated on conflict.
+
+The test preserves the intentional configuration values:
+
+- B&W Print:
+  `maximum_files = 10`
+- Colored Print:
+  `maximum_files = 12`
+- Book Binding:
+  `maximum_files = 8`
+- Photo Print:
+  `maximum_files = 10`
+- Tarpaulin Printing:
+  `maximum_files = 1`
+
+Colored Print `12` and Book Binding `8` remain intentional.
+
+They prove that Migration 34 does not freeze standard-service maximum-file
+configuration.
+
+`ON CONFLICT DO NOTHING` is not used because it could retain future canonical
+seed values and allow Test 031 to pass without proving those legal alternative
+configurations.
+
+The fixture remains transaction-contained and rolls back its temporary
+configuration changes.
+
+All Test 031 assertion descriptions, SQLSTATE expectations, invalid
+service-contract scenarios, trigger checks, function checks, privilege checks,
+and Tarpaulin-size assertions remain preserved.
+
+#### Test 038 Durability Correction
+
+Test 038 retains exactly:
+
+`51`
+
+assertions.
+
+Its rollback-safe service prerequisite fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  is_active = EXCLUDED.is_active,
+  allows_registered_orders = EXCLUDED.allows_registered_orders
+```
+
+Only the two prerequisite state fields required by Test 038 are updated.
+
+The test still deliberately establishes:
+
+- active and Registered-eligible B&W Print
+- inactive Photo Print
+- Registered-ineligible Book Binding
+
+These temporary states are required to prove that the protected
+Registered-Customer draft creator correctly rejects:
+
+- inactive services
+- services that do not allow Registered-Customer ordering
+
+The correction does not weaken authorization, RLS, SECURITY DEFINER, identity,
+ownership, privilege, or workflow assertions.
+
+The fixture remains rollback-contained.
+
+#### Test 039 Durability Correction
+
+Test 039 retains exactly:
+
+`45`
+
+assertions.
+
+Its B&W Print prerequisite fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  is_active = EXCLUDED.is_active,
+  allows_registered_orders = EXCLUDED.allows_registered_orders
+```
+
+Only the prerequisite service state required by Test 039 is updated.
+
+The correction does not change the protected pre-upload branch reassignment
+contract, ownership checks, lifecycle checks, RLS behavior, least-privilege
+model, or SECURITY DEFINER behavior.
+
+The fixture remains rollback-contained.
+
+#### Whole-System Verification
+
+The maintenance correction was not accepted merely because the current
+development state passed.
+
+Verification was performed against three SwiftPress lifecycle states.
+
+##### Phase A — Current Repository-Defined State
+
+Local Supabase reset:
+
+PASS through all 48 migrations.
+
+Database lint:
+
+PASS.
+
+Permanent Test 002:
+
+`65 of 65 PASS`
+
+Permanent Test 031:
+
+`41 of 41 PASS`
+
+Permanent Test 038:
+
+`51 of 51 PASS`
+
+Permanent Test 039:
+
+`45 of 45 PASS`
+
+Complete permanent database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+##### Phase B — Future Persistent-Service State
+
+A temporary local future-state simulation established exactly the five
+canonical approved service records before the permanent suite ran:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+The simulation did not create:
+
+- `scanned_document`
+- `photo_studio`
+- a Package service code
+- a Loose Print service code
+
+Photo Print remained one top-level service:
+
+`photo_print`
+
+Package and Loose Print remained internal Photo Print configuration types.
+
+With the five canonical service rows already present:
+
+Permanent Test 002:
+
+`65 of 65 PASS`
+
+Permanent Test 031:
+
+`41 of 41 PASS`
+
+Permanent Test 038:
+
+`51 of 51 PASS`
+
+Permanent Test 039:
+
+`45 of 45 PASS`
+
+Complete permanent database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+This proves that the complete current permanent database regression suite is
+compatible with the known future SwiftPress state where the five canonical
+service records already persist.
+
+##### Phase C — Restored Repository-Defined State
+
+A final local database reset removed the temporary future-state service fixture
+and restored the database state defined by the committed repository.
+
+Final reset:
+
+PASS.
+
+Final database lint:
+
+PASS.
+
+Permanent Test 031:
+
+`41 of 41 PASS`
+
+Permanent Test 038:
+
+`51 of 51 PASS`
+
+Permanent Test 039:
+
+`45 of 45 PASS`
+
+Final `git diff --check`:
+
+PASS.
+
+Exactly the three approved permanent tests were modified.
+
+Nothing was staged during Luna verification.
+
+Luna modified no source.
+
+No remote Supabase operation was performed.
+
+#### Storage Infrastructure Observation
+
+An earlier interrupted future-state verification run encountered Docker HTTP
+502 during local container restart and later observed that the local
+`order-files` Storage bucket was missing.
+
+This was classified as an infrastructure and reset-completion issue rather
+than a service-seed, database, or application defect.
+
+A subsequent clean reset recreated the Storage bucket successfully.
+
+The complete permanent suite then passed.
+
+No source correction was required for that temporary infrastructure incident.
+
+#### RLS Advisory
+
+Local Supabase inspection may report that RLS is disabled on 36 application
+tables.
+
+This is an existing advisory and is not a defect introduced by this maintenance
+package.
+
+At the current verified architecture checkpoint, RLS is intentionally enabled
+on:
+
+- `public.order_submissions`
+- `public.order_files`
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+Do not respond to the generic advisory by enabling RLS broadly across unrelated
+tables without separate Architecture and security review.
+
+The current count of four RLS-enabled application tables is observational and
+is not a permanent system-wide maximum.
+
+#### Persistent Service Initialization Status
+
+The permanent-test durability prerequisite for persistent service
+initialization is now satisfied.
+
+The project has empirically proven that:
+
+1. the current repository-defined database state passes the complete permanent
+   suite
+2. the canonical future five-service state passes the complete permanent suite
+3. the database can be restored cleanly to the current committed state after
+   future-state simulation
+
+This maintenance package does not itself implement persistent service
+initialization.
+
+Persistent initialization of the five canonical services remains pending.
+
+The previously rejected RC-SERVICE-SEED-1 package must not simply be reused.
+
+The next persistent-service implementation package requires a fresh independent
+Architecture review against the latest committed repository state, including:
+
+- `AGENTS.md`
+- `docs/architecture/system-specification.md`
+- `docs/architecture/physical-database-schema.md`
+- `docs/development-progress.md`
+- current migrations
+- current permanent tests
+- current Git history
+- the completed future-state compatibility evidence
+
+The new package must comply with the Whole-System Durability and
+Forward-Compatibility Rule.
+
+Manual entry of service rows into production remains an emergency operational
+fallback only.
+
+Repeatable persistent service initialization remains the required long-term
+architecture.
 
 ## 10. Next.js Rules
 

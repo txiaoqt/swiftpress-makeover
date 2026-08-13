@@ -6,89 +6,89 @@
   Registered Customer
 - Current module branch:
   `module-registered-customer`
-- Latest completed high-risk functional package:
+- Latest completed functional package:
   `RC-AFA-AUTHZ-1 — Trusted Registered-Customer Automated File Analysis Security & Capability Boundary`
-- Latest implementation commit:
+- Latest completed database-test maintenance package:
+  `DBTEST-SERVICE-SEED-COMPAT-2 — Cross-Test Persistent-Service Fixture Durability Correction`
+- Latest maintenance commit:
+  `0212903edabfe53736b5c88bca2086b18846ec5f`
+- Latest maintenance commit message:
+  `test(db): make service fixtures seed-compatible`
+- Prior AFA implementation commit:
   `e3931264a8aefb5bc171861d774f3a2ecd4162ac`
-- Latest implementation commit message:
-  `feat(db): secure registered customer file analysis`
+- Prior AFA documentation commit:
+  `45fa511c853abf2fdd90692a3a939cd2913dff4a`
 - Architecture review:
-  APPROVED
-- Security review:
   PASS
-- Mechanical verification:
+- Whole-system durability review:
+  PASS
+- Current-state mechanical verification:
+  PASS
+- Future pre-seeded-state mechanical verification:
+  PASS
+- Restored-state mechanical verification:
   PASS
 - Database reset:
   PASS through 48 migrations
 - Database lint:
   PASS
-- Permanent Test 045:
-  58 of 58 PASS
-- Complete permanent database suite:
+- Permanent Test 002:
+  65 of 65 PASS
+- Permanent Test 031:
+  41 of 41 PASS in current, future pre-seeded, and restored states
+- Permanent Test 038:
+  51 of 51 PASS in current, future pre-seeded, and restored states
+- Permanent Test 039:
+  45 of 45 PASS in current, future pre-seeded, and restored states
+- Complete current-state permanent database suite:
+  45 files / 2,313 assertions / 0 failures
+- Complete future pre-seeded permanent database suite:
   45 files / 2,313 assertions / 0 failures
 - Application tables:
   40 of 40
 - Database migrations:
   48
-- Permanent database pgTAP test files:
+- Permanent database pgTAP files:
   45
 - Passing database assertions:
   2,313
 - Failed database assertions:
   0
-- Dedicated AFA capability owner:
-  `swiftpress_file_analysis_owner`
-- Protected AFA RPC count:
-  4
 - Current RLS-enabled application tables:
   4
-- RLS-enabled application tables:
-  - `public.order_submissions`
-  - `public.order_files`
-  - `public.file_analyses`
-  - `public.file_page_analyses`
-- AFA-enabled services:
-  - `bw_print`
-  - `colored_print`
-  - `book_binding`
-- AFA-excluded orderable services:
-  - `photo_print`
-  - `tarpaulin_printing`
-- Photo Print architecture:
-  one top-level `photo_print` service with Package and Loose Print;
-  neither type uses AFA
-- Photo Studio:
-  display-only and not orderable
-- Browser direct AFA-table mutation:
-  denied
-- `service_role` direct AFA-table mutation:
-  denied
-- Approved `service_role` AFA authority:
-  protected RPC execution only
-- Actual Automated File Analysis processor:
-  not yet implemented
-- Automated Cost Computation:
-  not yet implemented
 - Persistent five-service initialization:
-  still pending
-- Rejected RC-SERVICE-SEED-1 experiment:
-  removed before commitment; not part of Git history
-- Test 031 seed-compatibility issue:
-  architecture-investigated and isolated to the successful five-service fixture
-- Next approved maintenance package:
-  `DBTEST-SERVICE-SEED-COMPAT-1 — Permanent Test 031 Seed-Compatibility Correction`
+  not yet implemented
+- Persistent-service regression prerequisite:
+  PASS
+- Canonical five-service future-state suite compatibility:
+  PASS
+- Service-fixture durability corrections completed:
+  Tests 031, 038, and 039
+- Production database behavior changed by maintenance package:
+  none
+- Migration files changed by maintenance package:
+  none
+- Application files changed by maintenance package:
+  none
+- RLS/security implementation changed by maintenance package:
+  none
 - Whole-system durability and forward-compatibility rule:
-  mandatory for all future packages, migrations, tests, code changes,
-  corrections, and solutions
-- Remote Supabase database deployment:
+  mandatory for all future packages, migrations, tests, code, fixes, and
+  solutions
+- Remote Supabase database operation:
   not performed
-- Implementation Git synchronization:
+- Maintenance Git synchronization:
   local HEAD and `origin/module-registered-customer` match at
-  `e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+  `0212903edabfe53736b5c88bca2086b18846ec5f`
 - Ahead:
   0
 - Behind:
   0
+- Working tree after maintenance Git closure:
+  clean
+- Next implementation package:
+  not authorized by this documentation update; requires a fresh Architecture
+  review against the latest synchronized repository state
 
 ## Prior Verified Project Checkpoint
 
@@ -12960,3 +12960,568 @@ Still pending includes:
 The next package after this documentation closure is:
 
 `DBTEST-SERVICE-SEED-COMPAT-1 — Permanent Test 031 Seed-Compatibility Correction`
+
+## DBTEST-SERVICE-SEED-COMPAT-2 — Cross-Test Persistent-Service Fixture Durability Correction
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified across current and
+future system states, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Package Classification
+
+Permanent database-test durability maintenance.
+
+No production database behavior was changed.
+
+No database migration was created or modified.
+
+No application source was modified.
+
+No RLS, authorization, SECURITY DEFINER, privilege, trigger, service-contract,
+backend-processing, or customer-workflow implementation was changed.
+
+### Maintenance Commit
+
+Commit:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Message:
+
+`test(db): make service fixtures seed-compatible`
+
+### Prior Repository Checkpoint
+
+The maintenance work began from the synchronized post-RC-AFA documentation
+checkpoint:
+
+`45fa511c853abf2fdd90692a3a939cd2913dff4a`
+
+The preceding AFA implementation commit was:
+
+`e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+
+### Modified Files
+
+Exactly three permanent database tests were modified:
+
+- `supabase/tests/database/031_service_contract_and_tarpaulin_size_validation.test.sql`
+- `supabase/tests/database/038_registered_customer_draft_submission_security.test.sql`
+- `supabase/tests/database/039_registered_customer_pre_upload_branch_reassignment.test.sql`
+
+No other source file changed.
+
+### Reason for Maintenance
+
+The earlier uncommitted persistent-service seed experiment established the
+canonical five approved service rows before the permanent test suite ran.
+
+That future-state simulation exposed legacy fixture assumptions in permanent
+tests that had originally been written while `public.services` was intentionally
+unseeded.
+
+These were not production service-contract defects.
+
+They were durability defects in test prerequisites.
+
+Under the SwiftPress Whole-System Durability and Forward-Compatibility Rule, it
+was not sufficient to make the tests pass only in the current unseeded state.
+
+The test fixtures had to remain valid in the known future architecture where
+the canonical service records already exist.
+
+### Test 031 Correction
+
+Test 031 continues to contain:
+
+`41`
+
+assertions.
+
+Its successful five-service operational-contract fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  maximum_files = EXCLUDED.maximum_files
+
+## DBTEST-SERVICE-SEED-COMPAT-2 — Cross-Test Persistent-Service Fixture Durability Correction
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified across current and
+known future system states, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Package Classification
+
+Permanent database-test durability maintenance.
+
+This package changed no production database behavior.
+
+It created no migration.
+
+It modified no application source.
+
+It changed no RLS policy, production privilege, SECURITY DEFINER function,
+trigger, service contract, backend-processing path, or customer workflow.
+
+### Maintenance Commit
+
+Commit:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Commit message:
+
+`test(db): make service fixtures seed-compatible`
+
+### Starting Repository Checkpoint
+
+The maintenance package began from:
+
+`45fa511c853abf2fdd90692a3a939cd2913dff4a`
+
+The preceding RC-AFA-AUTHZ-1 implementation commit was:
+
+`e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+
+### Modified Files
+
+Exactly three permanent database tests were modified:
+
+- `supabase/tests/database/031_service_contract_and_tarpaulin_size_validation.test.sql`
+- `supabase/tests/database/038_registered_customer_draft_submission_security.test.sql`
+- `supabase/tests/database/039_registered_customer_pre_upload_branch_reassignment.test.sql`
+
+No other source file was modified.
+
+### Architecture Finding
+
+The earlier uncommitted persistent-service initialization experiment exposed
+duplicate-primary-key failures in permanent tests that had originally been
+written while `public.services` was intentionally unseeded.
+
+Architecture determined that:
+
+- persistent initialization of the canonical five services remains valid and
+  required architecture
+- Migration 34 `validate_service_contract()` remains valid
+- the business and security assertions in Tests 031, 038, and 039 remain valid
+- the problem was limited to test fixtures that assumed the relevant service
+  primary keys did not yet exist
+- permanent tests must remain valid when the known future persistent-service
+  state is introduced
+
+The correction was therefore implemented as a bounded permanent-test
+durability package rather than as a production database correction.
+
+### Test 031 Durability Correction
+
+Permanent Test 031 retains exactly:
+
+`41`
+
+assertions.
+
+The successful five-service operational-contract fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  maximum_files = EXCLUDED.maximum_files
+```
+
+Only `maximum_files` is changed on conflict.
+
+The fixture preserves the intentional values:
+
+- `bw_print.maximum_files = 10`
+- `colored_print.maximum_files = 12`
+- `book_binding.maximum_files = 8`
+- `photo_print.maximum_files = 10`
+- `tarpaulin_printing.maximum_files = 1`
+
+Colored Print `12` and Book Binding `8` remain deliberate test values proving
+that Migration 34 does not freeze standard-service maximum-file configuration.
+
+`ON CONFLICT DO NOTHING` is not used because future canonical seed values could
+otherwise remain unchanged and allow Test 031 to pass without exercising those
+legal alternative configurations.
+
+No Test 031 assertion was added, removed, renamed, reordered, or weakened.
+
+Migration 34 remains unchanged.
+
+### Test 038 Durability Correction
+
+Permanent Test 038 retains exactly:
+
+`51`
+
+assertions.
+
+Its transaction-contained service prerequisite fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  is_active = EXCLUDED.is_active,
+  allows_registered_orders = EXCLUDED.allows_registered_orders
+```
+
+Only the two service-state fields required by Test 038 are changed.
+
+The fixture continues to establish:
+
+- active and Registered-eligible B&W Print
+- inactive Photo Print
+- Registered-ineligible Book Binding
+
+These states are required so the protected Registered-Customer draft creator
+continues to prove rejection of:
+
+- inactive services
+- services that do not permit Registered-Customer ordering
+
+No authorization, identity, ownership, RLS, privilege, SECURITY DEFINER, or
+workflow assertion was weakened.
+
+### Test 039 Durability Correction
+
+Permanent Test 039 retains exactly:
+
+`45`
+
+assertions.
+
+Its B&W Print prerequisite fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  is_active = EXCLUDED.is_active,
+  allows_registered_orders = EXCLUDED.allows_registered_orders
+```
+
+Only the service state needed by the prerequisite is changed.
+
+The protected pre-upload branch reassignment test continues to preserve its
+existing:
+
+- ownership rules
+- lifecycle restrictions
+- RLS behavior
+- least-privilege contract
+- SECURITY DEFINER contract
+- branch-lock behavior
+- configuration-lock behavior
+
+### Verification Strategy
+
+Acceptance required successful verification against three distinct SwiftPress
+lifecycle states.
+
+Current-state success alone was not sufficient.
+
+### Phase A — Current Repository-Defined State
+
+Local Supabase reset:
+
+PASS through all 48 migrations.
+
+Storage bucket:
+
+recreated successfully.
+
+Database lint:
+
+PASS.
+
+Permanent Test 002:
+
+`65 of 65 PASS`
+
+Permanent Test 031:
+
+`41 of 41 PASS`
+
+Permanent Test 038:
+
+`51 of 51 PASS`
+
+Permanent Test 039:
+
+`45 of 45 PASS`
+
+Complete permanent database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+This proves that the durability corrections preserve the current
+repository-defined SwiftPress state.
+
+### Phase B — Future Pre-Seeded State
+
+A temporary local future-state fixture established exactly the canonical five
+services before the permanent regression suite ran:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+Exactly five canonical service rows were established.
+
+The simulation did not create:
+
+- `scanned_document`
+- `photo_studio`
+- `photo_print_package`
+- `photo_print_loose`
+
+Photo Print remained one top-level service:
+
+`photo_print`
+
+Package and Loose Print remained internal Photo Print configuration types.
+
+With all five canonical service records already present:
+
+Permanent Test 002:
+
+`65 of 65 PASS`
+
+Permanent Test 031:
+
+`41 of 41 PASS`
+
+Permanent Test 038:
+
+`51 of 51 PASS`
+
+Permanent Test 039:
+
+`45 of 45 PASS`
+
+Complete permanent database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+This proves that the complete current permanent database regression suite is
+compatible with the known future SwiftPress state where the five canonical
+service rows already persist.
+
+### Phase C — Restored Current State
+
+A final local database reset removed the temporary future-state service fixture
+and restored the state defined by the committed repository.
+
+Final reset:
+
+PASS.
+
+Database lint:
+
+PASS.
+
+Permanent Test 031:
+
+`41 of 41 PASS`
+
+Permanent Test 038:
+
+`51 of 51 PASS`
+
+Permanent Test 039:
+
+`45 of 45 PASS`
+
+Final `git diff --check`:
+
+PASS.
+
+Exactly the three authorized permanent tests remained modified before Git
+closure.
+
+Nothing was staged during Luna verification.
+
+No untracked implementation file remained.
+
+Luna modified no source.
+
+No remote Supabase operation occurred.
+
+### Infrastructure Observation
+
+An earlier interrupted Phase B attempt encountered a Docker HTTP 502 during
+local container restart.
+
+The local `order-files` Storage bucket was then observed missing.
+
+This was classified as a local infrastructure/reset-completion issue rather
+than a service-seed, database, Storage-authorization, or application defect.
+
+A subsequent clean reset recreated the bucket successfully.
+
+The complete permanent database suite then passed.
+
+No source correction was required for the incident.
+
+### RLS Advisory
+
+Local Supabase inspection reported the existing advisory that RLS is disabled
+on 36 application tables.
+
+No remediation was performed as part of this maintenance package.
+
+At this checkpoint, RLS is intentionally enabled on:
+
+- `public.order_submissions`
+- `public.order_files`
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+The generic local advisory does not authorize blanket RLS enablement on the
+remaining application tables.
+
+Future RLS expansion requires separately approved architecture and security
+work.
+
+The current count of four RLS-enabled application tables is observational and
+is not a permanent system-wide maximum.
+
+### Git Closure
+
+Before maintenance staging:
+
+- branch:
+  `module-registered-customer`
+- local HEAD:
+  `45fa511c853abf2fdd90692a3a939cd2913dff4a`
+- remote HEAD:
+  `45fa511c853abf2fdd90692a3a939cd2913dff4a`
+- ahead:
+  `0`
+- behind:
+  `0`
+- staged files:
+  none
+- untracked files:
+  none
+
+Approved implementation diff:
+
+- Test 031:
+  4 insertions / 1 deletion
+- Test 038:
+  5 insertions / 1 deletion
+- Test 039:
+  5 insertions / 1 deletion
+- total:
+  14 insertions / 3 deletions
+
+Exactly the three approved paths were explicitly staged.
+
+Staged `git diff --check`:
+
+PASS.
+
+Maintenance commit:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Commit message:
+
+`test(db): make service fixtures seed-compatible`
+
+Push:
+
+PASS.
+
+Final local HEAD:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Final remote HEAD:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Final working-tree entries:
+
+`0`
+
+Git synchronization:
+
+PASS.
+
+### Architecture Result
+
+`DBTEST-SERVICE-SEED-COMPAT-2` is complete.
+
+The permanent-test durability prerequisite that previously blocked repeatable
+persistent service initialization is now resolved.
+
+The complete current permanent database suite has been proven in both:
+
+1. the current repository-defined service state
+2. the known future state where all five canonical service rows already persist
+
+The correction therefore solves the lifecycle compatibility problem rather
+than merely making the current development state pass.
+
+### Whole-System Durability Result
+
+This maintenance package is a concrete application of the SwiftPress
+Whole-System Durability and Forward-Compatibility Rule.
+
+The original fixtures were valid when they were created because
+`public.services` was intentionally unseeded at that development stage.
+
+That temporary condition was not a permanent system contract.
+
+The corrected tests no longer depend on that temporary state.
+
+Future SwiftPress migrations, permanent tests, fixtures, application changes,
+backend changes, security changes, and corrections must continue to be reviewed
+against known downstream system states rather than only the stage where they
+are introduced.
+
+### Persistent Service Initialization Status
+
+Persistent initialization of the five canonical services is still not
+implemented.
+
+However, the permanent regression-suite compatibility prerequisite is now
+satisfied.
+
+The project has proven:
+
+1. the current repository-defined database state passes the full suite
+2. the future canonical five-service state passes the full suite
+3. the repository-defined local state can be restored cleanly afterward
+
+The previously rejected RC-SERVICE-SEED-1 package must not simply be reused.
+
+Persistent service initialization requires a fresh independent Architecture
+review against the latest synchronized repository state.
+
+No persistent-service implementation is authorized solely by this
+documentation entry.

@@ -1,6 +1,69 @@
 # SwiftPress Development Progress Report
 
-## Current Verified Project Checkpoint
+## Current Verified Project Checkpoint — August 13, 2026
+
+- Current functional module:
+  Registered Customer
+- Current module branch:
+  `module-registered-customer`
+- Latest completed functional package:
+  `RC-FILE-VALIDATION-INTEGRATION-1 — Automatic Validation Invocation and Customer Validation-State Integration`
+- Functional implementation commit:
+  `b447a946d20c3c80fe8eb75e71322791e1f2799f`
+- Functional implementation commit message:
+  `feat: integrate automatic customer file validation`
+- Architecture review:
+  APPROVED
+- Manual real-file QA:
+  PASS
+- Valid PDF:
+  automatic validation to `Valid` — PASS
+- Valid DOCX:
+  automatic validation to `Valid` — PASS
+- Corrupt PDF:
+  automatic validation to `Invalid` without deletion — PASS
+- Validator unavailable:
+  file remains Pending / customer sees `Validating` — PASS
+- Validator restoration:
+  existing Pending file automatically retries to `Valid` — PASS
+- Wrong validator shared secret:
+  file remains Pending / customer sees `Validating` — PASS
+- Correct-secret restoration:
+  existing Pending file automatically retries to `Valid` — PASS
+- Browser direct validator access:
+  none observed
+- Validator secret browser exposure:
+  none observed
+- Production Webpack build:
+  PASS
+- Production `next start` runtime:
+  PASS
+- Static validation-security scan:
+  PASS
+- Latest visual-only companion package:
+  `RC-DASHBOARD-UI-1 — Registered-Customer Dashboard Reference Alignment`
+- Latest visual implementation commit:
+  `a2c13960f51facc6e8eede5f46a7537ed600253c`
+- Latest branch implementation HEAD before this documentation update:
+  `a2c13960f51facc6e8eede5f46a7537ed600253c`
+- Local/remote synchronization before documentation update:
+  0 ahead / 0 behind
+- Working tree before documentation update:
+  clean
+- Database migrations:
+  47
+- Permanent database pgTAP test files:
+  44
+- Passing database assertions:
+  2,255
+- Failed database assertions:
+  0
+- Remote Supabase database deployment:
+  not performed
+- Next Registered-Customer package:
+  not yet authorized; requires fresh architecture review
+
+## Prior Verified Project Checkpoint
 
 As of August 11, 2026:
 
@@ -11877,3 +11940,448 @@ No next package is pre-authorized.
 
 The next implementation package requires a fresh independent Architecture
 Review.
+
+## RC-FILE-VALIDATION-INTEGRATION-1 — Automatic Validation Invocation and Customer Validation-State Integration
+
+### Status
+
+Completed, architecture-reviewed, manually QA-verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 13, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Implementation Commit
+
+Commit:
+
+`b447a946d20c3c80fe8eb75e71322791e1f2799f`
+
+Message:
+
+`feat: integrate automatic customer file validation`
+
+Implementation size:
+
+- 3 files changed
+- 332 insertions
+- 31 deletions
+
+### Files
+
+Modified:
+
+- `app/order/draft/[submissionId]/registered-customer-file-upload.tsx`
+
+Created:
+
+- `app/order/draft/[submissionId]/validation-actions.ts`
+- `lib/order/registered-customer-validator-client.ts`
+
+### Purpose
+
+RC-FILE-VALIDATION-INTEGRATION-1 connects the already protected
+Registered-Customer upload-registration workflow to the separately implemented
+trusted SwiftPress file-validator processor.
+
+The package provides:
+
+1. a server-only Next.js validator bridge
+2. automatic validation invocation after successful protected registration or
+   recovery
+3. automatic retry of existing Pending files when the draft page is mounted
+   again
+4. customer-facing Validating, Valid, and Invalid states backed by authoritative
+   protected database context
+
+The package does not give the browser direct access to the validator.
+
+### Runtime Flow
+
+Approved runtime path:
+
+Registered-Customer browser
+→ protected Next.js upload flow
+→ protected file registration/recovery
+→ validation Server Action
+→ protected Registered-Customer upload-context verification
+→ server-only validator client
+→ trusted validator processor
+→ protected validation database RPCs
+→ protected upload-context reread
+→ customer validation-state display
+
+Customer validation-state mapping:
+
+- `pending` → `Validating`
+- `valid` → `Valid`
+- `invalid` → `Invalid`
+
+### Automatic Retry Contract
+
+Each Pending file receives at most one automatic validation attempt per mounted
+file-upload component.
+
+There is:
+
+- no polling loop
+- no manual Validate button
+- no manual Retry button
+
+A new page mount may make a new automatic attempt for a file that remains
+Pending.
+
+Terminal Valid or Invalid files are not unnecessarily revalidated by this
+integration.
+
+### Authorization and Security Boundary
+
+The validation Server Action re-verifies the Registered Customer and protected
+submission/file membership before invoking the validator.
+
+The action does not trust a browser-supplied file identifier as sufficient
+authorization.
+
+The Next.js application does not use the Supabase service-role key for the
+validator invocation.
+
+Validator configuration is confined to the explicit server-only client:
+
+`lib/order/registered-customer-validator-client.ts`
+
+The client uses:
+
+- `SWIFTPRESS_FILE_VALIDATOR_URL`
+- `SWIFTPRESS_VALIDATOR_SHARED_SECRET`
+
+and explicitly imports:
+
+`server-only`
+
+No validator configuration is exposed through `NEXT_PUBLIC_*`.
+
+Static verification found no forbidden direct application-table access to:
+
+- `order_files`
+- `file_analyses`
+- `file_page_analyses`
+
+and no signed-URL creation in the six reviewed validation/dashboard paths.
+
+### Real-File QA
+
+#### Valid PDF
+
+QA file:
+
+`valid-one-page.pdf`
+
+Result:
+
+- fresh B&W Print order setup — PASS
+- upload/registration — PASS
+- automatic validation — PASS
+- final state — `Valid`
+- file appears exactly once — PASS
+- manual validation controls — absent
+- raw errors — absent
+- browser direct validator request — absent
+- validator secret browser exposure — absent
+
+#### Valid DOCX
+
+QA file:
+
+`valid-document.docx`
+
+Result:
+
+- fresh B&W Print order setup — PASS
+- upload/registration — PASS
+- automatic validation — PASS
+- final state — `Valid`
+- file appears exactly once — PASS
+- raw Python/LibreOffice errors — absent
+- browser direct validator request — absent
+- validator secret browser exposure — absent
+
+#### Corrupt PDF
+
+QA file:
+
+`corrupt.pdf`
+
+Result:
+
+- fresh B&W Print order setup — PASS
+- upload/registration — PASS
+- final state — `Invalid`
+- file remained listed — PASS
+- file appears exactly once — PASS
+- automatic deletion — NO
+- raw pypdf/Python error exposure — NO
+- stack-trace exposure — NO
+- manual validation controls — absent
+
+### Validator-Unavailable QA
+
+The validator container was intentionally stopped before uploading the
+known-good PDF.
+
+Result:
+
+- protected upload/registration — PASS
+- file persisted exactly once — PASS
+- customer state remained `Validating` — PASS
+- file was not marked Invalid — PASS
+- file was not automatically deleted — PASS
+- raw infrastructure error exposed — NO
+- browser direct validator request — NO
+- Next.js production server remained alive — PASS
+
+After restoring the validator and refreshing the same draft page once:
+
+- existing Pending file automatically retried — PASS
+- second upload required — NO
+- final state — `Valid`
+- duplicate created — NO
+
+### Wrong-Shared-Secret QA
+
+A validator container was intentionally started with a different temporary
+shared secret while keeping the validator itself healthy.
+
+Result:
+
+- validator `/healthz` — PASS
+- validator-to-Supabase connectivity — PASS
+- protected upload/registration — PASS
+- customer state remained `Validating` — PASS
+- file was not marked Invalid — PASS
+- file was not automatically deleted — PASS
+- HTTP 401/authentication details exposed to webpage — NO
+- validator secret exposed to browser — NO
+- browser direct validator request — NO
+- Next.js production server remained alive — PASS
+
+After restoring the correct validator environment and refreshing the same draft
+page once:
+
+- existing Pending file automatically retried — PASS
+- second upload required — NO
+- final state — `Valid`
+- duplicate created — NO
+
+### Production Application Verification
+
+Installed Next.js version:
+
+`16.2.10`
+
+Production build command:
+
+`next build --webpack`
+
+Result:
+
+- optimized production compilation — PASS
+- TypeScript — PASS
+- page-data collection — PASS
+- static page generation — PASS
+- build trace collection — PASS
+- exit code — 0
+
+Production runtime:
+
+`next start --port 3000`
+
+Result:
+
+- server ready — PASS
+- `/login` HTTP status — 200
+- fresh login — PASS
+- refresh-token error — none
+- local QA branch selection — PASS
+- protected Dashboard — PASS
+- production server remained running throughout validation QA — PASS
+- memory-allocation error during production runtime QA — none
+
+Earlier `next dev` Turbopack/Webpack memory-allocation failures were not
+reproduced in the completed production build/runtime path and were treated as
+local machine resource-pressure observations.
+
+### Dashboard Regression Verification
+
+The separately implemented dashboard visual-alignment package was exercised
+during the same production runtime session.
+
+Verified:
+
+- `/dashboard` loads — PASS
+- current branch display — PASS
+- Upload New Order navigation — PASS
+- Home navigation — PASS
+- Change Branch navigation — PASS
+- Orders placeholder does not invent navigation — PASS
+- Notifications placeholder does not invent navigation — PASS
+- Search placeholder does not invent behavior — PASS
+- Service Pricing Guide visible — PASS
+- reference-pricing disclaimer visible — PASS
+- page scrolling/layout usable — PASS
+- horizontal page overflow — NO
+- raw errors — NO
+
+Dashboard visual implementation commit:
+
+`a2c13960f51facc6e8eede5f46a7537ed600253c`
+
+Message:
+
+`style: align registered customer dashboard`
+
+This companion commit is visual-only and does not redefine functional or
+security architecture.
+
+### Local QA Fixture Note
+
+After local Supabase startup/reset, `public.services` and
+`public.public_service_catalog` contained zero rows.
+
+For manual QA only, the five approved SwiftPress services were inserted
+directly into the local database:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+This was temporary local test/reference data.
+
+It:
+
+- created no migration
+- changed no repository file
+- changed no approved service contract
+- performed no remote database deployment
+
+The local QA branch was likewise local-only QA data.
+
+### Static Security Verification
+
+Final static scan:
+
+- client validator URL exposure — none
+- client validator secret exposure — none
+- client service-role reference — none
+- Server Action validator-secret reference — none
+- Server Action service-role reference — none
+- validator client explicit `server-only` boundary — PASS
+- server-only shared-secret environment reference — PASS
+- server-only validator-URL environment reference — PASS
+- forbidden direct protected-table references — none
+- signed-URL creation — none
+- public validator environment exposure — none
+
+Result:
+
+`PASS`
+
+### Historical Registration-Response-Loss Harness
+
+The previously used deterministic registration-response-loss harness was not
+available during this manual verification session.
+
+Recorded result:
+
+`NOT RUN — prior deterministic harness unavailable; no replacement harness improvised.`
+
+The package does not modify the established protected registration or staging
+recovery architecture.
+
+### Database Impact
+
+No database migration was added.
+
+No permanent pgTAP test was added.
+
+No RLS policy was changed.
+
+No Storage policy was changed.
+
+No completed migration or permanent database test was modified.
+
+Database baseline remains:
+
+- 40 application tables
+- 47 migrations
+- 44 permanent database pgTAP test files
+- 2,255 passing assertions
+- 0 failures
+
+No remote Supabase database deployment was performed.
+
+### Git Closure
+
+Before implementation closure:
+
+- branch — `module-registered-customer`
+- base HEAD —
+  `9957d63fcfd7dbb8078b09e7f2cd07dc7ea36ff4`
+
+RC-FILE-VALIDATION-INTEGRATION-1:
+
+- implementation commit —
+  `b447a946d20c3c80fe8eb75e71322791e1f2799f`
+- commit message —
+  `feat: integrate automatic customer file validation`
+- implementation paths — exactly 3
+- push — PASS
+- post-push local/remote synchronization — 0 ahead / 0 behind
+
+RC-DASHBOARD-UI-1:
+
+- visual implementation commit —
+  `a2c13960f51facc6e8eede5f46a7537ed600253c`
+- commit message —
+  `style: align registered customer dashboard`
+- implementation paths — exactly 3
+- push — PASS
+- final local/remote synchronization — 0 ahead / 0 behind
+- working tree after implementation closure — clean
+
+### Completion Decision
+
+`RC-FILE-VALIDATION-INTEGRATION-1`
+
+is complete for its approved automatic-validation integration scope.
+
+The completed package establishes secure automatic invocation and customer
+validation-state integration for the existing protected Registered-Customer
+upload workflow.
+
+It does not complete:
+
+- file replacement/removal workflows
+- AFA processing
+- authoritative pricing/final totals
+- payment processing
+- order finalization
+- queue placement
+- claiming/release
+- inventory deduction
+- remaining Registered-Customer workflow packages
+- hosted Supabase migration deployment
+- final UI/Design Fidelity Pass
+
+The next dependency-safe Registered-Customer implementation package requires a
+fresh architecture review.

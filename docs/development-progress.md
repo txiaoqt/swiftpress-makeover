@@ -1,67 +1,94 @@
 # SwiftPress Development Progress Report
 
-## Current Verified Project Checkpoint — August 13, 2026
+## Current Verified Project Checkpoint — August 14, 2026
 
 - Current functional module:
   Registered Customer
 - Current module branch:
   `module-registered-customer`
-- Latest completed functional package:
-  `RC-FILE-VALIDATION-INTEGRATION-1 — Automatic Validation Invocation and Customer Validation-State Integration`
-- Functional implementation commit:
-  `b447a946d20c3c80fe8eb75e71322791e1f2799f`
-- Functional implementation commit message:
-  `feat: integrate automatic customer file validation`
+- Latest completed high-risk functional package:
+  `RC-AFA-AUTHZ-1 — Trusted Registered-Customer Automated File Analysis Security & Capability Boundary`
+- Latest implementation commit:
+  `e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+- Latest implementation commit message:
+  `feat(db): secure registered customer file analysis`
 - Architecture review:
   APPROVED
-- Manual real-file QA:
+- Security review:
   PASS
-- Valid PDF:
-  automatic validation to `Valid` — PASS
-- Valid DOCX:
-  automatic validation to `Valid` — PASS
-- Corrupt PDF:
-  automatic validation to `Invalid` without deletion — PASS
-- Validator unavailable:
-  file remains Pending / customer sees `Validating` — PASS
-- Validator restoration:
-  existing Pending file automatically retries to `Valid` — PASS
-- Wrong validator shared secret:
-  file remains Pending / customer sees `Validating` — PASS
-- Correct-secret restoration:
-  existing Pending file automatically retries to `Valid` — PASS
-- Browser direct validator access:
-  none observed
-- Validator secret browser exposure:
-  none observed
-- Production Webpack build:
+- Mechanical verification:
   PASS
-- Production `next start` runtime:
+- Database reset:
+  PASS through 48 migrations
+- Database lint:
   PASS
-- Static validation-security scan:
-  PASS
-- Latest visual-only companion package:
-  `RC-DASHBOARD-UI-1 — Registered-Customer Dashboard Reference Alignment`
-- Latest visual implementation commit:
-  `a2c13960f51facc6e8eede5f46a7537ed600253c`
-- Latest branch implementation HEAD before this documentation update:
-  `a2c13960f51facc6e8eede5f46a7537ed600253c`
-- Local/remote synchronization before documentation update:
-  0 ahead / 0 behind
-- Working tree before documentation update:
-  clean
+- Permanent Test 045:
+  58 of 58 PASS
+- Complete permanent database suite:
+  45 files / 2,313 assertions / 0 failures
+- Application tables:
+  40 of 40
 - Database migrations:
-  47
+  48
 - Permanent database pgTAP test files:
-  44
+  45
 - Passing database assertions:
-  2,255
+  2,313
 - Failed database assertions:
   0
+- Dedicated AFA capability owner:
+  `swiftpress_file_analysis_owner`
+- Protected AFA RPC count:
+  4
+- Current RLS-enabled application tables:
+  4
+- RLS-enabled application tables:
+  - `public.order_submissions`
+  - `public.order_files`
+  - `public.file_analyses`
+  - `public.file_page_analyses`
+- AFA-enabled services:
+  - `bw_print`
+  - `colored_print`
+  - `book_binding`
+- AFA-excluded orderable services:
+  - `photo_print`
+  - `tarpaulin_printing`
+- Photo Print architecture:
+  one top-level `photo_print` service with Package and Loose Print;
+  neither type uses AFA
+- Photo Studio:
+  display-only and not orderable
+- Browser direct AFA-table mutation:
+  denied
+- `service_role` direct AFA-table mutation:
+  denied
+- Approved `service_role` AFA authority:
+  protected RPC execution only
+- Actual Automated File Analysis processor:
+  not yet implemented
+- Automated Cost Computation:
+  not yet implemented
+- Persistent five-service initialization:
+  still pending
+- Rejected RC-SERVICE-SEED-1 experiment:
+  removed before commitment; not part of Git history
+- Test 031 seed-compatibility issue:
+  architecture-investigated and isolated to the successful five-service fixture
+- Next approved maintenance package:
+  `DBTEST-SERVICE-SEED-COMPAT-1 — Permanent Test 031 Seed-Compatibility Correction`
+- Whole-system durability and forward-compatibility rule:
+  mandatory for all future packages, migrations, tests, code changes,
+  corrections, and solutions
 - Remote Supabase database deployment:
   not performed
-- Next Registered-Customer package:
-  not yet authorized; requires fresh architecture review
+- Implementation Git synchronization:
+  local HEAD and `origin/module-registered-customer` match at
+  `e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+- Ahead:
+  0
+- Behind:
+  0
 
 ## Prior Verified Project Checkpoint
 
@@ -12385,3 +12412,551 @@ It does not complete:
 
 The next dependency-safe Registered-Customer implementation package requires a
 fresh architecture review.
+
+## RC-AFA-AUTHZ-1 — Trusted Registered-Customer Automated File Analysis Security & Capability Boundary
+
+### Status
+
+Completed, architecture-reviewed, security-reviewed, mechanically verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package Classification
+
+High-risk database/security/backend-capability package.
+
+This package remained one isolated slice because it introduced protected
+database authority, RLS, SECURITY DEFINER functions, trusted backend capability,
+and AFA lifecycle integrity.
+
+### Implementation Model
+
+SOL
+
+### Verification Model
+
+LUNA
+
+Luna remained verification-only.
+
+No source file was modified during Luna verification.
+
+### Implementation Commit
+
+Commit:
+
+`e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+
+Message:
+
+`feat(db): secure registered customer file analysis`
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260814033000_create_registered_customer_file_analysis_boundary.sql`
+- `supabase/tests/database/045_registered_customer_file_analysis_boundary.test.sql`
+
+Modified:
+
+none.
+
+No earlier migration was modified.
+
+No earlier permanent test was modified.
+
+### Migration 48
+
+Migration:
+
+`20260814033000_create_registered_customer_file_analysis_boundary.sql`
+
+Migration 48 establishes the trusted database security and capability boundary
+required for Registered-Customer Automated File Analysis.
+
+Dedicated owner:
+
+`swiftpress_file_analysis_owner`
+
+The role is:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+
+It does not retain persistent `CREATE` on schema `public`.
+
+It does not retain unsafe inherited or settable role membership.
+
+### Protected AFA Functions
+
+Migration 48 creates exactly four protected RPCs:
+
+1. `public.queue_registered_customer_file_analysis(uuid)`
+2. `public.claim_registered_customer_file_analysis(uuid, text)`
+3. `public.complete_registered_customer_file_analysis(uuid, integer, jsonb, jsonb)`
+4. `public.fail_registered_customer_file_analysis(uuid, text, text)`
+
+All four functions are:
+
+- `SECURITY DEFINER`
+- owned by `swiftpress_file_analysis_owner`
+- configured with `search_path=pg_catalog`
+
+Execution authority:
+
+- `PUBLIC`: denied
+- `anon`: denied
+- `authenticated`: denied
+- `service_role`: approved protected RPC execution
+
+The service role receives no approved direct AFA-table mutation authority.
+
+### AFA Service Eligibility
+
+AFA applies only to:
+
+- B&W Print — `bw_print`
+- Colored Print — `colored_print`
+- Book Binding — `book_binding`
+
+AFA does not apply to:
+
+- Photo Print — `photo_print`
+- Tarpaulin Printing — `tarpaulin_printing`
+
+No `not_required` AFA state was introduced.
+
+The existing lifecycle remains:
+
+- `queued`
+- `processing`
+- `completed`
+- `failed`
+
+Photo Print remains one top-level service code:
+
+`photo_print`
+
+Its two customer-orderable types remain:
+
+1. Package
+2. Loose Print
+
+Neither Photo Print type enters AFA.
+
+Photo Studio remains display-only.
+
+Tarpaulin remains validation-only.
+
+### Queue Boundary
+
+The queue RPC accepts the authoritative file ID only.
+
+The database derives the persisted service and verifies eligibility.
+
+Required protected state includes:
+
+- active Registered-Customer file
+- Registered storage scope
+- no finalized order association
+- successful trusted validation
+- positive trusted page count
+- valid Registered-Customer submission ownership shape
+- technical draft state
+- branch already locked
+- configuration not locked
+- persisted AFA-enabled service
+
+Compatible repeated queue requests are idempotent.
+
+Completed and failed analysis rows are not silently reset.
+
+### Processing Claim Boundary
+
+The claim RPC performs:
+
+`queued → processing`
+
+A nonblank engine version is required.
+
+The database records processing start state.
+
+Only minimized trusted analysis context is returned.
+
+Unnecessary customer identity, Auth metadata, payment, total, claim, and signed
+URL information is excluded.
+
+B&W and Colored processing may receive trusted active coverage-tier
+configuration.
+
+### Successful Completion Boundary
+
+The completion RPC performs:
+
+`processing → completed`
+
+The reported total page count must match the trusted validated
+`order_files.page_count`.
+
+For B&W and Colored Print:
+
+- page numbers must be exactly `1..N`
+- duplicate pages are rejected
+- missing pages are rejected
+- extra pages are rejected
+- coverage tiers must belong to the persisted service
+- coverage tiers must be active
+- tier snapshots are database-derived
+
+For Book Binding:
+
+- trusted file-level page count is retained
+- B&W/Colored page classifications are not fabricated
+- page-result input remains empty
+
+Successful page persistence and file-level completion are atomic.
+
+### Failure Boundary
+
+The failure RPC performs:
+
+`processing → failed`
+
+Safe nonblank failure information is required.
+
+Failure does not create fabricated page classifications.
+
+Future AFA processor implementation must distinguish genuine analysis failure
+from temporary infrastructure unavailability.
+
+### RLS Boundary
+
+Migration 48 enables RLS on:
+
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+RLS is not forced.
+
+Current RLS-enabled SwiftPress application tables are:
+
+1. `public.order_submissions`
+2. `public.order_files`
+3. `public.file_analyses`
+4. `public.file_page_analyses`
+
+Migration 48 adds narrowly scoped AFA-owner policies while preserving existing
+Registered-Customer and validation policies.
+
+The current table count must not be treated as a permanent maximum.
+
+### Pricing and Commercial Separation
+
+RC-AFA-AUTHZ-1 performs no Automated Cost Computation.
+
+It does not create or mutate authoritative:
+
+- submission cost items
+- final totals
+- payments
+- finalized orders
+- production queue entries
+- inventory deductions
+
+AFA supplies trusted file-analysis characteristics only.
+
+Automated Cost Computation remains separate future work.
+
+### Permanent Test 045
+
+Permanent test:
+
+`045_registered_customer_file_analysis_boundary.test.sql`
+
+Assertions:
+
+`58`
+
+Result:
+
+`58 of 58 PASS`
+
+Test 045 verifies:
+
+- dedicated AFA owner
+- restrictive owner attributes
+- exact RPC identities
+- SECURITY DEFINER configuration
+- safe search path
+- service-role execution
+- browser-facing execution denial
+- absence of direct service-role AFA mutation
+- AFA-table RLS
+- narrow owner policies
+- preserved existing RLS
+- B&W AFA admission
+- Colored Print AFA admission
+- Book Binding AFA admission
+- idempotent queue behavior
+- Photo Print AFA rejection
+- Tarpaulin AFA rejection
+- invalid workflow-state rejection
+- queued-to-processing lifecycle
+- engine-version handling
+- B&W page completion
+- Colored page completion
+- Book Binding completion without page classifications
+- trusted page-count reconciliation
+- duplicate/missing/extra page rejection
+- cross-service coverage-tier rejection
+- inactive coverage-tier rejection
+- database-derived tier snapshots
+- failed-analysis behavior
+- absence of pricing/order/payment/queue side effects
+
+### Verification Evidence
+
+Docker access:
+
+PASS after the human approved only the narrowly scoped local Docker Desktop
+Linux-engine permission required by Codex.
+
+Unrestricted Codex Full Access was not used.
+
+Local database reset:
+
+PASS.
+
+Applied migrations:
+
+`48`
+
+Database lint:
+
+PASS.
+
+Permanent Test 045:
+
+`58 of 58 PASS`
+
+Focused permanent regressions:
+
+PASS.
+
+Complete permanent database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+Final `git diff --check`:
+
+PASS.
+
+Source modifications by Luna:
+
+none.
+
+Staged files during verification:
+
+none.
+
+Remote Supabase operations:
+
+none.
+
+### Codex Local Docker/Supabase Rule
+
+When Codex cannot execute an approved local Docker/Supabase command because its
+sandbox cannot access the Docker Desktop Linux-engine named pipe:
+
+1. request only a one-time narrowly scoped permission for the exact blocked
+   local command/resource
+2. wait for human approval
+3. rerun the exact command unchanged
+
+Do not request unrestricted Full Access.
+
+Set:
+
+`SUPABASE_TELEMETRY_DISABLED=1`
+
+for local Supabase commands.
+
+Do not interpret a command-runner timeout alone as a failed database reset.
+
+Do not launch a second reset while the first may still be running.
+
+### Whole-System Durability Rule
+
+Effective August 14, 2026, every SwiftPress package, migration, permanent test,
+fixture, code change, correction, and proposed solution must be evaluated
+against the complete SwiftPress system lifecycle.
+
+A solution must not merely work at the stage in which it is first implemented.
+
+It must remain compatible with known future states including:
+
+- later modules
+- later seed/configuration data
+- future migrations
+- clean-environment rebuilds
+- new Supabase projects
+- staging
+- production
+- backup/recovery
+- later security boundaries
+- later pricing/configuration work
+- future workflow states
+- permanent regression tests
+- long-term maintenance
+
+Temporary development assumptions must not silently become permanent system
+contracts.
+
+Permanent tests must remain durable across later approved system states unless
+the tested state is explicitly permanent.
+
+If later system work exposes a defect in an old test fixture, Architecture must
+first distinguish a real production regression from a fixture-durability
+problem.
+
+Any approved permanent-test maintenance must be separately bounded and must
+preserve the original behavioral/security contract.
+
+### Persistent Service-Catalog Seed Investigation
+
+The attempted package:
+
+`RC-SERVICE-SEED-1 — Persistent Core Service Catalog Seed Foundation`
+
+was never committed.
+
+Its migration and test were removed after verification exposed a
+duplicate-primary-key failure in Permanent Test 031.
+
+The repository was restored successfully before RC-AFA-AUTHZ-1 began.
+
+Architecture subsequently reviewed:
+
+- the original `public.services` migration
+- Migration 34 `validate_service_contract()`
+- Test 002
+- Test 031
+- physical-schema seed requirements
+- permanent-test durability rules
+
+The investigation established:
+
+1. persistent service initialization remains part of the intended architecture
+2. Migration 34 remains valid
+3. Test 031's business assertions remain valid
+4. the incompatibility is confined to Test 031's successful five-service fixture
+5. that fixture assumes the five service primary keys are absent
+6. the fixture was written before persistent service initialization existed
+7. the fixture deliberately uses legal configurable values such as:
+   - Colored Print `maximum_files = 12`
+   - Book Binding `maximum_files = 8`
+
+Using:
+
+`ON CONFLICT DO NOTHING`
+
+is not approved because it could allow canonical seed values to remain and
+would weaken Test 031's proof that those alternative values are legal.
+
+### Approved Test 031 Maintenance Direction
+
+The next approved maintenance package is:
+
+`DBTEST-SERVICE-SEED-COMPAT-1 — Permanent Test 031 Seed-Compatibility Correction`
+
+Implementation model:
+
+TERRA.
+
+Verification model:
+
+LUNA.
+
+The maintenance package is authorized to modify only:
+
+`supabase/tests/database/031_service_contract_and_tarpaulin_size_validation.test.sql`
+
+The successful five-service fixture will become:
+
+`ON CONFLICT (code) DO UPDATE`
+
+using only the fields the fixture already controls.
+
+The correction must preserve:
+
+- all 41 assertions
+- all assertion descriptions
+- all SQLSTATE expectations
+- all invalid service-contract scenarios
+- Colored Print `maximum_files = 12`
+- Book Binding `maximum_files = 8`
+- Migration 34 unchanged
+- all production database behavior unchanged
+
+Verification must prove both:
+
+Current repository state:
+
+Test 031
+→ 41/41 PASS
+
+Complete permanent suite
+→ PASS
+
+and:
+
+Simulated future pre-seeded state:
+
+five canonical services already present
+→ Test 002 PASS
+→ Test 031 41/41 PASS
+→ complete permanent suite PASS
+
+If another permanent test proves incompatible with persistent service rows,
+the task must stop and return to Architecture.
+
+It must not silently expand the authorized test-maintenance scope.
+
+### Remaining Work
+
+RC-AFA-AUTHZ-1 creates the trusted AFA database doorway.
+
+It does not implement the actual AFA processor.
+
+Still pending includes:
+
+- Test 031 seed-compatibility maintenance
+- persistent service-catalog initialization
+- actual trusted AFA backend processor
+- automatic AFA invocation/integration
+- Automated Cost Computation
+- remaining Registered-Customer configuration flow
+- payment
+- final order creation
+- production queueing
+- downstream customer tracking/claim workflow
+- remaining modules
+- final UI/Design Fidelity Pass
+- final production deployment/configuration
+
+The next package after this documentation closure is:
+
+`DBTEST-SERVICE-SEED-COMPAT-1 — Permanent Test 031 Seed-Compatibility Correction`

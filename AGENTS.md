@@ -6774,6 +6774,486 @@ Its display pricing remains reference-only placeholder content.
 A separate detailed functional documentation package is therefore not required
 for RC-DASHBOARD-UI-1.
 
+## Registered-Customer Automated File Analysis Security Boundary Checkpoint
+
+### Status
+
+`RC-AFA-AUTHZ-1 — Trusted Registered-Customer Automated File Analysis Security & Capability Boundary`
+
+is completed, architecture-reviewed, security-reviewed, mechanically verified,
+committed, pushed, and synchronized.
+
+Completion date:
+
+`August 14, 2026`
+
+Branch:
+
+`module-registered-customer`
+
+Implementation commit:
+
+`e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+
+Implementation commit message:
+
+`feat(db): secure registered customer file analysis`
+
+Implementation files:
+
+Created:
+
+- `supabase/migrations/20260814033000_create_registered_customer_file_analysis_boundary.sql`
+- `supabase/tests/database/045_registered_customer_file_analysis_boundary.test.sql`
+
+No existing migration was modified.
+
+No existing permanent database test was modified.
+
+### Database Baseline
+
+Application tables:
+
+`40`
+
+Database migrations:
+
+`48`
+
+Permanent pgTAP test files:
+
+`45`
+
+Passing assertions:
+
+`2,313`
+
+Failures:
+
+`0`
+
+Permanent Test 045:
+
+`58 of 58 PASS`
+
+Database reset:
+
+PASS through all 48 migrations.
+
+Database lint:
+
+PASS.
+
+Complete permanent database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+### Dedicated AFA Capability Owner
+
+Migration 48 creates:
+
+`swiftpress_file_analysis_owner`
+
+The role is deliberately restricted:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+
+It does not retain persistent `CREATE` on schema `public`.
+
+It does not retain unsafe inherited or settable role membership.
+
+Do not broaden:
+
+- `swiftpress_function_owner`
+- `swiftpress_file_validation_owner`
+- `swiftpress_file_analysis_owner`
+
+without a separately approved security package.
+
+### Protected AFA RPC Boundary
+
+Migration 48 creates exactly four trusted AFA RPCs:
+
+- `public.queue_registered_customer_file_analysis(uuid)`
+- `public.claim_registered_customer_file_analysis(uuid, text)`
+- `public.complete_registered_customer_file_analysis(uuid, integer, jsonb, jsonb)`
+- `public.fail_registered_customer_file_analysis(uuid, text, text)`
+
+All four are:
+
+- `SECURITY DEFINER`
+- owned by `swiftpress_file_analysis_owner`
+- configured with `search_path=pg_catalog`
+
+Execution authority:
+
+- `PUBLIC`: denied
+- `anon`: denied
+- `authenticated`: denied
+- `service_role`: approved RPC execution only
+
+`service_role` receives no approved direct INSERT, UPDATE, or DELETE authority
+on the AFA result tables.
+
+The approved path is:
+
+trusted backend
+→ protected AFA RPC
+→ `swiftpress_file_analysis_owner`
+→ narrowly authorized database operation
+
+The prohibited path remains:
+
+`service_role`
+→ direct application-table AFA mutation
+
+### AFA Service Boundary
+
+Automated File Analysis applies only to:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+
+Automated File Analysis does not apply to:
+
+- `photo_print`
+- `tarpaulin_printing`
+
+The existing AFA lifecycle remains exactly:
+
+- `queued`
+- `processing`
+- `completed`
+- `failed`
+
+Do not introduce a fabricated `not_required` analysis state.
+
+Photo Print remains one top-level service:
+
+`photo_print`
+
+Within that one service, the customer-orderable Photo Print types remain:
+
+1. Package
+2. Loose Print
+
+Package and Loose Print are not separate service codes.
+
+Neither Package nor Loose Print uses AFA.
+
+Photo Studio remains display-only and is not orderable.
+
+Tarpaulin remains validation-only and does not receive a `file_analyses` row.
+
+### AFA Queue Boundary
+
+The queue RPC accepts only the authoritative file identifier.
+
+The database derives the persisted service and verifies the required
+Registered-Customer workflow shape.
+
+Queue admission requires the protected file/submission state to remain eligible,
+including:
+
+- active registered file
+- Registered storage scope
+- no finalized order association
+- trusted validation state `valid`
+- positive trusted file page count
+- Registered submission ownership shape
+- technical draft state
+- branch already locked
+- configuration not locked
+- persisted AFA-enabled service
+
+Compatible duplicate queue requests are idempotent.
+
+Completed or failed analysis rows are not silently reset.
+
+### AFA Processing Boundary
+
+The claim operation transitions:
+
+`queued → processing`
+
+It requires a nonblank engine version.
+
+The database records processing state and returns only minimized trusted
+processing context.
+
+The protected context must not expose unnecessary:
+
+- customer PII
+- Auth metadata
+- payment information
+- final totals
+- claim information
+- signed URLs
+
+For B&W and Colored Print, trusted active coverage-tier configuration may be
+provided to the future AFA processor.
+
+### AFA Completion Boundary
+
+Successful completion transitions:
+
+`processing → completed`
+
+The trusted total page count must match the validated
+`order_files.page_count`.
+
+For B&W and Colored Print:
+
+- page numbers must represent exactly `1..N`
+- duplicate pages are rejected
+- missing pages are rejected
+- extra pages are rejected
+- coverage tiers must belong to the persisted service
+- coverage tiers must be active
+- tier code/name snapshots are database-derived
+
+For Book Binding:
+
+- trusted file-level page count is retained
+- B&W/Colored page classifications are not fabricated
+- page-result input remains empty
+
+Page-result persistence and file-level completion are atomic.
+
+### AFA Failure Boundary
+
+Failure transitions:
+
+`processing → failed`
+
+Safe nonblank failure information is required.
+
+A failed analysis does not fabricate page classifications.
+
+Future processors must not automatically classify a temporary infrastructure
+outage as a customer-file AFA failure.
+
+### RLS Boundary
+
+Migration 48 enables Row Level Security on:
+
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+RLS is not forced.
+
+Current RLS-enabled SwiftPress application tables are:
+
+- `public.order_submissions`
+- `public.order_files`
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+This current count is observational only.
+
+Do not freeze the number of RLS-enabled tables as a permanent system-wide
+maximum.
+
+Migration 48 adds narrowly scoped AFA-owner policies without weakening the
+existing Registered-Customer or file-validation RLS boundaries.
+
+### Pricing and Commercial Authority Separation
+
+Automated File Analysis does not calculate authoritative money.
+
+Migration 48 does not create or mutate authoritative:
+
+- `submission_cost_items`
+- final totals
+- payments
+- finalized orders
+- queue entries
+- inventory deductions
+
+Automated Cost Computation remains a separate downstream authority.
+
+### Verification
+
+Permanent Test 045 contains:
+
+`58`
+
+assertions.
+
+Result:
+
+`58 of 58 PASS`
+
+Complete database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+`git diff --check`:
+
+PASS.
+
+No source was modified during Luna verification.
+
+No remote Supabase operation was performed.
+
+### Codex Docker Sandbox Permission Rule
+
+When an approved Codex local Docker/Supabase command is blocked because the
+Codex sandbox cannot access the Windows Docker Desktop Linux-engine named pipe:
+
+1. do not request unrestricted Full Access
+2. request only the minimum one-time narrowly scoped permission required for
+   the exact blocked local command/resource
+3. wait for human approval
+4. rerun the exact same command unchanged
+
+For local Supabase commands:
+
+`SUPABASE_TELEMETRY_DISABLED=1`
+
+must be set.
+
+A Codex command-runner timeout does not automatically mean that
+`supabase db reset --local` failed.
+
+Never launch a second database reset while the first reset may still be
+running.
+
+## Whole-System Durability and Forward-Compatibility Rule
+
+Every SwiftPress architecture decision, implementation package, migration,
+permanent test, test fixture, application-code change, backend change,
+security change, correction, and proposed solution must be evaluated against
+the complete SwiftPress system lifecycle.
+
+A change is not acceptable merely because it works at the development stage in
+which it is introduced.
+
+Every approved change must remain compatible with known downstream SwiftPress
+states, including:
+
+- later functional modules
+- future approved seed/configuration data
+- later database migrations
+- clean local database reconstruction
+- new Supabase projects
+- staging reconstruction
+- production deployment
+- backup and recovery
+- later authorization and RLS work
+- later pricing/configuration work
+- future workflow transitions
+- permanent regression testing
+- long-term maintainability
+
+Do not approve a stage-local workaround when current architecture evidence
+already shows that the workaround will conflict with a later required system
+state.
+
+Permanent tests and fixtures must remain durable across future approved system
+states.
+
+A permanent test must not assume a temporary condition such as an empty
+configuration table unless that emptiness is itself an explicit permanent
+system contract.
+
+When future approved system work exposes a durability defect in an existing
+permanent test:
+
+1. do not casually edit the old test inside the unrelated implementation package
+2. stop and perform Architecture review
+3. distinguish a real production regression from a test-fixture durability defect
+4. authorize test maintenance as a separate bounded task when justified
+5. preserve the original behavioral and security contract
+6. verify both the current system state and the future state that exposed the
+   defect before accepting the correction
+
+This whole-system durability rule applies to every remaining SwiftPress package.
+
+### Persistent Service-Catalog Compatibility Finding
+
+Persistent initialization of the five approved service records remains part of
+the intended SwiftPress architecture.
+
+The attempted uncommitted package:
+
+`RC-SERVICE-SEED-1 — Persistent Core Service Catalog Seed Foundation`
+
+was rejected before staging or commitment because permanent Test 031 exposed a
+duplicate-primary-key fixture conflict once the five service rows already
+existed.
+
+The rejected migration and test were removed completely.
+
+No rejected RC-SERVICE-SEED-1 file or commit remains in Git history.
+
+Architecture investigation determined:
+
+- persistent service initialization itself is still required
+- Migration 34 `validate_service_contract()` remains valid
+- Test 031's business assertions remain valid
+- the defect is specifically Test 031's successful five-service fixture
+- that fixture was written while the service table was intentionally unseeded
+- the fixture is not durable once the five approved service rows persist
+- Colored Print `maximum_files = 12` is an intentional Test 031 configuration
+  value
+- Book Binding `maximum_files = 8` is an intentional Test 031 configuration
+  value
+
+Therefore:
+
+`ON CONFLICT DO NOTHING`
+
+is not an acceptable Test 031 correction because it could weaken the legal
+configuration-variation proof.
+
+The separately approved clean correction direction is:
+
+`DBTEST-SERVICE-SEED-COMPAT-1 — Permanent Test 031 Seed-Compatibility Correction`
+
+The correction must:
+
+- modify only Test 031
+- preserve all 41 assertions
+- preserve all assertion descriptions
+- preserve all SQLSTATE expectations
+- preserve all invalid-service scenarios
+- preserve the intentional configurable values
+- change only the successful five-service fixture to
+  `ON CONFLICT (code) DO UPDATE`
+- update only fields already controlled by that fixture
+- leave Migration 34 and all production database behavior unchanged
+
+Before persistent service initialization is retried, the corrected test must
+pass both:
+
+Current unseeded repository state
+→ Test 031 41/41
+→ complete permanent suite PASS
+
+Future pre-seeded simulation
+→ canonical five services already present
+→ Test 002 PASS
+→ Test 031 41/41
+→ complete permanent suite PASS
+
+If another permanent test fails only because persistent service data exists,
+the maintenance task must stop and return to Architecture rather than
+silently expanding scope.
+
+Manual production service-row entry remains an emergency operational fallback,
+not the preferred permanent architecture.
+
+Repeatable persistent service initialization remains mandatory before final
+deployment readiness.
+
 ## 10. Next.js Rules
 
 Before writing or modifying Next.js code:

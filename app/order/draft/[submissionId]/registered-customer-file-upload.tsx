@@ -1,6 +1,8 @@
 'use client'
 
 import {
+  useCallback,
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -15,6 +17,7 @@ import {
   uploadInputAccept,
   type RegisteredCustomerUploadContext,
 } from '../../../../lib/order/registered-customer-upload-context'
+import { requestRegisteredCustomerFileValidation } from './validation-actions'
 
 type RegisteredCustomerFileUploadProps = {
   context: RegisteredCustomerUploadContext
@@ -24,17 +27,21 @@ type OperationState =
   | 'idle'
   | 'uploading'
   | 'registering'
+  | 'validating'
   | 'recovering'
   | 'refreshing'
   | 'halted'
 
 type ReconciliationResult =
-  | 'registered'
+  | {
+      state: 'registered'
+      fileId: string
+    }
   | 'retryable'
   | 'unresolved'
 
 const validationLabels = {
-  pending: 'Pending validation',
+  pending: 'Validating',
   valid: 'Valid',
   invalid: 'Invalid',
 } as const
@@ -44,6 +51,7 @@ const statusLabels: Partial<
 > = {
   uploading: 'Uploading your file securely…',
   registering: 'Adding the file to your order setup…',
+  validating: 'SwiftPress is validating your file automatically…',
   recovering: 'Recovering an incomplete upload…',
   refreshing: 'Refreshing your order setup…',
 }
@@ -55,6 +63,7 @@ export function RegisteredCustomerFileUpload({
   const inputRef = useRef<HTMLInputElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
   const operationInFlightRef = useRef(false)
+  const validationAttemptsRef = useRef(new Set<string>())
   const [operationState, setOperationState] =
     useState<OperationState>('idle')
   const [errorMessage, setErrorMessage] = useState('')
@@ -68,11 +77,11 @@ export function RegisteredCustomerFileUpload({
     context.can_upload_more &&
     operationState === 'idle'
 
-  function clearInput() {
+  const clearInput = useCallback(() => {
     if (inputRef.current) {
       inputRef.current.value = ''
     }
-  }
+  }, [])
 
   function showError(message: string) {
     setErrorMessage(message)
@@ -82,15 +91,26 @@ export function RegisteredCustomerFileUpload({
     })
   }
 
-  function finishRegisteredFile() {
+  const validateRegisteredFile = useCallback(async (fileId: string) => {
+    validationAttemptsRef.current.add(fileId)
     clearInput()
     setErrorMessage('')
     setStatusMessage(
-      'The file was added and is pending validation.',
+      'SwiftPress is validating your file automatically.',
     )
-    setOperationState('refreshing')
-    router.refresh()
-  }
+    setOperationState('validating')
+
+    try {
+      await requestRegisteredCustomerFileValidation(
+        context.submission_id,
+        fileId,
+      )
+    } finally {
+      operationInFlightRef.current = false
+      setOperationState('idle')
+      router.refresh()
+    }
+  }, [clearInput, context.submission_id, router])
 
   async function readAuthoritativeContext() {
     const supabase = createClient()
@@ -124,13 +144,15 @@ export function RegisteredCustomerFileUpload({
       return 'unresolved'
     }
 
-    if (
-      firstContext.files.some(
-        (file) =>
-          file.file_sequence === expectedSequence,
-      )
-    ) {
-      return 'registered'
+    const firstRegisteredFile = firstContext.files.find(
+      (file) => file.file_sequence === expectedSequence,
+    )
+
+    if (firstRegisteredFile) {
+      return {
+        state: 'registered',
+        fileId: firstRegisteredFile.id,
+      }
     }
 
     const supabase = createClient()
@@ -146,13 +168,15 @@ export function RegisteredCustomerFileUpload({
       return 'unresolved'
     }
 
-    if (
-      secondContext.files.some(
-        (file) =>
-          file.file_sequence === expectedSequence,
-      )
-    ) {
-      return 'registered'
+    const secondRegisteredFile = secondContext.files.find(
+      (file) => file.file_sequence === expectedSequence,
+    )
+
+    if (secondRegisteredFile) {
+      return {
+        state: 'registered',
+        fileId: secondRegisteredFile.id,
+      }
     }
 
     return removalError ? 'unresolved' : 'retryable'
@@ -213,7 +237,10 @@ export function RegisteredCustomerFileUpload({
     if (!uploadError) {
       setOperationState('registering')
 
-      const { error: registrationError } =
+      const {
+        data: registeredFileId,
+        error: registrationError,
+      } =
         await supabase.rpc(
           'register_registered_customer_staged_file',
           {
@@ -223,12 +250,15 @@ export function RegisteredCustomerFileUpload({
           },
         )
 
-      if (!registrationError) {
-        finishRegisteredFile()
+      if (
+        !registrationError &&
+        typeof registeredFileId === 'string'
+      ) {
+        await validateRegisteredFile(registeredFileId)
         return
       }
 
-      registrationErrorCode = registrationError.code
+      registrationErrorCode = registrationError?.code ?? null
     }
 
     const reconciliation = await reconcileUpload(
@@ -236,8 +266,11 @@ export function RegisteredCustomerFileUpload({
       objectName,
     )
 
-    if (reconciliation === 'registered') {
-      finishRegisteredFile()
+    if (
+      reconciliation !== 'retryable' &&
+      reconciliation !== 'unresolved'
+    ) {
+      await validateRegisteredFile(reconciliation.fileId)
       return
     }
 
@@ -327,6 +360,25 @@ export function RegisteredCustomerFileUpload({
 
     void processFile(files[0])
   }
+
+  useEffect(() => {
+    if (operationInFlightRef.current) {
+      return
+    }
+
+    const pendingFile = context.files.find(
+      (file) =>
+        file.validation_status === 'pending' &&
+        !validationAttemptsRef.current.has(file.id),
+    )
+
+    if (!pendingFile) {
+      return
+    }
+
+    operationInFlightRef.current = true
+    void validateRegisteredFile(pendingFile.id)
+  }, [context.files, validateRegisteredFile])
 
   return (
     <div className="mt-7">
@@ -453,11 +505,11 @@ export function RegisteredCustomerFileUpload({
               Current files
             </h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Uploaded files remain pending until SwiftPress validates them.
+              SwiftPress validates uploaded files automatically.
             </p>
           </div>
           <p className="text-sm font-medium text-slate-600">
-            Validation is the next step
+            No manual validation step is required
           </p>
         </div>
 

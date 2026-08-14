@@ -8457,6 +8457,209 @@ The next implementation package is not pre-authorized.
 A fresh Architecture review must select the next dependency-safe SwiftPress
 package.
 
+## Registered-Customer Book Binding AFA Application Integration Checkpoint
+
+### Status
+
+The Registered-Customer Book Binding Automated File Analysis application
+integration is completed, committed, pushed, and synchronized.
+
+Completion date:
+
+`August 15, 2026`
+
+Branch:
+
+`module-registered-customer`
+
+Implementation commit:
+
+`88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+
+Implementation commit message:
+
+`feat(afa): integrate registered customer book binding analysis`
+
+### Implementation Boundary
+
+Modified:
+
+- `app/order/draft/[submissionId]/registered-customer-file-upload.tsx`
+
+Created:
+
+- `app/order/draft/[submissionId]/analysis-actions.ts`
+- `app/order/draft/[submissionId]/analysis/page.tsx`
+- `lib/order/registered-customer-analysis-results.ts`
+- `lib/order/registered-customer-analyzer-client.ts`
+
+Exactly five application paths belong to this implementation commit.
+
+No migration or permanent database test belongs to this application integration
+commit.
+
+### Customer Analysis Entry
+
+The Registered-Customer upload workflow now exposes:
+
+`Proceed to Analysis`
+
+for:
+
+`book_binding`
+
+only.
+
+The action remains unavailable when:
+
+- no files exist
+- any file has not reached authoritative `valid` validation state
+- another Proceed operation is already in flight
+
+The browser does not directly perform trusted AFA database mutation.
+
+### Protected Application Flow
+
+The implemented application path is:
+
+Registered-Customer browser
+→ protected Next.js Server Action
+→ protected Registered-Customer AFA result read
+→ server-only analyzer bridge
+→ trusted SwiftPress analyzer
+→ protected AFA lifecycle
+→ authoritative result reread
+→ protected Book Binding Analysis page
+
+The application uses:
+
+`public.get_registered_customer_file_analysis_results(uuid)`
+
+for the customer-facing persisted result projection.
+
+The application must not replace that protected read with direct browser access
+to:
+
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+### Server-Only Analyzer Boundary
+
+Analyzer integration is isolated in:
+
+`lib/order/registered-customer-analyzer-client.ts`
+
+Server-only configuration uses:
+
+- `SWIFTPRESS_FILE_ANALYZER_URL`
+- `SWIFTPRESS_AFA_SHARED_SECRET`
+
+These values must remain server-only.
+
+Do not expose them through:
+
+- `NEXT_PUBLIC_*`
+- Client Components
+- browser JavaScript
+- browser-visible authorization state
+
+The analyzer request remains server-to-server.
+
+### Book Binding Result Contract
+
+Book Binding uses trusted file-level page counts.
+
+Book Binding does not use B&W or Colored page-coverage classification.
+
+For the customer-facing Book Binding result:
+
+- each uploaded file retains its own analysis state
+- completed files expose their trusted total page count
+- Book Binding page-level B&W/Colored classification data is not accepted
+- the combined page total is displayed only after all uploaded files have
+  completed analysis
+
+The application must not fabricate:
+
+- coverage tiers
+- B&W classifications
+- Colored classifications
+- page prices
+- file subtotals
+- final order totals
+
+### Commercial Authority Boundary
+
+This integration does not implement Automated Cost Computation.
+
+It does not authorize the frontend to determine:
+
+- authoritative rates
+- itemized cost records
+- final total
+- payment success
+- order status
+- queue position
+- production estimate
+- claim-token validity
+- inventory deduction
+- revenue
+
+Those remain backend-authoritative and belong to later approved workflow
+packages.
+
+### Service Boundary
+
+AFA continues to apply only to:
+
+- B&W Print — `bw_print`
+- Colored Print — `colored_print`
+- Book Binding — `book_binding`
+
+AFA does not apply to:
+
+- Photo Print — `photo_print`
+- Tarpaulin Printing — `tarpaulin_printing`
+
+Photo Print remains one top-level service code with:
+
+1. Package
+2. Loose Print
+
+Neither Photo Print type enters AFA.
+
+### Git Closure
+
+Implementation commit:
+
+`88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+
+Push:
+
+PASS.
+
+Post-push synchronization:
+
+- local HEAD —
+  `88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+- remote HEAD —
+  `88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+- ahead —
+  `0`
+- behind —
+  `0`
+
+Working tree after implementation closure:
+
+clean.
+
+The implementation package is therefore Git-closed.
+
+This documentation update does not require implementation testing to be repeated.
+
+The next dependency-safe Registered-Customer implementation package requires a
+fresh Independent Architecture Review.
+
 ## 10. Next.js Rules
 
 Before writing or modifying Next.js code:

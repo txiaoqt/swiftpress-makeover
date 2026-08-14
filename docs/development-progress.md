@@ -1,86 +1,51 @@
 # SwiftPress Development Progress Report
 
-## Current Verified Project Checkpoint — August 14, 2026
+## Current Verified Project Checkpoint — August 15, 2026
 
 - Current functional module:
   Registered Customer
 - Current module branch:
   `module-registered-customer`
-- Latest completed implementation package:
-  `RC-AFA-STATE-AUTHZ-1 — Trusted Registered-Customer AFA State Read & Processor Recovery Boundary`
-- Latest implementation commit:
-  `635fc9d5eebb72458d65009f9e5fffb1ca758839`
-- Latest implementation commit message:
-  `feat(db): add file analysis recovery state read`
-- Previous documentation checkpoint:
-  `f3b3d7bfbb69700fa950c445e7454028c11a6027`
-- Architecture review:
+- Latest completed application integration:
+  Registered-Customer Book Binding AFA Application Integration
+- Implementation commit:
+  `88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+- Implementation commit message:
+  `feat(afa): integrate registered customer book binding analysis`
+- Implementation paths:
+  exactly 5
+- Implementation push:
   PASS
-- Sol implementation:
-  PASS
-- Luna mechanical verification:
-  PASS
-- Application tables:
-  40
-- Database migrations:
-  50
-- Permanent database pgTAP files:
-  47
-- Passing database assertions:
-  2,354
-- Failed database assertions:
-  0
-- Permanent Test 045:
-  58 of 58 PASS
-- Permanent Test 046:
-  16 of 16 PASS
-- Permanent Test 047:
-  25 of 25 PASS
-- Complete permanent database suite:
-  47 files / 2,354 assertions / 0 failures
-- Trusted Registered-Customer AFA mutation RPCs:
-  4
-- Trusted AFA state-read RPC:
-  implemented
-- AFA state-read return type:
-  `jsonb`
-- AFA state-read volatility:
-  `STABLE`
-- AFA state-read security:
-  `SECURITY DEFINER`
-- AFA protected owner:
-  `swiftpress_file_analysis_owner`
-- AFA state-read execution:
-  `service_role` only
-- Direct `service_role` SELECT on AFA tables:
-  denied
-- Eligible AFA services:
-  `bw_print`, `colored_print`, `book_binding`
-- Photo Print AFA:
-  prohibited
-- Tarpaulin AFA:
-  prohibited
-- Recovery states verified:
-  queued, processing, completed, failed
-- Recovery read mutation:
-  none
-- Current observed RLS-enabled application tables:
-  4
-- RLS expansion:
-  not authorized by this package
-- Remote Supabase operation:
-  not performed
-- Git synchronization:
-  local HEAD and `origin/module-registered-customer` match at
-  `635fc9d5eebb72458d65009f9e5fffb1ca758839`
-- Ahead:
-  0
-- Behind:
-  0
-- Working tree:
+- Local/remote synchronization:
+  0 ahead / 0 behind
+- Working tree after implementation closure:
   clean
-- Next implementation package:
-  requires fresh independent Architecture review
+- Book Binding customer workflow now reaches:
+  Valid uploaded files
+  → Proceed to Analysis
+  → trusted analyzer
+  → protected persisted AFA result
+  → customer Analysis page
+- Book Binding AFA result:
+  trusted file-level page counts
+- Book Binding B&W/Colored page-coverage classifications:
+  not used
+- Automated Cost Computation:
+  not implemented by this package
+- Authoritative final pricing:
+  not implemented by this package
+- Payment:
+  not implemented by this package
+- Order finalization:
+  not implemented by this package
+- Queue placement:
+  not implemented by this package
+- Database migration added by this application package:
+  none
+- Permanent pgTAP test added by this application package:
+  none
+- Next Registered-Customer package:
+  not yet authorized; requires fresh Independent Architecture Review
 
 ## Prior Verified Project Checkpoint
 
@@ -14995,3 +14960,300 @@ without exposing direct AFA table authority.
 
 The next implementation package requires a fresh independent Architecture
 review after this documentation closure is synchronized.
+
+## Registered-Customer Book Binding AFA Application Integration
+
+### Status
+
+Completed, implementation-reviewed, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 15, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Implementation Commit
+
+Commit:
+
+`88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+
+Message:
+
+`feat(afa): integrate registered customer book binding analysis`
+
+### Implementation Files
+
+Modified:
+
+- `app/order/draft/[submissionId]/registered-customer-file-upload.tsx`
+
+Created:
+
+- `app/order/draft/[submissionId]/analysis-actions.ts`
+- `app/order/draft/[submissionId]/analysis/page.tsx`
+- `lib/order/registered-customer-analysis-results.ts`
+- `lib/order/registered-customer-analyzer-client.ts`
+
+Implementation boundary:
+
+`5 application paths`
+
+No database migration was created or modified by this package.
+
+No permanent pgTAP test was created or modified by this package.
+
+### Purpose
+
+This package connects the completed Registered-Customer upload and trusted file
+validation workflow to the already implemented protected Automated File Analysis
+capability for Book Binding.
+
+The customer can now move from successfully validated Book Binding files into
+trusted analysis and then view the persisted analysis result through a protected
+application page.
+
+### Implemented Runtime Flow
+
+The implemented path is:
+
+Registered-Customer browser
+→ protected upload workflow
+→ authoritative file validation
+→ `Proceed to Analysis`
+→ protected analysis Server Action
+→ protected AFA-result read
+→ server-only analyzer client
+→ trusted SwiftPress analyzer
+→ protected AFA database lifecycle
+→ authoritative persisted-result reread
+→ Book Binding Analysis page
+
+The browser does not receive the trusted analyzer shared secret.
+
+The browser does not directly mutate AFA result tables.
+
+### Proceed-to-Analysis Boundary
+
+`Proceed to Analysis` is currently exposed for:
+
+`book_binding`
+
+only.
+
+It is unavailable when:
+
+- the submission contains no files
+- any file remains `pending`
+- any file is `invalid`
+- another Proceed operation is already running
+
+Only successfully validated files may enter the Book Binding analysis flow.
+
+### Protected Analysis Server Action
+
+File:
+
+`app/order/draft/[submissionId]/analysis-actions.ts`
+
+The action:
+
+1. normalizes the submitted draft UUID
+2. independently requires an authenticated Registered Customer
+3. reads the protected persisted AFA result projection
+4. requires the persisted service to be `book_binding`
+5. blocks the transition when files are not authoritatively valid
+6. invokes trusted analysis only for eligible files
+7. rereads the authoritative persisted AFA result
+8. returns a bounded application result instead of trusting browser-generated
+   AFA state
+
+The application does not treat browser state as authoritative analysis state.
+
+### Server-Only Analyzer Bridge
+
+File:
+
+`lib/order/registered-customer-analyzer-client.ts`
+
+The analyzer bridge remains server-only.
+
+Configuration:
+
+- `SWIFTPRESS_FILE_ANALYZER_URL`
+- `SWIFTPRESS_AFA_SHARED_SECRET`
+
+The bridge:
+
+- validates the configured analyzer URL
+- appends the trusted `/v1/analyze` endpoint
+- sends the authoritative file UUID
+- uses Bearer shared-secret authentication
+- uses `cache: no-store`
+- applies a bounded request timeout
+- validates the analyzer response structure
+- fails closed when configuration, transport, or response validation fails
+
+No analyzer secret is intentionally exposed through `NEXT_PUBLIC_*`.
+
+### Protected Result Parser
+
+File:
+
+`lib/order/registered-customer-analysis-results.ts`
+
+The parser accepts only the approved AFA lifecycle states:
+
+- `queued`
+- `processing`
+- `completed`
+- `failed`
+
+The parser validates:
+
+- submission UUID
+- service code
+- file UUID
+- file sequence
+- original filename
+- validation state
+- analysis state
+- total-page result
+- page-analysis structure where applicable
+
+For Book Binding:
+
+- completed analysis requires a positive total-page result
+- B&W/Colored page-level classifications are not accepted
+- the trusted result remains file-level page-count analysis
+
+### Customer Analysis Page
+
+Route:
+
+`/order/draft/[submissionId]/analysis`
+
+The page independently:
+
+- normalizes the submission ID
+- requires the Registered Customer
+- reads `get_registered_customer_file_analysis_results`
+- rejects unavailable or malformed results
+- rejects a result whose service is not `book_binding`
+
+The page displays:
+
+- service: Book Binding
+- uploaded filenames
+- per-file analysis status
+- completed-file page counts
+- combined detected page total once every file is complete
+
+The combined page total is not fabricated while analysis remains incomplete.
+
+### Book Binding Analysis Contract
+
+Book Binding:
+
+1. requires successful file validation
+2. uses the trusted validated page count
+3. retains file-level analysis results
+4. does not use B&W page-coverage classification
+5. does not use Colored page-coverage classification
+
+This package does not implement Book Binding pricing.
+
+The future pricing workflow must combine the trusted analysis result with the
+approved Book Binding configuration and authoritative rates.
+
+### AFA Service Separation
+
+AFA applies to:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+
+AFA does not apply to:
+
+- `photo_print`
+- `tarpaulin_printing`
+
+Photo Print remains one service code:
+
+`photo_print`
+
+with two customer-orderable types:
+
+1. Package
+2. Loose Print
+
+Neither type enters AFA.
+
+### Pricing and Commercial Separation
+
+This package performs no Automated Cost Computation.
+
+It does not establish frontend authority for:
+
+- rate selection
+- page pricing
+- file subtotal
+- document subtotal
+- final total
+- payment
+- order creation
+- queue placement
+- estimates
+- claiming
+- inventory deduction
+
+Those remain separate backend-authoritative responsibilities.
+
+### Database Impact
+
+This application integration introduced:
+
+- no new migration
+- no permanent database test
+- no RLS change
+- no database privilege change
+- no database-owner change
+- no Storage-policy change
+
+The already completed protected AFA database boundary, trusted Book Binding
+analyzer, and protected Registered-Customer AFA result-read packages remain
+unchanged.
+
+### Git Closure
+
+Implementation commit:
+
+`88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+
+Implementation message:
+
+`feat(afa): integrate registered customer book binding analysis`
+
+Push:
+
+PASS.
+
+Post-push synchronization:
+
+```text
+Local HEAD:
+88a8607a38360ee1b836c09a524405dd8ef4ddcb
+
+Remote HEAD:
+88a8607a38360ee1b836c09a524405dd8ef4ddcb
+
+Ahead: 0
+Behind: 0

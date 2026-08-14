@@ -14641,3 +14641,357 @@ foundation and a verified Book Binding processor.
 
 The next implementation package requires a fresh independent Architecture
 review against the synchronized repository after this documentation closure.
+
+## RC-AFA-READ-AUTHZ-1 — Protected Registered-Customer AFA Results Read Boundary
+
+### Status
+
+Completed, independently architecture-reviewed, security-reviewed, mechanically
+verified, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Completed Slice
+
+`RC-AFA-READ-AUTHZ-1A — Caller-Owned Mutable-Setup AFA File/Page Result Projection`
+
+### Branch
+
+`module-registered-customer`
+
+### Implementation Commit
+
+`510afebe5fd9bdfeb51b6a67e3d96cea60043fe4`
+
+Commit message:
+
+`feat(db): add protected customer AFA result read`
+
+### Files Added
+
+Migration 51:
+
+`supabase/migrations/20260814200000_create_registered_customer_file_analysis_result_read.sql`
+
+Permanent Test 048:
+
+`supabase/tests/database/048_registered_customer_file_analysis_result_read.test.sql`
+
+Existing committed migration/test files modified:
+
+`0`
+
+### Database Baseline
+
+- application tables: `40`
+- migrations: `51`
+- permanent database tests: `48`
+- passing assertions: `2,403`
+- failures: `0`
+
+### Implemented Capability
+
+Created protected customer-facing function:
+
+`public.get_registered_customer_file_analysis_results(p_submission_id uuid)`
+
+Return type:
+
+`jsonb`
+
+Properties:
+
+- `STABLE`
+- `SECURITY DEFINER`
+- owner `swiftpress_function_owner`
+- `search_path=pg_catalog`
+
+Execution:
+
+- authenticated: allowed
+- anon: denied
+- service_role: denied
+- PUBLIC: denied
+
+The existing:
+
+`public.get_registered_customer_file_analysis_state(uuid)`
+
+remains unchanged as a trusted service-role-only processor recovery capability.
+
+### Registered-Customer Authorization
+
+The new read function derives caller identity from the trusted authenticated
+request context.
+
+The caller supplies only:
+
+`p_submission_id`
+
+The protected function limits reads to the active Registered Customer's own
+eligible mutable setup submission.
+
+Cross-customer submissions remain non-enumerable from nonexistent submissions.
+
+### Lifecycle Scope
+
+The function applies to Registered-Customer mutable pre-Proceed setup state:
+
+- technical draft
+- branch locked
+- configuration unlocked
+
+AFA services:
+
+- B&W Print
+- Colored Print
+- Book Binding
+
+Non-AFA services:
+
+- Photo Print
+- Tarpaulin Printing
+
+No fabricated `not_required` state was introduced.
+
+### Result Projection
+
+Customer-safe results include:
+
+- ordered active files
+- validation state
+- persisted AFA state
+- trusted persisted total pages
+- persisted page classification snapshots where applicable
+
+No-analysis state is represented as:
+
+`analysis = null`
+
+rather than a fabricated lifecycle state.
+
+### Book Binding
+
+Completed Book Binding AFA projects the trusted persisted total page count.
+
+Page results remain:
+
+`[]`
+
+No B&W/Colored page classification is created for Book Binding.
+
+### B&W and Colored Compatibility
+
+Already-persisted B&W/Colored page results can be safely projected.
+
+The function reads persisted tier snapshot fields and does not reclassify files
+using current live tier configuration.
+
+No B&W or Colored processor algorithm was introduced by this package.
+
+### RLS and Least Privilege
+
+Created exactly two new SELECT policies:
+
+`file_analyses_protected_owner_select_registered_setup`
+
+`file_page_analyses_protected_owner_select_registered_setup`
+
+Both target only:
+
+`swiftpress_function_owner`
+
+Required AFA read authority is column-scoped.
+
+The protected owner has:
+
+- no AFA table-level SELECT
+- no AFA INSERT
+- no AFA UPDATE
+- no AFA DELETE
+
+Browser/API roles retain zero direct application base-table access.
+
+### Trusted Processor Boundary Preserved
+
+The existing four service-role AFA mutation RPCs remain intact.
+
+The service-role recovery-state function remains intact.
+
+Direct service-role AFA SELECT remains denied.
+
+Customer result reading therefore does not broaden trusted processor database
+authority.
+
+### Data Minimization
+
+The customer result excludes:
+
+- engine version
+- raw processor summary
+- raw errors
+- private Storage paths
+- SHA
+- customer identity
+- auth metadata
+- internal coverage-tier IDs
+- internal analysis payload
+- secrets
+- pricing
+- cost items
+- payments
+- queue
+- estimates
+- claim information
+
+### Commercial Separation
+
+This package introduces no Automated Cost Computation.
+
+No authoritative:
+
+- price
+- subtotal
+- final total
+- payment
+- order
+- queue
+- estimate
+
+is created or changed.
+
+### Non-Mutation
+
+The customer read function is observational only.
+
+Verification confirmed it does not mutate:
+
+- file-analysis lifecycle
+- page-analysis data
+- pricing state
+- cost items
+- payment state
+- order state
+- queue state
+- estimate state
+
+### Verification
+
+Local reset:
+
+`PASS through Migration 51`
+
+Database lint:
+
+`PASS`
+
+Test 048:
+
+`49/49 PASS`
+
+Test 034:
+
+`7/7 PASS`
+
+Test 042:
+
+`50/50 PASS`
+
+Test 045:
+
+`58/58 PASS`
+
+Test 046:
+
+`16/16 PASS`
+
+Test 047:
+
+`25/25 PASS`
+
+Complete permanent database suite:
+
+`48 files / 2,403 assertions / 0 failures`
+
+### Live Security Verification
+
+Confirmed:
+
+- exact function identity
+- authenticated-only execution
+- exact two new owner-only SELECT policies
+- minimum required AFA column privileges
+- no protected-owner AFA table-level SELECT
+- no protected-owner AFA mutation
+- forbidden AFA columns remain inaccessible
+- browser direct application base-table privileges remain zero
+- existing five Migration 48 AFA-owner policies preserved
+- four service-role mutation RPCs preserved
+- processor recovery state read remains service-role-only
+- service-role direct AFA SELECT denied
+- AFA tables remain RLS-enabled and not FORCE RLS
+
+Observed current application-table RLS count:
+
+`4`
+
+The CLI advisory concerning 36 other public application tables with RLS
+disabled is pre-existing state and is not authorization for blanket RLS
+changes.
+
+### Git Verification
+
+Implementation commit:
+
+`510afebe5fd9bdfeb51b6a67e3d96cea60043fe4`
+
+Local HEAD after implementation push:
+
+`510afebe5fd9bdfeb51b6a67e3d96cea60043fe4`
+
+Remote HEAD after implementation push:
+
+`510afebe5fd9bdfeb51b6a67e3d96cea60043fe4`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Working tree:
+
+`clean`
+
+Remote Supabase mutation:
+
+`none`
+
+Deployment:
+
+`none`
+
+### Completion Decision
+
+`RC-AFA-READ-AUTHZ-1` is complete.
+
+The Registered-Customer AFA architecture now contains:
+
+1. protected trusted processor mutation
+2. protected trusted processor recovery read
+3. protected authenticated customer result read
+
+This establishes the database prerequisite for a future application package to
+invoke the trusted Book Binding analyzer and present persisted AFA results
+without exposing direct AFA table authority.
+
+The next implementation package requires a fresh independent Architecture
+review after this documentation closure is synchronized.

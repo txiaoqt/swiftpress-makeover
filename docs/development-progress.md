@@ -6,89 +6,81 @@
   Registered Customer
 - Current module branch:
   `module-registered-customer`
-- Latest completed functional package:
-  `RC-AFA-AUTHZ-1 — Trusted Registered-Customer Automated File Analysis Security & Capability Boundary`
-- Latest completed database-test maintenance package:
-  `DBTEST-SERVICE-SEED-COMPAT-2 — Cross-Test Persistent-Service Fixture Durability Correction`
-- Latest maintenance commit:
-  `0212903edabfe53736b5c88bca2086b18846ec5f`
-- Latest maintenance commit message:
-  `test(db): make service fixtures seed-compatible`
-- Prior AFA implementation commit:
-  `e3931264a8aefb5bc171861d774f3a2ecd4162ac`
-- Prior AFA documentation commit:
-  `45fa511c853abf2fdd90692a3a939cd2913dff4a`
+- Latest completed implementation package:
+  `RC-AFA-STATE-AUTHZ-1 — Trusted Registered-Customer AFA State Read & Processor Recovery Boundary`
+- Latest implementation commit:
+  `635fc9d5eebb72458d65009f9e5fffb1ca758839`
+- Latest implementation commit message:
+  `feat(db): add file analysis recovery state read`
+- Previous documentation checkpoint:
+  `f3b3d7bfbb69700fa950c445e7454028c11a6027`
 - Architecture review:
   PASS
-- Whole-system durability review:
+- Sol implementation:
   PASS
-- Current-state mechanical verification:
+- Luna mechanical verification:
   PASS
-- Future pre-seeded-state mechanical verification:
-  PASS
-- Restored-state mechanical verification:
-  PASS
-- Database reset:
-  PASS through 48 migrations
-- Database lint:
-  PASS
-- Permanent Test 002:
-  65 of 65 PASS
-- Permanent Test 031:
-  41 of 41 PASS in current, future pre-seeded, and restored states
-- Permanent Test 038:
-  51 of 51 PASS in current, future pre-seeded, and restored states
-- Permanent Test 039:
-  45 of 45 PASS in current, future pre-seeded, and restored states
-- Complete current-state permanent database suite:
-  45 files / 2,313 assertions / 0 failures
-- Complete future pre-seeded permanent database suite:
-  45 files / 2,313 assertions / 0 failures
 - Application tables:
-  40 of 40
+  40
 - Database migrations:
-  48
+  50
 - Permanent database pgTAP files:
-  45
+  47
 - Passing database assertions:
-  2,313
+  2,354
 - Failed database assertions:
   0
-- Current RLS-enabled application tables:
+- Permanent Test 045:
+  58 of 58 PASS
+- Permanent Test 046:
+  16 of 16 PASS
+- Permanent Test 047:
+  25 of 25 PASS
+- Complete permanent database suite:
+  47 files / 2,354 assertions / 0 failures
+- Trusted Registered-Customer AFA mutation RPCs:
   4
-- Persistent five-service initialization:
-  not yet implemented
-- Persistent-service regression prerequisite:
-  PASS
-- Canonical five-service future-state suite compatibility:
-  PASS
-- Service-fixture durability corrections completed:
-  Tests 031, 038, and 039
-- Production database behavior changed by maintenance package:
+- Trusted AFA state-read RPC:
+  implemented
+- AFA state-read return type:
+  `jsonb`
+- AFA state-read volatility:
+  `STABLE`
+- AFA state-read security:
+  `SECURITY DEFINER`
+- AFA protected owner:
+  `swiftpress_file_analysis_owner`
+- AFA state-read execution:
+  `service_role` only
+- Direct `service_role` SELECT on AFA tables:
+  denied
+- Eligible AFA services:
+  `bw_print`, `colored_print`, `book_binding`
+- Photo Print AFA:
+  prohibited
+- Tarpaulin AFA:
+  prohibited
+- Recovery states verified:
+  queued, processing, completed, failed
+- Recovery read mutation:
   none
-- Migration files changed by maintenance package:
-  none
-- Application files changed by maintenance package:
-  none
-- RLS/security implementation changed by maintenance package:
-  none
-- Whole-system durability and forward-compatibility rule:
-  mandatory for all future packages, migrations, tests, code, fixes, and
-  solutions
-- Remote Supabase database operation:
+- Current observed RLS-enabled application tables:
+  4
+- RLS expansion:
+  not authorized by this package
+- Remote Supabase operation:
   not performed
-- Maintenance Git synchronization:
+- Git synchronization:
   local HEAD and `origin/module-registered-customer` match at
-  `0212903edabfe53736b5c88bca2086b18846ec5f`
+  `635fc9d5eebb72458d65009f9e5fffb1ca758839`
 - Ahead:
   0
 - Behind:
   0
-- Working tree after maintenance Git closure:
+- Working tree:
   clean
 - Next implementation package:
-  not authorized by this documentation update; requires a fresh Architecture
-  review against the latest synchronized repository state
+  requires fresh independent Architecture review
 
 ## Prior Verified Project Checkpoint
 
@@ -13832,6 +13824,382 @@ Detailed pricing, service-option configuration, Automated File Analysis
 processing, Automated Cost Computation, payment, final-order creation, and
 remaining Registered-Customer workflow work remain separate
 architecture-reviewed packages.
+
+The next implementation package requires a fresh independent Architecture
+review.
+
+## RC-AFA-STATE-AUTHZ-1 — Trusted Registered-Customer AFA State Read & Processor Recovery Boundary
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified, committed, pushed,
+and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Package Classification
+
+High-risk database/security capability boundary.
+
+### Model Routing
+
+Implementation:
+
+Sol.
+
+Mechanical verification:
+
+Luna.
+
+### Implementation Commit
+
+`635fc9d5eebb72458d65009f9e5fffb1ca758839`
+
+Commit message:
+
+`feat(db): add file analysis recovery state read`
+
+### Starting Checkpoint
+
+`f3b3d7bfbb69700fa950c445e7454028c11a6027`
+
+### Implementation Files
+
+Migration 50:
+
+`supabase/migrations/20260814162000_create_registered_customer_file_analysis_state_read.sql`
+
+Permanent Test 047:
+
+`supabase/tests/database/047_registered_customer_file_analysis_state_read.test.sql`
+
+Git implementation size:
+
+- 2 files
+- 727 insertions
+- 0 deletions
+
+### Purpose
+
+The previously completed Registered-Customer AFA boundary supported:
+
+- queue
+- claim
+- complete
+- fail
+
+Those lifecycle operations deliberately prevent terminal completed or failed
+analyses from simply being reclaimed.
+
+RC-AFA-STATE-AUTHZ-1 adds the missing non-mutating recovery read required by
+future trusted AFA backend processing.
+
+This allows trusted infrastructure to inspect the persisted state of one
+eligible analysis after an ambiguous network or process result without
+granting broad direct AFA-table access.
+
+### New Trusted Function
+
+The package adds:
+
+`public.get_registered_customer_file_analysis_state(uuid)`
+
+Return type:
+
+`jsonb`
+
+Volatility:
+
+`STABLE`
+
+Security:
+
+`SECURITY DEFINER`
+
+Owner:
+
+`swiftpress_file_analysis_owner`
+
+Search path:
+
+`pg_catalog`
+
+Execution:
+
+`service_role` only.
+
+Execution remains denied to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+### Least-Privilege Result
+
+The package does not grant `service_role` direct SELECT on:
+
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+The protected AFA owner remains:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+
+It retains no persistent `CREATE` privilege on the public schema and no unsafe
+role membership.
+
+### Recovery Eligibility
+
+The function remains aligned with the existing trusted Registered-Customer AFA
+pre-order workflow.
+
+Eligible services remain:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+
+Photo Print remains outside AFA.
+
+Tarpaulin remains outside AFA.
+
+The protected read requires the applicable workflow context to remain valid,
+including:
+
+- valid Registered file state
+- positive trusted page count
+- no logical deletion
+- no attached final order
+- Registered submission ownership shape
+- technical draft/pre-order lifecycle
+- branch locked
+- configuration unlocked
+- AFA-supported service
+- service currently requiring AFA
+
+Unknown or unavailable analyses fail closed.
+
+### Minimized Recovery Contract
+
+The function returns only the persisted state needed for trusted processor
+recovery.
+
+Verified information includes:
+
+- analysis identity
+- file identity
+- service code
+- lifecycle status
+- engine version
+- trusted validation page count
+- analysis total pages
+- persisted summary
+- safe error state
+- processing start state
+- completion state
+- persisted page-result count
+
+It does not expose:
+
+- customer PII
+- profile data
+- Auth metadata
+- payment information
+- pricing
+- final totals
+- claim credentials
+- signed URLs
+- private Storage bucket/path data
+
+### Non-Mutation Contract
+
+The state read is observational only.
+
+It does not:
+
+- queue
+- claim
+- complete
+- fail
+- reset
+- change lifecycle state
+- alter engine information
+- create timestamps
+- create page-analysis rows
+- update page-analysis rows
+- modify order files
+- modify submissions
+
+Completed and failed state remain recoverable without weakening existing claim
+semantics.
+
+### Permanent Test 047
+
+Permanent Test 047 contains:
+
+`25`
+
+assertions.
+
+It verifies:
+
+- exact state-read function existence
+- no unintended overload
+- `jsonb` return type
+- `STABLE` volatility
+- `SECURITY DEFINER`
+- dedicated AFA owner
+- safe search path
+- service-role-only execution
+- denied browser execution
+- denied direct service-role AFA-table SELECT
+- restricted protected-owner state
+- fail-closed input behavior
+- minimized response contract
+- queued recovery
+- processing recovery
+- completed recovery
+- failed recovery
+- Book Binding zero page-classification rows
+- B&W inspection without classification configuration
+- configuration-locked rejection
+- lifecycle non-mutation
+- absence of page-row creation
+- continued existence of the four trusted AFA mutation RPCs
+
+### Mechanical Verification
+
+Local Supabase reset:
+
+PASS through 50 migrations.
+
+Database lint:
+
+PASS.
+
+Permanent Test 045:
+
+`58 of 58 PASS`
+
+Permanent Test 046:
+
+`16 of 16 PASS`
+
+Permanent Test 047:
+
+`25 of 25 PASS`
+
+Complete permanent database suite:
+
+`47 files / 2,354 assertions / 0 failures`
+
+### Live Catalog and ACL Verification
+
+Verified:
+
+- function exists exactly once
+- return type is `jsonb`
+- volatility is `STABLE`
+- `SECURITY DEFINER` is enabled
+- owner is `swiftpress_file_analysis_owner`
+- `search_path=pg_catalog`
+- `service_role` EXECUTE is allowed
+- `PUBLIC` EXECUTE is denied
+- `anon` EXECUTE is denied
+- `authenticated` EXECUTE is denied
+- direct `service_role` SELECT on both AFA tables remains denied
+- AFA RLS remains enabled
+- no state-read policy was introduced
+- dedicated owner remains restricted
+- all four existing AFA mutation RPCs remain present and executable
+
+### Current RLS Observation
+
+Four public application tables currently have RLS enabled:
+
+- `public.order_submissions`
+- `public.order_files`
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+This is an observational checkpoint only.
+
+It is not a permanent maximum and does not authorize blanket RLS enablement or
+disablement elsewhere.
+
+### Current Database Baseline
+
+After RC-AFA-STATE-AUTHZ-1:
+
+- application tables:
+  `40`
+- migrations:
+  `50`
+- permanent database tests:
+  `47`
+- passing assertions:
+  `2,354`
+- failures:
+  `0`
+
+### Git Closure
+
+Implementation commit:
+
+`635fc9d5eebb72458d65009f9e5fffb1ca758839`
+
+Local HEAD:
+
+`635fc9d5eebb72458d65009f9e5fffb1ca758839`
+
+Remote HEAD:
+
+`635fc9d5eebb72458d65009f9e5fffb1ca758839`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Working-tree entries:
+
+`0`
+
+Git synchronization:
+
+PASS.
+
+### Completion Decision
+
+RC-AFA-STATE-AUTHZ-1 is complete.
+
+SwiftPress now has a protected trusted-backend recovery read for the
+Registered-Customer AFA lifecycle without broadening service-role table access
+or weakening AFA lifecycle integrity.
+
+This package does not implement:
+
+- the actual AFA processor
+- B&W page classification
+- Colored Print page classification
+- coverage-tier initialization
+- pricing
+- Automated Cost Computation
+- payment
+- final-order creation
+
+Those remain separately architecture-reviewed work.
 
 The next implementation package requires a fresh independent Architecture
 review.

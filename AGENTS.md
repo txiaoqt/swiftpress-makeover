@@ -7706,6 +7706,266 @@ No next implementation package is automatically authorized by this checkpoint.
 
 A fresh independent Architecture review is required.
 
+### Registered-Customer AFA State Read and Processor Recovery Boundary
+
+Completed package:
+
+`RC-AFA-STATE-AUTHZ-1 — Trusted Registered-Customer AFA State Read & Processor Recovery Boundary`
+
+Implementation commit:
+
+`635fc9d5eebb72458d65009f9e5fffb1ca758839`
+
+Commit message:
+
+`feat(db): add file analysis recovery state read`
+
+Migration 50:
+
+`supabase/migrations/20260814162000_create_registered_customer_file_analysis_state_read.sql`
+
+Permanent Test 047:
+
+`supabase/tests/database/047_registered_customer_file_analysis_state_read.test.sql`
+
+The package adds exactly one protected read-only AFA recovery function:
+
+`public.get_registered_customer_file_analysis_state(uuid)`
+
+The function returns:
+
+`jsonb`
+
+and is:
+
+- `STABLE`
+- `SECURITY DEFINER`
+- owned by `swiftpress_file_analysis_owner`
+- configured with `search_path=pg_catalog`
+
+Execution is permitted only to:
+
+`service_role`
+
+Execution remains denied to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+The package does not grant `service_role` direct `SELECT` access to:
+
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+The existing protected AFA ownership and RLS architecture remains intact.
+
+No new:
+
+- table
+- view
+- trigger
+- RLS policy
+- RLS enablement
+- RLS disablement
+- browser AFA capability
+- service-role table mutation privilege
+- pricing capability
+- Storage-signing capability
+
+was introduced.
+
+#### Recovery Purpose
+
+The function provides trusted backend processing infrastructure with a narrow
+way to inspect the persisted state of one eligible Registered-Customer AFA
+analysis after an ambiguous backend or network result.
+
+It exists so future backend processing can distinguish among:
+
+- `queued`
+- `processing`
+- `completed`
+- `failed`
+
+without weakening the existing claim lifecycle and without granting broad
+direct table access.
+
+The existing AFA mutation RPCs remain authoritative:
+
+- `public.queue_registered_customer_file_analysis(uuid)`
+- `public.claim_registered_customer_file_analysis(uuid,text)`
+- `public.complete_registered_customer_file_analysis(uuid,integer,jsonb,jsonb)`
+- `public.fail_registered_customer_file_analysis(uuid,text,text)`
+
+The new read function does not replace or weaken any of them.
+
+#### Eligibility Boundary
+
+The state-read boundary remains scoped to the existing Registered-Customer
+pre-order AFA workflow.
+
+The eligible AFA service family remains:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+
+It does not make:
+
+- `photo_print`
+- `tarpaulin_printing`
+
+AFA services.
+
+The read remains fail-closed for unavailable or ineligible analyses.
+
+It preserves the existing protected workflow conditions including:
+
+- valid Registered-Customer file context
+- positive trusted page count
+- no logical deletion
+- no attached final order
+- Registered submission ownership shape
+- technical draft/pre-order state
+- branch already locked
+- configuration not locked
+- AFA-supported service
+- current `requires_afa = true`
+
+#### Minimized Recovery Data
+
+The protected response is intentionally minimized to processor-recovery state.
+
+Verified recovery data includes:
+
+- analysis identity
+- file identity
+- service code
+- analysis status
+- engine version
+- trusted validated page count
+- persisted analysis total pages
+- persisted summary
+- safe persisted error state
+- processing start state
+- completion state
+- persisted page-analysis row count
+
+The response does not expose customer PII, pricing, payment information, claim
+credentials, signed URLs, or private Storage paths.
+
+#### Read-Only Integrity Contract
+
+Calling the recovery read does not:
+
+- queue work
+- claim work
+- complete work
+- fail work
+- reset terminal work
+- change analysis lifecycle state
+- change engine version
+- create timestamps
+- create page-analysis rows
+- modify page-analysis rows
+- modify order files
+- modify order submissions
+
+Completed and failed analyses remain readable for trusted recovery when the
+surrounding protected workflow remains eligible.
+
+#### RC-AFA-STATE-AUTHZ-1 Verification
+
+Luna mechanical verification completed successfully.
+
+Local Supabase reset:
+
+PASS through all 50 migrations.
+
+Database lint:
+
+PASS.
+
+Permanent Test 045:
+
+`58 of 58 PASS`
+
+Permanent Test 046:
+
+`16 of 16 PASS`
+
+Permanent Test 047:
+
+`25 of 25 PASS`
+
+Complete permanent database suite:
+
+`47 files / 2,354 assertions / 0 failures`
+
+Live catalog and ACL verification confirmed:
+
+- the state-read function exists exactly once
+- return type is `jsonb`
+- volatility is `STABLE`
+- `SECURITY DEFINER` is preserved
+- owner is `swiftpress_file_analysis_owner`
+- `search_path=pg_catalog`
+- `service_role` has EXECUTE
+- `PUBLIC` has no EXECUTE
+- `anon` has no EXECUTE
+- `authenticated` has no EXECUTE
+- direct `service_role` SELECT on both AFA tables remains denied
+- existing AFA RLS remains enabled
+- no state-read RLS policy exists
+- the dedicated AFA owner remains restricted
+- the four existing AFA mutation RPCs remain intact
+
+Runtime verification covered:
+
+- queued state
+- processing state
+- completed state
+- failed state
+- locked/ineligible rejection
+- minimized response
+- Book Binding zero page-classification rows
+- B&W state inspection
+- non-mutation behavior
+
+The current observed RLS-enabled application tables remain:
+
+- `public.order_submissions`
+- `public.order_files`
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+This four-table count is a current checkpoint only.
+
+It is not a permanent system-wide maximum and does not authorize blanket RLS
+changes elsewhere.
+
+#### Current Database Baseline
+
+After RC-AFA-STATE-AUTHZ-1:
+
+- application tables:
+  `40`
+- migrations:
+  `50`
+- permanent pgTAP files:
+  `47`
+- passing assertions:
+  `2,354`
+- failures:
+  `0`
+
+The next implementation package requires a fresh independent Architecture
+review.
+
+The existence of this recovery boundary does not automatically authorize the
+full B&W/Colored AFA processor or any pricing/configuration implementation.
+
 ## 10. Next.js Rules
 
 Before writing or modifying Next.js code:

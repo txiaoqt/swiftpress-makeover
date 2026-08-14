@@ -7498,44 +7498,213 @@ is not a permanent system-wide maximum.
 
 #### Persistent Service Initialization Status
 
-The permanent-test durability prerequisite for persistent service
-initialization is now satisfied.
+Persistent initialization of the five canonical SwiftPress services is now
+implemented, architecture-reviewed, mechanically verified, committed, pushed,
+and synchronized.
 
-The project has empirically proven that:
+Completed package:
 
-1. the current repository-defined database state passes the complete permanent
-   suite
-2. the canonical future five-service state passes the complete permanent suite
-3. the database can be restored cleanly to the current committed state after
-   future-state simulation
+`RC-SERVICE-INIT-1 — Persistent Canonical Core Service Catalog Initialization`
 
-This maintenance package does not itself implement persistent service
-initialization.
+Implementation commit:
 
-Persistent initialization of the five canonical services remains pending.
+`7ec9e676710ad7743ebfdaac0207765ed08b2925`
 
-The previously rejected RC-SERVICE-SEED-1 package must not simply be reused.
+Commit message:
 
-The next persistent-service implementation package requires a fresh independent
-Architecture review against the latest committed repository state, including:
+`feat(db): initialize core service catalog`
 
-- `AGENTS.md`
-- `docs/architecture/system-specification.md`
-- `docs/architecture/physical-database-schema.md`
-- `docs/development-progress.md`
-- current migrations
-- current permanent tests
-- current Git history
-- the completed future-state compatibility evidence
+Migration 49:
 
-The new package must comply with the Whole-System Durability and
-Forward-Compatibility Rule.
+`supabase/migrations/20260814153000_seed_core_service_catalog.sql`
 
-Manual entry of service rows into production remains an emergency operational
-fallback only.
+Permanent Test 046:
 
-Repeatable persistent service initialization remains the required long-term
-architecture.
+`supabase/tests/database/046_core_service_catalog_seed.test.sql`
+
+The migration initializes exactly these five top-level orderable service codes:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+It does not create:
+
+- `scanned_document`
+- `photo_studio`
+- a Photo Print Package service code
+- a Photo Print Loose Print service code
+
+Photo Print remains one top-level service:
+
+`photo_print`
+
+Package and Loose Print remain internal Photo Print configuration types.
+
+The persistent initialization uses:
+
+`ON CONFLICT (code) DO NOTHING`
+
+This is intentional.
+
+Existing service rows are not overwritten when the initialization SQL is
+replayed.
+
+This preserves legitimate future runtime configuration such as:
+
+- service activation/deactivation
+- configurable maximum-file values
+- other approved configuration-driven service properties
+
+The migration does not use `DO UPDATE`.
+
+The migration does not:
+
+- create or modify tables
+- create or modify functions
+- create or modify triggers
+- create or modify views
+- create or modify RLS policies
+- enable or disable RLS
+- change privileges
+- change role membership
+- seed pricing/configuration tables beyond `public.services`
+- modify application code
+- modify backend-processing code
+
+The five rows pass the existing Migration 34
+`public.validate_service_contract()` behavior naturally.
+
+Migration 34 was not bypassed or modified.
+
+### RC-SERVICE-INIT-1 Verification
+
+Verification used the required Sol-to-Luna model-routing process.
+
+Phase A verified a normal clean repository reconstruction.
+
+Results:
+
+- local Supabase reset:
+  PASS
+- migrations:
+  49
+- database lint:
+  PASS
+- Permanent Test 002:
+  PASS
+- Permanent Test 031:
+  PASS
+- Permanent Test 038:
+  PASS
+- Permanent Test 039:
+  PASS
+- Permanent Test 045:
+  PASS
+- Permanent Test 046:
+  `16 of 16 PASS`
+- complete permanent database suite:
+  `46 files / 2,329 assertions / 0 failures`
+
+Phase B verified existing configuration preservation.
+
+A local temporary legal configuration changed:
+
+- `photo_print.is_active` to `false`
+- `photo_print.maximum_files` to `7`
+
+Migration 49 SQL was then replayed locally without altering migration history.
+
+The replay returned:
+
+`INSERT 0 0`
+
+The existing values remained:
+
+- `photo_print.is_active = false`
+- `photo_print.maximum_files = 7`
+
+All five service rows remained present.
+
+This proves that persistent service initialization does not overwrite an
+already-existing service row.
+
+Phase C restored the repository-defined database state.
+
+Results:
+
+- final reset:
+  PASS
+- migrations:
+  49
+- Test 046:
+  `16 of 16 PASS`
+- database lint:
+  PASS
+- `git diff --check`:
+  PASS
+- implementation boundary:
+  exactly Migration 49 and Test 046
+- Luna source modifications:
+  none
+- remote Supabase operation:
+  none
+
+### Persistent-Service Architecture Result
+
+The former persistent-service blocker is resolved.
+
+A clean SwiftPress database reconstruction now creates the five canonical
+service rows automatically through committed migration history.
+
+Manual insertion of the core service catalog is no longer required for normal
+local reconstruction or future new-project reconstruction.
+
+Persistent service initialization remains distinct from later detailed
+configuration and pricing work.
+
+RC-SERVICE-INIT-1 does not initialize:
+
+- coverage tiers
+- document-print rates
+- book-binding rates
+- Photo Print options
+- Photo Print rates
+- finishing options
+- finishing rates
+- Tarpaulin sizes
+- Tarpaulin materials
+- Tarpaulin rates
+- Tarpaulin add-ons
+- inventory configuration
+
+Those remain separately architecture-reviewed work.
+
+The current database baseline is now:
+
+- application tables:
+  `40 of 40`
+- migrations:
+  `49`
+- permanent pgTAP files:
+  `46`
+- passing assertions:
+  `2,329`
+- failures:
+  `0`
+
+The existing local Supabase advisory concerning RLS being disabled on other
+application tables was not changed by RC-SERVICE-INIT-1.
+
+Do not enable RLS broadly in response to that generic advisory.
+
+Future RLS expansion remains separately architecture-reviewed security work.
+
+No next implementation package is automatically authorized by this checkpoint.
+
+A fresh independent Architecture review is required.
 
 ## 10. Next.js Rules
 

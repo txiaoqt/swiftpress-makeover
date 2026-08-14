@@ -13525,3 +13525,313 @@ review against the latest synchronized repository state.
 
 No persistent-service implementation is authorized solely by this
 documentation entry.
+
+## RC-SERVICE-INIT-1 — Persistent Canonical Core Service Catalog Initialization
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified, committed, pushed,
+and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Functional Context
+
+Registered Customer shared service-configuration prerequisite.
+
+### Implementation Commit
+
+`7ec9e676710ad7743ebfdaac0207765ed08b2925`
+
+Commit message:
+
+`feat(db): initialize core service catalog`
+
+### Starting Checkpoint
+
+`366f855d5cd079945515373f727377fd3ac2643c`
+
+### Implementation Files
+
+Migration 49:
+
+`supabase/migrations/20260814153000_seed_core_service_catalog.sql`
+
+Permanent Test 046:
+
+`supabase/tests/database/046_core_service_catalog_seed.test.sql`
+
+Implementation size:
+
+- 2 files
+- 361 insertions
+- 0 deletions
+
+### Purpose
+
+RC-SERVICE-INIT-1 makes the canonical SwiftPress service catalog reproducible
+through committed database migration history.
+
+Before this package, clean database reconstruction created the service schema
+but did not persistently establish the five required service rows.
+
+Temporary manual service fixtures were previously required during local QA.
+
+That is no longer required for the core service catalog.
+
+### Canonical Service Set
+
+Migration 49 initializes exactly:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+No additional top-level service is created.
+
+The migration does not create:
+
+- Scanned Document
+- Photo Studio
+- Photo Print Package as a service
+- Photo Print Loose Print as a service
+
+Photo Print remains one top-level service:
+
+`photo_print`
+
+Its Package and Loose Print types remain internal configuration under the
+existing Photo Print architecture.
+
+### Service Contracts
+
+B&W Print, Colored Print, and Book Binding initialize with:
+
+- Registered ordering enabled
+- Walk-in ordering enabled
+- AFA required
+- standard queue lane
+- queue-based estimate mode
+- initial maximum files of 10
+
+Photo Print initializes with:
+
+- Registered ordering enabled
+- Walk-in ordering enabled
+- AFA disabled
+- standard queue lane
+- queue-based estimate mode
+- initial maximum files of 10
+
+Tarpaulin Printing initializes with:
+
+- Registered ordering enabled
+- Walk-in ordering disabled
+- AFA disabled
+- maximum files of 1
+- Tarpaulin queue lane
+- production-window estimate mode
+
+The existing Migration 34 service validator remains authoritative.
+
+Migration 49 does not disable or bypass that validator.
+
+### Idempotent Initialization
+
+Migration 49 uses:
+
+`ON CONFLICT (code) DO NOTHING`
+
+Existing rows therefore remain authoritative when a canonical service code
+already exists.
+
+The initialization does not use `DO UPDATE`.
+
+This prevents migration replay from overwriting later legitimate service
+configuration.
+
+### Phase A — Normal Clean Rebuild
+
+Verification results:
+
+- `SUPABASE_TELEMETRY_DISABLED=1`:
+  set
+- local reset:
+  PASS
+- Migration 49:
+  applied successfully
+- database lint:
+  PASS
+- focused permanent tests:
+  PASS
+- Permanent Test 046:
+  `16 of 16 PASS`
+- complete suite:
+  `46 files / 2,329 assertions / 0 failures`
+
+### Phase B — Existing Configuration Preservation
+
+A local temporary configuration changed:
+
+- `photo_print.is_active = false`
+- `photo_print.maximum_files = 7`
+
+The exact Migration 49 SQL was replayed through local PostgreSQL without
+creating another migration-history record.
+
+Replay result:
+
+`INSERT 0 0`
+
+The existing configuration remained:
+
+- inactive Photo Print
+- maximum files remained 7
+
+All other canonical service rows remained present.
+
+This verifies that the initialization migration does not silently replace
+existing runtime configuration.
+
+### Phase C — Repository-State Restoration
+
+A final clean reset restored the committed repository-defined state.
+
+Results:
+
+- reset:
+  PASS
+- migrations:
+  49
+- Test 046:
+  `16 of 16 PASS`
+- database lint:
+  PASS
+- `git diff --check`:
+  PASS
+- exact implementation boundary:
+  PASS
+- tracked source modifications:
+  none before Git closure
+- Luna source modifications:
+  none
+- remote Supabase operation:
+  none
+
+### Permanent Test 046
+
+Permanent Test 046 contains:
+
+`16`
+
+assertions.
+
+It verifies:
+
+- exactly five persistent services
+- exact canonical service-code set
+- canonical initial operational configuration
+- expected maximum-file-size default
+- Scanned Document absence
+- Photo Studio absence
+- exact AFA service family
+- exact non-AFA service family
+- Tarpaulin Registered-only contract
+- public-safe catalog population
+- exact public-safe catalog service set
+- continued browser direct-table lockdown
+- continued approved public-safe service-catalog read access
+- absence of browser service-catalog mutation authority
+
+### Security Boundary
+
+RC-SERVICE-INIT-1 creates no:
+
+- RLS policy
+- RLS enablement
+- privilege grant
+- privilege revoke
+- role
+- protected function
+- trigger
+- view
+- application API
+- backend worker
+
+Migration 37 browser-facing base-table lockdown remains preserved.
+
+Browser service discovery continues through:
+
+`public.public_service_catalog`
+
+Direct browser access to:
+
+`public.services`
+
+remains denied.
+
+### Database Baseline
+
+After RC-SERVICE-INIT-1:
+
+- application tables:
+  `40 of 40`
+- migrations:
+  `49`
+- permanent database tests:
+  `46`
+- passing assertions:
+  `2,329`
+- failures:
+  `0`
+
+### Git Closure
+
+Implementation commit:
+
+`7ec9e676710ad7743ebfdaac0207765ed08b2925`
+
+Local HEAD:
+
+`7ec9e676710ad7743ebfdaac0207765ed08b2925`
+
+Remote HEAD:
+
+`7ec9e676710ad7743ebfdaac0207765ed08b2925`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Working-tree entries:
+
+`0`
+
+Git synchronization:
+
+PASS.
+
+### Completion Decision
+
+RC-SERVICE-INIT-1 is complete.
+
+The canonical five-service catalog is now reproducibly established during
+clean database reconstruction.
+
+The earlier persistent-service initialization blocker is closed.
+
+Detailed pricing, service-option configuration, Automated File Analysis
+processing, Automated Cost Computation, payment, final-order creation, and
+remaining Registered-Customer workflow work remain separate
+architecture-reviewed packages.
+
+The next implementation package requires a fresh independent Architecture
+review.

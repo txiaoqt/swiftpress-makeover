@@ -1,0 +1,216 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+from uuid import UUID
+
+import pytest
+
+from app.models import ProcessorResult
+from app.settings import Settings
+from app.supabase_gateway import (
+    AnalysisNotEligible,
+    GatewayUnavailable,
+    SupabaseGateway,
+    _error_code,
+)
+
+
+FILE_ID = UUID("00000000-0000-0000-0000-000000000501")
+ANALYSIS_ID = UUID("00000000-0000-0000-0000-000000000502")
+SUBMISSION_ID = UUID("00000000-0000-0000-0000-000000000503")
+
+
+class Query:
+    def __init__(self, data: object, error: Exception | None = None) -> None:
+        self.data = data
+        self.error = error
+
+    def execute(self) -> SimpleNamespace:
+        if self.error:
+            raise self.error
+        return SimpleNamespace(data=self.data)
+
+
+class Client:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, object]]] = []
+        self.responses: dict[str, object] = {}
+        self.error: Exception | None = None
+
+    def rpc(self, name: str, parameters: dict[str, object]) -> Query:
+        self.calls.append((name, parameters))
+        return Query(self.responses.get(name), self.error)
+
+
+def state_data(**changes: object) -> dict[str, object]:
+    result: dict[str, object] = {
+        "analysis_id": str(ANALYSIS_ID),
+        "file_id": str(FILE_ID),
+        "service_code": "book_binding",
+        "status": "queued",
+        "engine_version": None,
+        "validated_page_count": 7,
+        "total_pages": None,
+        "summary": {},
+        "error_code": None,
+        "error_message": None,
+        "started_at": None,
+        "completed_at": None,
+        "page_analysis_count": 0,
+    }
+    result.update(changes)
+    return result
+
+
+def claim_data(**changes: object) -> dict[str, object]:
+    result: dict[str, object] = {
+        "analysis_id": str(ANALYSIS_ID),
+        "file_id": str(FILE_ID),
+        "submission_id": str(SUBMISSION_ID),
+        "service_code": "book_binding",
+        "extension": "pdf",
+        "mime_type": "application/pdf",
+        "page_count": 7,
+        "original_bucket": "order-files",
+        "original_object_path": "registered/source.pdf",
+        "preview_bucket": None,
+        "preview_object_path": None,
+        "engine_version": "afa-book-binding-test-v1",
+        "coverage_tiers": None,
+    }
+    result.update(changes)
+    return result
+
+
+def gateway(settings: Settings) -> tuple[SupabaseGateway, Client]:
+    client = Client()
+    return SupabaseGateway(settings, client), client  # type: ignore[arg-type]
+
+
+def test_queue_uses_exact_approved_rpc(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["queue_registered_customer_file_analysis"] = str(ANALYSIS_ID)
+    assert subject.queue_analysis(FILE_ID) == ANALYSIS_ID
+    assert client.calls == [
+        ("queue_registered_customer_file_analysis", {"p_file_id": str(FILE_ID)})
+    ]
+
+
+def test_state_read_uses_exact_approved_rpc(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["get_registered_customer_file_analysis_state"] = state_data()
+    assert subject.get_analysis_state(ANALYSIS_ID).validated_page_count == 7
+    assert client.calls == [
+        (
+            "get_registered_customer_file_analysis_state",
+            {"p_analysis_id": str(ANALYSIS_ID)},
+        )
+    ]
+
+
+def test_claim_uses_server_engine_and_exact_parameters(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["claim_registered_customer_file_analysis"] = claim_data()
+    context = subject.claim_analysis(ANALYSIS_ID, "afa-book-binding-test-v1")
+    assert context.page_count == 7
+    assert client.calls == [
+        (
+            "claim_registered_customer_file_analysis",
+            {
+                "p_analysis_id": str(ANALYSIS_ID),
+                "p_engine_version": "afa-book-binding-test-v1",
+            },
+        )
+    ]
+
+
+def test_completion_uses_exact_rpc_mapping(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["complete_registered_customer_file_analysis"] = str(ANALYSIS_ID)
+    result = ProcessorResult(
+        total_pages=7,
+        summary={"processor": "book_binding"},
+        page_results=[],
+    )
+    assert subject.complete_analysis(ANALYSIS_ID, result) == ANALYSIS_ID
+    assert client.calls == [
+        (
+            "complete_registered_customer_file_analysis",
+            {
+                "p_analysis_id": str(ANALYSIS_ID),
+                "p_total_pages": 7,
+                "p_summary": {"processor": "book_binding"},
+                "p_page_results": [],
+            },
+        )
+    ]
+
+
+def test_failure_uses_exact_rpc_mapping(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["fail_registered_customer_file_analysis"] = str(ANALYSIS_ID)
+    assert subject.fail_analysis(ANALYSIS_ID, "bad_content", "Unreadable") == ANALYSIS_ID
+    assert client.calls[0][0] == "fail_registered_customer_file_analysis"
+    assert set(client.calls[0][1]) == {
+        "p_analysis_id",
+        "p_error_code",
+        "p_error_message",
+    }
+
+
+@pytest.mark.parametrize(
+    ("method", "response"),
+    [
+        ("queue", "not-a-uuid"),
+        ("state", {"analysis_id": str(ANALYSIS_ID)}),
+        ("claim", {"analysis_id": str(ANALYSIS_ID)}),
+        ("complete", str(FILE_ID)),
+    ],
+)
+def test_invalid_rpc_responses_fail_closed(
+    settings: Settings, method: str, response: object
+) -> None:
+    subject, client = gateway(settings)
+    names = {
+        "queue": "queue_registered_customer_file_analysis",
+        "state": "get_registered_customer_file_analysis_state",
+        "claim": "claim_registered_customer_file_analysis",
+        "complete": "complete_registered_customer_file_analysis",
+    }
+    client.responses[names[method]] = response
+    with pytest.raises(GatewayUnavailable):
+        if method == "queue":
+            subject.queue_analysis(FILE_ID)
+        elif method == "state":
+            subject.get_analysis_state(ANALYSIS_ID)
+        elif method == "claim":
+            subject.claim_analysis(ANALYSIS_ID, "engine")
+        else:
+            subject.complete_analysis(
+                ANALYSIS_ID,
+                ProcessorResult(total_pages=1, summary={}, page_results=[]),
+            )
+
+
+def test_database_ineligibility_is_distinct_from_outage(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    rejected = RuntimeError("safe")
+    rejected.code = "P0002"  # type: ignore[attr-defined]
+    client.error = rejected
+    with pytest.raises(AnalysisNotEligible):
+        subject.queue_analysis(FILE_ID)
+    client.error = RuntimeError("network unavailable")
+    with pytest.raises(GatewayUnavailable):
+        subject.queue_analysis(FILE_ID)
+
+
+def test_error_code_reads_structured_postgrest_errors() -> None:
+    assert _error_code(RuntimeError({"code": "P0002"})) == "P0002"
+
+
+def test_gateway_exposes_no_table_or_storage_api(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    assert not hasattr(subject, "table")
+    assert not hasattr(subject, "storage")
+    assert not hasattr(client, "storage")
+

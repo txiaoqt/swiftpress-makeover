@@ -14203,3 +14203,441 @@ Those remain separately architecture-reviewed work.
 
 The next implementation package requires a fresh independent Architecture
 review.
+
+## RC-AFA-BOOK-BINDING-1 — Trusted Book Binding Automated File Analysis Processor
+
+### Status
+
+Completed, architecture-reviewed, security-reviewed, mechanically verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package
+
+`RC-AFA-BOOK-BINDING-1 — Trusted Book Binding Automated File Analysis Processor`
+
+### Completed Slice
+
+`RC-AFA-BOOK-BINDING-1A — Book Binding Queue, Claim, Recovery, and Trusted Page-Count Completion`
+
+### Branch
+
+`module-registered-customer`
+
+### Implementation Commit
+
+`cd25ba4c8e64f7935671dfe21a37db3d291bc893`
+
+Implementation message:
+
+`feat(afa): add trusted book binding analyzer`
+
+### Implementation Boundary
+
+Created:
+
+`services/file-analyzer/`
+
+Implementation files:
+
+`19`
+
+Existing tracked implementation files modified:
+
+`0`
+
+Database migrations added:
+
+`0`
+
+Permanent pgTAP files added:
+
+`0`
+
+Database baseline remains:
+
+- application tables: 40
+- migrations: 50
+- permanent database tests: 47
+- passing assertions: 2,354
+- failures: 0
+
+### Trusted Analyzer Architecture
+
+The package implements the first executable trusted Automated File Analysis
+backend.
+
+Technology:
+
+- Python 3.12
+- FastAPI
+- Uvicorn
+- Supabase Python client
+- Pydantic
+- Pydantic Settings
+- pytest
+
+Internal routes:
+
+- `GET /healthz`
+- `POST /v1/analyze`
+
+The analysis request accepts only:
+
+`file_id`
+
+The caller does not authoritatively control:
+
+- service
+- page count
+- engine version
+- analysis lifecycle
+- coverage classification
+- Storage path
+- pricing
+- payment
+- final-order state
+
+### Trusted Database Path
+
+The analyzer uses only the existing protected AFA RPC capability:
+
+1. `queue_registered_customer_file_analysis`
+2. `get_registered_customer_file_analysis_state`
+3. `claim_registered_customer_file_analysis`
+4. `complete_registered_customer_file_analysis`
+5. `fail_registered_customer_file_analysis`
+
+No direct application-table AFA access was introduced.
+
+### Book Binding Processing
+
+Book Binding is the first implemented AFA service-specific processor.
+
+The processor consumes the trusted validated page count from the protected
+claim context.
+
+Completion persists:
+
+`total_pages = trusted validated page count`
+
+with:
+
+`page_results = []`
+
+The Book Binding processor performs no page-level coverage classification.
+
+It does not re-download the private document merely to calculate page count
+again.
+
+### Retry and Recovery
+
+Completed analyses are idempotently recognized without reclaim or rewrite.
+
+Failed analyses are not silently reset.
+
+Processing owned by another engine version is not stolen.
+
+Ambiguous claim/completion outcomes are reconciled through the protected
+persisted-state RPC.
+
+Temporary infrastructure failure remains retryable and is not converted into a
+false terminal AFA failure.
+
+### AFA Service Isolation
+
+Implemented processor:
+
+- Book Binding — `book_binding`
+
+Recognized but deliberately not yet implemented:
+
+- B&W Print — `bw_print`
+- Colored Print — `colored_print`
+
+The Book Binding processor does not claim, classify, complete, or falsely fail
+B&W or Colored work.
+
+Non-AFA services remain:
+
+- Photo Print — `photo_print`
+- Tarpaulin Printing — `tarpaulin_printing`
+
+They do not receive AFA results.
+
+This preserves the authoritative AFA scope documented for the system. AFA
+applies only to B&W, Colored, and Book Binding, while Photo Print and Tarpaulin
+remain outside AFA. :contentReference[oaicite:2]{index=2}
+
+### Future Extensibility
+
+The new analyzer separates common trusted infrastructure from
+service-specific analysis.
+
+Reusable shared boundaries include:
+
+- internal authentication
+- settings
+- Supabase protected-RPC gateway
+- queue/state/claim orchestration
+- retry/recovery behavior
+
+Book Binding is the first service-specific handler.
+
+Future B&W and Colored analysis processors require fresh Architecture review
+and must not invent unresolved page-classification rules.
+
+### Commercial Boundary
+
+The analyzer performs no Automated Cost Computation.
+
+No:
+
+- price
+- cost item
+- payment
+- final order
+- queue position
+- estimate
+
+is created by Book Binding AFA.
+
+The system specification keeps Automated Cost Computation as the trusted
+pricing engine that applies rates to analysis characteristics and customer
+selections. :contentReference[oaicite:3]{index=3}
+
+### Storage Boundary
+
+Book Binding processing performs no private Storage read.
+
+Trusted validation already supplies the authoritative page count required by
+the current processor.
+
+Future B&W/Colored processors may require separately reviewed private-byte
+access.
+
+### Docker Runtime
+
+The analyzer uses the immutable verified base:
+
+`python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2`
+
+The initial floating base:
+
+`python:3.12-slim-bookworm`
+
+was rejected after local verification demonstrated an unusable pulled Python
+runtime.
+
+The pinned image successfully built and ran.
+
+Runtime user:
+
+`analyzer`
+
+Privilege:
+
+`non-root`
+
+### Docker Desktop Infrastructure Observation
+
+Docker Desktop temporarily corrupted files while building directly from the
+repository workspace.
+
+A clean disposable context containing the identical unchanged analyzer source
+built and ran successfully.
+
+The condition was therefore classified as local Docker Desktop
+workspace/file-sharing behavior rather than a SwiftPress application defect.
+
+No application-source workaround was introduced.
+
+### Verification
+
+Analyzer Python tests:
+
+`59 of 59 PASS`
+
+ESLint:
+
+`PASS`
+
+Next.js production build:
+
+`PASS`
+
+Docker build:
+
+`PASS`
+
+Container non-root verification:
+
+`PASS`
+
+`/healthz`:
+
+`PASS`
+
+`/docs`:
+
+`404`
+
+`/redoc`:
+
+`404`
+
+`/openapi.json`:
+
+`404`
+
+Missing/wrong internal secret:
+
+`401`
+
+Malformed UUID:
+
+`422`
+
+Local Supabase reset:
+
+`PASS through 50 migrations`
+
+Database lint:
+
+`PASS`
+
+Test 045:
+
+`58 of 58 PASS`
+
+Test 046:
+
+`16 of 16 PASS`
+
+Test 047:
+
+`25 of 25 PASS`
+
+Complete permanent database suite:
+
+`47 files / 2,354 assertions / 0 failures`
+
+### Real Local Book Binding QA
+
+Observed trusted page count:
+
+`3`
+
+Result:
+
+`completed`
+
+Verified:
+
+- exactly one compatible `file_analyses` row
+- trusted page count persisted
+- server-controlled engine version persisted
+- zero page-analysis rows
+- no pricing side effects
+- no cost-item side effects
+- no payment side effects
+- no final-order side effects
+- no queue side effects
+- no estimate side effects
+
+Duplicate invocation:
+
+`PASS`
+
+Completed-state recovery:
+
+`PASS`
+
+### Isolation QA
+
+B&W:
+
+`unsupported by current processor; not claimed or completed`
+
+Colored:
+
+`unsupported by current processor; not claimed or completed`
+
+Photo Print:
+
+`no AFA row`
+
+Tarpaulin:
+
+`no AFA row`
+
+Configuration-locked Book Binding:
+
+`no AFA row`
+
+Unauthorized requests:
+
+`no work`
+
+Malformed requests:
+
+`no work`
+
+Temporary infrastructure failures:
+
+`retryable`
+
+Private Storage access:
+
+`none`
+
+### Git Verification
+
+Implementation commit:
+
+`cd25ba4c8e64f7935671dfe21a37db3d291bc893`
+
+Post-push local HEAD:
+
+`cd25ba4c8e64f7935671dfe21a37db3d291bc893`
+
+Post-push remote HEAD:
+
+`cd25ba4c8e64f7935671dfe21a37db3d291bc893`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Working tree:
+
+`clean`
+
+Remote Supabase mutation:
+
+`none`
+
+Deployment:
+
+`none`
+
+### Completion Decision
+
+`RC-AFA-BOOK-BINDING-1` is complete.
+
+The Registered-Customer workflow now has a trusted executable AFA backend
+foundation and a verified Book Binding processor.
+
+The next implementation package requires a fresh independent Architecture
+review against the synchronized repository after this documentation closure.

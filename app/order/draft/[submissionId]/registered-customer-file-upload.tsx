@@ -18,6 +18,7 @@ import {
   type RegisteredCustomerUploadContext,
 } from '../../../../lib/order/registered-customer-upload-context'
 import { requestRegisteredCustomerFileValidation } from './validation-actions'
+import { proceedToRegisteredCustomerAnalysis } from './analysis-actions'
 
 type RegisteredCustomerFileUploadProps = {
   context: RegisteredCustomerUploadContext
@@ -63,12 +64,14 @@ export function RegisteredCustomerFileUpload({
   const inputRef = useRef<HTMLInputElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
   const operationInFlightRef = useRef(false)
+  const proceedInFlightRef = useRef(false)
   const validationAttemptsRef = useRef(new Set<string>())
   const [operationState, setOperationState] =
     useState<OperationState>('idle')
   const [errorMessage, setErrorMessage] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
   const [isDragging, setIsDragging] = useState(false)
+  const [isProceeding, setIsProceeding] = useState(false)
 
   const isBusy =
     operationState !== 'idle' &&
@@ -318,6 +321,36 @@ export function RegisteredCustomerFileUpload({
     }
   }
 
+  async function proceedToAnalysis() {
+    if (
+      proceedInFlightRef.current ||
+      context.service_code !== 'book_binding'
+    ) {
+      return
+    }
+
+    proceedInFlightRef.current = true
+    setIsProceeding(true)
+    setErrorMessage('')
+    setStatusMessage('Preparing your documents for analysis.')
+    let hasNavigated = false
+
+    try {
+      const result = await proceedToRegisteredCustomerAnalysis(context.submission_id)
+      if (result.status === 'ready') {
+        router.push(`/order/draft/${context.submission_id}/analysis`)
+        hasNavigated = true
+        return
+      }
+      showError(result.status === 'blocked' ? 'All current files must finish validation successfully before analysis can begin.' : 'SwiftPress could not start analysis right now. Please try again later.')
+    } finally {
+      if (!hasNavigated) {
+        proceedInFlightRef.current = false
+        setIsProceeding(false)
+      }
+    }
+  }
+
   function handleDragOver(
     event: DragEvent<HTMLDivElement>,
   ) {
@@ -550,6 +583,11 @@ export function RegisteredCustomerFileUpload({
           </div>
         )}
       </section>
+      {context.service_code === 'book_binding' ? (
+        <button type="button" onClick={() => void proceedToAnalysis()} disabled={isProceeding || context.files.length === 0 || context.files.some((file) => file.validation_status !== 'valid')} aria-busy={isProceeding} className="mt-8 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+          {isProceeding ? 'Preparing analysis…' : 'Proceed to Analysis'}
+        </button>
+      ) : null}
     </div>
   )
 }

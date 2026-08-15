@@ -13728,3 +13728,420 @@ authority.
 Later ACC remains the trusted authority for Book Binding pricing and must use
 the persisted configuration together with trusted AFA output and authoritative
 active rates.
+
+## RC-CONFIG-BOOK-BINDING-APP-1 — Registered-Customer Book Binding Configuration Application Integration
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified, committed, pushed,
+and synchronized.
+
+### Completion Date
+
+August 15, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package
+
+`RC-CONFIG-BOOK-BINDING-APP-1`
+
+Registered-Customer Book Binding Configuration Application Integration.
+
+### Implementation Commit
+
+`11fbd8de469ca525eff1aa834fc3cbd451525b0f`
+
+Commit message:
+
+`feat(order): add book binding configuration`
+
+Branch:
+
+`module-registered-customer`
+
+Implementation synchronization:
+
+- local HEAD = remote HEAD
+- ahead = 0
+- behind = 0
+
+### Implementation Paths
+
+Created:
+
+- `lib/order/registered-customer-book-binding-configuration.ts`
+- `app/order/draft/[submissionId]/configuration/actions.ts`
+- `app/order/draft/[submissionId]/configuration/page.tsx`
+- `app/order/draft/[submissionId]/configuration/book-binding-configuration-form.tsx`
+
+Modified:
+
+- `app/order/draft/[submissionId]/analysis/page.tsx`
+- `lib/order/registered-customer-submission.ts`
+
+### Workflow Integration
+
+The Registered-Customer Book Binding path now continues:
+
+Upload
+→ trusted Validation
+→ trusted Book Binding AFA
+→ Analysis
+→ Configuration
+
+The Analysis page exposes:
+
+`Continue to Configuration`
+
+only when every current Book Binding analysis is completed.
+
+The Configuration route is:
+
+`/order/draft/[submissionId]/configuration`
+
+The Configuration route independently enforces its protected server-side
+admission boundary.
+
+Navigation from Analysis is not treated as authorization.
+
+### Protected Configuration Read
+
+The Configuration server page:
+
+- normalizes the submission ID
+- requires the authenticated Registered Customer
+- invokes:
+  `public.get_registered_customer_book_binding_configuration(uuid)`
+- strictly parses the returned customer-safe projection
+- verifies submission-ID consistency
+- fails closed when the protected configuration is unavailable
+
+The page does not directly read `order_submissions` as browser authority.
+
+### Protected Configuration Mutation
+
+The Configuration Server Action:
+
+- normalizes the submission ID independently
+- requires the authenticated Registered Customer independently
+- validates all submitted values
+- invokes:
+  `public.set_registered_customer_book_binding_configuration(
+    uuid,
+    public.paper_size,
+    integer,
+    smallint,
+    smallint
+  )`
+- rereads through:
+  `public.get_registered_customer_book_binding_configuration(uuid)`
+- strictly parses the authoritative reread
+- returns only customer-safe result states
+
+The browser does not directly mutate `order_submissions`.
+
+The mutation response alone is not treated as the final displayed authority.
+
+### Book Binding Configuration Fields
+
+The application exposes exactly:
+
+- Paper Size
+- Copies
+- Title Lines on Cover
+- Names on Cover
+
+Approved paper sizes:
+
+- Short
+- A4
+- Long
+
+Persisted values:
+
+- `short`
+- `a4`
+- `long`
+
+No A3 option is implemented.
+
+No `binding_type` control or persistence model is implemented.
+
+No customer-authored surcharge boolean is implemented.
+
+No authoritative `+₱20` calculation is performed by the frontend.
+
+The title-line and name counts are persisted as actual configuration values for
+future trusted ACC use.
+
+### Input Validation
+
+Paper size is required before Save.
+
+Quantity:
+
+- must be an integer
+- must be greater than zero
+- is bounded by the PostgreSQL integer range
+
+Book Binding title-line count:
+
+- must be an integer
+- may be zero
+- must not be negative
+- is bounded by PostgreSQL smallint
+
+Book Binding name count:
+
+- must be an integer
+- may be zero
+- must not be negative
+- is bounded by PostgreSQL smallint
+
+Client-side validation improves UX.
+
+The protected database RPC remains authoritative for workflow admission,
+authorization, ownership, service, and lifecycle state.
+
+### Save Behavior
+
+Primary action:
+
+`Save Configuration`
+
+A successful Save:
+
+- remains on the Configuration page
+- uses the authoritative protected reread result
+- updates the displayed fields from persisted state
+- displays a success confirmation
+
+The package does not navigate to payment, ACC, or a fabricated future route.
+
+Rapid duplicate Save activation is guarded synchronously by an in-flight ref
+in addition to the visual saving state.
+
+### Unsaved-Edit Feedback Correction
+
+After Architecture review, the configuration form received a bounded
+client-state correction.
+
+Previously, a successful/error operation-level message could remain visible
+after the customer changed a field.
+
+The final implementation uses:
+
+`resetOperationFeedback()`
+
+to clear stale operation status and message state whenever the customer edits:
+
+- paper size
+- quantity through decrement
+- quantity through increment
+- quantity through direct input
+- title-line count
+- name count
+
+Therefore the UI does not continue claiming that newly edited, unsaved values
+have already been saved.
+
+Field-level error clearing remains scoped to the edited field.
+
+The synchronous duplicate-submit guard remains intact.
+
+### Customer UI Design Contract
+
+The Configuration page uses the supplied Book Binding Upload design as visual
+inspiration while preserving the final architecture.
+
+The original design combined Upload and Book Binding configuration.
+
+The implemented architecture intentionally separates those stages.
+
+The page uses the design language for:
+
+- Book Binding Options panel
+- paper-size selection
+- quantity/copies controls
+- spacing and visual hierarchy
+- responsive card composition
+- primary action treatment
+
+Architecture-invalid design elements were not copied:
+
+- A3
+- Binding Type
+- customer-authored surcharge selection
+- authoritative surcharge price
+- Proceed to Analysis on the Configuration page
+
+The final dedicated visual-fidelity pass may refine exact appearance later
+without changing the functional/security contract.
+
+### Security Boundary
+
+This package does not:
+
+- directly update `order_submissions` from the browser
+- expose service-role credentials
+- expose the AFA shared secret
+- invoke the trusted analyzer
+- mutate AFA results
+- mutate `total_pages`
+- calculate authoritative pricing
+- create cost items
+- create finishing items
+- set `configuration_locked_at`
+- create payments
+- create finalized orders
+- create queue entries
+- create order estimates
+
+Pricing remains future trusted ACC authority.
+
+### Accessibility and Responsive Behavior
+
+The implementation includes:
+
+- responsive mobile-to-desktop layout
+- semantic form labels
+- fieldsets and legends
+- keyboard-accessible paper-size selection
+- keyboard-accessible quantity controls
+- visible focus treatment
+- field-level `aria-invalid`
+- descriptive error associations
+- accessible operation-status announcements
+- `aria-busy` during Save
+- disabled-state semantics
+- minimum touch-target sizing
+
+### Verification
+
+Mechanical verification:
+
+- TypeScript:
+  PASS
+- targeted ESLint:
+  PASS
+- `git diff --check`:
+  PASS
+- production build:
+  PASS
+- configuration route present in production route output:
+  PASS
+
+Lightweight unauthenticated runtime route check:
+
+- unauthenticated direct Configuration request did not expose protected
+  Configuration UI
+- authentication gating remained active
+
+Final bounded feedback-state correction verification:
+
+- TypeScript:
+  PASS
+- targeted ESLint:
+  PASS
+- `git diff --check`:
+  PASS
+- stale success/error feedback after subsequent edits:
+  corrected
+- duplicate-submit protection:
+  preserved
+
+Production build was intentionally not repeated after the isolated
+client-feedback correction because the earlier build remained valid.
+
+No Supabase reset or permanent database-suite rerun was required because this
+package changed no database source.
+
+### Database Baseline
+
+This application-only package does not change the database baseline.
+
+Application tables:
+
+`40`
+
+Migrations:
+
+`52`
+
+Permanent database tests:
+
+`49`
+
+Passing permanent database assertions:
+
+`2,486`
+
+### Deployment Boundary
+
+No deployment occurred during this package.
+
+No remote Supabase mutation occurred.
+
+The package is committed and synchronized in Git only.
+
+Production deployment and hosted QA remain required before SwiftPress release.
+
+### Current Book Binding Registered-Customer Vertical Path
+
+The implemented Book Binding path now contains:
+
+1. protected Registered-Customer pre-order creation
+2. protected branch selection/reassignment
+3. private authenticated file upload
+4. first-file branch locking
+5. trusted file validation
+6. trusted Book Binding AFA lifecycle
+7. trusted Book Binding page-count analyzer
+8. customer-safe AFA result projection
+9. Proceed-to-Analysis application integration
+10. Book Binding Analysis page
+11. protected Book Binding configuration database read/mutation boundary
+12. Analysis-to-Configuration application navigation
+13. protected Configuration server route
+14. protected Configuration Server Action
+15. Book Binding Configuration customer interface
+
+### Remaining Book Binding Work
+
+The next approved Architecture review must complete the remaining Book Binding
+vertical path.
+
+Remaining areas include:
+
+- authoritative finishing integrity and customer finishing integration
+- Automated Cost Computation
+- authoritative Book Binding cost items
+- read-only cost review
+- final Proceed
+- configuration locking
+- immutable accepted cost snapshot
+- PayMongo Registered-Customer online payment integration
+- trusted/idempotent payment finalization
+- finalized order creation
+- queue entry
+- applicable estimate
+- customer order confirmation
+- tracking
+- order details
+- order history
+- claim-token presentation
+- deployment readiness
+- hosted integration verification
+- end-to-end QA
+- post-deployment smoke/regression testing
+
+These remaining areas may be implemented as one bounded multi-slice
+Book Binding completion package when Architecture confirms the dependency and
+security boundaries.
+
+High-risk database, pricing, payment, and finalization work requires SOL.
+
+Mechanical verification belongs to LUNA.

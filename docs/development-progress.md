@@ -15700,3 +15700,422 @@ authority.
 Later ACC remains the trusted authority for Book Binding pricing and must use
 the persisted configuration together with trusted AFA output and authoritative
 active rates.
+
+## RC-CONFIG-BOOK-BINDING-APP-1 — Registered-Customer Book Binding Configuration Application Integration
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified, committed, pushed,
+and synchronized.
+
+### Completion Date
+
+August 15, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package
+
+`RC-CONFIG-BOOK-BINDING-APP-1`
+
+Registered-Customer Book Binding Configuration Application Integration.
+
+### Branch
+
+`module-registered-customer`
+
+### Starting HEAD
+
+`d4088750d8061e2f2b746f1a4fcf0265a50c2d8c`
+
+### Implementation Commit
+
+`11fbd8de469ca525eff1aa834fc3cbd451525b0f`
+
+Commit message:
+
+`feat(order): add book binding configuration`
+
+Final implementation synchronization:
+
+- local HEAD:
+  `11fbd8de469ca525eff1aa834fc3cbd451525b0f`
+- remote HEAD:
+  `11fbd8de469ca525eff1aa834fc3cbd451525b0f`
+- ahead:
+  `0`
+- behind:
+  `0`
+
+### Source Boundary
+
+Created:
+
+- `lib/order/registered-customer-book-binding-configuration.ts`
+- `app/order/draft/[submissionId]/configuration/actions.ts`
+- `app/order/draft/[submissionId]/configuration/page.tsx`
+- `app/order/draft/[submissionId]/configuration/book-binding-configuration-form.tsx`
+
+Modified:
+
+- `app/order/draft/[submissionId]/analysis/page.tsx`
+- `lib/order/registered-customer-submission.ts`
+
+Implementation diff:
+
+- 6 files
+- 591 insertions
+- 1 deletion
+
+### Purpose
+
+This package connects the already-completed protected Book Binding
+configuration database boundary to the Registered-Customer application.
+
+The Book Binding customer workflow now moves from completed trusted AFA
+Analysis to a separately protected Configuration stage.
+
+### Analysis Continuation
+
+The Book Binding Analysis page now exposes:
+
+`Continue to Configuration`
+
+only when every current Book Binding file analysis is completed.
+
+No payment, pricing, or fabricated finalized-order information is displayed.
+
+### Configuration Route
+
+Created:
+
+`/order/draft/[submissionId]/configuration`
+
+The route independently:
+
+- normalizes the submission UUID
+- requires the Registered Customer
+- calls the protected Book Binding configuration getter
+- strictly parses the protected projection
+- verifies the returned submission ID
+- fails closed for unavailable/unauthorized state
+
+Direct route access does not rely on the previous Analysis-page navigation for
+authorization.
+
+### Configuration Parser
+
+Created a strict Book Binding configuration parser and shared limits.
+
+The protected projection contains:
+
+- submission ID
+- service code
+- paper size
+- quantity
+- title-line count
+- name count
+
+Service code must be exactly:
+
+`book_binding`
+
+Paper size may be:
+
+- `short`
+- `a4`
+- `long`
+- null before the customer chooses a value
+
+The parser rejects malformed protected responses.
+
+### Configuration Server Action
+
+The Save Server Action independently:
+
+1. normalizes the submission ID
+2. requires Registered-Customer authentication
+3. parses and validates input
+4. calls:
+   `set_registered_customer_book_binding_configuration`
+5. rereads through:
+   `get_registered_customer_book_binding_configuration`
+6. strictly parses the reread
+7. returns only safe application states
+
+The browser does not directly mutate `order_submissions`.
+
+### Configuration Fields
+
+Implemented:
+
+- Paper Size
+- Copies
+- Title Lines on Cover
+- Names on Cover
+
+Paper Size choices:
+
+- Short
+- A4
+- Long
+
+No A3.
+
+No Binding Type.
+
+No customer-authored surcharge selector.
+
+No authoritative frontend surcharge calculation.
+
+The actual cover-detail counts are stored for later trusted ACC processing.
+
+### Configuration Save UX
+
+The customer may save an eligible unlocked configuration without leaving the
+Configuration page.
+
+A successful Save:
+
+- updates the form from the authoritative protected reread
+- displays a success message
+
+Rapid duplicate Save activation is protected by a synchronous in-flight guard.
+
+The UI does not set `configuration_locked_at`.
+
+The customer remains able to edit configuration while the protected backend
+boundary permits it.
+
+### Final Feedback-State Correction
+
+Architecture identified one bounded client-state issue after the first Luna
+verification.
+
+A previous success/error message could remain visible after the customer edited
+a field.
+
+The final form introduces:
+
+`resetOperationFeedback()`
+
+Every editable configuration control clears stale operation-level feedback when
+the value changes.
+
+Verified edit paths:
+
+- paper size
+- quantity decrement
+- quantity increment
+- direct quantity input
+- title-line count
+- name count
+
+Successful Save still displays:
+
+`Configuration saved successfully.`
+
+A subsequent unsaved edit no longer leaves that success claim visible.
+
+Duplicate-submit behavior and field-error handling remain intact.
+
+### Architecture and Design Alignment
+
+The supplied Book Binding Upload design was used as a visual reference.
+
+The original reference combined upload and Book Binding options.
+
+The final architecture intentionally separates:
+
+Upload
+→ Validation
+→ Analysis
+→ Configuration
+
+The implementation retained relevant design language while removing
+architecture-invalid controls:
+
+- no A3
+- no Binding Type
+- no surcharge Yes/No authority
+- no hard-coded authoritative +₱20 result
+
+Pricing remains the responsibility of future trusted Automated Cost
+Computation.
+
+### Security Review
+
+Verified absent from the new configuration implementation:
+
+- browser-side direct `order_submissions` mutation
+- service-role usage
+- AFA-secret exposure
+- direct analyzer invocation
+- AFA mutation
+- trusted-page-count mutation
+- finishing mutation
+- ACC/pricing mutation
+- cost-item creation
+- configuration locking
+- payment
+- finalized-order creation
+- queue entry
+- estimate creation
+
+Backend/database authorization remains authoritative.
+
+### Accessibility and Responsiveness
+
+Implemented:
+
+- responsive layout
+- mobile stacking
+- desktop two-column option layout
+- labels
+- legends
+- accessible radio behavior
+- accessible quantity controls
+- field error association
+- live operation feedback
+- focus treatment
+- pending-state semantics
+- minimum touch-target sizing
+
+Exact visual fidelity remains eligible for the later dedicated UI fidelity
+pass.
+
+### Verification
+
+Initial bounded mechanical verification:
+
+- TypeScript:
+  PASS
+- targeted ESLint:
+  PASS
+- `git diff --check`:
+  PASS
+- production build:
+  PASS
+- production route table includes Configuration route:
+  PASS
+
+Lightweight runtime check:
+
+- built application started locally
+- direct unauthenticated Configuration route was probed
+- login/authentication state was returned
+- protected Configuration UI was not exposed
+- temporary runtime server was stopped afterward
+
+Final feedback correction:
+
+- TypeScript:
+  PASS
+- targeted ESLint:
+  PASS
+- `git diff --check`:
+  PASS
+
+Production build was not repeated after the final isolated client-state
+correction because that change did not affect route, server, or build
+architecture.
+
+No Supabase reset or permanent database suite was run because this package
+contains no database changes.
+
+### Known Non-Blocking Warnings
+
+Git emitted LF-to-CRLF conversion warnings for package source paths.
+
+These were formatting/environment warnings and did not indicate a material
+source defect.
+
+A sandboxed production build initially encountered `spawn EPERM`; an approved
+execution rerun passed.
+
+An obsolete targeted-lint CLI flag was initially attempted; direct current
+ESLint path invocation passed.
+
+No Playwright/browser binary was available for screenshot-based visual QA.
+
+Those observations do not invalidate the completed package.
+
+### Database Baseline
+
+Unchanged:
+
+- application tables: `40`
+- migrations: `52`
+- permanent database tests: `49`
+- passing permanent database assertions: `2,486`
+
+### Current Book Binding Workflow Progress
+
+Completed customer-side Book Binding stages now include:
+
+1. Registered-Customer pre-order setup
+2. branch selection and locking
+3. private upload
+4. trusted validation
+5. trusted Book Binding AFA
+6. trusted page-count analysis
+7. customer-safe AFA result read
+8. Analysis application page
+9. protected Book Binding configuration DB read/mutation
+10. protected Configuration application page
+11. customer configuration Save through Server Action
+
+### Next Development Direction
+
+The project will continue the Book Binding vertical path before switching to
+the remaining services.
+
+Architecture intends to evaluate one bounded multi-slice completion package
+covering the remaining related Book Binding work:
+
+Slice A:
+- finishing integrity
+- protected finishing read/write
+- Book Binding finishing application integration
+
+Slice B:
+- trusted Automated Cost Computation
+- authoritative cost items
+- read-only cost review
+- final Proceed
+- configuration locking
+- immutable accepted cost snapshot
+
+Slice C:
+- PayMongo online payment
+- trusted/idempotent payment confirmation
+- finalized Registered order
+- status history
+- queue entry
+- applicable estimate
+- order confirmation
+
+Slice D:
+- customer tracking
+- order details
+- order history
+- notifications where supported
+- claim-token presentation when Ready for Claiming
+
+The combined implementation must preserve separate internal verification gates
+for each slice.
+
+SOL is required for high-risk database, pricing, payment, finalization, and
+data-integrity implementation.
+
+LUNA performs mechanical verification including TypeScript, ESLint, production
+build, database tests, catalog verification, runtime QA, and verification
+reporting.
+
+Local-only success will not be treated as final SwiftPress release readiness.
+
+Deployment preparation, hosted integration checks, PayMongo test-mode
+verification, end-to-end QA, and post-deployment smoke/regression testing remain
+required before release.

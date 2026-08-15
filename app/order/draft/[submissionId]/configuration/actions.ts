@@ -1,6 +1,7 @@
 'use server'
 
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
+import { parseBookBindingCostPreview } from '../../../../../lib/order/registered-customer-book-binding-cost'
 import {
   isBookBindingPaperSize,
   parseRegisteredCustomerBookBindingConfiguration,
@@ -8,7 +9,10 @@ import {
   postgresSmallintMaximum,
   type RegisteredCustomerBookBindingConfiguration,
 } from '../../../../../lib/order/registered-customer-book-binding-configuration'
-import { normalizeRegisteredCustomerSubmissionId } from '../../../../../lib/order/registered-customer-submission'
+import {
+  normalizeRegisteredCustomerSubmissionId,
+  registeredCustomerReviewPath,
+} from '../../../../../lib/order/registered-customer-submission'
 
 type ConfigurationField =
   | 'paper_size'
@@ -20,6 +24,7 @@ export type SaveBookBindingConfigurationResult =
   | {
       status: 'success'
       configuration: RegisteredCustomerBookBindingConfiguration
+      reviewPath: string
     }
   | {
       status: 'invalid'
@@ -134,5 +139,21 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
     }
   }
 
-  return { status: 'success', configuration }
+  const { data: previewData, error: previewError } = await supabase.rpc(
+    'calculate_registered_customer_book_binding_cost',
+    { p_submission_id: normalizedSubmissionId },
+  )
+
+  if (previewError || !parseBookBindingCostPreview(previewData)) {
+    return {
+      status: 'unavailable',
+      message: 'Configuration was saved, but the authoritative cost could not be calculated. Please try again.',
+    }
+  }
+
+  return {
+    status: 'success',
+    configuration,
+    reviewPath: registeredCustomerReviewPath(normalizedSubmissionId),
+  }
 }

@@ -16119,3 +16119,30 @@ Local-only success will not be treated as final SwiftPress release readiness.
 Deployment preparation, hosted integration checks, PayMongo test-mode
 verification, end-to-end QA, and post-deployment smoke/regression testing remain
 required before release.
+
+## Registered-Customer Book Binding Vertical Completion
+
+The bounded Registered-Customer Book Binding vertical is implemented locally:
+
+- database-authoritative exact-decimal costing from completed AFA page counts;
+- immutable Proceed lock and accepted configuration/cost/file snapshot;
+- PayMongo-hosted GCash Checkout with signed webhook-only finalization;
+- idempotent payment, order, Standard queue, estimate, history, and notification creation;
+- customer Orders list, detail, estimate, history, and conditional claim token;
+- assigned-branch staff bridge for Processing, Ready, QR/PIN release, and Completed;
+- bcrypt claim-token verification, encrypted presentation, immediate invalidation;
+- transactional inventory deduction, permanent release audit, and 30-day file retention scheduling.
+
+Canonical provisional values are explicitly seeded for Book Binding pricing,
+ETC, and binding-material inventory consumption until approved business values
+replace them through additive migrations.
+
+Local verification passes:
+
+- TypeScript (`npx tsc --noEmit`)
+- production Next.js build (`npm run build`)
+- database pgTAP suite: 50 files / 2,516 assertions
+
+No deployment, remote Supabase mutation, commit, or push occurred. Hosted
+PayMongo test-mode checkout/webhook QA and a clean destructive local database
+reset remain deployment gates.

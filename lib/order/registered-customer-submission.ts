@@ -57,6 +57,18 @@ export function registeredCustomerConfigurationPath(
   return `${registeredCustomerDraftPath(submissionId)}/configuration`
 }
 
+export function registeredCustomerReviewPath(
+  submissionId: string,
+) {
+  return `${registeredCustomerDraftPath(submissionId)}/review`
+}
+
+export function registeredCustomerPaymentPath(
+  submissionId: string,
+) {
+  return `${registeredCustomerDraftPath(submissionId)}/payment`
+}
+
 export function registeredCustomerDraftBranchSelectionPath(
   submissionId: string,
 ) {

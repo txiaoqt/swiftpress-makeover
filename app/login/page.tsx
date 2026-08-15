@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { useActionState } from 'react'
-import { GoogleAuthButton } from '../../components/auth/google-auth-button'
 
+import { GoogleAuthButton } from '../../components/auth/google-auth-button'
 import {
   loginAction,
   type LoginActionState,
@@ -28,9 +28,9 @@ export default function LoginPage() {
       <div className="mx-auto w-full max-w-md">
         <Link
           href="/"
-          className="inline-flex rounded-sm text-2sm tracking-tight text-teal-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-4 border-b-2 border-teal-500 px-4"
+          className="inline-flex rounded-sm border-b-2 border-teal-500 px-4 text-sm tracking-tight text-teal-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-4"
         >
-          return
+          Return
         </Link>
 
         <section
@@ -38,7 +38,7 @@ export default function LoginPage() {
           className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
           <p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-700">
-            Registered Customer
+            SwiftPress
           </p>
 
           <h1
@@ -49,7 +49,7 @@ export default function LoginPage() {
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-slate-600">
-            Use your verified SwiftPress customer account to continue.
+            Use your authorized SwiftPress account to continue.
           </p>
 
           {state.status === 'error' ? (
@@ -99,9 +99,10 @@ export default function LoginPage() {
                 disabled={pending}
                 className={inputClassName}
               />
+
               <Link
-              href="/forgot-password"
-              className="mt-2 inline-flex rounded-md text-sm font-semibold text-teal-700 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+                href="/forgot-password"
+                className="mt-2 inline-flex rounded-md text-sm font-semibold text-teal-700 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
               >
                 Forgot password?
               </Link>
@@ -126,8 +127,12 @@ export default function LoginPage() {
 
           <GoogleAuthButton />
 
+          <p className="mt-3 text-center text-xs leading-5 text-slate-500">
+            Google sign-in is available for Registered Customer accounts.
+          </p>
+
           <p className="mt-6 text-center text-sm text-slate-600">
-            Need a SwiftPress account?{' '}
+            Need a SwiftPress customer account?{' '}
             <Link
               href="/register"
               className="rounded font-semibold text-teal-800 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-teal-700"

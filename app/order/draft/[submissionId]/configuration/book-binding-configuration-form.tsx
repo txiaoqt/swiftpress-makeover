@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   postgresIntegerMaximum,
   postgresSmallintMaximum,
@@ -45,6 +46,7 @@ function integerError(value: string, minimum: number, label: string) {
 export function BookBindingConfigurationForm({
   initialConfiguration,
 }: BookBindingConfigurationFormProps) {
+  const router = useRouter()
   const inFlightRef = useRef(false)
   const [paperSize, setPaperSize] = useState<BookBindingPaperSize | null>(
     initialConfiguration.paper_size,
@@ -153,7 +155,8 @@ export function BookBindingConfigurationForm({
       setTitleLineCount(String(result.configuration.book_title_line_count))
       setNameCount(String(result.configuration.book_name_count))
       setStatus('success')
-      setStatusMessage('Configuration saved successfully.')
+      setStatusMessage('Configuration saved. Opening your cost breakdown…')
+      router.push(result.reviewPath)
     } catch {
       setStatus('error')
       setStatusMessage('Configuration could not be saved. Please try again.')
@@ -282,7 +285,7 @@ export function BookBindingConfigurationForm({
       </div>
 
       <button type="submit" disabled={isSaving} aria-busy={isSaving} className="mt-7 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
-        {isSaving ? 'Saving Configuration…' : 'Save Configuration'}
+        {isSaving ? 'Calculating Cost…' : 'Save and Review Cost'}
       </button>
     </form>
   )

@@ -37,13 +37,13 @@ export function CustomerHeader({
               <span aria-hidden="true" className="text-base">▦</span>
               Home
             </Link>
-            <span
-              aria-disabled="true"
-              className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-300"
+            <Link
+              href="/orders"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
             >
               <span aria-hidden="true" className="text-lg">🛒</span>
               Orders
-            </span>
+            </Link>
             <span
               aria-disabled="true"
               className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-300"

@@ -1,0 +1,250 @@
+import 'server-only'
+
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+const checkoutIdPattern = /^cs_[A-Za-z0-9]+$/
+const paymentIdPattern = /^pay_[A-Za-z0-9]+$/
+const checkoutUrlPattern = /^https:\/\/checkout\.paymongo\.com\//
+
+type RecordValue = Record<string, unknown>
+
+function isRecord(value: unknown): value is RecordValue {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function requiredEnvironment(name: string) {
+  const value = process.env[name]?.trim()
+  if (!value) throw new Error(`${name} is not configured.`)
+  return value
+}
+
+export function getPayMongoMode() {
+  const mode = requiredEnvironment('PAYMONGO_MODE')
+  if (mode !== 'test' && mode !== 'live') {
+    throw new Error('PAYMONGO_MODE must be either test or live.')
+  }
+  return mode
+}
+
+function getPayMongoSecretKey() {
+  const key = requiredEnvironment('PAYMONGO_SECRET_KEY')
+  const mode = getPayMongoMode()
+  const expectedPrefix = mode === 'live' ? 'sk_live_' : 'sk_test_'
+  if (!key.startsWith(expectedPrefix)) {
+    throw new Error('PayMongo secret key does not match PAYMONGO_MODE.')
+  }
+  return key
+}
+
+export type PayMongoCheckout = {
+  id: string
+  checkoutUrl: string
+  livemode: boolean
+}
+
+export async function createPayMongoCheckout(input: {
+  amountCentavos: number
+  paymentId: string
+  submissionId: string
+  idempotencyKey: string
+  successUrl: string
+  cancelUrl: string
+}): Promise<PayMongoCheckout> {
+  if (!Number.isSafeInteger(input.amountCentavos) || input.amountCentavos <= 0) {
+    throw new Error('PayMongo amount must be a positive centavo integer.')
+  }
+
+  const secretKey = getPayMongoSecretKey()
+  const response = await fetch('https://api.paymongo.com/v2/checkout_sessions', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': input.idempotencyKey,
+    },
+    body: JSON.stringify({
+      data: {
+        attributes: {
+          line_items: [{
+            name: 'SwiftPress Book Binding order',
+            description: 'Book Binding printing and binding service',
+            amount: input.amountCentavos,
+            currency: 'PHP',
+            quantity: 1,
+          }],
+          payment_method_types: ['gcash'],
+          success_url: input.successUrl,
+          cancel_url: input.cancelUrl,
+          reference_number: input.paymentId,
+          send_email_receipt: false,
+          show_description: true,
+          show_line_items: true,
+          metadata: {
+            payment_id: input.paymentId,
+            submission_id: input.submissionId,
+          },
+        },
+      },
+    }),
+  })
+
+  const payload: unknown = await response.json().catch(() => null)
+  if (!response.ok || !isRecord(payload) || !isRecord(payload.data)) {
+    throw new Error('PayMongo could not create a checkout session.')
+  }
+
+  const attributes = payload.data.attributes
+  const id = payload.data.id
+  if (
+    typeof id !== 'string' || !checkoutIdPattern.test(id) ||
+    !isRecord(attributes) ||
+    typeof attributes.checkout_url !== 'string' ||
+    !checkoutUrlPattern.test(attributes.checkout_url) ||
+    typeof attributes.livemode !== 'boolean' ||
+    attributes.livemode !== (getPayMongoMode() === 'live')
+  ) {
+    throw new Error('PayMongo returned an invalid checkout session.')
+  }
+
+  return {
+    id,
+    checkoutUrl: attributes.checkout_url,
+    livemode: attributes.livemode,
+  }
+}
+
+function parseSignatureHeader(value: string) {
+  const result = new Map<string, string>()
+  for (const part of value.split(',')) {
+    const [key, ...rest] = part.trim().split('=')
+    if (key && rest.length > 0) result.set(key, rest.join('='))
+  }
+  return result
+}
+
+export function verifyPayMongoWebhookSignature(
+  rawBody: string,
+  signatureHeader: string | null,
+  nowSeconds = Math.floor(Date.now() / 1000),
+) {
+  if (!signatureHeader) return false
+
+  const parts = parseSignatureHeader(signatureHeader)
+  const timestampText = parts.get('t')
+  const mode = getPayMongoMode()
+  const received = parts.get(mode === 'live' ? 'li' : 'te')
+  const timestamp = Number(timestampText)
+
+  if (
+    !timestampText || !/^[0-9]+$/.test(timestampText) ||
+    !Number.isSafeInteger(timestamp) ||
+    Math.abs(nowSeconds - timestamp) > 300 ||
+    !received || !/^[0-9a-f]{64}$/i.test(received)
+  ) {
+    return false
+  }
+
+  const expected = createHmac(
+    'sha256',
+    requiredEnvironment('PAYMONGO_WEBHOOK_SECRET'),
+  ).update(`${timestampText}.${rawBody}`).digest()
+  const actual = Buffer.from(received, 'hex')
+
+  return expected.length === actual.length && timingSafeEqual(expected, actual)
+}
+
+export type VerifiedPayMongoPaymentEvent = {
+  eventId: string
+  livemode: boolean
+  checkoutSessionId: string
+  paymentId: string
+  submissionId: string
+  providerPaymentId: string
+  amountCentavos: number
+  paidAt: string
+}
+
+export function parsePayMongoPaidEvent(value: unknown): VerifiedPayMongoPaymentEvent | null {
+  if (!isRecord(value)) return null
+
+  // PayMongo currently documents the Developer Tools envelope and
+  // still shows the legacy event envelope in parts of its reference.
+  let eventType: unknown
+  let eventId: unknown
+  let livemode: unknown
+  let session: unknown
+
+  if (value.event_type === 'send.webhook' && isRecord(value.data)) {
+    eventType = value.data.type
+    eventId = value.data.id ?? `${value.data.type}:${value.data.created_at ?? ''}`
+    livemode = value.data.livemode
+    session = value.data.data
+  } else if (isRecord(value.data) && isRecord(value.data.attributes)) {
+    eventType = value.data.attributes.type
+    eventId = value.data.id
+    livemode = value.data.attributes.livemode
+    session = value.data.attributes.data
+  }
+
+  if (
+    eventType !== 'checkout_session.payment.paid' ||
+    typeof eventId !== 'string' || !eventId.trim() ||
+    typeof livemode !== 'boolean' ||
+    livemode !== (getPayMongoMode() === 'live') ||
+    !isRecord(session) || typeof session.id !== 'string' ||
+    !checkoutIdPattern.test(session.id) || !isRecord(session.attributes)
+  ) {
+    return null
+  }
+
+  const attributes = session.attributes
+  const metadata = attributes.metadata
+  const payments = attributes.payments
+  if (
+    !isRecord(metadata) ||
+    typeof metadata.payment_id !== 'string' ||
+    typeof metadata.submission_id !== 'string' ||
+    attributes.reference_number !== metadata.payment_id ||
+    !Array.isArray(payments)
+  ) {
+    return null
+  }
+
+  const paidPayments = payments.filter((payment) =>
+    isRecord(payment) && paymentIdPattern.test(String(payment.id)) &&
+    isRecord(payment.attributes) && payment.attributes.status === 'paid',
+  )
+  if (paidPayments.length !== 1 || !isRecord(paidPayments[0])) return null
+
+  const providerPaymentId = paidPayments[0].id
+  const paymentAttributes = paidPayments[0].attributes
+  if (
+    typeof providerPaymentId !== 'string' ||
+    !isRecord(paymentAttributes) ||
+    !Number.isSafeInteger(paymentAttributes.amount) ||
+    Number(paymentAttributes.amount) <= 0 ||
+    paymentAttributes.currency !== 'PHP' ||
+    !isRecord(paymentAttributes.source) ||
+    paymentAttributes.source.type !== 'gcash'
+  ) {
+    return null
+  }
+
+  const paidAtValue = paymentAttributes.paid_at
+  const paidAt = typeof paidAtValue === 'number'
+    ? new Date(paidAtValue * 1000)
+    : new Date(String(paidAtValue))
+  if (Number.isNaN(paidAt.getTime())) return null
+
+  return {
+    eventId,
+    livemode,
+    checkoutSessionId: session.id,
+    paymentId: metadata.payment_id,
+    submissionId: metadata.submission_id,
+    providerPaymentId,
+    amountCentavos: Number(paymentAttributes.amount),
+    paidAt: paidAt.toISOString(),
+  }
+}

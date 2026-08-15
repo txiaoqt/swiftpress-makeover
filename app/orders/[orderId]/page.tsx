@@ -1,0 +1,77 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import QRCode from 'qrcode'
+
+import { CustomerHeader } from '../../../components/layout/customer-header'
+import { requireRegisteredCustomer } from '../../../lib/auth/registered-customer'
+import { formatPhp } from '../../../lib/order/registered-customer-book-binding-cost'
+import { parseCustomerOrderDetail, readableOrderStatus, isRecord } from '../../../lib/order/registered-customer-orders'
+import { ClaimTokenCard } from './claim-token-card'
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export default async function OrderDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ orderId: string }>
+  searchParams: Promise<{ confirmed?: string }>
+}) {
+  const { orderId } = await params
+  const query = await searchParams
+  if (!uuidPattern.test(orderId)) notFound()
+  const { supabase } = await requireRegisteredCustomer()
+  const { data, error } = await supabase.rpc('get_registered_customer_order_detail', { p_order_id: orderId })
+  const order = error ? null : parseCustomerOrderDetail(data)
+  if (!order) notFound()
+
+  let claim: { token: string; qrDataUrl: string } | null = null
+  if (order.status === 'ready_for_claiming') {
+    const { data: tokenData, error: tokenError } = await supabase.rpc('get_registered_customer_claim_token', { p_order_id: orderId })
+    if (!tokenError && isRecord(tokenData) && typeof tokenData.token === 'string') {
+      claim = {
+        token: tokenData.token,
+        qrDataUrl: await QRCode.toDataURL(JSON.stringify({ order_id: order.id, token: tokenData.token }), { margin: 1, width: 256, errorCorrectionLevel: 'M' }),
+      }
+    }
+  }
+
+  const stages = ['confirmed', 'processing', 'ready_for_claiming', 'completed']
+  const currentIndex = stages.indexOf(order.status)
+
+  return (
+    <>
+      <CustomerHeader variant="dashboard" />
+      <main className="min-h-screen bg-white px-5 py-8 sm:px-8">
+        <div className="mx-auto max-w-7xl">
+          <Link href="/orders" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#315fdc] hover:underline">← Return to Orders</Link>
+          {query.confirmed === '1' ? <section role="status" className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950"><h2 className="text-xl font-bold">Order successfully placed.</h2><p className="mt-1">Your verified GCash payment was recorded and the order is now Confirmed in the Standard queue.</p></section> : null}
+          <div className="mt-4 flex flex-wrap items-center gap-4"><h1 className="text-3xl font-bold text-[#19285f] sm:text-5xl">{order.order_reference}</h1><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900">{readableOrderStatus(order.status)}</span></div>
+          <p className="mt-2 text-lg text-slate-500">{order.service_display_name} · {order.total_pages} pages · {order.quantity} copies</p>
+
+          <div className="mt-7 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
+            <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-bold">Order Status</h2>
+              <ol className="mt-6 grid grid-cols-4 gap-2">
+                {stages.map((stage, index) => <li key={stage} className="text-center"><span className={`mx-auto flex size-8 items-center justify-center rounded-full text-sm font-bold text-white ${index <= currentIndex ? 'bg-[#315fdc]' : 'bg-slate-300'}`}>{index < currentIndex ? '✓' : index + 1}</span><p className="mt-2 text-xs text-slate-600">{readableOrderStatus(stage)}</p></li>)}
+              </ol>
+              <div className="mt-7 rounded-xl bg-[#edf0ff] p-4"><p className="text-sm text-slate-500">Estimated completion</p><p className="mt-1 font-semibold">{order.estimate?.earliest_ready_at ? new Date(order.estimate.earliest_ready_at).toLocaleString('en-PH') : order.status === 'ready_for_claiming' || order.status === 'completed' ? 'Production complete' : 'Estimate unavailable'}</p></div>
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-bold">Cost Summary</h2>
+              <dl className="mt-5 space-y-3"><div className="flex justify-between"><dt>Service</dt><dd className="font-bold">{order.service_display_name}</dd></div><div className="flex justify-between"><dt>Total Pages</dt><dd className="font-bold">{order.total_pages}</dd></div><div className="flex justify-between"><dt>Paper Size</dt><dd className="font-bold uppercase">{order.paper_size}</dd></div><div className="flex justify-between border-t pt-4 text-xl"><dt className="font-bold">Total</dt><dd className="font-bold text-[#19285f]">{formatPhp(Number(order.total_amount))}</dd></div></dl>
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-bold">Order Contents</h2>
+              <div className="mt-4 space-y-3">{order.files.map((file) => <div key={file.id} className="rounded-xl bg-[#edf0ff] p-4"><p className="font-semibold">{file.original_file_name}</p><p className="mt-1 text-sm text-slate-500">{file.page_count} pages</p></div>)}</div>
+            </section>
+
+            {claim ? <ClaimTokenCard token={claim.token} qrDataUrl={claim.qrDataUrl} /> : <section className="rounded-2xl border border-[#d8def1] bg-[#edf0ff] p-7"><h2 className="text-xl font-bold">Claim Token</h2><p className="mt-4 text-slate-700">{order.status === 'completed' ? 'This order has been claimed and its credential is invalid.' : 'Your claim token will appear here once the order is ready for pickup.'}</p></section>}
+          </div>
+        </div>
+      </main>
+    </>
+  )
+}

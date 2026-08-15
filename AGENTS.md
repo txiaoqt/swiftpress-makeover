@@ -14145,3 +14145,27 @@ security boundaries.
 High-risk database, pricing, payment, and finalization work requires SOL.
 
 Mechanical verification belongs to LUNA.
+
+## Registered-Customer Book Binding Vertical Completion Checkpoint
+
+The local module now covers the Book Binding transaction from authoritative
+cost review through verified PayMongo GCash payment, idempotent order/Standard
+queue finalization, customer tracking, claim-token presentation, assigned-
+branch Processing/Ready operations, secure QR-or-PIN release, Completed status,
+inventory deduction, release audit, and Registered-file retention scheduling.
+
+The payment return URL is never authoritative. Only a correctly signed
+`checkout_session.payment.paid` PayMongo webhook may invoke the service-role
+database finalizer, which revalidates provider identifiers, environment,
+currency, GCash source, and exact locked centavo amount.
+
+The implementation uses a dedicated non-login/non-inheriting database function
+owner so the payment and operations policies do not broaden earlier protected
+Registered-Customer function contracts. The full local database suite passes
+50 files and 2,516 assertions.
+
+Current deployment gates are server-only environment configuration, PayMongo
+test-mode hosted integration, confirmation that database
+`app.settings.jwt_secret` is available for encrypted claim presentation, a
+clean approved local reset, hosted smoke/regression QA, and explicit deployment
+authorization. No remote mutation, deployment, commit, or push is included.

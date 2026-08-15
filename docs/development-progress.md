@@ -15257,3 +15257,446 @@ Remote HEAD:
 
 Ahead: 0
 Behind: 0
+
+## RC-CONFIG-BOOK-BINDING-AUTHZ-1 — Protected Registered-Customer Book Binding Configuration Boundary
+
+### Status
+
+Completed, architecture-reviewed, security-reviewed, mechanically verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 15, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package
+
+`RC-CONFIG-BOOK-BINDING-AUTHZ-1`
+
+Protected Registered-Customer Book Binding Configuration Mutation and Read
+Boundary.
+
+### Implementation Commit
+
+`f24364fc148175ac96486b7a9edf7fb5b618cf77`
+
+Commit message:
+
+`feat(db): secure book binding configuration`
+
+Branch:
+
+`module-registered-customer`
+
+Implementation synchronization:
+
+- local HEAD = remote HEAD
+- ahead = 0
+- behind = 0
+
+### Database Objects
+
+Migration:
+
+`supabase/migrations/20260815120000_create_registered_customer_book_binding_configuration.sql`
+
+Permanent test:
+
+`supabase/tests/database/049_registered_customer_book_binding_configuration.test.sql`
+
+### Dedicated Configuration Security Owner
+
+Book Binding customer configuration is isolated under the dedicated PostgreSQL
+role:
+
+`swiftpress_customer_configuration_owner`
+
+Required role attributes:
+
+- NOLOGIN
+- NOINHERIT
+- NOSUPERUSER
+- NOCREATEDB
+- NOCREATEROLE
+- NOREPLICATION
+- NOBYPASSRLS
+
+The role has no persistent CREATE privilege on schema `public`.
+
+The role is intentionally separate from:
+
+- `swiftpress_function_owner`
+- `swiftpress_file_analysis_owner`
+- browser roles
+- service-role authority
+
+This separation prevents customer-configuration RLS conditions from broadening
+the existing protected branch-mutation privileges owned by
+`swiftpress_function_owner`.
+
+### Protected Configuration Functions
+
+The package creates exactly two application-facing functions:
+
+`public.get_registered_customer_book_binding_configuration(uuid)`
+
+and:
+
+`public.set_registered_customer_book_binding_configuration(
+  uuid,
+  public.paper_size,
+  integer,
+  smallint,
+  smallint
+)`
+
+Both functions:
+
+- are SECURITY DEFINER
+- use `search_path = pg_catalog`
+- are owned by `swiftpress_customer_configuration_owner`
+- are executable by `authenticated`
+- are not executable by PUBLIC
+- are not executable by `anon`
+- are not executable by `service_role`
+
+The getter is STABLE.
+
+The setter is VOLATILE.
+
+No overload is approved or implemented.
+
+### Customer-Safe Configuration Projection
+
+The protected getter exposes only:
+
+- submission ID
+- service code
+- paper size
+- quantity
+- Book Binding title-line count
+- Book Binding name count
+
+It does not expose:
+
+- customer identity internals
+- guest identity internals
+- branch authorization internals
+- analyzer engine data
+- analyzer error data
+- storage paths
+- pricing
+- rate IDs
+- payment
+- order
+- queue
+- claim
+- internal timestamps
+
+### Configuration Mutation Boundary
+
+The customer configuration setter may mutate only:
+
+- `paper_size`
+- `quantity`
+- `book_title_line_count`
+- `book_name_count`
+
+Normal database-maintained `updated_at` behavior remains permitted.
+
+It may not mutate:
+
+- branch
+- ownership
+- guest-session ownership
+- service
+- order type
+- submission status
+- trusted total pages
+- monetary amounts
+- calculation snapshot
+- provisional-configuration state
+- branch lock
+- configuration lock
+- expiry
+
+It creates no:
+
+- finishing-selection side effects
+- cost items
+- payments
+- finalized orders
+- queue entries
+- order estimates
+- AFA mutations
+
+### Book Binding Configuration Values
+
+Approved `paper_size` values remain the existing enum values:
+
+- `short`
+- `long`
+- `a4`
+
+A3 is not introduced.
+
+No `binding_type` persistence concept is introduced.
+
+`quantity` must be positive.
+
+`book_title_line_count` and `book_name_count` may be zero or positive.
+
+The customer persists actual title/name counts.
+
+The browser does not author a surcharge amount or surcharge boolean.
+
+A future trusted Automated Cost Computation boundary determines the applicable
+Book Binding surcharge from the authoritative active rate configuration.
+
+### Configuration Admission Contract
+
+Protected Book Binding configuration is available only for the current
+Registered Customer's own setup when:
+
+- order type is Registered
+- service is `book_binding`
+- submission status is `draft`
+- branch is already locked
+- configuration is not locked
+- at least one active file exists
+- every active file is Valid
+- every active file has completed trusted Book Binding AFA
+- every completed Book Binding analysis has a positive trusted page count
+- Book Binding has zero page-analysis rows
+
+Configuration fails closed for:
+
+- zero active files
+- Pending validation
+- Invalid validation
+- missing AFA
+- Queued AFA
+- Processing AFA
+- Failed AFA
+- AFA service mismatch
+- contradictory Book Binding page-level results
+- another customer's submission
+- an unknown submission
+- branch-unlocked setup
+- configuration-locked setup
+- non-draft setup
+- non-Book-Binding service
+
+### Protected Dependency Execution
+
+`swiftpress_customer_configuration_owner` receives EXECUTE only on these
+protected dependencies required by its configuration functions:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.get_registered_customer_file_analysis_results(uuid)`
+
+It does not receive EXECUTE on:
+
+`public.current_branch_id()`
+
+The migration uses the established temporary protected-owner SET ROLE pattern
+to grant the three dependency EXECUTEs with the authority of
+`swiftpress_function_owner`.
+
+Temporary SET-enabled memberships are removed before migration completion.
+
+An administrative-only PostgreSQL/Supabase role-creator membership may remain
+only where:
+
+- `inherit_option = false`
+- `set_option = false`
+
+No unsafe SET-enabled or inherited membership remains.
+
+### RLS and Table Privilege Contract
+
+`public.order_submissions` remains RLS protected.
+
+The configuration policies target only:
+
+`swiftpress_customer_configuration_owner`
+
+They do not target:
+
+- `authenticated`
+- `anon`
+- `service_role`
+- `swiftpress_function_owner`
+
+The dedicated configuration owner does not receive broad table-level SELECT or
+UPDATE.
+
+Column-level UPDATE is limited to exactly:
+
+- `paper_size`
+- `quantity`
+- `book_title_line_count`
+- `book_name_count`
+
+The configuration owner has no UPDATE authority on:
+
+- `branch_id`
+- `branch_locked_at`
+- `configuration_locked_at`
+- `total_pages`
+- money fields
+- snapshot fields
+- lifecycle fields
+- ownership fields
+
+Browser-facing direct base-table grants remain zero.
+
+Existing protected branch policies and privileges remain unchanged.
+
+### AFA Authority Separation
+
+The configuration owner has no direct mutation privilege on:
+
+- `file_analyses`
+- `file_page_analyses`
+
+It also does not require direct AFA-table reading.
+
+The configuration boundary reuses the minimized protected customer AFA result
+projection:
+
+`public.get_registered_customer_file_analysis_results(uuid)`
+
+This preserves separation between:
+
+- customer configuration authority
+- AFA lifecycle authority
+- branch authority
+- future ACC authority
+- payment authority
+- finalized-order authority
+- queue authority
+
+### Concurrency and Data Integrity
+
+The setter serializes against the authoritative `order_submissions` row.
+
+After row locking, eligibility is revalidated before mutation.
+
+The final UPDATE remains guarded by the authoritative:
+
+- caller ownership
+- Registered order type
+- Book Binding service
+- draft state
+- branch-locked state
+- configuration-unlocked state
+
+Repeated identical valid configuration is safe and idempotent.
+
+The customer cannot use this boundary to mutate trusted AFA output or trusted
+pricing state.
+
+### Verification
+
+Permanent Test 049:
+
+- PASS
+- 83 of 83 assertions
+
+Focused immutable regressions:
+
+- Tests 034, 038, 039, 041, 042, 045, 047, 048
+- PASS
+- 325 assertions
+
+Database lint:
+
+- PASS
+- no schema errors
+
+Complete permanent database suite:
+
+- PASS
+- 49 test files
+- 2,486 assertions
+- 0 failures
+
+Catalog review:
+
+- restrictive dedicated-owner attributes: PASS
+- no persistent public-schema CREATE: PASS
+- exactly three protected dependency EXECUTEs: PASS
+- `current_branch_id()` unavailable: PASS
+- exactly two application-facing RPCs: PASS
+- authenticated-only API execution: PASS
+- broad table SELECT/UPDATE denied: PASS
+- four-column UPDATE boundary: PASS
+- no direct AFA table privileges: PASS
+- configuration policies isolated to dedicated owner: PASS
+- browser direct base-table grants remain zero: PASS
+- unsafe inherited/SET memberships absent: PASS
+
+### Database Baseline After RC-CONFIG-BOOK-BINDING-AUTHZ-1
+
+Application tables:
+
+`40`
+
+Migrations:
+
+`52`
+
+Permanent database tests:
+
+`49`
+
+Passing assertions:
+
+`2,486`
+
+### Deployment Boundary
+
+This package was verified against local Supabase only.
+
+No remote Supabase database mutation occurred.
+
+No deployment occurred.
+
+The Git push containing this migration does not itself deploy the migration to
+a hosted Supabase project.
+
+### Architecture Boundary After This Package
+
+SwiftPress now has a protected Registered-Customer Book Binding configuration
+persistence boundary after successful validation and trusted AFA.
+
+This package does not implement:
+
+- Book Binding configuration UI integration
+- finishing-selection persistence
+- Automated Cost Computation
+- submission cost items
+- read-only cost review
+- final Proceed
+- `configuration_locked_at`
+- online payment
+- finalized order creation
+- queue creation
+- estimate creation
+
+The next implementation task must be selected through a fresh Architecture
+review against the current repository.
+
+The next application/UI integration must consume the protected configuration
+RPCs instead of giving the browser direct `order_submissions` mutation
+authority.
+
+Later ACC remains the trusted authority for Book Binding pricing and must use
+the persisted configuration together with trusted AFA output and authoritative
+active rates.

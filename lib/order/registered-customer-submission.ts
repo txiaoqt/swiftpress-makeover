@@ -45,6 +45,18 @@ export function registeredCustomerDraftPath(
   return `/order/draft/${requireSubmissionId(submissionId)}`
 }
 
+export function registeredCustomerAnalysisPath(
+  submissionId: string,
+) {
+  return `${registeredCustomerDraftPath(submissionId)}/analysis`
+}
+
+export function registeredCustomerConfigurationPath(
+  submissionId: string,
+) {
+  return `${registeredCustomerDraftPath(submissionId)}/configuration`
+}
+
 export function registeredCustomerDraftBranchSelectionPath(
   submissionId: string,
 ) {

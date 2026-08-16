@@ -15,6 +15,7 @@ type BranchOption = {
 type BranchSelectionFormProps = {
   branches: BranchOption[]
   selectedBranchId: string | null
+  submissionId: string | null
 }
 
 const initialState: BranchSelectionActionState = {
@@ -25,6 +26,7 @@ const initialState: BranchSelectionActionState = {
 export function BranchSelectionForm({
   branches,
   selectedBranchId,
+  submissionId,
 }: BranchSelectionFormProps) {
   const [state, formAction, pending] =
     useActionState(
@@ -37,6 +39,14 @@ export function BranchSelectionForm({
       action={formAction}
       className="mt-8 space-y-6"
     >
+      {submissionId ? (
+        <input
+          type="hidden"
+          name="submissionId"
+          value={submissionId}
+        />
+      ) : null}
+
       <fieldset>
         <legend className="text-base font-semibold text-slate-950">
           Available branches
@@ -44,7 +54,9 @@ export function BranchSelectionForm({
 
         <p className="mt-1 text-sm leading-6 text-slate-600">
           Choose the branch that will handle your
-          current order.
+          {submissionId
+            ? ' current order setup.'
+            : ' current order.'}
         </p>
 
         <div className="mt-4 space-y-3">
@@ -100,11 +112,14 @@ export function BranchSelectionForm({
       <button
         type="submit"
         disabled={pending}
+        aria-disabled={pending}
         className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-800 px-5 py-3 font-semibold text-white outline-none transition hover:bg-teal-900 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending
           ? 'Saving branch...'
-          : 'Use this branch'}
+          : submissionId
+            ? 'Change order branch'
+            : 'Use this branch'}
       </button>
     </form>
   )

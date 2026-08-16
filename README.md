@@ -16,6 +16,25 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Registered-Customer Book Binding payments
+
+Copy `.env.example` to `.env.local` and configure the server-only Supabase and
+PayMongo values. In PayMongo Developer Tools, register this webhook endpoint:
+
+```text
+https://your-app.example/api/paymongo/webhook
+```
+
+Subscribe it to `checkout_session.payment.paid`. Browser redirects are only
+navigation; SwiftPress creates the order after that signed webhook is verified
+and its GCash amount, currency, mode, checkout, and internal payment metadata
+match the locked database snapshot.
+
+Claim PINs are hashed, and their short-lived customer presentation copy is
+encrypted with the Supabase database `app.settings.jwt_secret`. Confirm that
+setting is available in every target database before enabling staff Ready and
+Release operations.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

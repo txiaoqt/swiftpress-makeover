@@ -1,0 +1,292 @@
+'use client'
+
+import { useRef, useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  postgresIntegerMaximum,
+  postgresSmallintMaximum,
+  type BookBindingPaperSize,
+  type RegisteredCustomerBookBindingConfiguration,
+} from '../../../../../lib/order/registered-customer-book-binding-configuration'
+import { saveRegisteredCustomerBookBindingConfiguration } from './actions'
+
+type BookBindingConfigurationFormProps = {
+  initialConfiguration: RegisteredCustomerBookBindingConfiguration
+}
+
+type FieldErrors = Partial<
+  Record<
+    | 'paper_size'
+    | 'quantity'
+    | 'book_title_line_count'
+    | 'book_name_count',
+    string
+  >
+>
+
+const paperSizes: Array<{ value: BookBindingPaperSize; label: string }> = [
+  { value: 'short', label: 'Short' },
+  { value: 'a4', label: 'A4' },
+  { value: 'long', label: 'Long' },
+]
+
+function integerError(value: string, minimum: number, label: string) {
+  if (!/^(0|[1-9][0-9]*)$/.test(value)) {
+    return `${label} must be a whole number.`
+  }
+
+  const parsed = Number(value)
+  if (!Number.isSafeInteger(parsed) || parsed < minimum) {
+    return `${label} must be at least ${minimum}.`
+  }
+
+  return ''
+}
+
+export function BookBindingConfigurationForm({
+  initialConfiguration,
+}: BookBindingConfigurationFormProps) {
+  const router = useRouter()
+  const inFlightRef = useRef(false)
+  const [paperSize, setPaperSize] = useState<BookBindingPaperSize | null>(
+    initialConfiguration.paper_size,
+  )
+  const [quantity, setQuantity] = useState(String(initialConfiguration.quantity))
+  const [titleLineCount, setTitleLineCount] = useState(
+    String(initialConfiguration.book_title_line_count),
+  )
+  const [nameCount, setNameCount] = useState(
+    String(initialConfiguration.book_name_count),
+  )
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [status, setStatus] = useState<'idle' | 'saving' | 'success' | 'error'>(
+    'idle',
+  )
+  const [statusMessage, setStatusMessage] = useState('')
+
+  function resetOperationFeedback() {
+    setStatus('idle')
+    setStatusMessage('')
+  }
+
+  function changeQuantity(delta: number) {
+    const current = Number(quantity)
+    const next = Number.isSafeInteger(current) ? Math.max(1, current + delta) : 1
+    setQuantity(String(next))
+    setFieldErrors((errors) => ({ ...errors, quantity: undefined }))
+    resetOperationFeedback()
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (inFlightRef.current) return
+
+    const nextErrors: FieldErrors = {}
+    if (!paperSize) nextErrors.paper_size = 'Select a paper size.'
+
+    const quantityMessage = integerError(quantity, 1, 'Copies')
+    if (
+      quantityMessage ||
+      (/^(0|[1-9][0-9]*)$/.test(quantity) &&
+        Number(quantity) > postgresIntegerMaximum)
+    ) {
+      nextErrors.quantity = quantityMessage ||
+        `Copies must not exceed ${postgresIntegerMaximum}.`
+    }
+
+    const titleMessage = integerError(titleLineCount, 0, 'Title lines')
+    if (
+      titleMessage ||
+      (/^(0|[1-9][0-9]*)$/.test(titleLineCount) &&
+        Number(titleLineCount) > postgresSmallintMaximum)
+    ) {
+      nextErrors.book_title_line_count = titleMessage ||
+        `Title lines must not exceed ${postgresSmallintMaximum}.`
+    }
+
+    const namesMessage = integerError(nameCount, 0, 'Names')
+    if (
+      namesMessage ||
+      (/^(0|[1-9][0-9]*)$/.test(nameCount) &&
+        Number(nameCount) > postgresSmallintMaximum)
+    ) {
+      nextErrors.book_name_count = namesMessage ||
+        `Names must not exceed ${postgresSmallintMaximum}.`
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      setStatus('error')
+      setStatusMessage('Review the highlighted fields and try again.')
+      return
+    }
+
+    inFlightRef.current = true
+    setFieldErrors({})
+    setStatus('saving')
+    setStatusMessage('Saving your Book Binding configuration…')
+
+    try {
+      const result = await saveRegisteredCustomerBookBindingConfiguration(
+        initialConfiguration.submission_id,
+        {
+          paper_size: paperSize,
+          quantity,
+          book_title_line_count: titleLineCount,
+          book_name_count: nameCount,
+        },
+      )
+
+      if (result.status === 'invalid') {
+        setFieldErrors(result.fieldErrors)
+        setStatus('error')
+        setStatusMessage('Review the highlighted fields and try again.')
+        return
+      }
+
+      if (result.status === 'unavailable') {
+        setStatus('error')
+        setStatusMessage(result.message)
+        return
+      }
+
+      setPaperSize(result.configuration.paper_size)
+      setQuantity(String(result.configuration.quantity))
+      setTitleLineCount(String(result.configuration.book_title_line_count))
+      setNameCount(String(result.configuration.book_name_count))
+      setStatus('success')
+      setStatusMessage('Configuration saved. Opening your cost breakdown…')
+      router.push(result.reviewPath)
+    } catch {
+      setStatus('error')
+      setStatusMessage('Configuration could not be saved. Please try again.')
+    } finally {
+      inFlightRef.current = false
+    }
+  }
+
+  const isSaving = status === 'saving'
+
+  return (
+    <form onSubmit={handleSubmit} noValidate>
+      <fieldset disabled={isSaving} className="min-w-0">
+        <legend className="sr-only">Book Binding configuration details</legend>
+
+        <div className="grid gap-8 lg:grid-cols-2 lg:gap-10">
+          <div>
+            <fieldset>
+              <legend className="text-sm font-semibold text-slate-900">Paper Size</legend>
+              <div className="mt-3 grid grid-cols-3 gap-2" aria-describedby={fieldErrors.paper_size ? 'paper-size-error' : undefined}>
+                {paperSizes.map((option) => (
+                  <label key={option.value} className="relative cursor-pointer">
+                    <input
+                      type="radio"
+                      name="paper_size"
+                      value={option.value}
+                      checked={paperSize === option.value}
+                      onChange={() => {
+                        setPaperSize(option.value)
+                        setFieldErrors((errors) => ({ ...errors, paper_size: undefined }))
+                        resetOperationFeedback()
+                      }}
+                      className="peer sr-only"
+                    />
+                    <span className="flex min-h-12 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none transition peer-checked:border-[#315fdc] peer-checked:bg-[#315fdc] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[#315fdc] peer-focus-visible:ring-offset-2 peer-disabled:cursor-not-allowed peer-disabled:opacity-60">
+                      {option.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {fieldErrors.paper_size ? <p id="paper-size-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.paper_size}</p> : null}
+            </fieldset>
+
+            <div className="mt-7">
+              <label htmlFor="book-title-line-count" className="text-sm font-semibold text-slate-900">Title Lines on Cover</label>
+              <input
+                id="book-title-line-count"
+                name="book_title_line_count"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={titleLineCount}
+                onChange={(event) => {
+                  setTitleLineCount(event.target.value)
+                  setFieldErrors((errors) => ({ ...errors, book_title_line_count: undefined }))
+                  resetOperationFeedback()
+                }}
+                aria-invalid={Boolean(fieldErrors.book_title_line_count)}
+                aria-describedby={fieldErrors.book_title_line_count ? 'title-lines-error cover-details-help' : 'cover-details-help'}
+                className="mt-3 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
+              />
+              {fieldErrors.book_title_line_count ? <p id="title-lines-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.book_title_line_count}</p> : null}
+            </div>
+          </div>
+
+          <div>
+            <div>
+              <label htmlFor="book-binding-quantity" className="text-sm font-semibold text-slate-900">Copies</label>
+              <div className="mt-3 flex items-center gap-2">
+                <button type="button" onClick={() => changeQuantity(-1)} disabled={isSaving || Number(quantity) <= 1} aria-label="Decrease copies" className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-2xl font-semibold text-[#243b81] outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">−</button>
+                <input
+                  id="book-binding-quantity"
+                  name="quantity"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={quantity}
+                  onChange={(event) => {
+                    setQuantity(event.target.value)
+                    setFieldErrors((errors) => ({ ...errors, quantity: undefined }))
+                    resetOperationFeedback()
+                  }}
+                  aria-invalid={Boolean(fieldErrors.quantity)}
+                  aria-describedby={fieldErrors.quantity ? 'quantity-error' : undefined}
+                  className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                />
+                <button type="button" onClick={() => changeQuantity(1)} disabled={isSaving} aria-label="Increase copies" className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-2xl font-semibold text-[#243b81] outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">+</button>
+              </div>
+              {fieldErrors.quantity ? <p id="quantity-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.quantity}</p> : null}
+            </div>
+
+            <div className="mt-7">
+              <label htmlFor="book-name-count" className="text-sm font-semibold text-slate-900">Names on Cover</label>
+              <input
+                id="book-name-count"
+                name="book_name_count"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={nameCount}
+                onChange={(event) => {
+                  setNameCount(event.target.value)
+                  setFieldErrors((errors) => ({ ...errors, book_name_count: undefined }))
+                  resetOperationFeedback()
+                }}
+                aria-invalid={Boolean(fieldErrors.book_name_count)}
+                aria-describedby={fieldErrors.book_name_count ? 'names-error cover-details-help' : 'cover-details-help'}
+                className="mt-3 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
+              />
+              {fieldErrors.book_name_count ? <p id="names-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.book_name_count}</p> : null}
+            </div>
+          </div>
+        </div>
+
+        <p id="cover-details-help" className="mt-7 rounded-lg border border-blue-100 bg-white/70 p-4 text-sm leading-6 text-slate-600">
+          SwiftPress will use the cover details you provide when calculating the applicable Book Binding cost later.
+        </p>
+      </fieldset>
+
+      <div aria-live="polite" aria-atomic="true">
+        {statusMessage ? (
+          <p role={status === 'error' ? 'alert' : 'status'} className={`mt-5 rounded-lg border p-4 text-sm font-medium ${status === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : status === 'error' ? 'border-red-200 bg-red-50 text-red-900' : 'border-blue-200 bg-blue-50 text-blue-950'}`}>
+            {statusMessage}
+          </p>
+        ) : null}
+      </div>
+
+      <button type="submit" disabled={isSaving} aria-busy={isSaving} className="mt-7 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+        {isSaving ? 'Calculating Cost…' : 'Save and Review Cost'}
+      </button>
+    </form>
+  )
+}

@@ -1,0 +1,117 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+
+import { CustomerHeader } from '../../../../../components/layout/customer-header'
+import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
+import { formatPhp, parseBookBindingCostPreview } from '../../../../../lib/order/registered-customer-book-binding-cost'
+import {
+  normalizeRegisteredCustomerSubmissionId,
+  registeredCustomerConfigurationPath,
+  registeredCustomerPaymentPath,
+} from '../../../../../lib/order/registered-customer-submission'
+import { ProceedButton } from './proceed-button'
+
+export default async function BookBindingReviewPage({
+  params,
+}: {
+  params: Promise<{ submissionId: string }>
+}) {
+  const { submissionId: routeId } = await params
+  const submissionId = normalizeRegisteredCustomerSubmissionId(routeId)
+  if (!submissionId) notFound()
+
+  const { supabase } = await requireRegisteredCustomer()
+  const { data, error } = await supabase.rpc(
+    'get_registered_customer_book_binding_cost_preview',
+    { p_submission_id: submissionId },
+  )
+  const preview = error ? null : parseBookBindingCostPreview(data)
+  if (!preview) notFound()
+
+  const isLocked = preview.status === 'payment_pending' && preview.is_locked
+  const isEditable = preview.status === 'draft' && !preview.is_locked
+  if (!isLocked && !isEditable) notFound()
+
+  return (
+    <>
+      <CustomerHeader showBranchLink={false} />
+      <main className="min-h-screen bg-white px-5 py-8 sm:px-8 sm:py-12">
+        <div className="mx-auto max-w-5xl">
+          <Link href={isLocked ? registeredCustomerPaymentPath(submissionId) : registeredCustomerConfigurationPath(submissionId)} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#315fdc] hover:underline">
+            <span aria-hidden="true" className="mr-2">←</span> {isLocked ? 'Return to Payment' : 'Return to Configuration'}
+          </Link>
+
+          <header className="mt-5 text-center">
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-teal-700">{isLocked ? 'Accepted order summary' : 'Review before payment'}</p>
+            <h1 className="mt-3 text-4xl font-bold text-[#19285f]">Cost Breakdown</h1>
+            <p className="mt-3 text-lg text-slate-700">{isLocked ? 'This authoritative summary is locked and read-only while payment is pending.' : 'Confirm the authoritative details calculated for your order.'}</p>
+          </header>
+
+          {isLocked ? <p role="status" className="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-center font-semibold text-blue-950">Configuration, files, analysis, cost items, and total were accepted when you proceeded and can no longer be changed.</p> : null}
+
+          <section className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
+            <div className="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ['Branch', preview.branch.name],
+                ['Service', preview.service.display_name],
+                ['Paper Size', preview.paper_size.toUpperCase()],
+                ['Copies', String(preview.quantity)],
+              ].map(([label, value]) => (
+                <div key={label} className="bg-[#edf0ff] p-5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+                  <p className="mt-2 font-bold text-[#19285f]">{value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-5 sm:p-7">
+              <h2 className="text-xl font-bold text-[#19285f]">Uploaded documents</h2>
+              <div className="mt-4 space-y-3">
+                {preview.files.map((file) => (
+                  <div key={file.id} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-950">{file.original_file_name}</p>
+                      <p className="mt-1 text-sm text-slate-600">{file.page_count} pages</p>
+                    </div>
+                    <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-900">Accepted</span>
+                  </div>
+                ))}
+              </div>
+
+              <h2 className="mt-8 text-xl font-bold text-[#19285f]">Itemized cost</h2>
+              <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full min-w-[620px] text-left">
+                  <thead className="bg-[#c7d4ff] text-xs uppercase tracking-wide text-[#19285f]">
+                    <tr><th className="px-4 py-3">Description</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Unit</th><th className="px-4 py-3 text-right">Amount</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {preview.cost_items.map((item) => (
+                      <tr key={item.id}>
+                        <td className="px-4 py-4 font-medium">{item.description}</td>
+                        <td className="px-4 py-4 text-right">{item.quantity}</td>
+                        <td className="px-4 py-4 text-right">{formatPhp(item.unit_amount)}</td>
+                        <td className="px-4 py-4 text-right font-bold text-[#19285f]">{formatPhp(item.line_amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {preview.uses_provisional_configuration ? (
+                <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This order uses the approved provisional Book Binding rate configuration. The accepted amount will be preserved when you proceed.</p>
+              ) : null}
+
+              <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]">
+                <span>Total Amount</span><span>{formatPhp(preview.total_amount)}</span>
+              </div>
+            </div>
+          </section>
+
+          <div className="mx-auto mt-7 max-w-xl">
+            {isLocked ? <Link href={registeredCustomerPaymentPath(submissionId)} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc]">Return to Payment</Link> : <ProceedButton submissionId={submissionId} />}
+          </div>
+        </div>
+      </main>
+    </>
+  )
+}

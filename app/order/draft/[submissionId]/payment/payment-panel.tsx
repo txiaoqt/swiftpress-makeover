@@ -1,0 +1,119 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+
+import { formatPhp } from '../../../../../lib/order/registered-customer-book-binding-cost'
+import { readRegisteredCustomerPaymentState, startPayMongoCheckout, type PaymentState } from './actions'
+
+const maximumVerificationAttempts = 40
+const verificationIntervalMs = 3000
+
+export function PaymentPanel({
+  submissionId,
+  initialState,
+  returnedFromPayMongo,
+}: {
+  submissionId: string
+  initialState: PaymentState
+  returnedFromPayMongo: boolean
+}) {
+  const router = useRouter()
+  const inFlight = useRef(false)
+  const [state, setState] = useState(initialState)
+  const [message, setMessage] = useState('')
+  const [isOpeningCheckout, setIsOpeningCheckout] = useState(false)
+  const [isVerifying, setIsVerifying] = useState(
+    returnedFromPayMongo &&
+      (initialState.paymentStatus === 'pending' || initialState.paymentStatus === null) &&
+      !initialState.orderId,
+  )
+
+  useEffect(() => {
+    if (state.orderId) {
+      router.replace(`/orders/${state.orderId}?confirmed=1`)
+      return
+    }
+
+    const shouldPoll = state.paymentStatus === 'pending' ||
+      (returnedFromPayMongo && state.paymentStatus === null)
+    if (!shouldPoll) return
+
+    let cancelled = false
+    let attempts = 0
+    let timer: number | undefined
+
+    async function verifyAuthoritativeState() {
+      const next = await readRegisteredCustomerPaymentState(submissionId)
+      if (cancelled) return
+
+      attempts += 1
+      if (next?.orderId) {
+        setState(next)
+        router.replace(`/orders/${next.orderId}?confirmed=1`)
+        return
+      }
+
+      if (next?.paymentStatus === 'failed' || next?.paymentStatus === 'expired') {
+        setState(next)
+        setIsVerifying(false)
+        setMessage('Payment was not completed. Your locked order is safe and you may try again.')
+        return
+      }
+      if (next?.paymentStatus === 'pending' || next?.paymentStatus === null) setState(next)
+
+      if (attempts >= maximumVerificationAttempts) {
+        setIsVerifying(false)
+        setMessage('Payment is still pending confirmation. Refresh this page or reopen the existing checkout to continue.')
+        return
+      }
+
+      timer = window.setTimeout(verifyAuthoritativeState, verificationIntervalMs)
+    }
+
+    void verifyAuthoritativeState()
+    return () => {
+      cancelled = true
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+  }, [returnedFromPayMongo, router, state.orderId, state.paymentStatus, submissionId])
+
+  async function pay() {
+    if (inFlight.current) return
+    inFlight.current = true
+    setIsOpeningCheckout(true)
+    setMessage('Opening secure PayMongo checkout…')
+    try {
+      const result = await startPayMongoCheckout(submissionId)
+      if (result.status === 'error') {
+        setMessage(result.message)
+        return
+      }
+      window.location.assign(result.checkoutUrl)
+    } catch {
+      setMessage('PayMongo could not be opened. Please try again.')
+    } finally {
+      inFlight.current = false
+      setIsOpeningCheckout(false)
+    }
+  }
+
+  return (
+    <section className="mx-auto mt-8 max-w-xl rounded-2xl bg-[#edf0ff] p-5 shadow-sm sm:p-8">
+      <div className="rounded-xl bg-white p-6 text-center shadow-sm">
+        <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-[#dff4ef] text-2xl font-bold text-teal-800" aria-hidden="true">G</div>
+        <h2 className="mt-4 text-2xl font-bold text-[#19285f]">Online GCash</h2>
+        <p className="mt-2 text-slate-600">Pay securely on PayMongo’s hosted checkout.</p>
+        <p className="mt-6 text-sm text-slate-500">Amount to Pay</p>
+        <p className="mt-1 text-3xl font-bold text-slate-950">{formatPhp(state.totalAmount)}</p>
+      </div>
+
+      <button type="button" onClick={pay} disabled={isVerifying || isOpeningCheckout} aria-busy={isVerifying || isOpeningCheckout} className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc] disabled:cursor-wait disabled:opacity-60">
+        {isVerifying ? 'Verifying payment…' : isOpeningCheckout ? 'Opening checkout…' : 'Pay with GCash'}
+      </button>
+      <p className="mt-4 text-center text-sm text-slate-600">Payment is confirmed only after SwiftPress receives and verifies PayMongo’s signed webhook.</p>
+      {isVerifying ? <p role="status" className="mt-4 rounded-lg border border-blue-200 bg-white p-3 text-center text-sm font-medium text-[#19285f]">Verifying payment… This page will open your order automatically after authoritative confirmation.</p> : null}
+      {message ? <p role="status" className="mt-4 rounded-lg border border-blue-200 bg-white p-3 text-center text-sm font-medium text-[#19285f]">{message}</p> : null}
+    </section>
+  )
+}

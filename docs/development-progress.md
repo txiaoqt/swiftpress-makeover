@@ -1,70 +1,127 @@
 # SwiftPress Development Progress Report
 
-## Current Verified Project Checkpoint
+## Current Verified Project Checkpoint — August 15, 2026
+
+- Current functional module:
+  Registered Customer
+- Current module branch:
+  `module-registered-customer`
+- Latest completed application integration:
+  Registered-Customer Book Binding AFA Application Integration
+- Implementation commit:
+  `88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+- Implementation commit message:
+  `feat(afa): integrate registered customer book binding analysis`
+- Implementation paths:
+  exactly 5
+- Implementation push:
+  PASS
+- Local/remote synchronization:
+  0 ahead / 0 behind
+- Working tree after implementation closure:
+  clean
+- Book Binding customer workflow now reaches:
+  Valid uploaded files
+  → Proceed to Analysis
+  → trusted analyzer
+  → protected persisted AFA result
+  → customer Analysis page
+- Book Binding AFA result:
+  trusted file-level page counts
+- Book Binding B&W/Colored page-coverage classifications:
+  not used
+- Automated Cost Computation:
+  not implemented by this package
+- Authoritative final pricing:
+  not implemented by this package
+- Payment:
+  not implemented by this package
+- Order finalization:
+  not implemented by this package
+- Queue placement:
+  not implemented by this package
+- Database migration added by this application package:
+  none
+- Permanent pgTAP test added by this application package:
+  none
+- Next Registered-Customer package:
+  not yet authorized; requires fresh Independent Architecture Review
+
+## Prior Verified Project Checkpoint
 
 As of August 11, 2026:
 
 - Project phase:
   Phase 3 — Post-Table Database Implementation
 - Delivery track:
-  Vertical Slice A — Shared Application and Authorization Foundation
-- Current sub-slice:
-  Slice A.2 — Authentication & Authorization Foundation
-- Latest completed functional module:
-  Authentication
-- Authentication functional-module state:
-  complete for the approved Registered-Customer Authentication scope
-- Authentication portion of Slice A.2:
-  complete and integrated
-- Current working and integration branch:
+  Vertical Slice B — Registered and Walk-in Order Intake
+- Current functional module:
+  Registered Customer
+- Current development branch:
+  `module-registered-customer`
+- Module source branch:
   `database-architecture`
-- Latest completed authorization package:
-  RC-ORDER-AUTHZ-2 — Protected Registered-Customer Pre-Upload Branch Reassignment
+- Module source checkpoint:
+  `605734195038af7ce569ef19d8626430d3cf6c75`
+- Latest completed implementation package:
+  RC-ORDER-ENTRY-1 — Registered-Customer Service Selection, Protected Submission Creation, and Pre-Upload Branch Synchronization
 - Latest implementation commit:
-  `6a927c193b47852936bcb36818588a366233b2a8`
+  `74913e9da1103b486543e52d176a1b768644bb8a`
 - Latest implementation commit message:
-  `feat(db): protect pre-upload branch reassignment`
-- RC-ORDER-AUTHZ-2 architecture review:
+  `feat(order): add registered customer draft entry`
+- Architecture review:
   APPROVED
+- Registered-Customer Authentication:
+  complete and integrated
+- Registered-Customer service selection:
+  implemented
+- Protected Registered-Customer submission creation:
+  implemented and integrated
+- Registered-Customer order-setup handoff:
+  implemented
+- Protected pre-upload branch reassignment:
+  implemented and integrated
+- Session/persisted branch distinction:
+  enforced in the application
+- Customer-facing pre-payment terminology:
+  `order setup`
 - Application tables:
   40 of 40
 - Local database migrations:
   42
 - Permanent database pgTAP test files:
   39
-- Passing local database assertions:
+- Passing database assertions:
   2,034
 - Current RLS-enabled application-table count:
   1
 - RLS-enabled application table:
   `public.order_submissions`
-- Registered-Customer protected draft creation:
-  implemented and verified
-- Registered-Customer protected pre-upload branch reassignment:
-  implemented and verified
-- Browser-facing direct application-base-table privilege lockdown:
-  preserved
 - Hosted Supabase staging migrations:
   40
 - Hosted Migration 41 deployment:
   not performed
 - Hosted Migration 42 deployment:
   not performed
+- First-file upload:
+  not implemented
 - First-file branch locking:
-  not yet implemented
-- Storage/file-upload authorization:
+  not implemented
+- Supabase Storage authorization:
   incomplete
-- Application-wide authorization:
+- `order_files` authorization:
   incomplete
-- Guest authorization:
+- Guest/Walk-in intake:
   incomplete
 - Branch Admin authorization:
   incomplete
 - Super Admin authorization:
   incomplete
+- `module-registered-customer -> database-architecture`:
+  not performed
 - `database-architecture -> dev`:
   not performed
-- Final production deployment:
+- Production deployment:
   not performed
 
 ### Database Baseline
@@ -77,46 +134,42 @@ As of August 11, 2026:
   39
 - Passing database assertions:
   2,034
-- Latest completed migration:
+- Latest completed database migration:
   `20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
 - Latest permanent database test:
   `039_registered_customer_pre_upload_branch_reassignment.test.sql`
-- Latest database implementation commit:
+- Latest database/security implementation commit:
   `6a927c193b47852936bcb36818588a366233b2a8`
-- Latest database implementation commit message:
-  `feat(db): protect pre-upload branch reassignment`
-- Protected Registered-Customer draft creator:
+- Protected Registered-Customer submission creator:
   `public.create_registered_customer_submission(uuid, text)`
-- Latest protected ordering function:
+- Protected Registered-Customer pre-upload branch reassignment:
   `public.change_registered_customer_submission_branch(uuid, uuid)`
-- RLS-enabled application tables:
-  1
-- Current RLS table:
+- Current RLS-enabled application table:
   `public.order_submissions`
+- Current RLS-enabled application-table count:
+  1
 - Browser-facing direct application-table privileges:
   zero
-- Local Supabase reset:
-  PASS; all 42 migrations applied
+- Local database reset:
+  PASS through 42 migrations
 - Local database lint:
-  PASS; no schema errors
-- Permanent Test 039:
-  PASS; 45 assertions
-- Permanent Test 038:
-  PASS unchanged; 51 assertions
-- Required immutable regression tests:
   PASS
-- Complete local permanent database suite:
+- Tests 034 through 039:
+  PASS
+- Complete permanent database suite:
   PASS; 39 files and 2,034 assertions
 - Full-suite failures:
   0
-- Hosted staging migration synchronization:
-  PASS through Migration 40
-- Hosted Migration 41 deployment:
-  not performed
-- Hosted Migration 42 deployment:
-  not performed
-- Production database deployment:
-  not performed
+- RC-ORDER-ENTRY-1 database migration changes:
+  none
+- RC-ORDER-ENTRY-1 permanent test changes:
+  none
+- Hosted staging database:
+  synchronized through Migration 40
+- Hosted Migration 41:
+  not deployed
+- Hosted Migration 42:
+  not deployed
 
 ### Completed Authentication Work
 
@@ -8698,3 +8751,7398 @@ and architecture review.
 `database-architecture` has not yet been integrated into `dev`.
 
 That integration remains a separate reviewed step and must not occur solely because the Authentication module is complete.
+
+## RC-FILE-AUTHZ-1 — Private Registered-Customer Storage Staging Admission Foundation
+
+### Status
+
+Completed, architecture-reviewed, locally verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 11, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Package Type
+
+High-risk Storage/database authorization package.
+
+The package was intentionally implemented as one security slice rather than
+bundled with application Upload UI, active `order_files` registration, or the
+first-active-file branch-lock transaction.
+
+### Implementation Commit
+
+Commit:
+
+`61cafa1aee405d5f0ca155227d28abfff38a5e33`
+
+Commit message:
+
+`feat(storage): protect registered customer file staging`
+
+Post-push synchronization:
+
+- local HEAD: `61cafa1aee405d5f0ca155227d28abfff38a5e33`
+- remote HEAD: `61cafa1aee405d5f0ca155227d28abfff38a5e33`
+- ahead: `0`
+- behind: `0`
+- working tree: clean
+
+### Implementation Files
+
+Modified:
+
+- `supabase/config.toml`
+
+Created:
+
+- `supabase/migrations/20260811130000_create_registered_customer_storage_staging_admission.sql`
+- `supabase/tests/database/040_registered_customer_storage_staging_admission.test.sql`
+
+No existing migration or permanent database test was modified.
+
+### Migration Ordering Correction
+
+The initial mandatory Supabase CLI command generated:
+
+`20260811075146_create_registered_customer_storage_staging_admission.sql`
+
+That timestamp sorted before existing Migration 42:
+
+`20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
+
+Because RC-FILE-AUTHZ-1 depends on the Migration 42 ownership/RLS foundation,
+Architecture explicitly approved renaming the new empty, untracked migration
+before implementation to:
+
+`20260811130000_create_registered_customer_storage_staging_admission.sql`
+
+No committed or previously applied migration was renamed or modified.
+
+### Storage Configuration
+
+Local Storage now uses:
+
+- global file-size limit: `100MiB`
+- private bucket: `order-files`
+- bucket file-size limit: `100MiB`
+
+Bucket MIME allowlist:
+
+- `application/pdf`
+- `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
+- `image/jpeg`
+- `image/png`
+
+This resolves the previously identified local `50MiB` Storage configuration
+mismatch against the SwiftPress 100 MiB / `104857600` byte file-size baseline.
+
+### Migration 43
+
+Migration 43 creates:
+
+`public.can_stage_registered_customer_storage_object(text)`
+
+The function:
+
+- is `STABLE`
+- is `SECURITY DEFINER`
+- is owned by `swiftpress_function_owner`
+- uses `search_path=pg_catalog`
+- is executable by `authenticated`
+- is not executable by `PUBLIC`, `anon`, or `service_role`
+
+It authorizes only canonical Registered-Customer Storage paths:
+
+`registered/<customer-uuid>/<submission-uuid>/<positive-sequence>`
+
+Admission requires:
+
+- exact active customer identity
+- the customer's own Registered submission
+- draft submission status
+- unlocked configuration
+- active persisted branch
+- active Registered-eligible service
+- canonical positive sequence
+- sequence not exceeding the service `maximum_files`
+
+A branch-locked but otherwise mutable multi-file submission remains eligible for
+later file slots.
+
+Migration 43 grants the protected function owner only:
+
+- `SELECT(service_code)` on `public.order_submissions`
+- `SELECT(maximum_files)` on `public.public_service_catalog`
+
+### Storage Policy
+
+Migration 43 creates:
+
+`storage_objects_registered_customer_stage_order_file`
+
+on:
+
+`storage.objects`
+
+The policy grants authenticated users only controlled `INSERT` admission into:
+
+`order-files`
+
+through the protected staging helper.
+
+RC-FILE-AUTHZ-1 does not introduce authenticated customer Storage:
+
+- `SELECT`
+- `UPDATE`
+- `DELETE`
+- overwrite/upsert authority
+
+### Staged-Object Semantics
+
+A successful RC-FILE-AUTHZ-1 Storage operation creates only a private staged
+object.
+
+It does not:
+
+- create an `order_files` row
+- establish successful file validation
+- lock the submission branch
+- start AFA
+- generate a preview
+- lock configuration
+- calculate authoritative cost
+- establish payment
+- create a finalized Registered order
+
+Local runtime verification confirmed that staging created zero `order_files`
+rows and did not mutate `branch_locked_at`.
+
+### Permanent Test 040
+
+Permanent Test:
+
+`040_registered_customer_storage_staging_admission.test.sql`
+
+Assertions:
+
+`36`
+
+Result:
+
+`PASS`
+
+Coverage includes:
+
+- helper existence and signature
+- owner
+- `SECURITY DEFINER`
+- `STABLE`
+- `search_path`
+- function ACL
+- Storage policy
+- Storage RLS preservation
+- protected-owner least privilege
+- owner role restrictions
+- canonical path behavior
+- customer ownership
+- file-sequence bounds
+- active branch
+- active service
+- Registered-service eligibility
+- configuration lock
+- later-file admission after branch lock
+- Migration 37 browser application-table lockdown
+
+### Verification
+
+Local Supabase restart:
+
+`PASS`
+
+Database reset through Migration 43:
+
+`PASS`
+
+Private bucket synchronization:
+
+`PASS`
+
+Database lint:
+
+`PASS — no schema errors`
+
+Permanent Test 040:
+
+`1 file / 36 assertions / PASS`
+
+Required immutable security regressions:
+
+`7 files / 229 assertions / PASS`
+
+Complete permanent database suite:
+
+`40 files / 2,070 assertions / 0 failures`
+
+Local Storage behavioral QA:
+
+- own eligible submission / slot 1 — PASS
+- anonymous upload — DENIED
+- another customer's path — DENIED
+- another customer's submission — DENIED
+- slot above `maximum_files` — DENIED
+- inactive branch — DENIED
+- configuration-locked submission — DENIED
+- inactive service — DENIED
+- Registered-ineligible service — DENIED
+- `text/plain` — DENIED
+- branch-locked mutable submission / later slot — PASS
+- authenticated list/read/update/delete — DENIED
+
+Temporary QA users, profiles, branches, submissions, and Storage objects were
+removed after verification.
+
+### Database Baseline After RC-FILE-AUTHZ-1
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`43`
+
+Permanent database tests:
+
+`40`
+
+Passing assertions:
+
+`2,070`
+
+RLS-enabled SwiftPress application tables:
+
+`1`
+
+### Security Boundary
+
+RC-FILE-AUTHZ-1 does not implement:
+
+- customer Upload UI
+- application upload code
+- `order_files` active-row registration
+- `order_files` RLS
+- first-active-file branch locking
+- file readability validation
+- corruption validation
+- password-protection validation
+- preview generation
+- DOCX conversion
+- Automated File Analysis
+- configuration
+- authoritative pricing
+- payment
+- signed-file retrieval
+- Guest Storage authorization
+- Branch Admin Storage authorization
+- Super Admin Storage authorization
+- remote Supabase deployment
+
+### Hosted Staging State
+
+RC-FILE-AUTHZ-1 was not deployed to hosted Supabase.
+
+Hosted staging remains at the previously deployed Migration 40 database
+baseline.
+
+Repository Migrations 41, 42, and 43 remain undeployed to hosted staging.
+
+A Git push is not a Supabase database deployment.
+
+### Completion Decision
+
+RC-FILE-AUTHZ-1 is complete.
+
+SwiftPress now has the private Registered-Customer Storage staging-admission
+foundation required before accepted file registration.
+
+The next dependency-safe package requires a fresh independent architecture
+review.
+
+Expected next high-risk security/database package:
+
+`RC-FILE-AUTHZ-2 — Protected Active File Registration and Atomic First-File Branch Lock`
+
+Customer-facing Upload UI remains deferred until the required file-registration
+and first-active-file branch-lock security boundary is implemented and
+approved.
+
+## RC-FILE-AUTHZ-2 — Protected Registered-Customer Active File Registration
+
+### Status
+
+Completed, architecture-reviewed, locally verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 11, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Package Classification
+
+High-risk database / Storage authorization package.
+
+The package was intentionally isolated from customer-facing Upload UI and from
+future trusted file-validation/AFA work.
+
+### Implementation Commit
+
+Commit:
+
+`38bbc6eedb77495fdef5dc24a7c1b4401811a7fd`
+
+Commit message:
+
+`feat(db): protect registered customer active file registration`
+
+Post-push state:
+
+- local HEAD: `38bbc6eedb77495fdef5dc24a7c1b4401811a7fd`
+- remote HEAD: `38bbc6eedb77495fdef5dc24a7c1b4401811a7fd`
+- ahead: `0`
+- behind: `0`
+- working tree: clean
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260811140000_create_registered_customer_active_file_registration.sql`
+- `supabase/tests/database/041_registered_customer_active_file_registration.test.sql`
+
+No existing committed migration or permanent test was modified.
+
+### Migration 44
+
+Migration 44 implements protected promotion of a caller-owned private staged
+Storage object into a pending SwiftPress `order_files` record.
+
+It creates:
+
+- `public.register_registered_customer_staged_file(text, text)`
+- `public.validate_service_file_limit()`
+- `public.lock_branch_on_first_file()`
+
+It creates the required `order_files` triggers:
+
+- `validate_service_file_limit`
+- `lock_submission_branch_after_first_file`
+
+Both triggers are enabled:
+
+`AFTER INSERT FOR EACH ROW`
+
+Migration 44 also enables RLS on:
+
+`public.order_files`
+
+### Protected Registration Boundary
+
+`public.register_registered_customer_staged_file(text, text)`:
+
+- returns `uuid`
+- is `VOLATILE`
+- is `SECURITY DEFINER`
+- is owned by `swiftpress_function_owner`
+- uses `search_path=pg_catalog`
+- is executable by `authenticated`
+- is unavailable for direct execution by `PUBLIC`, `anon`, and `service_role`
+
+The function revalidates:
+
+- current Registered Customer identity
+- submission ownership
+- mutable draft lifecycle
+- active branch
+- current Registered-eligible service
+- file slot
+- extension
+- Storage MIME metadata
+- Storage size metadata
+- service-specific file-size limit
+- Storage object ownership
+
+Successful registration creates:
+
+`validation_status = pending`
+
+It does not represent successful trusted file validation.
+
+### Storage Authorization
+
+Migration 44 creates:
+
+`storage_objects_protected_owner_select_staged_order_file`
+
+The protected owner can read only the required Storage metadata columns:
+
+- `bucket_id`
+- `name`
+- `owner_id`
+- `metadata`
+
+RC-FILE-AUTHZ-2 does not grant SQL mutation authority over
+`storage.objects`.
+
+The originally proposed over-length Storage policy identifier was corrected
+during implementation to remain within PostgreSQL's identifier-length limit.
+
+### Service-Limit Enforcement
+
+`public.validate_service_file_limit()` enforces:
+
+- `file_sequence <= maximum_files`
+- `size_bytes <= maximum_file_size_bytes`
+
+The function reads service limits through:
+
+`public.public_service_catalog`
+
+It does not broaden direct protected-owner `public.services` service-limit
+privileges.
+
+The protected owner's direct `public.services` SELECT columns remain exactly:
+
+- `code`
+- `is_active`
+
+This preserved immutable Test 038.
+
+### First-File Branch Lock
+
+`public.lock_branch_on_first_file()` establishes:
+
+`order_submissions.branch_locked_at`
+
+when the first active `order_files` row is successfully inserted.
+
+Later active files preserve the original branch-lock timestamp.
+
+The existing pre-upload branch reassignment boundary remains unchanged.
+
+After the first active file, branch reassignment is rejected.
+
+The registration RPC uses the existing protected-owner submission SELECT
+boundary rather than a submission-level `SELECT ... FOR UPDATE`, allowing
+later eligible files to register after `branch_locked_at` has already been
+established.
+
+The separate active-branch lookup retains its approved `FOR SHARE` behavior.
+
+### Concurrency Verification
+
+Runtime R13 tested first-file active registration against protected pre-upload
+branch reassignment concurrently.
+
+Observed valid serialized outcome:
+
+- first-file registration succeeded exactly once
+- branch lock was established
+- concurrent branch reassignment was rejected
+- the original branch remained authoritative
+- no partial or inconsistent state remained
+
+### Permanent Test 041
+
+Permanent Test:
+
+`041_registered_customer_active_file_registration.test.sql`
+
+Assertions:
+
+`40`
+
+Result:
+
+`PASS`
+
+Coverage includes:
+
+- required function existence
+- function ownership/security/search path
+- `order_files` RLS
+- required trigger identities and timing
+- required policy identities
+- least-privilege grants
+- Storage read restrictions
+- browser write lockdown
+- first-file branch locking
+- later-file lock preservation
+- file-slot enforcement
+- file-size enforcement
+- failed-insert rollback
+- integration with protected pre-upload branch reassignment
+- missing Storage-object rejection
+- protected-owner security foundation preservation
+
+### Regression Verification
+
+Permanent regressions:
+
+- Test 006 — 72 assertions — PASS
+- Test 034 — 7 assertions — PASS
+- Test 038 — 51 assertions — PASS
+- Test 039 — 45 assertions — PASS
+- Test 040 — 36 assertions — PASS
+
+Complete database suite:
+
+- files: `41`
+- assertions: `2,110`
+- failed files: `0`
+- failed assertions: `0`
+
+Database lint:
+
+`PASS — no schema errors`
+
+### Runtime Verification
+
+Real local Storage/runtime verification:
+
+- R1 first eligible file — PASS
+- R2 protected branch-change rejection after first file — PASS
+- R3 later eligible file after branch lock — PASS
+- R4 slot above `maximum_files` — rejected
+- R5 incompatible extension — rejected
+- R6 service-specific size overflow — rejected
+- R7 another customer's object — rejected
+- R8 service-role-created object — rejected
+- R9 direct browser `order_files` write — rejected
+- R10 failed registration transactionality — PASS
+- R11 no premature validation authority — PASS
+- R12 complete temporary cleanup — PASS
+- R13 registration/branch-change concurrency — PASS with valid serialized outcome
+
+Supplemental MIME-only verification:
+
+- `.pdf` filename
+- `image/png` Storage MIME metadata
+- registration rejected
+- no active file row created
+- no branch lock established
+
+### QA Cleanup
+
+Final temporary QA residue:
+
+- branches: `0`
+- services: `0`
+- Auth users: `0`
+- profiles: `0`
+- Storage objects: `0`
+- temporary harnesses: removed
+
+### Database Baseline After RC-FILE-AUTHZ-2
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`44`
+
+Permanent database tests:
+
+`41`
+
+Passing assertions:
+
+`2,110`
+
+RLS-enabled SwiftPress application tables:
+
+`2`
+
+RLS-enabled application tables are currently:
+
+- `public.order_submissions`
+- `public.order_files`
+
+`storage.objects` also remains protected by Supabase Storage RLS but is not one
+of the 40 SwiftPress application tables.
+
+### Security Boundary
+
+RC-FILE-AUTHZ-2 does not implement:
+
+- customer Upload UI
+- trusted content/readability validation
+- corruption detection
+- password-protection validation
+- SHA-256 computation
+- preview generation
+- DOCX conversion
+- validation-status promotion to `valid`
+- Automated File Analysis
+- configuration
+- authoritative pricing
+- payment
+- final order creation
+- customer file download/listing
+- signed URLs
+- Guest file authorization
+- Branch Admin file authorization
+- Super Admin file authorization
+- retention/deletion processing
+
+A registered file remains pending until separately approved trusted validation
+work succeeds.
+
+### Hosted Staging State
+
+RC-FILE-AUTHZ-2 was not applied to hosted Supabase.
+
+Hosted staging remains at the previously deployed Migration 40 database
+baseline.
+
+Repository Migrations 41, 42, 43, and 44 remain undeployed to hosted staging.
+
+A Git push is not a Supabase database deployment.
+
+### Completion Decision
+
+RC-FILE-AUTHZ-2 is complete.
+
+SwiftPress now has:
+
+- private Registered-Customer Storage staging
+- protected staged-object registration
+- pending `order_files` creation
+- database-level service file-count enforcement
+- database-level service file-size enforcement
+- atomic first-active-file branch locking
+- later-file registration with preserved branch-lock timestamp
+
+The next implementation package must be selected through a fresh independent
+Architecture review.
+
+No next package is pre-authorized by this progress entry.
+
+## RC-FILE-AUTHZ-3 — Protected Registered-Customer Upload Context Read Boundary
+
+### Status
+
+Completed, architecture-reviewed, locally verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 11, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Package Classification
+
+High-risk database / authorization / Row Level Security package.
+
+The package was intentionally isolated from the future Registered-Customer
+Upload UI and from file-validation/AFA implementation.
+
+### Implementation Commit
+
+Commit:
+
+`ae31e1b799a278bdd9958c3246ea0e8b5400fa58`
+
+Commit message:
+
+`feat(db): add registered customer upload context read`
+
+Verified post-push state:
+
+- local HEAD: `ae31e1b799a278bdd9958c3246ea0e8b5400fa58`
+- remote HEAD: `ae31e1b799a278bdd9958c3246ea0e8b5400fa58`
+- ahead: `0`
+- behind: `0`
+- working tree: clean
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260811150000_create_registered_customer_upload_context_read.sql`
+- `supabase/tests/database/042_registered_customer_upload_context_read.test.sql`
+
+No existing committed migration or permanent test was modified.
+
+### Migration 45
+
+Migration 45 creates:
+
+`public.get_registered_customer_upload_context(uuid)`
+
+Function contract:
+
+- argument: `p_submission_id uuid`
+- return type: `jsonb`
+- volatility: `STABLE`
+- security: `SECURITY DEFINER`
+- owner: `swiftpress_function_owner`
+- search path: `pg_catalog`
+- authenticated execute: allowed
+- anon execute: denied
+- service-role execute: denied
+
+The function creates no application-table browser access.
+
+Migration 37's zero-direct-application-table-access browser boundary remains
+preserved.
+
+### Upload Context Data
+
+The protected RPC returns:
+
+- persisted submission ID
+- persisted branch ID
+- persisted service code
+- current branch-lock state
+- current service maximum file count
+- current service maximum file size
+- current allowed extensions
+- current allowed MIME types
+- active registered-file count
+- whether another physical slot is available
+- lowest unused physical file sequence
+- canonical next Storage staging object name
+- minimized active-file metadata
+
+Active returned file metadata is limited to:
+
+- file ID
+- file sequence
+- original filename
+- MIME type
+- extension
+- byte size
+- validation status
+
+The RPC does not expose private existing Storage paths, pricing, totals,
+payment state, order state, queue state, or customer-ownership internals.
+
+### Persisted Authorization
+
+The RPC derives customer identity internally.
+
+The browser does not supply or authoritatively determine:
+
+- customer UUID
+- persisted branch
+- persisted service
+- branch-lock state
+- service file count
+- maximum file size
+- allowed extensions
+- allowed MIME types
+
+The selected-branch cookie remains non-authoritative for an existing persisted
+submission.
+
+### Cross-Customer Non-Enumeration
+
+Another customer's Registered submission and a nonexistent submission produce
+the same protected missing-submission result.
+
+This prevents the upload-context function from confirming another customer's
+submission UUID.
+
+### order_files Protected Read Policy
+
+Migration 45 creates:
+
+`order_files_protected_owner_select_registered_setup`
+
+Command:
+
+`SELECT`
+
+Role:
+
+`swiftpress_function_owner`
+
+The protected owner receives only the required column-level `SELECT`
+dependencies on `public.order_files`:
+
+- `id`
+- `submission_id`
+- `file_sequence`
+- `original_file_name`
+- `mime_type`
+- `extension`
+- `size_bytes`
+- `validation_status`
+- `deleted_at`
+
+Protected-owner table-level `order_files SELECT` remains denied.
+
+Authenticated direct `order_files SELECT` remains denied.
+
+RLS remains enabled on:
+
+- `public.order_submissions`
+- `public.order_files`
+
+### Current Service Contract
+
+The RPC reads current Registered-Customer upload limits and formats through:
+
+`public.public_service_catalog`
+
+It fails closed when:
+
+- the persisted branch is inactive
+- the service is inactive
+- the service no longer allows Registered-Customer ordering
+- the submission is no longer draft
+- configuration is locked
+
+### Physical File Slot Handling
+
+The function selects the lowest currently unused physical file sequence within
+the configured service maximum.
+
+It intentionally does not use:
+
+`MAX(file_sequence) + 1`
+
+This preserves correctness when physical sequence gaps exist.
+
+Existing database rows continue to occupy their unique physical sequence even
+when they are not part of the customer-visible active-file list.
+
+The returned next slot is advisory only.
+
+Migration 43 Storage admission and Migration 44 active-file registration remain
+the authoritative write-time boundaries.
+
+### Canonical Next Storage Staging Name
+
+When an available slot exists, the function derives:
+
+`registered/<customer-uuid>/<submission-uuid>/<positive-file-sequence>`
+
+The returned path is only the canonical next staging candidate.
+
+It is not:
+
+- a reservation
+- a signed URL
+- a file download path granting access
+- an active `order_files` record
+
+### Read-Only Contract
+
+The RPC is read-only and does not:
+
+- lock the submission
+- lock the branch
+- lock configuration
+- mutate files
+- mutate Storage
+- change validation status
+- create AFA state
+- create pricing state
+- create payment state
+- create an order
+
+No executable submission-level `FOR UPDATE` or `FOR SHARE` exists in the RPC.
+
+The implementation static scanner initially detected `FOR UPDATE` only inside
+the required explanatory SQL comment; comment-stripped executable SQL passed
+the security scan.
+
+### Permanent Test 042
+
+Permanent Test:
+
+`042_registered_customer_upload_context_read.test.sql`
+
+Assertions:
+
+`50`
+
+Result:
+
+`PASS`
+
+Coverage includes:
+
+- protected RPC catalog contract
+- exact function argument
+- authenticated execution boundary
+- anon/service-role denial
+- `order_files` RLS
+- protected-owner SELECT policy
+- least-privilege column reads
+- zero browser direct `order_files SELECT`
+- restricted protected-owner role
+- own empty upload context
+- persisted branch/service
+- current service limits/formats
+- first available physical slot
+- canonical Storage staging name
+- branch-lock state
+- sequence-gap handling
+- full-slot behavior
+- active-file ordering
+- sensitive-field minimization
+- cross-customer non-enumeration
+- missing UUID rejection
+- NULL submission rejection
+- locked configuration
+- non-draft lifecycle
+- inactive branch
+- inactive service
+- Branch Admin rejection
+- inactive-customer rejection
+
+### Regression Verification
+
+Immutable regressions:
+
+- Test 034 — PASS
+- Test 037 — PASS
+- Test 038 — PASS
+- Test 039 — PASS
+- Test 040 — PASS
+- Test 041 — PASS
+
+Combined regression assertions:
+
+`196`
+
+Complete database suite:
+
+- permanent test files: `42`
+- assertions: `2,160`
+- failed files: `0`
+- failed assertions: `0`
+
+Database lint:
+
+`PASS — no schema errors`
+
+### Database Baseline After RC-FILE-AUTHZ-3
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`45`
+
+Permanent database tests:
+
+`42`
+
+Passing assertions:
+
+`2,160`
+
+RLS-enabled SwiftPress application tables:
+
+`2`
+
+Current application-table RLS coverage:
+
+- `public.order_submissions`
+- `public.order_files`
+
+### Registered-Customer File Intake Progress
+
+Completed foundation:
+
+- protected Registered submission creation
+- protected pre-upload branch reassignment
+- service-selection/order-setup application entry
+- private Registered-Customer Storage staging admission
+- protected staged-object active-file registration
+- database file-count enforcement
+- database file-size enforcement
+- first-active-file branch locking
+- later-file registration after branch locking
+- protected upload-context read
+
+Still not implemented by RC-FILE-AUTHZ-3:
+
+- actual browser Storage upload application wiring
+- Upload page implementation
+- upload progress/retry presentation
+- trusted file readability validation
+- corruption detection
+- password-protection validation
+- preview generation
+- DOCX conversion
+- SHA-256 computation
+- validation-status promotion
+- AFA
+- page analyses
+- order configuration
+- authoritative pricing
+- payment
+- final order creation
+- customer file deletion/replacement
+- Guest file authorization
+- Branch Admin file authorization
+- Super Admin file authorization
+
+### UI Boundary
+
+RC-FILE-AUTHZ-3 has no UI implementation.
+
+No UI/design files were required.
+
+A future Upload UI implementation must start in a fresh Codex chat and the
+Architecture package must explicitly identify the applicable SwiftPress Upload
+reference images that must be re-uploaded into that chat.
+
+### Hosted Staging State
+
+Migration 45 was not deployed to hosted Supabase.
+
+Git commit/push of the migration is repository synchronization only and must
+not be treated as a database deployment.
+
+Hosted staging remains at its separately documented deployed database baseline.
+
+### Completion Decision
+
+RC-FILE-AUTHZ-3 is complete.
+
+The Registered-Customer workflow now has a protected database read boundary
+capable of supplying persisted Upload-page context without weakening
+Migration 37 browser table lockdown.
+
+The next package must be chosen through a fresh Independent Architecture
+Review.
+No next package is pre-authorized by this progress entry.
+
+## RC-FILE-AUTHZ-4 — Registered-Customer Staging Occupancy Guard and Unregistered-Object Recovery
+
+### Status
+
+Completed, architecture-reviewed, locally verified, concurrency-verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 12, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Package Classification
+
+High-risk database / Supabase Storage / authorization / RLS security package.
+
+The package was intentionally isolated from the customer Upload UI and from
+trusted validation/AFA work.
+
+### Implementation Commit
+
+Commit:
+
+`c3794dc8284106326d8f950dc418ab1e062e6ea1`
+
+Commit message:
+
+`feat(storage): protect registered customer staging recovery`
+
+Verified post-push state:
+
+- local HEAD: `c3794dc8284106326d8f950dc418ab1e062e6ea1`
+- remote HEAD: `c3794dc8284106326d8f950dc418ab1e062e6ea1`
+- ahead: `0`
+- behind: `0`
+- working tree: clean
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260812100000_create_registered_customer_staging_recovery_security.sql`
+- `supabase/tests/database/043_registered_customer_staging_recovery_security.test.sql`
+
+No existing committed migration or permanent test was modified.
+
+### Migration 46
+
+Migration 46 extends the Registered-Customer private Storage staging boundary.
+
+It replaces the effective implementations of:
+
+- `public.can_stage_registered_customer_storage_object(text)`
+- `public.register_registered_customer_staged_file(text,text)`
+
+through a new migration while leaving Migrations 43 and 44 immutable.
+
+It also creates:
+
+- `public.can_manage_registered_customer_unregistered_storage_object(text)`
+- `public.can_delete_registered_customer_unregistered_storage_object(text)`
+
+and the authenticated Storage policies:
+
+- `storage_objects_registered_customer_select_unregistered_stage`
+- `storage_objects_registered_customer_delete_unregistered_stage`
+
+### Physical Slot Occupancy
+
+New private Storage staging is denied whenever a matching:
+
+`order_files(submission_id, file_sequence)`
+
+row already exists.
+
+This applies to:
+
+- active file metadata
+- deleted file metadata
+
+Physical sequences are not reused simply because a metadata row is marked
+deleted.
+
+This preserves the underlying unique physical-slot contract.
+
+### Unregistered Staging Recovery
+
+An object may be recovered through the customer staging-recovery boundary only
+when:
+
+- the current caller is an active Registered Customer
+- Storage path is canonical
+- path customer UUID equals the current customer
+- submission belongs to that customer
+- submission remains `draft`
+- configuration remains unlocked
+- no matching `order_files` physical slot exists
+
+Branch locking alone does not prevent cleanup of an unregistered later-slot
+object.
+
+Inactive branch or inactive service state also does not strand already-staged
+unregistered bytes.
+
+These conditions prevent new staging but do not prevent safe rollback of
+temporary unregistered bytes.
+
+### Storage SELECT Recovery
+
+The authenticated Storage SELECT policy:
+
+`storage_objects_registered_customer_select_unregistered_stage`
+
+uses:
+
+`public.can_manage_registered_customer_unregistered_storage_object(name)`
+
+The helper is:
+
+- `STABLE`
+- `SECURITY DEFINER`
+- owned by `swiftpress_function_owner`
+- `search_path=pg_catalog`
+
+The SELECT path is intentionally non-locking.
+
+### Storage DELETE Recovery
+
+The authenticated Storage DELETE policy:
+
+`storage_objects_registered_customer_delete_unregistered_stage`
+
+uses:
+
+`public.can_delete_registered_customer_unregistered_storage_object(name)`
+
+The helper is:
+
+- `VOLATILE`
+- `SECURITY DEFINER`
+- owned by `swiftpress_function_owner`
+- `search_path=pg_catalog`
+
+It performs:
+
+1. pre-lock `can_manage(...)`
+2. transaction-level advisory lock
+3. post-lock `can_manage(...)`
+
+Only the post-lock revalidation is authoritative.
+
+### Registration/Delete Serialization
+
+Migration 46 adds the same transaction-level advisory lock to:
+
+`public.register_registered_customer_staged_file(text,text)`
+
+The shared lock namespace is based on:
+
+`swiftpress:order-files:<canonical-object-name>`
+
+Registration takes the lock before staging admission and Storage metadata
+validation.
+
+Recovery DELETE takes the same lock before its final authorization decision.
+
+This serializes registration against removal of the same staged object.
+
+### Valid Concurrency Outcomes
+
+Valid registration-first outcome:
+
+- registration succeeds
+- exactly one `order_files` row exists
+- validation status remains `pending`
+- recovery DELETE is denied
+- Storage object remains
+
+Valid deletion-first outcome:
+
+- Storage deletion succeeds
+- registration subsequently fails revalidation
+- zero matching `order_files` rows exist
+- no partial branch lock remains
+- Storage object is absent
+
+Forbidden outcome:
+
+`order_files row exists`
+while
+`Storage object is absent`
+
+### No Storage Overwrite Authority
+
+RC-FILE-AUTHZ-4 adds no authenticated Storage UPDATE policy.
+
+Overwrite/upsert/replacement remains denied.
+
+This package does not implement customer replacement or deletion of an already
+registered SwiftPress file.
+
+### Protected-Owner Boundary
+
+The protected function owner remains:
+
+- non-login
+- non-inheriting
+- non-superuser
+- unable to create databases
+- unable to create roles
+- non-replication
+- non-BYPASSRLS
+
+Temporary Migration 46 ownership capability is removed before transaction
+completion.
+
+No permanent `CREATE` or usable escalation membership remains.
+
+### Browser Database Boundary
+
+Migration 37 browser application-table lockdown remains intact.
+
+Browser application-table privilege count:
+
+`0`
+
+No direct authenticated application-table access was introduced.
+
+### Permanent Test 043
+
+Permanent Test:
+
+`043_registered_customer_staging_recovery_security.test.sql`
+
+Assertions:
+
+`43`
+
+Result:
+
+`PASS`
+
+Coverage includes:
+
+- preserved staging-helper contract
+- authenticated execution boundary
+- physical active-slot occupancy
+- physical deleted-slot occupancy
+- recovery-helper contract
+- delete-specific serialization helper
+- SELECT and DELETE Storage policies
+- SELECT → non-locking management helper
+- DELETE → locking delete helper
+- advisory-lock registration contract
+- delete-helper pre/post-lock revalidation
+- Storage RLS
+- least-privilege dependencies
+- application-table lockdown
+- protected-owner role restrictions
+- cross-customer denial
+- malformed path denial
+- configuration-lock denial
+- non-draft denial
+- branch-locked later-file cleanup
+- inactive-branch cleanup
+- inactive-service cleanup
+- recovery independent of current maximum-file reduction
+
+### Regression Verification
+
+Immutable regressions:
+
+- Test 034 — 7 assertions — PASS
+- Test 037 — 17 assertions — PASS
+- Test 038 — 51 assertions — PASS
+- Test 039 — 45 assertions — PASS
+- Test 040 — 36 assertions — PASS
+- Test 041 — 40 assertions — PASS
+- Test 042 — 50 assertions — PASS
+
+Combined immutable regression assertions:
+
+`246`
+
+Complete database suite:
+
+- permanent test files: `43`
+- assertions: `2,203`
+- failed files: `0`
+- failed assertions: `0`
+
+Database lint:
+
+`PASS — no schema errors`
+
+### Storage API Runtime Verification
+
+S1–S12 all passed:
+
+- S1 — eligible own staging
+- S2 — own unregistered-object read
+- S3 — own unregistered-object recovery deletion
+- S4 — cross-customer isolation
+- S5 — ownerless-object isolation
+- S6 — occupied physical-slot denial
+- S7 — later staging/recovery after branch lock
+- S8 — registration removes staging-recovery authority
+- S9 — registered bytes/path/identity preservation
+- S10 — upsert/overwrite denial
+- S11 — active-registration/branch-lock regression
+- S12 — complete fixture cleanup
+
+### S13 Concurrency Verification
+
+Registration and Storage DELETE were executed concurrently through independent
+authenticated requests against the same canonical object.
+
+Six synchronized iterations:
+
+- registration wins: `3`
+- deletion wins: `3`
+- metadata-without-bytes final states: `0`
+- duplicate physical slots: `0`
+- partial failed-registration branch locks: `0`
+
+Both valid serialization orders were exercised.
+
+The forbidden state did not occur.
+
+### QA Cleanup
+
+Final temporary QA residue:
+
+- Storage objects: `0`
+- Auth users: `0`
+- profiles: `0`
+- services: `0`
+- branches: `0`
+- order submissions: `0`
+- order files: `0`
+
+Temporary concurrency harness:
+
+removed
+
+Storage cleanup:
+
+performed through Storage API.
+
+### Database Baseline After RC-FILE-AUTHZ-4
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`46`
+
+Permanent database tests:
+
+`43`
+
+Passing assertions:
+
+`2,203`
+
+RLS-enabled SwiftPress application tables:
+
+`2`
+
+Current SwiftPress application-table RLS coverage:
+
+- `public.order_submissions`
+- `public.order_files`
+
+Supabase Storage RLS remains separate from the 40 SwiftPress application-table
+count.
+
+### Registered-Customer File Intake Progress
+
+Completed foundation now includes:
+
+- protected Registered submission creation
+- protected pre-upload branch reassignment
+- service-selection/order-setup entry
+- private Registered-Customer Storage staging
+- active-file registration
+- file-count enforcement
+- file-size enforcement
+- first-active-file branch locking
+- later-file branch-lock preservation
+- protected upload-context read
+- physical staging-slot occupancy guard
+- unregistered staging recovery
+- registration/delete concurrency serialization
+
+### Still Not Implemented by RC-FILE-AUTHZ-4
+
+This package does not implement:
+
+- customer Upload page/application wiring
+- upload progress UI
+- application retry/recovery UX
+- registered-file deletion/replacement
+- trusted readability validation
+- corruption detection
+- password-protection detection
+- preview generation
+- DOCX conversion
+- SHA-256 computation
+- validation-state promotion
+- AFA
+- page analyses
+- service-specific configuration
+- authoritative costing
+- payment
+- final order creation
+- Guest file authorization
+- Branch Admin file authorization
+- Super Admin file authorization
+
+### UI Boundary
+
+RC-FILE-AUTHZ-4 has no UI implementation.
+
+No UI/design files were required.
+
+Any future package creating or materially modifying the Registered-Customer
+Upload interface must start in a fresh Codex chat and explicitly identify every
+applicable SwiftPress Upload design reference that must be re-uploaded into
+that chat.
+
+### Hosted Deployment Boundary
+
+Migration 46 was not deployed to remote Supabase.
+
+Git commit/push is repository synchronization only and must not be interpreted
+as database deployment.
+
+Hosted staging remains at its separately tracked deployed database baseline.
+
+### Completion Decision
+
+RC-FILE-AUTHZ-4 is complete.
+
+SwiftPress now protects the gap between successful private Storage staging and
+successful active-file registration, including the concurrent registration
+versus recovery-deletion race.
+
+The next implementation package must be chosen through a fresh Independent
+Architecture Review.
+No next package is pre-authorized by this progress entry.
+
+## RC-FILE-UPLOAD-1 — Registered-Customer Private File Upload, Protected Registration, and Recovery UX
+
+### Status
+
+Completed, architecture-reviewed, application-verified, database-regression
+verified, authenticated-browser verified, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 12, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Package Classification
+
+Bounded three-slice application integration package.
+
+Slices:
+
+- RC-FILE-UPLOAD-1A — protected upload-context hydration and service-aware
+  Upload page
+- RC-FILE-UPLOAD-1B — private Storage upload and protected active-file
+  registration
+- RC-FILE-UPLOAD-1C — failure reconciliation, unregistered-stage recovery,
+  accessibility, and responsive runtime states
+
+### Implementation Commit
+
+Commit:
+
+`1b81c75744b089d150a69ff850082a120c60d09c`
+
+Commit message:
+
+`feat(order): add registered customer file upload`
+
+Verified post-push state:
+
+- local HEAD: `1b81c75744b089d150a69ff850082a120c60d09c`
+- remote HEAD: `1b81c75744b089d150a69ff850082a120c60d09c`
+- ahead: `0`
+- behind: `0`
+- working tree: clean
+
+### Implementation Files
+
+Modified:
+
+- `app/order/draft/[submissionId]/page.tsx`
+
+Created:
+
+- `app/order/draft/[submissionId]/registered-customer-file-upload.tsx`
+- `app/order/draft/[submissionId]/loading.tsx`
+- `lib/order/registered-customer-upload-context.ts`
+
+No database migration or permanent pgTAP test was added.
+
+### Protected Upload Page
+
+`/order/draft/[submissionId]` now implements the Registered-Customer File
+Upload stage.
+
+Persisted order/file context is loaded exclusively through:
+
+`public.get_registered_customer_upload_context(uuid)`
+
+The page resolves branch/service presentation only through:
+
+- `public.public_active_branches`
+- `public.public_service_catalog`
+
+It does not directly read protected base tables.
+
+Customer-facing terminology remains:
+
+`order setup`
+
+rather than exposing the internal pre-payment `draft` status as a customer
+Draft Order concept.
+
+### Upload Context Validation
+
+A dedicated application parser validates Migration 45's JSON response.
+
+It recognizes exactly:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+The parser verifies:
+
+- persisted submission
+- persisted branch
+- service code
+- branch-lock state
+- current file limits
+- current allowed formats
+- active file count
+- active file metadata
+- validation states
+- next physical slot
+- canonical next private Storage object name
+
+The parser does not incorrectly reject historical persisted file sequences
+solely because a service's current maximum may later become smaller.
+
+### Private Browser Storage Upload
+
+The Client Component stages bytes through authenticated Supabase Storage:
+
+`order-files`
+
+using the exact protected:
+
+`next_storage_object_name`
+
+and:
+
+`upsert: false`
+
+The application does not create public or permanent signed file URLs.
+
+### Protected File Registration
+
+Successful Storage staging is followed by:
+
+`public.register_registered_customer_staged_file(text,text)`
+
+The browser supplies only:
+
+- canonical object name
+- original filename
+
+The protected database layer remains authoritative for:
+
+- customer identity
+- submission ownership
+- persisted branch
+- service
+- physical sequence
+- Storage owner
+- MIME
+- size
+- pending validation state
+- first-file branch lock
+
+### Pending Validation Boundary
+
+A successfully registered file is shown as:
+
+`Pending validation`
+
+RC-FILE-UPLOAD-1 intentionally ends before trusted content validation.
+
+No file is declared:
+
+- readable
+- valid
+- analyzed
+- preview-ready
+- print-ready
+
+merely because upload and registration succeeded.
+
+### Multiple Files
+
+One browser operation is active at a time.
+
+Multi-file services use:
+
+upload
+→ registration
+→ authoritative route refresh
+→ newly returned next slot
+→ next upload
+
+This prevents multiple client operations from sharing one stale physical slot.
+
+### Tarpaulin Runtime
+
+Tarpaulin successfully registered its first permitted file.
+
+After authoritative refresh, no second slot remained.
+
+The Upload UI therefore presented the file-limit state without implementing
+premature Tarpaulin configuration.
+
+### Branch Lock Runtime
+
+Before the first active registered file:
+
+- branch-change lifecycle remained available
+
+After first successful file registration:
+
+- branch became locked
+- existing saved pre-upload branch-change route could not change the persisted
+  submission branch
+- original persisted branch remained authoritative
+
+### Failure Reconciliation
+
+The client does not treat a failed registration response as definitive proof
+that registration failed.
+
+It rechecks protected context first.
+
+If the expected physical sequence already exists:
+
+- result is registered
+- recovery DELETE is not requested
+
+If the sequence remains unregistered:
+
+- exact staged-object recovery is requested
+- context is reread afterward
+- a concurrent registration result is recognized if present
+
+If the final state cannot be safely reconciled:
+
+- automatic retry stops
+- customer is instructed to refresh
+
+### R13-A Runtime Verification
+
+Human browser QA deliberately blocked the registration request after successful
+private Storage staging.
+
+Observed:
+
+- registration blocked by DevTools
+- protected context reread
+- no registered sequence
+- exact staged-object recovery deletion
+- second protected context reread
+- customer returned to retryable state
+
+Direct local verification:
+
+- status: `draft`
+- `branch_locked_at`: `NULL`
+- `configuration_locked_at`: `NULL`
+- registered file count: `0`
+- remaining staged Storage objects: `0`
+
+Result:
+
+`PASS`
+
+### R13-B Runtime Verification
+
+A QA-only actual browser/client harness deterministically exercised successful
+backend registration followed by synthetic loss of the successful browser
+response.
+
+Three fresh iterations produced:
+
+- backend registration commit: `3/3`
+- synthetic post-success response loss: `3/3`
+- authoritative context reread: `3/3`
+- expected sequence found: `3/3`
+- reconciliation result registered: `3/3`
+- recovery DELETE attempts: `0`
+- one `order_files` row per iteration
+- one private Storage object per iteration
+- `validation_status = pending`
+- `branch_locked_at IS NOT NULL`
+- `configuration_locked_at IS NULL`
+- duplicate slots: `0`
+- metadata-without-bytes outcomes: `0`
+- refresh persistence: PASS
+
+Result:
+
+`PASS`
+
+### Complete Runtime QA
+
+- R2 — B&W first-file upload: PASS
+- R3 — second supported document: PASS
+- R4 — unsupported extension: PASS
+- R5 — zero-byte file: PASS
+- R6 — maximum-size UX: PASS
+- R7 — Photo Print: PASS
+- R8 — Tarpaulin one-file behavior: PASS
+- R9 — protected branch-lock integration: PASS
+- R10 — cross-customer route isolation: PASS
+- R11 — registered-file recovery protection: PASS
+- R12 — refresh persistence: PASS
+- R13-A — registration-failure reconciliation: PASS
+- R13-B — registration-success response-loss reconciliation: PASS
+- R14 — functional accessibility: PASS
+- R15 — responsive usability: PASS
+- R16 — private-file browser/network boundary: PASS
+
+### R16 Private-File Verification
+
+The final isolated actual-browser rerun observed:
+
+- private Storage staging HTTP 200
+- registration RPC HTTP 200
+- Next.js route refresh
+- filename visible in Current files after approximately 1.6 seconds
+- protected context `file_count = 1`
+- exactly one `order_files` row
+- exactly one private Storage object
+- validation state `pending`
+- `deleted_at IS NULL`
+- branch locked
+- configuration unlocked
+- duplicate slots: zero
+- metadata-without-bytes: zero
+- recovery DELETE attempts: zero
+
+The earlier 30-second R16 harness timeout was a QA observation false negative.
+
+No application defect was found.
+
+### R16 Security Boundary
+
+Verified:
+
+- authenticated private Storage API used
+- protected registration RPC used
+- protected context reloaded through the server route
+- no public Storage URL
+- no permanent signed URL
+- no service-role credential in browser requests
+- no customer-visible private Storage path
+- no privileged secret exposure
+- no raw protected error
+- no direct browser request to:
+  - `order_files`
+  - `order_submissions`
+  - `branches`
+  - `services`
+
+### Functional Accessibility
+
+Verified:
+
+- keyboard file selection
+- visible focus
+- error focus
+- status text
+- disabled/busy controls
+- duplicate-operation prevention
+- no drag/drop-only workflow
+- no color-only validation meaning
+
+### Responsive Verification
+
+Upload workflow remained usable at:
+
+- desktop
+- tablet
+- mobile
+
+This is functional responsive completion only.
+
+Exact final visual fidelity remains deferred to the dedicated UI/Design
+Fidelity Pass.
+
+The current page remains intentionally modifiable during that later pass.
+
+### UI References
+
+The package used the supplied Upload references:
+
+- `Order Upload (B&W and Colored).png`
+- `Order Upload (Bookbinding ).png`
+- `Order Upload (Loose Photo Print).png`
+- `Order Upload (Loose Photo Print) - SCROLLED.png`
+- `Order Upload (Package Photo Print).png`
+- `Order Upload (Package Photo Print)-SCROLLED.png`
+
+No exact Tarpaulin Upload reference was supplied.
+
+Tarpaulin therefore reused the established SwiftPress Upload visual language
+without inventing unsupported configuration.
+
+Future Codex UI packages must receive applicable references again because each
+implementation package begins in a fresh Codex chat.
+
+If an exact page/component/state reference is not supplied, Codex may take
+visual inspiration from other existing SwiftPress pages and supplied design
+references, but that does not authorize changes to functionality, security,
+accessibility, architecture, business rules, or approved scope.
+
+### Application Verification
+
+- TypeScript: PASS
+- ESLint: PASS
+- production build: PASS
+- `git diff --check`: PASS
+- database lint: PASS
+
+Targeted permanent database regressions:
+
+- Test 038 — 51 PASS
+- Test 039 — 45 PASS
+- Test 040 — 36 PASS
+- Test 041 — 40 PASS
+- Test 042 — 50 PASS
+- Test 043 — 43 PASS
+
+Combined targeted assertions:
+
+`265`
+
+Complete permanent suite:
+
+- files: `43`
+- assertions: `2,203`
+- failed files: `0`
+- failed assertions: `0`
+
+### Database Baseline
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`46`
+
+Permanent database tests:
+
+`43`
+
+Passing assertions:
+
+`2,203`
+
+RLS-enabled SwiftPress application tables:
+
+`2`
+
+Current application-table RLS coverage remains:
+
+- `public.order_submissions`
+- `public.order_files`
+
+### Registered-Customer File Intake Completion
+
+Completed file-intake foundation now includes:
+
+- protected submission creation
+- protected pre-upload branch reassignment
+- service-selection/order-setup entry
+- private Storage staging
+- protected active-file registration
+- file-count enforcement
+- file-size enforcement
+- first-file branch lock
+- later-file branch-lock preservation
+- protected upload-context read
+- physical-slot staging guard
+- unregistered-stage recovery
+- registration/delete concurrency serialization
+- actual customer Upload page
+- authenticated private browser Storage upload
+- protected registration wiring
+- dynamic current service constraints
+- active-file presentation
+- Pending validation presentation
+- ambiguous-failure reconciliation
+- accessible upload states
+- responsive upload workflow
+
+### Still Pending After RC-FILE-UPLOAD-1
+
+Not yet implemented:
+
+- trusted file-content validation
+- corruption detection
+- password-protection detection
+- trusted PDF/DOCX/image inspection
+- SHA-256 computation
+- preview generation
+- DOCX conversion
+- validation-state promotion
+- Automated File Analysis
+- `file_analyses`
+- `file_page_analyses`
+- service configuration workflow
+- finishing workflow
+- Photo Print configuration
+- Tarpaulin configuration
+- authoritative cost calculation
+- payment
+- final order creation
+- registered-file deletion/replacement
+- Guest file authorization
+- staff file authorization
+
+### Local QA Fixture Boundary
+
+Local browser QA required temporary active branch/service/customer/file data.
+
+Codex-created R13/R16 Auth, profile, submission, file, Storage, browser-profile,
+dependency, script, and harness artifacts were removed after testing.
+
+Manually-created local branch/service QA fixtures may remain temporarily for
+subsequent local module testing.
+
+They are not committed repository state and were not deployed remotely.
+
+### Hosted Deployment Boundary
+
+RC-FILE-UPLOAD-1 was verified against local Supabase only.
+
+No remote Supabase database or Storage mutation occurred.
+
+Git synchronization does not deploy local Migrations 41–46.
+
+Hosted staging remains at its separately tracked deployed database baseline.
+
+### Completion Decision
+
+RC-FILE-UPLOAD-1 is complete.
+
+Registered Customers can now securely stage supported files to private
+Storage, register them through protected backend authority, see authoritative
+pending file state, preserve first-file branch locking, and recover safely
+from ambiguous upload failures.
+
+The next implementation package must be selected by a fresh Independent
+Architecture Review.
+
+Trusted file validation and AFA are the next expected workflow dependency, but
+they are not pre-authorized by this documentation entry.
+
+## RC-FILE-VALIDATION-AUTHZ-1 — Trusted Registered-Customer File Validation Boundary
+
+### Status
+
+Completed, architecture-reviewed, security-corrected, locally verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 12, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Package Type
+
+High-risk database/security package — single isolated slice.
+
+### Implementation Commit
+
+Commit:
+
+`363270844c5b8651b5c5d9193a4b75b3fa70525a`
+
+Commit message:
+
+`feat(db): add registered customer file validation boundary`
+
+Verified post-push state:
+
+- local HEAD: `363270844c5b8651b5c5d9193a4b75b3fa70525a`
+- remote HEAD: `363270844c5b8651b5c5d9193a4b75b3fa70525a`
+- ahead: `0`
+- behind: `0`
+- working tree: clean
+
+### Migration 47
+
+Created:
+
+`supabase/migrations/20260812100001_create_registered_customer_file_validation_boundary.sql`
+
+The migration timestamp was corrected while still uncommitted so Migration 47
+appends after:
+
+`20260812100000_create_registered_customer_staging_recovery_security.sql`
+
+It does not insert the new validation boundary before an already committed
+later migration.
+
+### Permanent Test 044
+
+Created:
+
+`supabase/tests/database/044_registered_customer_file_validation_boundary.test.sql`
+
+Assertions:
+
+`52`
+
+Result:
+
+PASS.
+
+### Purpose
+
+Migration 47 establishes the trusted database security boundary required for
+server-side Registered-Customer file validation.
+
+The current upload workflow ends successful file registration with:
+
+`validation_status = pending`
+
+Migration 47 provides the trusted server-only path that can later record:
+
+`pending → valid`
+
+or:
+
+`pending → invalid`
+
+after real private file contents have been inspected.
+
+The migration does not itself perform file parsing or validation.
+
+### Product Workflow
+
+The intended Registered-Customer experience remains:
+
+`Choose File`
+→ `Uploading`
+→ `Validating`
+→ `Valid`
+
+or:
+
+`Choose File`
+→ `Uploading`
+→ `Validating`
+→ `Invalid + safe reason`
+
+Upload and validation are therefore one continuous customer workflow even
+though private staging, registration, trusted inspection, and terminal
+validation are separate technical/security stages.
+
+No customer-facing manual validation action is intended.
+
+### Dedicated Validation Owner
+
+Migration 47 introduces:
+
+`swiftpress_file_validation_owner`
+
+Properties:
+
+- NOLOGIN
+- NOINHERIT
+- NOSUPERUSER
+- NOCREATEDB
+- NOCREATEROLE
+- NOREPLICATION
+- NOBYPASSRLS
+
+It is intentionally separate from the existing:
+
+`swiftpress_function_owner`
+
+The shared protected owner remains unchanged and is not broadened for trusted
+file-validation work.
+
+### Architecture Correction
+
+The first uncommitted implementation granted `service_role` direct
+application-column privileges so `SECURITY INVOKER` validation functions could
+operate.
+
+Architecture rejected that design before commit because direct
+`service_role` validation writes could bypass the protected completion RPC.
+
+The final approved design instead uses:
+
+- dedicated `swiftpress_file_validation_owner`
+- narrow direct privileges only for that owner
+- dedicated RLS policies
+- `SECURITY DEFINER` trusted validation RPCs
+- `service_role` RPC EXECUTE only
+- no new direct service-role SwiftPress application-table validation authority
+
+The correction was completed inside the still-uncommitted Migration 47 and
+Test 044.
+
+No additional correction migration or Test 045 was created.
+
+### Trusted Validation Context Function
+
+Created:
+
+`public.get_registered_customer_file_validation_context(uuid)`
+
+Returns:
+
+`jsonb`
+
+Security:
+
+`SECURITY DEFINER`
+
+Owner:
+
+`swiftpress_file_validation_owner`
+
+Search path:
+
+`pg_catalog`
+
+EXECUTE:
+
+- service_role: yes
+- authenticated: no
+- anon: no
+- PUBLIC: no
+
+This function returns the minimum authoritative persisted file/service context
+needed by the future trusted validation processor.
+
+### Trusted Validation Completion Function
+
+Created:
+
+`public.complete_registered_customer_file_validation(...)`
+
+Returns:
+
+`uuid`
+
+Security:
+
+`SECURITY DEFINER`
+
+Owner:
+
+`swiftpress_file_validation_owner`
+
+Search path:
+
+`pg_catalog`
+
+EXECUTE:
+
+- service_role: yes
+- authenticated: no
+- anon: no
+- PUBLIC: no
+
+This is the authoritative database mutation boundary for terminal trusted file
+validation.
+
+### Allowed Validation Transitions
+
+Allowed:
+
+- pending → valid
+- pending → invalid
+
+Rejected:
+
+- pending → pending
+- valid → invalid
+- invalid → valid
+- conflicting terminal rewrites
+
+Exact replays of an already committed identical terminal result are
+idempotently accepted.
+
+Conflicting replays fail closed.
+
+### Direct service_role Mutation Denied
+
+Migration 47 does not give `service_role` direct validation-write authority on
+SwiftPress application tables.
+
+Verified:
+
+- no order_files table UPDATE
+- no UPDATE on the seven validation-result columns
+- no validation-workflow order_files SELECT
+- no validation-workflow order_submissions SELECT
+- no validation-workflow services SELECT
+
+Permanent Test 044 verifies that a direct service-role validation update is
+denied while the trusted completion RPC remains callable.
+
+Existing unrelated Supabase backend/Storage capabilities were not removed.
+
+### Validation Result Columns
+
+Only the existing validation-result columns are mutable through the dedicated
+trusted role:
+
+- `sha256_hex`
+- `page_count`
+- `validation_status`
+- `validation_message`
+- `preview_bucket`
+- `preview_object_path`
+- `preview_generated_at`
+
+The completion boundary does not change persisted registered-file identity.
+
+### Original Object Protection
+
+Completion remains bound to the exact persisted original object path.
+
+The registered source private Storage object must still exist.
+
+A metadata-without-bytes state cannot be promoted to a terminal trusted
+validation result.
+
+### Validation Message Rules
+
+Valid results cannot carry an invalid-file message.
+
+Invalid results require a nonblank safe validation message.
+
+Future processing must sanitize customer-facing validation failures rather
+than exposing parser/runtime/database internals.
+
+### SHA-256 and Page Count
+
+Trusted SHA-256 values follow the approved lowercase 64-character hexadecimal
+format.
+
+When page count is supplied it must be positive.
+
+Actual SHA-256 calculation and trusted page counting remain future processor
+work.
+
+### Preview Integrity
+
+Preview bucket/path/timestamp metadata follows the existing pair-integrity
+contract.
+
+When preview metadata is supplied:
+
+- the bucket must exist
+- the bucket must be private
+- the preview object must exist
+
+No public or permanent signed URL is stored as preview metadata.
+
+A valid DOCX requires its generated preview metadata in accordance with the
+governing functional requirement.
+
+Actual DOCX-to-PDF conversion remains future implementation work.
+
+### Storage Privilege Boundary
+
+The dedicated validation owner receives only read-only Storage metadata access
+needed to confirm original/preview object integrity.
+
+It receives no Storage:
+
+- INSERT
+- UPDATE
+- DELETE
+
+Storage metadata existence checks use read-only queries.
+
+### Dedicated Validation RLS
+
+Created policies:
+
+- `order_files_file_validation_owner_select`
+- `order_files_file_validation_owner_update`
+- `order_submissions_file_validation_owner_select`
+- `storage_objects_file_validation_owner_select_private`
+- `storage_buckets_file_validation_owner_select_private`
+
+All target only:
+
+`swiftpress_file_validation_owner`
+
+Existing browser and `swiftpress_function_owner` policies remain unchanged.
+
+### Existing Protected Owner
+
+`swiftpress_function_owner` remains:
+
+- NOLOGIN
+- NOINHERIT
+- NOSUPERUSER
+- NOCREATEDB
+- NOCREATEROLE
+- NOREPLICATION
+- NOBYPASSRLS
+
+Migration 47 does not add validation-table authority to it.
+
+### Lifecycle Enforcement
+
+Terminal validation remains restricted to an active Registered-Customer
+pre-order file in the appropriate mutable workflow state.
+
+The validation boundary preserves:
+
+- Registered storage scope
+- active file state
+- no finalized order association
+- Registered submission
+- technical draft setup state
+- first-file branch lock
+- configuration still unlocked
+- original file identity
+- original private object existence
+
+Validation completion is blocked after configuration locking.
+
+### Inactive Persisted Service
+
+An already registered file remains available to the trusted validator even if
+the associated service becomes inactive after registration.
+
+This prevents a service deactivation from leaving already-persisted customer
+files permanently stuck in Pending validation.
+
+It does not authorize new Registered-Customer orders for inactive services.
+
+### AFA Separation
+
+Migration 47 performs no AFA mutation.
+
+Verified:
+
+- zero new `file_analyses` rows
+- zero new `file_page_analyses` rows
+
+File validation continues to belong to:
+
+`order_files`
+
+AFA continues to belong to:
+
+`file_analyses`
+
+and:
+
+`file_page_analyses`
+
+for services where AFA applies.
+
+Photo Print and Tarpaulin do not receive fabricated AFA rows.
+
+### Verification Results
+
+Local database reset:
+
+PASS through Migration 47.
+
+The Supabase CLI reported a transient Docker HTTP 502 during its
+post-migration restart phase.
+
+The local database was confirmed healthy afterward with all 47 migrations
+applied.
+
+The configured local-only `order-files` bucket omitted during that restart was
+restored before validation verification.
+
+No repository or hosted Supabase state was changed by the recovery.
+
+Database lint:
+
+PASS.
+
+Permanent Test 044:
+
+- assertions: 52
+- failures: 0
+
+Focused regressions passed for:
+
+- Test 006
+- Test 010
+- Test 011
+- Test 024
+- Test 034
+- Tests 038–044
+
+Full permanent database suite:
+
+- files: 44
+- assertions: 2,255
+- failed files: 0
+- failed assertions: 0
+
+`git diff --check`:
+
+PASS.
+
+### Database Baseline After RC-FILE-VALIDATION-AUTHZ-1
+
+Application tables:
+
+`40 of 40`
+
+Migrations:
+
+`47`
+
+Permanent database tests:
+
+`44`
+
+Passing assertions:
+
+`2,255`
+
+### Current File-Intake Architecture
+
+Registered-Customer file intake now includes:
+
+1. protected submission creation
+2. protected pre-upload branch reassignment
+3. service-selection/order-setup entry
+4. private Storage staging authorization
+5. active-file registration
+6. file-count enforcement
+7. file-size enforcement
+8. first-active-file branch locking
+9. protected upload-context read
+10. staging-slot occupancy protection
+11. unregistered-object recovery
+12. registration/delete concurrency serialization
+13. actual customer Upload page
+14. authenticated browser private upload
+15. protected registration RPC integration
+16. ambiguous-result reconciliation
+17. Pending validation presentation
+18. dedicated trusted validation owner
+19. trusted validation context RPC
+20. trusted terminal validation RPC
+21. terminal transition protection
+22. validation result idempotency
+23. original-object integrity verification
+24. private preview integrity verification
+25. browser/service-role direct validation-write prevention
+
+### Still Pending
+
+RC-FILE-VALIDATION-AUTHZ-1 does not implement the actual validation processor.
+
+Still future work includes:
+
+- automatic invocation after successful file registration
+- trusted reading of private source bytes
+- real MIME/content inspection
+- PDF readability validation
+- PDF corruption detection
+- password-protection detection
+- DOCX structural validation
+- image readability/decoding validation
+- service compatibility inspection
+- SHA-256 computation from bytes
+- trusted page count
+- DOCX-to-PDF conversion
+- preview upload
+- automatic terminal validation completion
+- customer Valid/Invalid UI transition
+- safe invalid-file reason presentation
+- registered invalid-file replacement/removal
+- Automated File Analysis
+- file analyses
+- page analyses
+- service configuration
+- finishing selection
+- Photo Print configuration
+- Tarpaulin configuration
+- authoritative pricing
+- payment
+- final order creation
+
+### Deployment Boundary
+
+Migration 47 has been verified locally only.
+
+No remote Supabase mutation occurred.
+
+No deployment occurred.
+
+The Git push containing Migration 47 does not deploy it to hosted Supabase.
+
+Hosted staging remains at its separately tracked database deployment baseline.
+
+### Completion Decision
+
+RC-FILE-VALIDATION-AUTHZ-1 is complete.
+
+SwiftPress now has a dedicated trusted database boundary that a future
+server-side validator can use to obtain authoritative validation context and
+safely record Valid or Invalid results without giving the browser or
+`service_role` direct validation-column mutation authority.
+
+The next implementation package is not pre-authorized.
+
+A fresh Independent Architecture Review must select the actual trusted
+file-validation processing/orchestration package and determine which tightly
+related non-security slices may safely be bundled.
+
+## RC-FILE-VALIDATION-1 — Trusted Registered-Customer File Validation Processor
+
+### Status
+
+Completed, architecture-reviewed, security-reviewed, mechanically verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 13, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package
+
+RC-FILE-VALIDATION-1 — Trusted Registered-Customer File Validation Processor
+
+### Package Slice
+
+RC-FILE-VALIDATION-1A — Private-Byte Validation, DOCX Preview Generation, and
+Protected Terminal Completion
+
+### Branch
+
+`module-registered-customer`
+
+### Starting HEAD
+
+`20feeca90d3fc46b725a4919259df5961cf025ae`
+
+### Implementation Commit
+
+`af173bcac500a96ddab676ce3ca56826d0bddf11`
+
+Implementation message:
+
+`feat(validation): add trusted registered customer file validator`
+
+### Implementation Size
+
+15 files changed
+
+1,874 insertions
+
+### Implementation Files
+
+Created:
+
+- `services/file-validator/.dockerignore`
+- `services/file-validator/.env.example`
+- `services/file-validator/.gitignore`
+- `services/file-validator/Dockerfile`
+- `services/file-validator/app/__init__.py`
+- `services/file-validator/app/docx_preview.py`
+- `services/file-validator/app/main.py`
+- `services/file-validator/app/models.py`
+- `services/file-validator/app/settings.py`
+- `services/file-validator/app/supabase_gateway.py`
+- `services/file-validator/app/validator.py`
+- `services/file-validator/requirements.txt`
+- `services/file-validator/tests/test_api.py`
+- `services/file-validator/tests/test_gateway.py`
+- `services/file-validator/tests/test_validator.py`
+
+No existing tracked repository file was modified in the implementation commit.
+
+### Functional Completion
+
+RC-FILE-VALIDATION-1 adds the first trusted server-side processor that performs
+actual Registered-Customer file inspection after private upload and protected
+registration.
+
+The workflow now supports:
+
+1. protected pending file registration
+2. trusted validation-context retrieval through Migration 47
+3. private original-byte download
+4. persisted/downloaded size reconciliation
+5. SHA-256 calculation from the original bytes
+6. actual format detection
+7. service/extension/MIME compatibility checking
+8. PDF validation
+9. JPEG/PNG validation
+10. DOCX structural validation
+11. isolated LibreOffice DOCX-to-PDF preview generation
+12. Tarpaulin exactly-one-page/design enforcement
+13. private deterministic preview persistence
+14. protected terminal Valid/Invalid completion
+15. retry-safe handling of infrastructure uncertainty
+16. validation/AFA isolation
+
+### Internal Service
+
+Runtime:
+
+- Python 3.12
+- FastAPI
+- Uvicorn
+- Supabase Python client
+- pypdf
+- Pillow
+- python-docx
+- LibreOffice headless
+
+Internal routes:
+
+- `GET /healthz`
+- `POST /v1/validate`
+
+Validation requests contain only:
+
+`file_id`
+
+The service rereads all authoritative validation facts through the protected
+Migration 47 validation-context RPC.
+
+### Security Boundary
+
+Application database access occurs only through:
+
+- `get_registered_customer_file_validation_context(uuid)`
+- `complete_registered_customer_file_validation(...)`
+
+The validator does not directly query or mutate SwiftPress application tables.
+
+The service-role key is isolated inside the trusted backend gateway and is not
+browser-accessible.
+
+The validation endpoint requires a server-only shared secret.
+
+Secret comparison is constant-time.
+
+FastAPI interactive documentation and OpenAPI endpoints are disabled.
+
+No public or permanent signed customer-file URL is created.
+
+### Source Integrity
+
+The downloaded object size must equal the registered persisted file size before
+terminal content validation is trusted.
+
+A size mismatch remains Pending/retryable.
+
+An unexpected zero-byte Storage response for a positively registered file is
+therefore treated as integrity uncertainty rather than terminal customer
+failure.
+
+Trusted context requires positive registered `size_bytes`.
+
+SHA-256 is calculated from the original private bytes after byte-count
+integrity is established.
+
+Trusted SHA and reliably established page-count information may also be stored
+with Invalid terminal results.
+
+### File Validation
+
+PDF:
+
+- actual format detected
+- parser readability required
+- positive page count required
+- corruption handled
+- encrypted/password-protected files rejected
+- no text-extraction requirement
+
+JPEG/PNG:
+
+- decoder format checked
+- verification performed
+- image loaded
+- positive dimensions required
+- page count = 1
+
+DOCX:
+
+- valid OOXML/ZIP package required
+- required OOXML structures verified
+- encrypted package indicators rejected
+- CRC checked
+- decompressed-size protection applied
+- python-docx parse required
+- original file retained
+
+### DOCX Preview
+
+Valid DOCX files are converted to PDF using headless LibreOffice.
+
+Preview path:
+
+`validation-previews/registered/<submission_id>/<file_id>.pdf`
+
+Bucket:
+
+`order-files`
+
+The path is deterministic and server-only.
+
+The generated PDF is validated before terminal completion.
+
+The original DOCX remains the production file and is not overwritten.
+
+Safe retries may reuse an already-existing readable deterministic preview.
+
+### LibreOffice Isolation
+
+LibreOffice executes with:
+
+- `shell = false`
+- generated local source filename
+- isolated temporary filesystem
+- isolated profile
+- bounded timeout
+- explicit restricted child environment
+
+The child process does not inherit:
+
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SWIFTPRESS_VALIDATOR_SHARED_SECRET`
+- `SUPABASE_URL`
+
+The temporary conversion tree is automatically cleaned.
+
+### Failure Semantics
+
+Conclusive customer/content failures become Invalid.
+
+Infrastructure or integrity uncertainty remains Pending/retryable.
+
+Pending conditions include:
+
+- dependency/RPC availability failure
+- Storage download failure
+- source-size mismatch
+- LibreOffice unavailable
+- LibreOffice start/process error
+- LibreOffice timeout
+- nonzero LibreOffice exit
+- preview Storage uncertainty
+- unresolved terminal-completion uncertainty
+
+A zero-exit conversion that conclusively does not produce the required output
+may become Invalid.
+
+### Tarpaulin
+
+Tarpaulin requires exactly one printable design/page.
+
+One-page PDF:
+
+Valid
+
+Multi-page PDF:
+
+Invalid
+
+Multi-page DOCX converted to a multi-page PDF:
+
+Invalid
+
+Trusted original SHA and reliable page count are retained on the multi-page
+Invalid result.
+
+Tarpaulin remains validation-only and receives no AFA rows.
+
+### AFA Isolation
+
+RC-FILE-VALIDATION-1 creates no:
+
+- `file_analyses`
+- `file_page_analyses`
+
+Photo Print and Tarpaulin remain validation-only.
+
+B&W Print, Colored Print, and Book Binding may proceed to future AFA work only
+after successful validation.
+
+### Architecture Correction 1
+
+Post-implementation source review found four issues before Git closure:
+
+1. LibreOffice inherited the validator process environment.
+2. zero-byte handling preceded registered/downloaded size reconciliation.
+3. Invalid completions discarded known SHA/page information.
+4. nonzero LibreOffice exit was classified too aggressively as customer
+   content failure.
+
+All four were corrected before commit.
+
+Correction files:
+
+- `services/file-validator/app/docx_preview.py`
+- `services/file-validator/app/models.py`
+- `services/file-validator/app/validator.py`
+- `services/file-validator/tests/test_validator.py`
+- `services/file-validator/tests/test_gateway.py`
+
+No repository file outside the approved 15-file package was changed.
+
+### Verification
+
+Docker rebuild:
+
+PASS
+
+Image:
+
+`swiftpress-file-validator:qa`
+
+Runtime user:
+
+`validator`
+
+Complete Python suite:
+
+- tests: 55
+- passed: 55
+- failed: 0
+
+Real LibreOffice:
+
+- single-page DOCX — PASS
+- readable generated PDF — PASS
+- multi-page DOCX — PASS
+- restricted secret-free child environment — PASS
+
+Local integration Gate F:
+
+- I1 unauthorized endpoint — PASS
+- I2 valid Registered-Customer PDF — PASS
+- I3 valid DOCX/private deterministic preview — PASS
+- I4 corrupt PDF — PASS
+- I5 password-protected PDF — PASS
+- I6 JPEG — PASS
+- I7 PNG — PASS
+- I8 one-page Tarpaulin PDF — PASS
+- I9 multi-page Tarpaulin PDF — PASS
+- I10 multi-page Tarpaulin DOCX — PASS
+- I11 retry/idempotency — PASS
+- I12 controlled infrastructure failure remains Pending — PASS
+- I13 AFA isolation — PASS
+
+Gate F scenario result:
+
+PASS
+
+Gate F cleanup:
+
+PASS
+
+Temporary integration harness:
+
+deleted after successful verification
+
+Static/security verification:
+
+PASS
+
+`git diff --check`:
+
+PASS
+
+### Regression Evidence
+
+Database behavior was not modified by RC-FILE-VALIDATION-1.
+
+Existing verified database baseline remains:
+
+- application tables: 40
+- migrations: 47
+- permanent database test files: 44
+- passing assertions: 2,255
+- Test 044: 52/52 PASS
+- complete suite: 44 files / 2,255 assertions / 0 failures
+
+Application regression evidence remains:
+
+- TypeScript — PASS
+- ESLint — PASS
+- Next.js production build — PASS
+
+### Git Verification
+
+Implementation commit:
+
+`af173bcac500a96ddab676ce3ca56826d0bddf11`
+
+Implementation message:
+
+`feat(validation): add trusted registered customer file validator`
+
+Committed files:
+
+exactly the 15 approved `services/file-validator/` files
+
+Post-push synchronization:
+
+Local:
+
+`af173bcac500a96ddab676ce3ca56826d0bddf11`
+
+Remote:
+
+`af173bcac500a96ddab676ce3ca56826d0bddf11`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Working tree:
+
+clean
+
+### Deployment State
+
+RC-FILE-VALIDATION-1 performed no:
+
+- remote Supabase operation
+- remote database migration
+- production deployment
+
+The hosted Supabase project remains separately tracked from local Migration
+41–47 development work.
+
+### Registered-Customer File Workflow After RC-FILE-VALIDATION-1
+
+Current implemented technical flow:
+
+Private upload
+→ protected registration
+→ Pending
+→ trusted server-side validation
+→ Valid or Invalid
+
+For DOCX:
+
+Original private DOCX
+→ structural validation
+→ isolated LibreOffice conversion
+→ private generated PDF preview
+→ protected terminal completion
+
+The database validation boundary introduced by Migration 47 now has a real
+trusted processor behind it.
+
+### Remaining Work
+
+The processor itself is complete.
+
+Still not implemented:
+
+- automatic invocation from the customer upload workflow
+- customer-facing automatic `Validating` transition
+- customer-facing final Valid/Invalid state
+- invalid-file replacement/removal workflow
+- Automated File Analysis processor
+- Automated Cost Computation
+- pricing
+- payment
+- registered-order finalization
+
+The intended customer-facing sequence remains:
+
+Choose File
+→ Uploading
+→ Validating
+→ Valid or Invalid
+
+No manual customer Validate button is intended.
+
+### Completion Decision
+
+RC-FILE-VALIDATION-1 — Trusted Registered-Customer File Validation Processor is
+complete.
+
+It is:
+
+- architecture-reviewed
+- security-reviewed
+- mechanically verified
+- integration-verified
+- committed
+- pushed
+- synchronized
+
+No next package is pre-authorized.
+
+The next implementation package requires a fresh independent Architecture
+Review.
+
+## RC-FILE-VALIDATION-INTEGRATION-1 — Automatic Validation Invocation and Customer Validation-State Integration
+
+### Status
+
+Completed, architecture-reviewed, manually QA-verified, committed, pushed, and
+synchronized.
+
+### Completion Date
+
+August 13, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Implementation Commit
+
+Commit:
+
+`b447a946d20c3c80fe8eb75e71322791e1f2799f`
+
+Message:
+
+`feat: integrate automatic customer file validation`
+
+Implementation size:
+
+- 3 files changed
+- 332 insertions
+- 31 deletions
+
+### Files
+
+Modified:
+
+- `app/order/draft/[submissionId]/registered-customer-file-upload.tsx`
+
+Created:
+
+- `app/order/draft/[submissionId]/validation-actions.ts`
+- `lib/order/registered-customer-validator-client.ts`
+
+### Purpose
+
+RC-FILE-VALIDATION-INTEGRATION-1 connects the already protected
+Registered-Customer upload-registration workflow to the separately implemented
+trusted SwiftPress file-validator processor.
+
+The package provides:
+
+1. a server-only Next.js validator bridge
+2. automatic validation invocation after successful protected registration or
+   recovery
+3. automatic retry of existing Pending files when the draft page is mounted
+   again
+4. customer-facing Validating, Valid, and Invalid states backed by authoritative
+   protected database context
+
+The package does not give the browser direct access to the validator.
+
+### Runtime Flow
+
+Approved runtime path:
+
+Registered-Customer browser
+→ protected Next.js upload flow
+→ protected file registration/recovery
+→ validation Server Action
+→ protected Registered-Customer upload-context verification
+→ server-only validator client
+→ trusted validator processor
+→ protected validation database RPCs
+→ protected upload-context reread
+→ customer validation-state display
+
+Customer validation-state mapping:
+
+- `pending` → `Validating`
+- `valid` → `Valid`
+- `invalid` → `Invalid`
+
+### Automatic Retry Contract
+
+Each Pending file receives at most one automatic validation attempt per mounted
+file-upload component.
+
+There is:
+
+- no polling loop
+- no manual Validate button
+- no manual Retry button
+
+A new page mount may make a new automatic attempt for a file that remains
+Pending.
+
+Terminal Valid or Invalid files are not unnecessarily revalidated by this
+integration.
+
+### Authorization and Security Boundary
+
+The validation Server Action re-verifies the Registered Customer and protected
+submission/file membership before invoking the validator.
+
+The action does not trust a browser-supplied file identifier as sufficient
+authorization.
+
+The Next.js application does not use the Supabase service-role key for the
+validator invocation.
+
+Validator configuration is confined to the explicit server-only client:
+
+`lib/order/registered-customer-validator-client.ts`
+
+The client uses:
+
+- `SWIFTPRESS_FILE_VALIDATOR_URL`
+- `SWIFTPRESS_VALIDATOR_SHARED_SECRET`
+
+and explicitly imports:
+
+`server-only`
+
+No validator configuration is exposed through `NEXT_PUBLIC_*`.
+
+Static verification found no forbidden direct application-table access to:
+
+- `order_files`
+- `file_analyses`
+- `file_page_analyses`
+
+and no signed-URL creation in the six reviewed validation/dashboard paths.
+
+### Real-File QA
+
+#### Valid PDF
+
+QA file:
+
+`valid-one-page.pdf`
+
+Result:
+
+- fresh B&W Print order setup — PASS
+- upload/registration — PASS
+- automatic validation — PASS
+- final state — `Valid`
+- file appears exactly once — PASS
+- manual validation controls — absent
+- raw errors — absent
+- browser direct validator request — absent
+- validator secret browser exposure — absent
+
+#### Valid DOCX
+
+QA file:
+
+`valid-document.docx`
+
+Result:
+
+- fresh B&W Print order setup — PASS
+- upload/registration — PASS
+- automatic validation — PASS
+- final state — `Valid`
+- file appears exactly once — PASS
+- raw Python/LibreOffice errors — absent
+- browser direct validator request — absent
+- validator secret browser exposure — absent
+
+#### Corrupt PDF
+
+QA file:
+
+`corrupt.pdf`
+
+Result:
+
+- fresh B&W Print order setup — PASS
+- upload/registration — PASS
+- final state — `Invalid`
+- file remained listed — PASS
+- file appears exactly once — PASS
+- automatic deletion — NO
+- raw pypdf/Python error exposure — NO
+- stack-trace exposure — NO
+- manual validation controls — absent
+
+### Validator-Unavailable QA
+
+The validator container was intentionally stopped before uploading the
+known-good PDF.
+
+Result:
+
+- protected upload/registration — PASS
+- file persisted exactly once — PASS
+- customer state remained `Validating` — PASS
+- file was not marked Invalid — PASS
+- file was not automatically deleted — PASS
+- raw infrastructure error exposed — NO
+- browser direct validator request — NO
+- Next.js production server remained alive — PASS
+
+After restoring the validator and refreshing the same draft page once:
+
+- existing Pending file automatically retried — PASS
+- second upload required — NO
+- final state — `Valid`
+- duplicate created — NO
+
+### Wrong-Shared-Secret QA
+
+A validator container was intentionally started with a different temporary
+shared secret while keeping the validator itself healthy.
+
+Result:
+
+- validator `/healthz` — PASS
+- validator-to-Supabase connectivity — PASS
+- protected upload/registration — PASS
+- customer state remained `Validating` — PASS
+- file was not marked Invalid — PASS
+- file was not automatically deleted — PASS
+- HTTP 401/authentication details exposed to webpage — NO
+- validator secret exposed to browser — NO
+- browser direct validator request — NO
+- Next.js production server remained alive — PASS
+
+After restoring the correct validator environment and refreshing the same draft
+page once:
+
+- existing Pending file automatically retried — PASS
+- second upload required — NO
+- final state — `Valid`
+- duplicate created — NO
+
+### Production Application Verification
+
+Installed Next.js version:
+
+`16.2.10`
+
+Production build command:
+
+`next build --webpack`
+
+Result:
+
+- optimized production compilation — PASS
+- TypeScript — PASS
+- page-data collection — PASS
+- static page generation — PASS
+- build trace collection — PASS
+- exit code — 0
+
+Production runtime:
+
+`next start --port 3000`
+
+Result:
+
+- server ready — PASS
+- `/login` HTTP status — 200
+- fresh login — PASS
+- refresh-token error — none
+- local QA branch selection — PASS
+- protected Dashboard — PASS
+- production server remained running throughout validation QA — PASS
+- memory-allocation error during production runtime QA — none
+
+Earlier `next dev` Turbopack/Webpack memory-allocation failures were not
+reproduced in the completed production build/runtime path and were treated as
+local machine resource-pressure observations.
+
+### Dashboard Regression Verification
+
+The separately implemented dashboard visual-alignment package was exercised
+during the same production runtime session.
+
+Verified:
+
+- `/dashboard` loads — PASS
+- current branch display — PASS
+- Upload New Order navigation — PASS
+- Home navigation — PASS
+- Change Branch navigation — PASS
+- Orders placeholder does not invent navigation — PASS
+- Notifications placeholder does not invent navigation — PASS
+- Search placeholder does not invent behavior — PASS
+- Service Pricing Guide visible — PASS
+- reference-pricing disclaimer visible — PASS
+- page scrolling/layout usable — PASS
+- horizontal page overflow — NO
+- raw errors — NO
+
+Dashboard visual implementation commit:
+
+`a2c13960f51facc6e8eede5f46a7537ed600253c`
+
+Message:
+
+`style: align registered customer dashboard`
+
+This companion commit is visual-only and does not redefine functional or
+security architecture.
+
+### Local QA Fixture Note
+
+After local Supabase startup/reset, `public.services` and
+`public.public_service_catalog` contained zero rows.
+
+For manual QA only, the five approved SwiftPress services were inserted
+directly into the local database:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+This was temporary local test/reference data.
+
+It:
+
+- created no migration
+- changed no repository file
+- changed no approved service contract
+- performed no remote database deployment
+
+The local QA branch was likewise local-only QA data.
+
+### Static Security Verification
+
+Final static scan:
+
+- client validator URL exposure — none
+- client validator secret exposure — none
+- client service-role reference — none
+- Server Action validator-secret reference — none
+- Server Action service-role reference — none
+- validator client explicit `server-only` boundary — PASS
+- server-only shared-secret environment reference — PASS
+- server-only validator-URL environment reference — PASS
+- forbidden direct protected-table references — none
+- signed-URL creation — none
+- public validator environment exposure — none
+
+Result:
+
+`PASS`
+
+### Historical Registration-Response-Loss Harness
+
+The previously used deterministic registration-response-loss harness was not
+available during this manual verification session.
+
+Recorded result:
+
+`NOT RUN — prior deterministic harness unavailable; no replacement harness improvised.`
+
+The package does not modify the established protected registration or staging
+recovery architecture.
+
+### Database Impact
+
+No database migration was added.
+
+No permanent pgTAP test was added.
+
+No RLS policy was changed.
+
+No Storage policy was changed.
+
+No completed migration or permanent database test was modified.
+
+Database baseline remains:
+
+- 40 application tables
+- 47 migrations
+- 44 permanent database pgTAP test files
+- 2,255 passing assertions
+- 0 failures
+
+No remote Supabase database deployment was performed.
+
+### Git Closure
+
+Before implementation closure:
+
+- branch — `module-registered-customer`
+- base HEAD —
+  `9957d63fcfd7dbb8078b09e7f2cd07dc7ea36ff4`
+
+RC-FILE-VALIDATION-INTEGRATION-1:
+
+- implementation commit —
+  `b447a946d20c3c80fe8eb75e71322791e1f2799f`
+- commit message —
+  `feat: integrate automatic customer file validation`
+- implementation paths — exactly 3
+- push — PASS
+- post-push local/remote synchronization — 0 ahead / 0 behind
+
+RC-DASHBOARD-UI-1:
+
+- visual implementation commit —
+  `a2c13960f51facc6e8eede5f46a7537ed600253c`
+- commit message —
+  `style: align registered customer dashboard`
+- implementation paths — exactly 3
+- push — PASS
+- final local/remote synchronization — 0 ahead / 0 behind
+- working tree after implementation closure — clean
+
+### Completion Decision
+
+`RC-FILE-VALIDATION-INTEGRATION-1`
+
+is complete for its approved automatic-validation integration scope.
+
+The completed package establishes secure automatic invocation and customer
+validation-state integration for the existing protected Registered-Customer
+upload workflow.
+
+It does not complete:
+
+- file replacement/removal workflows
+- AFA processing
+- authoritative pricing/final totals
+- payment processing
+- order finalization
+- queue placement
+- claiming/release
+- inventory deduction
+- remaining Registered-Customer workflow packages
+- hosted Supabase migration deployment
+- final UI/Design Fidelity Pass
+
+The next dependency-safe Registered-Customer implementation package requires a
+fresh architecture review.
+
+## RC-AFA-AUTHZ-1 — Trusted Registered-Customer Automated File Analysis Security & Capability Boundary
+
+### Status
+
+Completed, architecture-reviewed, security-reviewed, mechanically verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package Classification
+
+High-risk database/security/backend-capability package.
+
+This package remained one isolated slice because it introduced protected
+database authority, RLS, SECURITY DEFINER functions, trusted backend capability,
+and AFA lifecycle integrity.
+
+### Implementation Model
+
+SOL
+
+### Verification Model
+
+LUNA
+
+Luna remained verification-only.
+
+No source file was modified during Luna verification.
+
+### Implementation Commit
+
+Commit:
+
+`e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+
+Message:
+
+`feat(db): secure registered customer file analysis`
+
+### Implementation Files
+
+Created:
+
+- `supabase/migrations/20260814033000_create_registered_customer_file_analysis_boundary.sql`
+- `supabase/tests/database/045_registered_customer_file_analysis_boundary.test.sql`
+
+Modified:
+
+none.
+
+No earlier migration was modified.
+
+No earlier permanent test was modified.
+
+### Migration 48
+
+Migration:
+
+`20260814033000_create_registered_customer_file_analysis_boundary.sql`
+
+Migration 48 establishes the trusted database security and capability boundary
+required for Registered-Customer Automated File Analysis.
+
+Dedicated owner:
+
+`swiftpress_file_analysis_owner`
+
+The role is:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+
+It does not retain persistent `CREATE` on schema `public`.
+
+It does not retain unsafe inherited or settable role membership.
+
+### Protected AFA Functions
+
+Migration 48 creates exactly four protected RPCs:
+
+1. `public.queue_registered_customer_file_analysis(uuid)`
+2. `public.claim_registered_customer_file_analysis(uuid, text)`
+3. `public.complete_registered_customer_file_analysis(uuid, integer, jsonb, jsonb)`
+4. `public.fail_registered_customer_file_analysis(uuid, text, text)`
+
+All four functions are:
+
+- `SECURITY DEFINER`
+- owned by `swiftpress_file_analysis_owner`
+- configured with `search_path=pg_catalog`
+
+Execution authority:
+
+- `PUBLIC`: denied
+- `anon`: denied
+- `authenticated`: denied
+- `service_role`: approved protected RPC execution
+
+The service role receives no approved direct AFA-table mutation authority.
+
+### AFA Service Eligibility
+
+AFA applies only to:
+
+- B&W Print — `bw_print`
+- Colored Print — `colored_print`
+- Book Binding — `book_binding`
+
+AFA does not apply to:
+
+- Photo Print — `photo_print`
+- Tarpaulin Printing — `tarpaulin_printing`
+
+No `not_required` AFA state was introduced.
+
+The existing lifecycle remains:
+
+- `queued`
+- `processing`
+- `completed`
+- `failed`
+
+Photo Print remains one top-level service code:
+
+`photo_print`
+
+Its two customer-orderable types remain:
+
+1. Package
+2. Loose Print
+
+Neither Photo Print type enters AFA.
+
+Photo Studio remains display-only.
+
+Tarpaulin remains validation-only.
+
+### Queue Boundary
+
+The queue RPC accepts the authoritative file ID only.
+
+The database derives the persisted service and verifies eligibility.
+
+Required protected state includes:
+
+- active Registered-Customer file
+- Registered storage scope
+- no finalized order association
+- successful trusted validation
+- positive trusted page count
+- valid Registered-Customer submission ownership shape
+- technical draft state
+- branch already locked
+- configuration not locked
+- persisted AFA-enabled service
+
+Compatible repeated queue requests are idempotent.
+
+Completed and failed analysis rows are not silently reset.
+
+### Processing Claim Boundary
+
+The claim RPC performs:
+
+`queued → processing`
+
+A nonblank engine version is required.
+
+The database records processing start state.
+
+Only minimized trusted analysis context is returned.
+
+Unnecessary customer identity, Auth metadata, payment, total, claim, and signed
+URL information is excluded.
+
+B&W and Colored processing may receive trusted active coverage-tier
+configuration.
+
+### Successful Completion Boundary
+
+The completion RPC performs:
+
+`processing → completed`
+
+The reported total page count must match the trusted validated
+`order_files.page_count`.
+
+For B&W and Colored Print:
+
+- page numbers must be exactly `1..N`
+- duplicate pages are rejected
+- missing pages are rejected
+- extra pages are rejected
+- coverage tiers must belong to the persisted service
+- coverage tiers must be active
+- tier snapshots are database-derived
+
+For Book Binding:
+
+- trusted file-level page count is retained
+- B&W/Colored page classifications are not fabricated
+- page-result input remains empty
+
+Successful page persistence and file-level completion are atomic.
+
+### Failure Boundary
+
+The failure RPC performs:
+
+`processing → failed`
+
+Safe nonblank failure information is required.
+
+Failure does not create fabricated page classifications.
+
+Future AFA processor implementation must distinguish genuine analysis failure
+from temporary infrastructure unavailability.
+
+### RLS Boundary
+
+Migration 48 enables RLS on:
+
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+RLS is not forced.
+
+Current RLS-enabled SwiftPress application tables are:
+
+1. `public.order_submissions`
+2. `public.order_files`
+3. `public.file_analyses`
+4. `public.file_page_analyses`
+
+Migration 48 adds narrowly scoped AFA-owner policies while preserving existing
+Registered-Customer and validation policies.
+
+The current table count must not be treated as a permanent maximum.
+
+### Pricing and Commercial Separation
+
+RC-AFA-AUTHZ-1 performs no Automated Cost Computation.
+
+It does not create or mutate authoritative:
+
+- submission cost items
+- final totals
+- payments
+- finalized orders
+- production queue entries
+- inventory deductions
+
+AFA supplies trusted file-analysis characteristics only.
+
+Automated Cost Computation remains separate future work.
+
+### Permanent Test 045
+
+Permanent test:
+
+`045_registered_customer_file_analysis_boundary.test.sql`
+
+Assertions:
+
+`58`
+
+Result:
+
+`58 of 58 PASS`
+
+Test 045 verifies:
+
+- dedicated AFA owner
+- restrictive owner attributes
+- exact RPC identities
+- SECURITY DEFINER configuration
+- safe search path
+- service-role execution
+- browser-facing execution denial
+- absence of direct service-role AFA mutation
+- AFA-table RLS
+- narrow owner policies
+- preserved existing RLS
+- B&W AFA admission
+- Colored Print AFA admission
+- Book Binding AFA admission
+- idempotent queue behavior
+- Photo Print AFA rejection
+- Tarpaulin AFA rejection
+- invalid workflow-state rejection
+- queued-to-processing lifecycle
+- engine-version handling
+- B&W page completion
+- Colored page completion
+- Book Binding completion without page classifications
+- trusted page-count reconciliation
+- duplicate/missing/extra page rejection
+- cross-service coverage-tier rejection
+- inactive coverage-tier rejection
+- database-derived tier snapshots
+- failed-analysis behavior
+- absence of pricing/order/payment/queue side effects
+
+### Verification Evidence
+
+Docker access:
+
+PASS after the human approved only the narrowly scoped local Docker Desktop
+Linux-engine permission required by Codex.
+
+Unrestricted Codex Full Access was not used.
+
+Local database reset:
+
+PASS.
+
+Applied migrations:
+
+`48`
+
+Database lint:
+
+PASS.
+
+Permanent Test 045:
+
+`58 of 58 PASS`
+
+Focused permanent regressions:
+
+PASS.
+
+Complete permanent database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+Final `git diff --check`:
+
+PASS.
+
+Source modifications by Luna:
+
+none.
+
+Staged files during verification:
+
+none.
+
+Remote Supabase operations:
+
+none.
+
+### Codex Local Docker/Supabase Rule
+
+When Codex cannot execute an approved local Docker/Supabase command because its
+sandbox cannot access the Docker Desktop Linux-engine named pipe:
+
+1. request only a one-time narrowly scoped permission for the exact blocked
+   local command/resource
+2. wait for human approval
+3. rerun the exact command unchanged
+
+Do not request unrestricted Full Access.
+
+Set:
+
+`SUPABASE_TELEMETRY_DISABLED=1`
+
+for local Supabase commands.
+
+Do not interpret a command-runner timeout alone as a failed database reset.
+
+Do not launch a second reset while the first may still be running.
+
+### Whole-System Durability Rule
+
+Effective August 14, 2026, every SwiftPress package, migration, permanent test,
+fixture, code change, correction, and proposed solution must be evaluated
+against the complete SwiftPress system lifecycle.
+
+A solution must not merely work at the stage in which it is first implemented.
+
+It must remain compatible with known future states including:
+
+- later modules
+- later seed/configuration data
+- future migrations
+- clean-environment rebuilds
+- new Supabase projects
+- staging
+- production
+- backup/recovery
+- later security boundaries
+- later pricing/configuration work
+- future workflow states
+- permanent regression tests
+- long-term maintenance
+
+Temporary development assumptions must not silently become permanent system
+contracts.
+
+Permanent tests must remain durable across later approved system states unless
+the tested state is explicitly permanent.
+
+If later system work exposes a defect in an old test fixture, Architecture must
+first distinguish a real production regression from a fixture-durability
+problem.
+
+Any approved permanent-test maintenance must be separately bounded and must
+preserve the original behavioral/security contract.
+
+### Persistent Service-Catalog Seed Investigation
+
+The attempted package:
+
+`RC-SERVICE-SEED-1 — Persistent Core Service Catalog Seed Foundation`
+
+was never committed.
+
+Its migration and test were removed after verification exposed a
+duplicate-primary-key failure in Permanent Test 031.
+
+The repository was restored successfully before RC-AFA-AUTHZ-1 began.
+
+Architecture subsequently reviewed:
+
+- the original `public.services` migration
+- Migration 34 `validate_service_contract()`
+- Test 002
+- Test 031
+- physical-schema seed requirements
+- permanent-test durability rules
+
+The investigation established:
+
+1. persistent service initialization remains part of the intended architecture
+2. Migration 34 remains valid
+3. Test 031's business assertions remain valid
+4. the incompatibility is confined to Test 031's successful five-service fixture
+5. that fixture assumes the five service primary keys are absent
+6. the fixture was written before persistent service initialization existed
+7. the fixture deliberately uses legal configurable values such as:
+   - Colored Print `maximum_files = 12`
+   - Book Binding `maximum_files = 8`
+
+Using:
+
+`ON CONFLICT DO NOTHING`
+
+is not approved because it could allow canonical seed values to remain and
+would weaken Test 031's proof that those alternative values are legal.
+
+### Approved Test 031 Maintenance Direction
+
+The next approved maintenance package is:
+
+`DBTEST-SERVICE-SEED-COMPAT-1 — Permanent Test 031 Seed-Compatibility Correction`
+
+Implementation model:
+
+TERRA.
+
+Verification model:
+
+LUNA.
+
+The maintenance package is authorized to modify only:
+
+`supabase/tests/database/031_service_contract_and_tarpaulin_size_validation.test.sql`
+
+The successful five-service fixture will become:
+
+`ON CONFLICT (code) DO UPDATE`
+
+using only the fields the fixture already controls.
+
+The correction must preserve:
+
+- all 41 assertions
+- all assertion descriptions
+- all SQLSTATE expectations
+- all invalid service-contract scenarios
+- Colored Print `maximum_files = 12`
+- Book Binding `maximum_files = 8`
+- Migration 34 unchanged
+- all production database behavior unchanged
+
+Verification must prove both:
+
+Current repository state:
+
+Test 031
+→ 41/41 PASS
+
+Complete permanent suite
+→ PASS
+
+and:
+
+Simulated future pre-seeded state:
+
+five canonical services already present
+→ Test 002 PASS
+→ Test 031 41/41 PASS
+→ complete permanent suite PASS
+
+If another permanent test proves incompatible with persistent service rows,
+the task must stop and return to Architecture.
+
+It must not silently expand the authorized test-maintenance scope.
+
+### Remaining Work
+
+RC-AFA-AUTHZ-1 creates the trusted AFA database doorway.
+
+It does not implement the actual AFA processor.
+
+Still pending includes:
+
+- Test 031 seed-compatibility maintenance
+- persistent service-catalog initialization
+- actual trusted AFA backend processor
+- automatic AFA invocation/integration
+- Automated Cost Computation
+- remaining Registered-Customer configuration flow
+- payment
+- final order creation
+- production queueing
+- downstream customer tracking/claim workflow
+- remaining modules
+- final UI/Design Fidelity Pass
+- final production deployment/configuration
+
+The next package after this documentation closure is:
+
+`DBTEST-SERVICE-SEED-COMPAT-1 — Permanent Test 031 Seed-Compatibility Correction`
+
+## DBTEST-SERVICE-SEED-COMPAT-2 — Cross-Test Persistent-Service Fixture Durability Correction
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified across current and
+future system states, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Package Classification
+
+Permanent database-test durability maintenance.
+
+No production database behavior was changed.
+
+No database migration was created or modified.
+
+No application source was modified.
+
+No RLS, authorization, SECURITY DEFINER, privilege, trigger, service-contract,
+backend-processing, or customer-workflow implementation was changed.
+
+### Maintenance Commit
+
+Commit:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Message:
+
+`test(db): make service fixtures seed-compatible`
+
+### Prior Repository Checkpoint
+
+The maintenance work began from the synchronized post-RC-AFA documentation
+checkpoint:
+
+`45fa511c853abf2fdd90692a3a939cd2913dff4a`
+
+The preceding AFA implementation commit was:
+
+`e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+
+### Modified Files
+
+Exactly three permanent database tests were modified:
+
+- `supabase/tests/database/031_service_contract_and_tarpaulin_size_validation.test.sql`
+- `supabase/tests/database/038_registered_customer_draft_submission_security.test.sql`
+- `supabase/tests/database/039_registered_customer_pre_upload_branch_reassignment.test.sql`
+
+No other source file changed.
+
+### Reason for Maintenance
+
+The earlier uncommitted persistent-service seed experiment established the
+canonical five approved service rows before the permanent test suite ran.
+
+That future-state simulation exposed legacy fixture assumptions in permanent
+tests that had originally been written while `public.services` was intentionally
+unseeded.
+
+These were not production service-contract defects.
+
+They were durability defects in test prerequisites.
+
+Under the SwiftPress Whole-System Durability and Forward-Compatibility Rule, it
+was not sufficient to make the tests pass only in the current unseeded state.
+
+The test fixtures had to remain valid in the known future architecture where
+the canonical service records already exist.
+
+### Test 031 Correction
+
+Test 031 continues to contain:
+
+`41`
+
+assertions.
+
+Its successful five-service operational-contract fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  maximum_files = EXCLUDED.maximum_files
+
+## DBTEST-SERVICE-SEED-COMPAT-2 — Cross-Test Persistent-Service Fixture Durability Correction
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified across current and
+known future system states, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Package Classification
+
+Permanent database-test durability maintenance.
+
+This package changed no production database behavior.
+
+It created no migration.
+
+It modified no application source.
+
+It changed no RLS policy, production privilege, SECURITY DEFINER function,
+trigger, service contract, backend-processing path, or customer workflow.
+
+### Maintenance Commit
+
+Commit:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Commit message:
+
+`test(db): make service fixtures seed-compatible`
+
+### Starting Repository Checkpoint
+
+The maintenance package began from:
+
+`45fa511c853abf2fdd90692a3a939cd2913dff4a`
+
+The preceding RC-AFA-AUTHZ-1 implementation commit was:
+
+`e3931264a8aefb5bc171861d774f3a2ecd4162ac`
+
+### Modified Files
+
+Exactly three permanent database tests were modified:
+
+- `supabase/tests/database/031_service_contract_and_tarpaulin_size_validation.test.sql`
+- `supabase/tests/database/038_registered_customer_draft_submission_security.test.sql`
+- `supabase/tests/database/039_registered_customer_pre_upload_branch_reassignment.test.sql`
+
+No other source file was modified.
+
+### Architecture Finding
+
+The earlier uncommitted persistent-service initialization experiment exposed
+duplicate-primary-key failures in permanent tests that had originally been
+written while `public.services` was intentionally unseeded.
+
+Architecture determined that:
+
+- persistent initialization of the canonical five services remains valid and
+  required architecture
+- Migration 34 `validate_service_contract()` remains valid
+- the business and security assertions in Tests 031, 038, and 039 remain valid
+- the problem was limited to test fixtures that assumed the relevant service
+  primary keys did not yet exist
+- permanent tests must remain valid when the known future persistent-service
+  state is introduced
+
+The correction was therefore implemented as a bounded permanent-test
+durability package rather than as a production database correction.
+
+### Test 031 Durability Correction
+
+Permanent Test 031 retains exactly:
+
+`41`
+
+assertions.
+
+The successful five-service operational-contract fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  maximum_files = EXCLUDED.maximum_files
+```
+
+Only `maximum_files` is changed on conflict.
+
+The fixture preserves the intentional values:
+
+- `bw_print.maximum_files = 10`
+- `colored_print.maximum_files = 12`
+- `book_binding.maximum_files = 8`
+- `photo_print.maximum_files = 10`
+- `tarpaulin_printing.maximum_files = 1`
+
+Colored Print `12` and Book Binding `8` remain deliberate test values proving
+that Migration 34 does not freeze standard-service maximum-file configuration.
+
+`ON CONFLICT DO NOTHING` is not used because future canonical seed values could
+otherwise remain unchanged and allow Test 031 to pass without exercising those
+legal alternative configurations.
+
+No Test 031 assertion was added, removed, renamed, reordered, or weakened.
+
+Migration 34 remains unchanged.
+
+### Test 038 Durability Correction
+
+Permanent Test 038 retains exactly:
+
+`51`
+
+assertions.
+
+Its transaction-contained service prerequisite fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  is_active = EXCLUDED.is_active,
+  allows_registered_orders = EXCLUDED.allows_registered_orders
+```
+
+Only the two service-state fields required by Test 038 are changed.
+
+The fixture continues to establish:
+
+- active and Registered-eligible B&W Print
+- inactive Photo Print
+- Registered-ineligible Book Binding
+
+These states are required so the protected Registered-Customer draft creator
+continues to prove rejection of:
+
+- inactive services
+- services that do not permit Registered-Customer ordering
+
+No authorization, identity, ownership, RLS, privilege, SECURITY DEFINER, or
+workflow assertion was weakened.
+
+### Test 039 Durability Correction
+
+Permanent Test 039 retains exactly:
+
+`45`
+
+assertions.
+
+Its B&W Print prerequisite fixture now uses:
+
+```sql
+ON CONFLICT (code)
+DO UPDATE SET
+  is_active = EXCLUDED.is_active,
+  allows_registered_orders = EXCLUDED.allows_registered_orders
+```
+
+Only the service state needed by the prerequisite is changed.
+
+The protected pre-upload branch reassignment test continues to preserve its
+existing:
+
+- ownership rules
+- lifecycle restrictions
+- RLS behavior
+- least-privilege contract
+- SECURITY DEFINER contract
+- branch-lock behavior
+- configuration-lock behavior
+
+### Verification Strategy
+
+Acceptance required successful verification against three distinct SwiftPress
+lifecycle states.
+
+Current-state success alone was not sufficient.
+
+### Phase A — Current Repository-Defined State
+
+Local Supabase reset:
+
+PASS through all 48 migrations.
+
+Storage bucket:
+
+recreated successfully.
+
+Database lint:
+
+PASS.
+
+Permanent Test 002:
+
+`65 of 65 PASS`
+
+Permanent Test 031:
+
+`41 of 41 PASS`
+
+Permanent Test 038:
+
+`51 of 51 PASS`
+
+Permanent Test 039:
+
+`45 of 45 PASS`
+
+Complete permanent database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+This proves that the durability corrections preserve the current
+repository-defined SwiftPress state.
+
+### Phase B — Future Pre-Seeded State
+
+A temporary local future-state fixture established exactly the canonical five
+services before the permanent regression suite ran:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+Exactly five canonical service rows were established.
+
+The simulation did not create:
+
+- `scanned_document`
+- `photo_studio`
+- `photo_print_package`
+- `photo_print_loose`
+
+Photo Print remained one top-level service:
+
+`photo_print`
+
+Package and Loose Print remained internal Photo Print configuration types.
+
+With all five canonical service records already present:
+
+Permanent Test 002:
+
+`65 of 65 PASS`
+
+Permanent Test 031:
+
+`41 of 41 PASS`
+
+Permanent Test 038:
+
+`51 of 51 PASS`
+
+Permanent Test 039:
+
+`45 of 45 PASS`
+
+Complete permanent database suite:
+
+`45 files / 2,313 assertions / 0 failures`
+
+This proves that the complete current permanent database regression suite is
+compatible with the known future SwiftPress state where the five canonical
+service rows already persist.
+
+### Phase C — Restored Current State
+
+A final local database reset removed the temporary future-state service fixture
+and restored the state defined by the committed repository.
+
+Final reset:
+
+PASS.
+
+Database lint:
+
+PASS.
+
+Permanent Test 031:
+
+`41 of 41 PASS`
+
+Permanent Test 038:
+
+`51 of 51 PASS`
+
+Permanent Test 039:
+
+`45 of 45 PASS`
+
+Final `git diff --check`:
+
+PASS.
+
+Exactly the three authorized permanent tests remained modified before Git
+closure.
+
+Nothing was staged during Luna verification.
+
+No untracked implementation file remained.
+
+Luna modified no source.
+
+No remote Supabase operation occurred.
+
+### Infrastructure Observation
+
+An earlier interrupted Phase B attempt encountered a Docker HTTP 502 during
+local container restart.
+
+The local `order-files` Storage bucket was then observed missing.
+
+This was classified as a local infrastructure/reset-completion issue rather
+than a service-seed, database, Storage-authorization, or application defect.
+
+A subsequent clean reset recreated the bucket successfully.
+
+The complete permanent database suite then passed.
+
+No source correction was required for the incident.
+
+### RLS Advisory
+
+Local Supabase inspection reported the existing advisory that RLS is disabled
+on 36 application tables.
+
+No remediation was performed as part of this maintenance package.
+
+At this checkpoint, RLS is intentionally enabled on:
+
+- `public.order_submissions`
+- `public.order_files`
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+The generic local advisory does not authorize blanket RLS enablement on the
+remaining application tables.
+
+Future RLS expansion requires separately approved architecture and security
+work.
+
+The current count of four RLS-enabled application tables is observational and
+is not a permanent system-wide maximum.
+
+### Git Closure
+
+Before maintenance staging:
+
+- branch:
+  `module-registered-customer`
+- local HEAD:
+  `45fa511c853abf2fdd90692a3a939cd2913dff4a`
+- remote HEAD:
+  `45fa511c853abf2fdd90692a3a939cd2913dff4a`
+- ahead:
+  `0`
+- behind:
+  `0`
+- staged files:
+  none
+- untracked files:
+  none
+
+Approved implementation diff:
+
+- Test 031:
+  4 insertions / 1 deletion
+- Test 038:
+  5 insertions / 1 deletion
+- Test 039:
+  5 insertions / 1 deletion
+- total:
+  14 insertions / 3 deletions
+
+Exactly the three approved paths were explicitly staged.
+
+Staged `git diff --check`:
+
+PASS.
+
+Maintenance commit:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Commit message:
+
+`test(db): make service fixtures seed-compatible`
+
+Push:
+
+PASS.
+
+Final local HEAD:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Final remote HEAD:
+
+`0212903edabfe53736b5c88bca2086b18846ec5f`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Final working-tree entries:
+
+`0`
+
+Git synchronization:
+
+PASS.
+
+### Architecture Result
+
+`DBTEST-SERVICE-SEED-COMPAT-2` is complete.
+
+The permanent-test durability prerequisite that previously blocked repeatable
+persistent service initialization is now resolved.
+
+The complete current permanent database suite has been proven in both:
+
+1. the current repository-defined service state
+2. the known future state where all five canonical service rows already persist
+
+The correction therefore solves the lifecycle compatibility problem rather
+than merely making the current development state pass.
+
+### Whole-System Durability Result
+
+This maintenance package is a concrete application of the SwiftPress
+Whole-System Durability and Forward-Compatibility Rule.
+
+The original fixtures were valid when they were created because
+`public.services` was intentionally unseeded at that development stage.
+
+That temporary condition was not a permanent system contract.
+
+The corrected tests no longer depend on that temporary state.
+
+Future SwiftPress migrations, permanent tests, fixtures, application changes,
+backend changes, security changes, and corrections must continue to be reviewed
+against known downstream system states rather than only the stage where they
+are introduced.
+
+### Persistent Service Initialization Status
+
+Persistent initialization of the five canonical services is still not
+implemented.
+
+However, the permanent regression-suite compatibility prerequisite is now
+satisfied.
+
+The project has proven:
+
+1. the current repository-defined database state passes the full suite
+2. the future canonical five-service state passes the full suite
+3. the repository-defined local state can be restored cleanly afterward
+
+The previously rejected RC-SERVICE-SEED-1 package must not simply be reused.
+
+Persistent service initialization requires a fresh independent Architecture
+review against the latest synchronized repository state.
+
+No persistent-service implementation is authorized solely by this
+documentation entry.
+
+## RC-SERVICE-INIT-1 — Persistent Canonical Core Service Catalog Initialization
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified, committed, pushed,
+and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Functional Context
+
+Registered Customer shared service-configuration prerequisite.
+
+### Implementation Commit
+
+`7ec9e676710ad7743ebfdaac0207765ed08b2925`
+
+Commit message:
+
+`feat(db): initialize core service catalog`
+
+### Starting Checkpoint
+
+`366f855d5cd079945515373f727377fd3ac2643c`
+
+### Implementation Files
+
+Migration 49:
+
+`supabase/migrations/20260814153000_seed_core_service_catalog.sql`
+
+Permanent Test 046:
+
+`supabase/tests/database/046_core_service_catalog_seed.test.sql`
+
+Implementation size:
+
+- 2 files
+- 361 insertions
+- 0 deletions
+
+### Purpose
+
+RC-SERVICE-INIT-1 makes the canonical SwiftPress service catalog reproducible
+through committed database migration history.
+
+Before this package, clean database reconstruction created the service schema
+but did not persistently establish the five required service rows.
+
+Temporary manual service fixtures were previously required during local QA.
+
+That is no longer required for the core service catalog.
+
+### Canonical Service Set
+
+Migration 49 initializes exactly:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+- `photo_print`
+- `tarpaulin_printing`
+
+No additional top-level service is created.
+
+The migration does not create:
+
+- Scanned Document
+- Photo Studio
+- Photo Print Package as a service
+- Photo Print Loose Print as a service
+
+Photo Print remains one top-level service:
+
+`photo_print`
+
+Its Package and Loose Print types remain internal configuration under the
+existing Photo Print architecture.
+
+### Service Contracts
+
+B&W Print, Colored Print, and Book Binding initialize with:
+
+- Registered ordering enabled
+- Walk-in ordering enabled
+- AFA required
+- standard queue lane
+- queue-based estimate mode
+- initial maximum files of 10
+
+Photo Print initializes with:
+
+- Registered ordering enabled
+- Walk-in ordering enabled
+- AFA disabled
+- standard queue lane
+- queue-based estimate mode
+- initial maximum files of 10
+
+Tarpaulin Printing initializes with:
+
+- Registered ordering enabled
+- Walk-in ordering disabled
+- AFA disabled
+- maximum files of 1
+- Tarpaulin queue lane
+- production-window estimate mode
+
+The existing Migration 34 service validator remains authoritative.
+
+Migration 49 does not disable or bypass that validator.
+
+### Idempotent Initialization
+
+Migration 49 uses:
+
+`ON CONFLICT (code) DO NOTHING`
+
+Existing rows therefore remain authoritative when a canonical service code
+already exists.
+
+The initialization does not use `DO UPDATE`.
+
+This prevents migration replay from overwriting later legitimate service
+configuration.
+
+### Phase A — Normal Clean Rebuild
+
+Verification results:
+
+- `SUPABASE_TELEMETRY_DISABLED=1`:
+  set
+- local reset:
+  PASS
+- Migration 49:
+  applied successfully
+- database lint:
+  PASS
+- focused permanent tests:
+  PASS
+- Permanent Test 046:
+  `16 of 16 PASS`
+- complete suite:
+  `46 files / 2,329 assertions / 0 failures`
+
+### Phase B — Existing Configuration Preservation
+
+A local temporary configuration changed:
+
+- `photo_print.is_active = false`
+- `photo_print.maximum_files = 7`
+
+The exact Migration 49 SQL was replayed through local PostgreSQL without
+creating another migration-history record.
+
+Replay result:
+
+`INSERT 0 0`
+
+The existing configuration remained:
+
+- inactive Photo Print
+- maximum files remained 7
+
+All other canonical service rows remained present.
+
+This verifies that the initialization migration does not silently replace
+existing runtime configuration.
+
+### Phase C — Repository-State Restoration
+
+A final clean reset restored the committed repository-defined state.
+
+Results:
+
+- reset:
+  PASS
+- migrations:
+  49
+- Test 046:
+  `16 of 16 PASS`
+- database lint:
+  PASS
+- `git diff --check`:
+  PASS
+- exact implementation boundary:
+  PASS
+- tracked source modifications:
+  none before Git closure
+- Luna source modifications:
+  none
+- remote Supabase operation:
+  none
+
+### Permanent Test 046
+
+Permanent Test 046 contains:
+
+`16`
+
+assertions.
+
+It verifies:
+
+- exactly five persistent services
+- exact canonical service-code set
+- canonical initial operational configuration
+- expected maximum-file-size default
+- Scanned Document absence
+- Photo Studio absence
+- exact AFA service family
+- exact non-AFA service family
+- Tarpaulin Registered-only contract
+- public-safe catalog population
+- exact public-safe catalog service set
+- continued browser direct-table lockdown
+- continued approved public-safe service-catalog read access
+- absence of browser service-catalog mutation authority
+
+### Security Boundary
+
+RC-SERVICE-INIT-1 creates no:
+
+- RLS policy
+- RLS enablement
+- privilege grant
+- privilege revoke
+- role
+- protected function
+- trigger
+- view
+- application API
+- backend worker
+
+Migration 37 browser-facing base-table lockdown remains preserved.
+
+Browser service discovery continues through:
+
+`public.public_service_catalog`
+
+Direct browser access to:
+
+`public.services`
+
+remains denied.
+
+### Database Baseline
+
+After RC-SERVICE-INIT-1:
+
+- application tables:
+  `40 of 40`
+- migrations:
+  `49`
+- permanent database tests:
+  `46`
+- passing assertions:
+  `2,329`
+- failures:
+  `0`
+
+### Git Closure
+
+Implementation commit:
+
+`7ec9e676710ad7743ebfdaac0207765ed08b2925`
+
+Local HEAD:
+
+`7ec9e676710ad7743ebfdaac0207765ed08b2925`
+
+Remote HEAD:
+
+`7ec9e676710ad7743ebfdaac0207765ed08b2925`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Working-tree entries:
+
+`0`
+
+Git synchronization:
+
+PASS.
+
+### Completion Decision
+
+RC-SERVICE-INIT-1 is complete.
+
+The canonical five-service catalog is now reproducibly established during
+clean database reconstruction.
+
+The earlier persistent-service initialization blocker is closed.
+
+Detailed pricing, service-option configuration, Automated File Analysis
+processing, Automated Cost Computation, payment, final-order creation, and
+remaining Registered-Customer workflow work remain separate
+architecture-reviewed packages.
+
+The next implementation package requires a fresh independent Architecture
+review.
+
+## RC-AFA-STATE-AUTHZ-1 — Trusted Registered-Customer AFA State Read & Processor Recovery Boundary
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified, committed, pushed,
+and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Package Classification
+
+High-risk database/security capability boundary.
+
+### Model Routing
+
+Implementation:
+
+Sol.
+
+Mechanical verification:
+
+Luna.
+
+### Implementation Commit
+
+`635fc9d5eebb72458d65009f9e5fffb1ca758839`
+
+Commit message:
+
+`feat(db): add file analysis recovery state read`
+
+### Starting Checkpoint
+
+`f3b3d7bfbb69700fa950c445e7454028c11a6027`
+
+### Implementation Files
+
+Migration 50:
+
+`supabase/migrations/20260814162000_create_registered_customer_file_analysis_state_read.sql`
+
+Permanent Test 047:
+
+`supabase/tests/database/047_registered_customer_file_analysis_state_read.test.sql`
+
+Git implementation size:
+
+- 2 files
+- 727 insertions
+- 0 deletions
+
+### Purpose
+
+The previously completed Registered-Customer AFA boundary supported:
+
+- queue
+- claim
+- complete
+- fail
+
+Those lifecycle operations deliberately prevent terminal completed or failed
+analyses from simply being reclaimed.
+
+RC-AFA-STATE-AUTHZ-1 adds the missing non-mutating recovery read required by
+future trusted AFA backend processing.
+
+This allows trusted infrastructure to inspect the persisted state of one
+eligible analysis after an ambiguous network or process result without
+granting broad direct AFA-table access.
+
+### New Trusted Function
+
+The package adds:
+
+`public.get_registered_customer_file_analysis_state(uuid)`
+
+Return type:
+
+`jsonb`
+
+Volatility:
+
+`STABLE`
+
+Security:
+
+`SECURITY DEFINER`
+
+Owner:
+
+`swiftpress_file_analysis_owner`
+
+Search path:
+
+`pg_catalog`
+
+Execution:
+
+`service_role` only.
+
+Execution remains denied to:
+
+- `PUBLIC`
+- `anon`
+- `authenticated`
+
+### Least-Privilege Result
+
+The package does not grant `service_role` direct SELECT on:
+
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+The protected AFA owner remains:
+
+- `NOLOGIN`
+- `NOINHERIT`
+- `NOSUPERUSER`
+- `NOCREATEDB`
+- `NOCREATEROLE`
+- `NOREPLICATION`
+- `NOBYPASSRLS`
+
+It retains no persistent `CREATE` privilege on the public schema and no unsafe
+role membership.
+
+### Recovery Eligibility
+
+The function remains aligned with the existing trusted Registered-Customer AFA
+pre-order workflow.
+
+Eligible services remain:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+
+Photo Print remains outside AFA.
+
+Tarpaulin remains outside AFA.
+
+The protected read requires the applicable workflow context to remain valid,
+including:
+
+- valid Registered file state
+- positive trusted page count
+- no logical deletion
+- no attached final order
+- Registered submission ownership shape
+- technical draft/pre-order lifecycle
+- branch locked
+- configuration unlocked
+- AFA-supported service
+- service currently requiring AFA
+
+Unknown or unavailable analyses fail closed.
+
+### Minimized Recovery Contract
+
+The function returns only the persisted state needed for trusted processor
+recovery.
+
+Verified information includes:
+
+- analysis identity
+- file identity
+- service code
+- lifecycle status
+- engine version
+- trusted validation page count
+- analysis total pages
+- persisted summary
+- safe error state
+- processing start state
+- completion state
+- persisted page-result count
+
+It does not expose:
+
+- customer PII
+- profile data
+- Auth metadata
+- payment information
+- pricing
+- final totals
+- claim credentials
+- signed URLs
+- private Storage bucket/path data
+
+### Non-Mutation Contract
+
+The state read is observational only.
+
+It does not:
+
+- queue
+- claim
+- complete
+- fail
+- reset
+- change lifecycle state
+- alter engine information
+- create timestamps
+- create page-analysis rows
+- update page-analysis rows
+- modify order files
+- modify submissions
+
+Completed and failed state remain recoverable without weakening existing claim
+semantics.
+
+### Permanent Test 047
+
+Permanent Test 047 contains:
+
+`25`
+
+assertions.
+
+It verifies:
+
+- exact state-read function existence
+- no unintended overload
+- `jsonb` return type
+- `STABLE` volatility
+- `SECURITY DEFINER`
+- dedicated AFA owner
+- safe search path
+- service-role-only execution
+- denied browser execution
+- denied direct service-role AFA-table SELECT
+- restricted protected-owner state
+- fail-closed input behavior
+- minimized response contract
+- queued recovery
+- processing recovery
+- completed recovery
+- failed recovery
+- Book Binding zero page-classification rows
+- B&W inspection without classification configuration
+- configuration-locked rejection
+- lifecycle non-mutation
+- absence of page-row creation
+- continued existence of the four trusted AFA mutation RPCs
+
+### Mechanical Verification
+
+Local Supabase reset:
+
+PASS through 50 migrations.
+
+Database lint:
+
+PASS.
+
+Permanent Test 045:
+
+`58 of 58 PASS`
+
+Permanent Test 046:
+
+`16 of 16 PASS`
+
+Permanent Test 047:
+
+`25 of 25 PASS`
+
+Complete permanent database suite:
+
+`47 files / 2,354 assertions / 0 failures`
+
+### Live Catalog and ACL Verification
+
+Verified:
+
+- function exists exactly once
+- return type is `jsonb`
+- volatility is `STABLE`
+- `SECURITY DEFINER` is enabled
+- owner is `swiftpress_file_analysis_owner`
+- `search_path=pg_catalog`
+- `service_role` EXECUTE is allowed
+- `PUBLIC` EXECUTE is denied
+- `anon` EXECUTE is denied
+- `authenticated` EXECUTE is denied
+- direct `service_role` SELECT on both AFA tables remains denied
+- AFA RLS remains enabled
+- no state-read policy was introduced
+- dedicated owner remains restricted
+- all four existing AFA mutation RPCs remain present and executable
+
+### Current RLS Observation
+
+Four public application tables currently have RLS enabled:
+
+- `public.order_submissions`
+- `public.order_files`
+- `public.file_analyses`
+- `public.file_page_analyses`
+
+This is an observational checkpoint only.
+
+It is not a permanent maximum and does not authorize blanket RLS enablement or
+disablement elsewhere.
+
+### Current Database Baseline
+
+After RC-AFA-STATE-AUTHZ-1:
+
+- application tables:
+  `40`
+- migrations:
+  `50`
+- permanent database tests:
+  `47`
+- passing assertions:
+  `2,354`
+- failures:
+  `0`
+
+### Git Closure
+
+Implementation commit:
+
+`635fc9d5eebb72458d65009f9e5fffb1ca758839`
+
+Local HEAD:
+
+`635fc9d5eebb72458d65009f9e5fffb1ca758839`
+
+Remote HEAD:
+
+`635fc9d5eebb72458d65009f9e5fffb1ca758839`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Working-tree entries:
+
+`0`
+
+Git synchronization:
+
+PASS.
+
+### Completion Decision
+
+RC-AFA-STATE-AUTHZ-1 is complete.
+
+SwiftPress now has a protected trusted-backend recovery read for the
+Registered-Customer AFA lifecycle without broadening service-role table access
+or weakening AFA lifecycle integrity.
+
+This package does not implement:
+
+- the actual AFA processor
+- B&W page classification
+- Colored Print page classification
+- coverage-tier initialization
+- pricing
+- Automated Cost Computation
+- payment
+- final-order creation
+
+Those remain separately architecture-reviewed work.
+
+The next implementation package requires a fresh independent Architecture
+review.
+
+## RC-AFA-BOOK-BINDING-1 — Trusted Book Binding Automated File Analysis Processor
+
+### Status
+
+Completed, architecture-reviewed, security-reviewed, mechanically verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package
+
+`RC-AFA-BOOK-BINDING-1 — Trusted Book Binding Automated File Analysis Processor`
+
+### Completed Slice
+
+`RC-AFA-BOOK-BINDING-1A — Book Binding Queue, Claim, Recovery, and Trusted Page-Count Completion`
+
+### Branch
+
+`module-registered-customer`
+
+### Implementation Commit
+
+`cd25ba4c8e64f7935671dfe21a37db3d291bc893`
+
+Implementation message:
+
+`feat(afa): add trusted book binding analyzer`
+
+### Implementation Boundary
+
+Created:
+
+`services/file-analyzer/`
+
+Implementation files:
+
+`19`
+
+Existing tracked implementation files modified:
+
+`0`
+
+Database migrations added:
+
+`0`
+
+Permanent pgTAP files added:
+
+`0`
+
+Database baseline remains:
+
+- application tables: 40
+- migrations: 50
+- permanent database tests: 47
+- passing assertions: 2,354
+- failures: 0
+
+### Trusted Analyzer Architecture
+
+The package implements the first executable trusted Automated File Analysis
+backend.
+
+Technology:
+
+- Python 3.12
+- FastAPI
+- Uvicorn
+- Supabase Python client
+- Pydantic
+- Pydantic Settings
+- pytest
+
+Internal routes:
+
+- `GET /healthz`
+- `POST /v1/analyze`
+
+The analysis request accepts only:
+
+`file_id`
+
+The caller does not authoritatively control:
+
+- service
+- page count
+- engine version
+- analysis lifecycle
+- coverage classification
+- Storage path
+- pricing
+- payment
+- final-order state
+
+### Trusted Database Path
+
+The analyzer uses only the existing protected AFA RPC capability:
+
+1. `queue_registered_customer_file_analysis`
+2. `get_registered_customer_file_analysis_state`
+3. `claim_registered_customer_file_analysis`
+4. `complete_registered_customer_file_analysis`
+5. `fail_registered_customer_file_analysis`
+
+No direct application-table AFA access was introduced.
+
+### Book Binding Processing
+
+Book Binding is the first implemented AFA service-specific processor.
+
+The processor consumes the trusted validated page count from the protected
+claim context.
+
+Completion persists:
+
+`total_pages = trusted validated page count`
+
+with:
+
+`page_results = []`
+
+The Book Binding processor performs no page-level coverage classification.
+
+It does not re-download the private document merely to calculate page count
+again.
+
+### Retry and Recovery
+
+Completed analyses are idempotently recognized without reclaim or rewrite.
+
+Failed analyses are not silently reset.
+
+Processing owned by another engine version is not stolen.
+
+Ambiguous claim/completion outcomes are reconciled through the protected
+persisted-state RPC.
+
+Temporary infrastructure failure remains retryable and is not converted into a
+false terminal AFA failure.
+
+### AFA Service Isolation
+
+Implemented processor:
+
+- Book Binding — `book_binding`
+
+Recognized but deliberately not yet implemented:
+
+- B&W Print — `bw_print`
+- Colored Print — `colored_print`
+
+The Book Binding processor does not claim, classify, complete, or falsely fail
+B&W or Colored work.
+
+Non-AFA services remain:
+
+- Photo Print — `photo_print`
+- Tarpaulin Printing — `tarpaulin_printing`
+
+They do not receive AFA results.
+
+This preserves the authoritative AFA scope documented for the system. AFA
+applies only to B&W, Colored, and Book Binding, while Photo Print and Tarpaulin
+remain outside AFA. :contentReference[oaicite:2]{index=2}
+
+### Future Extensibility
+
+The new analyzer separates common trusted infrastructure from
+service-specific analysis.
+
+Reusable shared boundaries include:
+
+- internal authentication
+- settings
+- Supabase protected-RPC gateway
+- queue/state/claim orchestration
+- retry/recovery behavior
+
+Book Binding is the first service-specific handler.
+
+Future B&W and Colored analysis processors require fresh Architecture review
+and must not invent unresolved page-classification rules.
+
+### Commercial Boundary
+
+The analyzer performs no Automated Cost Computation.
+
+No:
+
+- price
+- cost item
+- payment
+- final order
+- queue position
+- estimate
+
+is created by Book Binding AFA.
+
+The system specification keeps Automated Cost Computation as the trusted
+pricing engine that applies rates to analysis characteristics and customer
+selections. :contentReference[oaicite:3]{index=3}
+
+### Storage Boundary
+
+Book Binding processing performs no private Storage read.
+
+Trusted validation already supplies the authoritative page count required by
+the current processor.
+
+Future B&W/Colored processors may require separately reviewed private-byte
+access.
+
+### Docker Runtime
+
+The analyzer uses the immutable verified base:
+
+`python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2`
+
+The initial floating base:
+
+`python:3.12-slim-bookworm`
+
+was rejected after local verification demonstrated an unusable pulled Python
+runtime.
+
+The pinned image successfully built and ran.
+
+Runtime user:
+
+`analyzer`
+
+Privilege:
+
+`non-root`
+
+### Docker Desktop Infrastructure Observation
+
+Docker Desktop temporarily corrupted files while building directly from the
+repository workspace.
+
+A clean disposable context containing the identical unchanged analyzer source
+built and ran successfully.
+
+The condition was therefore classified as local Docker Desktop
+workspace/file-sharing behavior rather than a SwiftPress application defect.
+
+No application-source workaround was introduced.
+
+### Verification
+
+Analyzer Python tests:
+
+`59 of 59 PASS`
+
+ESLint:
+
+`PASS`
+
+Next.js production build:
+
+`PASS`
+
+Docker build:
+
+`PASS`
+
+Container non-root verification:
+
+`PASS`
+
+`/healthz`:
+
+`PASS`
+
+`/docs`:
+
+`404`
+
+`/redoc`:
+
+`404`
+
+`/openapi.json`:
+
+`404`
+
+Missing/wrong internal secret:
+
+`401`
+
+Malformed UUID:
+
+`422`
+
+Local Supabase reset:
+
+`PASS through 50 migrations`
+
+Database lint:
+
+`PASS`
+
+Test 045:
+
+`58 of 58 PASS`
+
+Test 046:
+
+`16 of 16 PASS`
+
+Test 047:
+
+`25 of 25 PASS`
+
+Complete permanent database suite:
+
+`47 files / 2,354 assertions / 0 failures`
+
+### Real Local Book Binding QA
+
+Observed trusted page count:
+
+`3`
+
+Result:
+
+`completed`
+
+Verified:
+
+- exactly one compatible `file_analyses` row
+- trusted page count persisted
+- server-controlled engine version persisted
+- zero page-analysis rows
+- no pricing side effects
+- no cost-item side effects
+- no payment side effects
+- no final-order side effects
+- no queue side effects
+- no estimate side effects
+
+Duplicate invocation:
+
+`PASS`
+
+Completed-state recovery:
+
+`PASS`
+
+### Isolation QA
+
+B&W:
+
+`unsupported by current processor; not claimed or completed`
+
+Colored:
+
+`unsupported by current processor; not claimed or completed`
+
+Photo Print:
+
+`no AFA row`
+
+Tarpaulin:
+
+`no AFA row`
+
+Configuration-locked Book Binding:
+
+`no AFA row`
+
+Unauthorized requests:
+
+`no work`
+
+Malformed requests:
+
+`no work`
+
+Temporary infrastructure failures:
+
+`retryable`
+
+Private Storage access:
+
+`none`
+
+### Git Verification
+
+Implementation commit:
+
+`cd25ba4c8e64f7935671dfe21a37db3d291bc893`
+
+Post-push local HEAD:
+
+`cd25ba4c8e64f7935671dfe21a37db3d291bc893`
+
+Post-push remote HEAD:
+
+`cd25ba4c8e64f7935671dfe21a37db3d291bc893`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Working tree:
+
+`clean`
+
+Remote Supabase mutation:
+
+`none`
+
+Deployment:
+
+`none`
+
+### Completion Decision
+
+`RC-AFA-BOOK-BINDING-1` is complete.
+
+The Registered-Customer workflow now has a trusted executable AFA backend
+foundation and a verified Book Binding processor.
+
+The next implementation package requires a fresh independent Architecture
+review against the synchronized repository after this documentation closure.
+
+## RC-AFA-READ-AUTHZ-1 — Protected Registered-Customer AFA Results Read Boundary
+
+### Status
+
+Completed, independently architecture-reviewed, security-reviewed, mechanically
+verified, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 14, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Completed Slice
+
+`RC-AFA-READ-AUTHZ-1A — Caller-Owned Mutable-Setup AFA File/Page Result Projection`
+
+### Branch
+
+`module-registered-customer`
+
+### Implementation Commit
+
+`510afebe5fd9bdfeb51b6a67e3d96cea60043fe4`
+
+Commit message:
+
+`feat(db): add protected customer AFA result read`
+
+### Files Added
+
+Migration 51:
+
+`supabase/migrations/20260814200000_create_registered_customer_file_analysis_result_read.sql`
+
+Permanent Test 048:
+
+`supabase/tests/database/048_registered_customer_file_analysis_result_read.test.sql`
+
+Existing committed migration/test files modified:
+
+`0`
+
+### Database Baseline
+
+- application tables: `40`
+- migrations: `51`
+- permanent database tests: `48`
+- passing assertions: `2,403`
+- failures: `0`
+
+### Implemented Capability
+
+Created protected customer-facing function:
+
+`public.get_registered_customer_file_analysis_results(p_submission_id uuid)`
+
+Return type:
+
+`jsonb`
+
+Properties:
+
+- `STABLE`
+- `SECURITY DEFINER`
+- owner `swiftpress_function_owner`
+- `search_path=pg_catalog`
+
+Execution:
+
+- authenticated: allowed
+- anon: denied
+- service_role: denied
+- PUBLIC: denied
+
+The existing:
+
+`public.get_registered_customer_file_analysis_state(uuid)`
+
+remains unchanged as a trusted service-role-only processor recovery capability.
+
+### Registered-Customer Authorization
+
+The new read function derives caller identity from the trusted authenticated
+request context.
+
+The caller supplies only:
+
+`p_submission_id`
+
+The protected function limits reads to the active Registered Customer's own
+eligible mutable setup submission.
+
+Cross-customer submissions remain non-enumerable from nonexistent submissions.
+
+### Lifecycle Scope
+
+The function applies to Registered-Customer mutable pre-Proceed setup state:
+
+- technical draft
+- branch locked
+- configuration unlocked
+
+AFA services:
+
+- B&W Print
+- Colored Print
+- Book Binding
+
+Non-AFA services:
+
+- Photo Print
+- Tarpaulin Printing
+
+No fabricated `not_required` state was introduced.
+
+### Result Projection
+
+Customer-safe results include:
+
+- ordered active files
+- validation state
+- persisted AFA state
+- trusted persisted total pages
+- persisted page classification snapshots where applicable
+
+No-analysis state is represented as:
+
+`analysis = null`
+
+rather than a fabricated lifecycle state.
+
+### Book Binding
+
+Completed Book Binding AFA projects the trusted persisted total page count.
+
+Page results remain:
+
+`[]`
+
+No B&W/Colored page classification is created for Book Binding.
+
+### B&W and Colored Compatibility
+
+Already-persisted B&W/Colored page results can be safely projected.
+
+The function reads persisted tier snapshot fields and does not reclassify files
+using current live tier configuration.
+
+No B&W or Colored processor algorithm was introduced by this package.
+
+### RLS and Least Privilege
+
+Created exactly two new SELECT policies:
+
+`file_analyses_protected_owner_select_registered_setup`
+
+`file_page_analyses_protected_owner_select_registered_setup`
+
+Both target only:
+
+`swiftpress_function_owner`
+
+Required AFA read authority is column-scoped.
+
+The protected owner has:
+
+- no AFA table-level SELECT
+- no AFA INSERT
+- no AFA UPDATE
+- no AFA DELETE
+
+Browser/API roles retain zero direct application base-table access.
+
+### Trusted Processor Boundary Preserved
+
+The existing four service-role AFA mutation RPCs remain intact.
+
+The service-role recovery-state function remains intact.
+
+Direct service-role AFA SELECT remains denied.
+
+Customer result reading therefore does not broaden trusted processor database
+authority.
+
+### Data Minimization
+
+The customer result excludes:
+
+- engine version
+- raw processor summary
+- raw errors
+- private Storage paths
+- SHA
+- customer identity
+- auth metadata
+- internal coverage-tier IDs
+- internal analysis payload
+- secrets
+- pricing
+- cost items
+- payments
+- queue
+- estimates
+- claim information
+
+### Commercial Separation
+
+This package introduces no Automated Cost Computation.
+
+No authoritative:
+
+- price
+- subtotal
+- final total
+- payment
+- order
+- queue
+- estimate
+
+is created or changed.
+
+### Non-Mutation
+
+The customer read function is observational only.
+
+Verification confirmed it does not mutate:
+
+- file-analysis lifecycle
+- page-analysis data
+- pricing state
+- cost items
+- payment state
+- order state
+- queue state
+- estimate state
+
+### Verification
+
+Local reset:
+
+`PASS through Migration 51`
+
+Database lint:
+
+`PASS`
+
+Test 048:
+
+`49/49 PASS`
+
+Test 034:
+
+`7/7 PASS`
+
+Test 042:
+
+`50/50 PASS`
+
+Test 045:
+
+`58/58 PASS`
+
+Test 046:
+
+`16/16 PASS`
+
+Test 047:
+
+`25/25 PASS`
+
+Complete permanent database suite:
+
+`48 files / 2,403 assertions / 0 failures`
+
+### Live Security Verification
+
+Confirmed:
+
+- exact function identity
+- authenticated-only execution
+- exact two new owner-only SELECT policies
+- minimum required AFA column privileges
+- no protected-owner AFA table-level SELECT
+- no protected-owner AFA mutation
+- forbidden AFA columns remain inaccessible
+- browser direct application base-table privileges remain zero
+- existing five Migration 48 AFA-owner policies preserved
+- four service-role mutation RPCs preserved
+- processor recovery state read remains service-role-only
+- service-role direct AFA SELECT denied
+- AFA tables remain RLS-enabled and not FORCE RLS
+
+Observed current application-table RLS count:
+
+`4`
+
+The CLI advisory concerning 36 other public application tables with RLS
+disabled is pre-existing state and is not authorization for blanket RLS
+changes.
+
+### Git Verification
+
+Implementation commit:
+
+`510afebe5fd9bdfeb51b6a67e3d96cea60043fe4`
+
+Local HEAD after implementation push:
+
+`510afebe5fd9bdfeb51b6a67e3d96cea60043fe4`
+
+Remote HEAD after implementation push:
+
+`510afebe5fd9bdfeb51b6a67e3d96cea60043fe4`
+
+Ahead:
+
+`0`
+
+Behind:
+
+`0`
+
+Working tree:
+
+`clean`
+
+Remote Supabase mutation:
+
+`none`
+
+Deployment:
+
+`none`
+
+### Completion Decision
+
+`RC-AFA-READ-AUTHZ-1` is complete.
+
+The Registered-Customer AFA architecture now contains:
+
+1. protected trusted processor mutation
+2. protected trusted processor recovery read
+3. protected authenticated customer result read
+
+This establishes the database prerequisite for a future application package to
+invoke the trusted Book Binding analyzer and present persisted AFA results
+without exposing direct AFA table authority.
+
+The next implementation package requires a fresh independent Architecture
+review after this documentation closure is synchronized.
+
+## Registered-Customer Book Binding AFA Application Integration
+
+### Status
+
+Completed, implementation-reviewed, committed, pushed, and synchronized.
+
+### Completion Date
+
+August 15, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Branch
+
+`module-registered-customer`
+
+### Implementation Commit
+
+Commit:
+
+`88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+
+Message:
+
+`feat(afa): integrate registered customer book binding analysis`
+
+### Implementation Files
+
+Modified:
+
+- `app/order/draft/[submissionId]/registered-customer-file-upload.tsx`
+
+Created:
+
+- `app/order/draft/[submissionId]/analysis-actions.ts`
+- `app/order/draft/[submissionId]/analysis/page.tsx`
+- `lib/order/registered-customer-analysis-results.ts`
+- `lib/order/registered-customer-analyzer-client.ts`
+
+Implementation boundary:
+
+`5 application paths`
+
+No database migration was created or modified by this package.
+
+No permanent pgTAP test was created or modified by this package.
+
+### Purpose
+
+This package connects the completed Registered-Customer upload and trusted file
+validation workflow to the already implemented protected Automated File Analysis
+capability for Book Binding.
+
+The customer can now move from successfully validated Book Binding files into
+trusted analysis and then view the persisted analysis result through a protected
+application page.
+
+### Implemented Runtime Flow
+
+The implemented path is:
+
+Registered-Customer browser
+→ protected upload workflow
+→ authoritative file validation
+→ `Proceed to Analysis`
+→ protected analysis Server Action
+→ protected AFA-result read
+→ server-only analyzer client
+→ trusted SwiftPress analyzer
+→ protected AFA database lifecycle
+→ authoritative persisted-result reread
+→ Book Binding Analysis page
+
+The browser does not receive the trusted analyzer shared secret.
+
+The browser does not directly mutate AFA result tables.
+
+### Proceed-to-Analysis Boundary
+
+`Proceed to Analysis` is currently exposed for:
+
+`book_binding`
+
+only.
+
+It is unavailable when:
+
+- the submission contains no files
+- any file remains `pending`
+- any file is `invalid`
+- another Proceed operation is already running
+
+Only successfully validated files may enter the Book Binding analysis flow.
+
+### Protected Analysis Server Action
+
+File:
+
+`app/order/draft/[submissionId]/analysis-actions.ts`
+
+The action:
+
+1. normalizes the submitted draft UUID
+2. independently requires an authenticated Registered Customer
+3. reads the protected persisted AFA result projection
+4. requires the persisted service to be `book_binding`
+5. blocks the transition when files are not authoritatively valid
+6. invokes trusted analysis only for eligible files
+7. rereads the authoritative persisted AFA result
+8. returns a bounded application result instead of trusting browser-generated
+   AFA state
+
+The application does not treat browser state as authoritative analysis state.
+
+### Server-Only Analyzer Bridge
+
+File:
+
+`lib/order/registered-customer-analyzer-client.ts`
+
+The analyzer bridge remains server-only.
+
+Configuration:
+
+- `SWIFTPRESS_FILE_ANALYZER_URL`
+- `SWIFTPRESS_AFA_SHARED_SECRET`
+
+The bridge:
+
+- validates the configured analyzer URL
+- appends the trusted `/v1/analyze` endpoint
+- sends the authoritative file UUID
+- uses Bearer shared-secret authentication
+- uses `cache: no-store`
+- applies a bounded request timeout
+- validates the analyzer response structure
+- fails closed when configuration, transport, or response validation fails
+
+No analyzer secret is intentionally exposed through `NEXT_PUBLIC_*`.
+
+### Protected Result Parser
+
+File:
+
+`lib/order/registered-customer-analysis-results.ts`
+
+The parser accepts only the approved AFA lifecycle states:
+
+- `queued`
+- `processing`
+- `completed`
+- `failed`
+
+The parser validates:
+
+- submission UUID
+- service code
+- file UUID
+- file sequence
+- original filename
+- validation state
+- analysis state
+- total-page result
+- page-analysis structure where applicable
+
+For Book Binding:
+
+- completed analysis requires a positive total-page result
+- B&W/Colored page-level classifications are not accepted
+- the trusted result remains file-level page-count analysis
+
+### Customer Analysis Page
+
+Route:
+
+`/order/draft/[submissionId]/analysis`
+
+The page independently:
+
+- normalizes the submission ID
+- requires the Registered Customer
+- reads `get_registered_customer_file_analysis_results`
+- rejects unavailable or malformed results
+- rejects a result whose service is not `book_binding`
+
+The page displays:
+
+- service: Book Binding
+- uploaded filenames
+- per-file analysis status
+- completed-file page counts
+- combined detected page total once every file is complete
+
+The combined page total is not fabricated while analysis remains incomplete.
+
+### Book Binding Analysis Contract
+
+Book Binding:
+
+1. requires successful file validation
+2. uses the trusted validated page count
+3. retains file-level analysis results
+4. does not use B&W page-coverage classification
+5. does not use Colored page-coverage classification
+
+This package does not implement Book Binding pricing.
+
+The future pricing workflow must combine the trusted analysis result with the
+approved Book Binding configuration and authoritative rates.
+
+### AFA Service Separation
+
+AFA applies to:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+
+AFA does not apply to:
+
+- `photo_print`
+- `tarpaulin_printing`
+
+Photo Print remains one service code:
+
+`photo_print`
+
+with two customer-orderable types:
+
+1. Package
+2. Loose Print
+
+Neither type enters AFA.
+
+### Pricing and Commercial Separation
+
+This package performs no Automated Cost Computation.
+
+It does not establish frontend authority for:
+
+- rate selection
+- page pricing
+- file subtotal
+- document subtotal
+- final total
+- payment
+- order creation
+- queue placement
+- estimates
+- claiming
+- inventory deduction
+
+Those remain separate backend-authoritative responsibilities.
+
+### Database Impact
+
+This application integration introduced:
+
+- no new migration
+- no permanent database test
+- no RLS change
+- no database privilege change
+- no database-owner change
+- no Storage-policy change
+
+The already completed protected AFA database boundary, trusted Book Binding
+analyzer, and protected Registered-Customer AFA result-read packages remain
+unchanged.
+
+### Git Closure
+
+Implementation commit:
+
+`88a8607a38360ee1b836c09a524405dd8ef4ddcb`
+
+Implementation message:
+
+`feat(afa): integrate registered customer book binding analysis`
+
+Push:
+
+PASS.
+
+Post-push synchronization:
+
+```text
+Local HEAD:
+88a8607a38360ee1b836c09a524405dd8ef4ddcb
+
+Remote HEAD:
+88a8607a38360ee1b836c09a524405dd8ef4ddcb
+
+Ahead: 0
+Behind: 0
+
+## RC-CONFIG-BOOK-BINDING-AUTHZ-1 — Protected Registered-Customer Book Binding Configuration Boundary
+
+### Status
+
+Completed, architecture-reviewed, security-reviewed, mechanically verified,
+committed, pushed, and synchronized.
+
+### Completion Date
+
+August 15, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package
+
+`RC-CONFIG-BOOK-BINDING-AUTHZ-1`
+
+Protected Registered-Customer Book Binding Configuration Mutation and Read
+Boundary.
+
+### Implementation Commit
+
+`f24364fc148175ac96486b7a9edf7fb5b618cf77`
+
+Commit message:
+
+`feat(db): secure book binding configuration`
+
+Branch:
+
+`module-registered-customer`
+
+Implementation synchronization:
+
+- local HEAD = remote HEAD
+- ahead = 0
+- behind = 0
+
+### Database Objects
+
+Migration:
+
+`supabase/migrations/20260815120000_create_registered_customer_book_binding_configuration.sql`
+
+Permanent test:
+
+`supabase/tests/database/049_registered_customer_book_binding_configuration.test.sql`
+
+### Dedicated Configuration Security Owner
+
+Book Binding customer configuration is isolated under the dedicated PostgreSQL
+role:
+
+`swiftpress_customer_configuration_owner`
+
+Required role attributes:
+
+- NOLOGIN
+- NOINHERIT
+- NOSUPERUSER
+- NOCREATEDB
+- NOCREATEROLE
+- NOREPLICATION
+- NOBYPASSRLS
+
+The role has no persistent CREATE privilege on schema `public`.
+
+The role is intentionally separate from:
+
+- `swiftpress_function_owner`
+- `swiftpress_file_analysis_owner`
+- browser roles
+- service-role authority
+
+This separation prevents customer-configuration RLS conditions from broadening
+the existing protected branch-mutation privileges owned by
+`swiftpress_function_owner`.
+
+### Protected Configuration Functions
+
+The package creates exactly two application-facing functions:
+
+`public.get_registered_customer_book_binding_configuration(uuid)`
+
+and:
+
+`public.set_registered_customer_book_binding_configuration(
+  uuid,
+  public.paper_size,
+  integer,
+  smallint,
+  smallint
+)`
+
+Both functions:
+
+- are SECURITY DEFINER
+- use `search_path = pg_catalog`
+- are owned by `swiftpress_customer_configuration_owner`
+- are executable by `authenticated`
+- are not executable by PUBLIC
+- are not executable by `anon`
+- are not executable by `service_role`
+
+The getter is STABLE.
+
+The setter is VOLATILE.
+
+No overload is approved or implemented.
+
+### Customer-Safe Configuration Projection
+
+The protected getter exposes only:
+
+- submission ID
+- service code
+- paper size
+- quantity
+- Book Binding title-line count
+- Book Binding name count
+
+It does not expose:
+
+- customer identity internals
+- guest identity internals
+- branch authorization internals
+- analyzer engine data
+- analyzer error data
+- storage paths
+- pricing
+- rate IDs
+- payment
+- order
+- queue
+- claim
+- internal timestamps
+
+### Configuration Mutation Boundary
+
+The customer configuration setter may mutate only:
+
+- `paper_size`
+- `quantity`
+- `book_title_line_count`
+- `book_name_count`
+
+Normal database-maintained `updated_at` behavior remains permitted.
+
+It may not mutate:
+
+- branch
+- ownership
+- guest-session ownership
+- service
+- order type
+- submission status
+- trusted total pages
+- monetary amounts
+- calculation snapshot
+- provisional-configuration state
+- branch lock
+- configuration lock
+- expiry
+
+It creates no:
+
+- finishing-selection side effects
+- cost items
+- payments
+- finalized orders
+- queue entries
+- order estimates
+- AFA mutations
+
+### Book Binding Configuration Values
+
+Approved `paper_size` values remain the existing enum values:
+
+- `short`
+- `long`
+- `a4`
+
+A3 is not introduced.
+
+No `binding_type` persistence concept is introduced.
+
+`quantity` must be positive.
+
+`book_title_line_count` and `book_name_count` may be zero or positive.
+
+The customer persists actual title/name counts.
+
+The browser does not author a surcharge amount or surcharge boolean.
+
+A future trusted Automated Cost Computation boundary determines the applicable
+Book Binding surcharge from the authoritative active rate configuration.
+
+### Configuration Admission Contract
+
+Protected Book Binding configuration is available only for the current
+Registered Customer's own setup when:
+
+- order type is Registered
+- service is `book_binding`
+- submission status is `draft`
+- branch is already locked
+- configuration is not locked
+- at least one active file exists
+- every active file is Valid
+- every active file has completed trusted Book Binding AFA
+- every completed Book Binding analysis has a positive trusted page count
+- Book Binding has zero page-analysis rows
+
+Configuration fails closed for:
+
+- zero active files
+- Pending validation
+- Invalid validation
+- missing AFA
+- Queued AFA
+- Processing AFA
+- Failed AFA
+- AFA service mismatch
+- contradictory Book Binding page-level results
+- another customer's submission
+- an unknown submission
+- branch-unlocked setup
+- configuration-locked setup
+- non-draft setup
+- non-Book-Binding service
+
+### Protected Dependency Execution
+
+`swiftpress_customer_configuration_owner` receives EXECUTE only on these
+protected dependencies required by its configuration functions:
+
+- `public.current_profile_id()`
+- `public.current_user_role()`
+- `public.get_registered_customer_file_analysis_results(uuid)`
+
+It does not receive EXECUTE on:
+
+`public.current_branch_id()`
+
+The migration uses the established temporary protected-owner SET ROLE pattern
+to grant the three dependency EXECUTEs with the authority of
+`swiftpress_function_owner`.
+
+Temporary SET-enabled memberships are removed before migration completion.
+
+An administrative-only PostgreSQL/Supabase role-creator membership may remain
+only where:
+
+- `inherit_option = false`
+- `set_option = false`
+
+No unsafe SET-enabled or inherited membership remains.
+
+### RLS and Table Privilege Contract
+
+`public.order_submissions` remains RLS protected.
+
+The configuration policies target only:
+
+`swiftpress_customer_configuration_owner`
+
+They do not target:
+
+- `authenticated`
+- `anon`
+- `service_role`
+- `swiftpress_function_owner`
+
+The dedicated configuration owner does not receive broad table-level SELECT or
+UPDATE.
+
+Column-level UPDATE is limited to exactly:
+
+- `paper_size`
+- `quantity`
+- `book_title_line_count`
+- `book_name_count`
+
+The configuration owner has no UPDATE authority on:
+
+- `branch_id`
+- `branch_locked_at`
+- `configuration_locked_at`
+- `total_pages`
+- money fields
+- snapshot fields
+- lifecycle fields
+- ownership fields
+
+Browser-facing direct base-table grants remain zero.
+
+Existing protected branch policies and privileges remain unchanged.
+
+### AFA Authority Separation
+
+The configuration owner has no direct mutation privilege on:
+
+- `file_analyses`
+- `file_page_analyses`
+
+It also does not require direct AFA-table reading.
+
+The configuration boundary reuses the minimized protected customer AFA result
+projection:
+
+`public.get_registered_customer_file_analysis_results(uuid)`
+
+This preserves separation between:
+
+- customer configuration authority
+- AFA lifecycle authority
+- branch authority
+- future ACC authority
+- payment authority
+- finalized-order authority
+- queue authority
+
+### Concurrency and Data Integrity
+
+The setter serializes against the authoritative `order_submissions` row.
+
+After row locking, eligibility is revalidated before mutation.
+
+The final UPDATE remains guarded by the authoritative:
+
+- caller ownership
+- Registered order type
+- Book Binding service
+- draft state
+- branch-locked state
+- configuration-unlocked state
+
+Repeated identical valid configuration is safe and idempotent.
+
+The customer cannot use this boundary to mutate trusted AFA output or trusted
+pricing state.
+
+### Verification
+
+Permanent Test 049:
+
+- PASS
+- 83 of 83 assertions
+
+Focused immutable regressions:
+
+- Tests 034, 038, 039, 041, 042, 045, 047, 048
+- PASS
+- 325 assertions
+
+Database lint:
+
+- PASS
+- no schema errors
+
+Complete permanent database suite:
+
+- PASS
+- 49 test files
+- 2,486 assertions
+- 0 failures
+
+Catalog review:
+
+- restrictive dedicated-owner attributes: PASS
+- no persistent public-schema CREATE: PASS
+- exactly three protected dependency EXECUTEs: PASS
+- `current_branch_id()` unavailable: PASS
+- exactly two application-facing RPCs: PASS
+- authenticated-only API execution: PASS
+- broad table SELECT/UPDATE denied: PASS
+- four-column UPDATE boundary: PASS
+- no direct AFA table privileges: PASS
+- configuration policies isolated to dedicated owner: PASS
+- browser direct base-table grants remain zero: PASS
+- unsafe inherited/SET memberships absent: PASS
+
+### Database Baseline After RC-CONFIG-BOOK-BINDING-AUTHZ-1
+
+Application tables:
+
+`40`
+
+Migrations:
+
+`52`
+
+Permanent database tests:
+
+`49`
+
+Passing assertions:
+
+`2,486`
+
+### Deployment Boundary
+
+This package was verified against local Supabase only.
+
+No remote Supabase database mutation occurred.
+
+No deployment occurred.
+
+The Git push containing this migration does not itself deploy the migration to
+a hosted Supabase project.
+
+### Architecture Boundary After This Package
+
+SwiftPress now has a protected Registered-Customer Book Binding configuration
+persistence boundary after successful validation and trusted AFA.
+
+This package does not implement:
+
+- Book Binding configuration UI integration
+- finishing-selection persistence
+- Automated Cost Computation
+- submission cost items
+- read-only cost review
+- final Proceed
+- `configuration_locked_at`
+- online payment
+- finalized order creation
+- queue creation
+- estimate creation
+
+The next implementation task must be selected through a fresh Architecture
+review against the current repository.
+
+The next application/UI integration must consume the protected configuration
+RPCs instead of giving the browser direct `order_submissions` mutation
+authority.
+
+Later ACC remains the trusted authority for Book Binding pricing and must use
+the persisted configuration together with trusted AFA output and authoritative
+active rates.
+
+## RC-CONFIG-BOOK-BINDING-APP-1 — Registered-Customer Book Binding Configuration Application Integration
+
+### Status
+
+Completed, architecture-reviewed, mechanically verified, committed, pushed,
+and synchronized.
+
+### Completion Date
+
+August 15, 2026
+
+### Functional Module
+
+Registered Customer
+
+### Package
+
+`RC-CONFIG-BOOK-BINDING-APP-1`
+
+Registered-Customer Book Binding Configuration Application Integration.
+
+### Branch
+
+`module-registered-customer`
+
+### Starting HEAD
+
+`d4088750d8061e2f2b746f1a4fcf0265a50c2d8c`
+
+### Implementation Commit
+
+`11fbd8de469ca525eff1aa834fc3cbd451525b0f`
+
+Commit message:
+
+`feat(order): add book binding configuration`
+
+Final implementation synchronization:
+
+- local HEAD:
+  `11fbd8de469ca525eff1aa834fc3cbd451525b0f`
+- remote HEAD:
+  `11fbd8de469ca525eff1aa834fc3cbd451525b0f`
+- ahead:
+  `0`
+- behind:
+  `0`
+
+### Source Boundary
+
+Created:
+
+- `lib/order/registered-customer-book-binding-configuration.ts`
+- `app/order/draft/[submissionId]/configuration/actions.ts`
+- `app/order/draft/[submissionId]/configuration/page.tsx`
+- `app/order/draft/[submissionId]/configuration/book-binding-configuration-form.tsx`
+
+Modified:
+
+- `app/order/draft/[submissionId]/analysis/page.tsx`
+- `lib/order/registered-customer-submission.ts`
+
+Implementation diff:
+
+- 6 files
+- 591 insertions
+- 1 deletion
+
+### Purpose
+
+This package connects the already-completed protected Book Binding
+configuration database boundary to the Registered-Customer application.
+
+The Book Binding customer workflow now moves from completed trusted AFA
+Analysis to a separately protected Configuration stage.
+
+### Analysis Continuation
+
+The Book Binding Analysis page now exposes:
+
+`Continue to Configuration`
+
+only when every current Book Binding file analysis is completed.
+
+No payment, pricing, or fabricated finalized-order information is displayed.
+
+### Configuration Route
+
+Created:
+
+`/order/draft/[submissionId]/configuration`
+
+The route independently:
+
+- normalizes the submission UUID
+- requires the Registered Customer
+- calls the protected Book Binding configuration getter
+- strictly parses the protected projection
+- verifies the returned submission ID
+- fails closed for unavailable/unauthorized state
+
+Direct route access does not rely on the previous Analysis-page navigation for
+authorization.
+
+### Configuration Parser
+
+Created a strict Book Binding configuration parser and shared limits.
+
+The protected projection contains:
+
+- submission ID
+- service code
+- paper size
+- quantity
+- title-line count
+- name count
+
+Service code must be exactly:
+
+`book_binding`
+
+Paper size may be:
+
+- `short`
+- `a4`
+- `long`
+- null before the customer chooses a value
+
+The parser rejects malformed protected responses.
+
+### Configuration Server Action
+
+The Save Server Action independently:
+
+1. normalizes the submission ID
+2. requires Registered-Customer authentication
+3. parses and validates input
+4. calls:
+   `set_registered_customer_book_binding_configuration`
+5. rereads through:
+   `get_registered_customer_book_binding_configuration`
+6. strictly parses the reread
+7. returns only safe application states
+
+The browser does not directly mutate `order_submissions`.
+
+### Configuration Fields
+
+Implemented:
+
+- Paper Size
+- Copies
+- Title Lines on Cover
+- Names on Cover
+
+Paper Size choices:
+
+- Short
+- A4
+- Long
+
+No A3.
+
+No Binding Type.
+
+No customer-authored surcharge selector.
+
+No authoritative frontend surcharge calculation.
+
+The actual cover-detail counts are stored for later trusted ACC processing.
+
+### Configuration Save UX
+
+The customer may save an eligible unlocked configuration without leaving the
+Configuration page.
+
+A successful Save:
+
+- updates the form from the authoritative protected reread
+- displays a success message
+
+Rapid duplicate Save activation is protected by a synchronous in-flight guard.
+
+The UI does not set `configuration_locked_at`.
+
+The customer remains able to edit configuration while the protected backend
+boundary permits it.
+
+### Final Feedback-State Correction
+
+Architecture identified one bounded client-state issue after the first Luna
+verification.
+
+A previous success/error message could remain visible after the customer edited
+a field.
+
+The final form introduces:
+
+`resetOperationFeedback()`
+
+Every editable configuration control clears stale operation-level feedback when
+the value changes.
+
+Verified edit paths:
+
+- paper size
+- quantity decrement
+- quantity increment
+- direct quantity input
+- title-line count
+- name count
+
+Successful Save still displays:
+
+`Configuration saved successfully.`
+
+A subsequent unsaved edit no longer leaves that success claim visible.
+
+Duplicate-submit behavior and field-error handling remain intact.
+
+### Architecture and Design Alignment
+
+The supplied Book Binding Upload design was used as a visual reference.
+
+The original reference combined upload and Book Binding options.
+
+The final architecture intentionally separates:
+
+Upload
+→ Validation
+→ Analysis
+→ Configuration
+
+The implementation retained relevant design language while removing
+architecture-invalid controls:
+
+- no A3
+- no Binding Type
+- no surcharge Yes/No authority
+- no hard-coded authoritative +₱20 result
+
+Pricing remains the responsibility of future trusted Automated Cost
+Computation.
+
+### Security Review
+
+Verified absent from the new configuration implementation:
+
+- browser-side direct `order_submissions` mutation
+- service-role usage
+- AFA-secret exposure
+- direct analyzer invocation
+- AFA mutation
+- trusted-page-count mutation
+- finishing mutation
+- ACC/pricing mutation
+- cost-item creation
+- configuration locking
+- payment
+- finalized-order creation
+- queue entry
+- estimate creation
+
+Backend/database authorization remains authoritative.
+
+### Accessibility and Responsiveness
+
+Implemented:
+
+- responsive layout
+- mobile stacking
+- desktop two-column option layout
+- labels
+- legends
+- accessible radio behavior
+- accessible quantity controls
+- field error association
+- live operation feedback
+- focus treatment
+- pending-state semantics
+- minimum touch-target sizing
+
+Exact visual fidelity remains eligible for the later dedicated UI fidelity
+pass.
+
+### Verification
+
+Initial bounded mechanical verification:
+
+- TypeScript:
+  PASS
+- targeted ESLint:
+  PASS
+- `git diff --check`:
+  PASS
+- production build:
+  PASS
+- production route table includes Configuration route:
+  PASS
+
+Lightweight runtime check:
+
+- built application started locally
+- direct unauthenticated Configuration route was probed
+- login/authentication state was returned
+- protected Configuration UI was not exposed
+- temporary runtime server was stopped afterward
+
+Final feedback correction:
+
+- TypeScript:
+  PASS
+- targeted ESLint:
+  PASS
+- `git diff --check`:
+  PASS
+
+Production build was not repeated after the final isolated client-state
+correction because that change did not affect route, server, or build
+architecture.
+
+No Supabase reset or permanent database suite was run because this package
+contains no database changes.
+
+### Known Non-Blocking Warnings
+
+Git emitted LF-to-CRLF conversion warnings for package source paths.
+
+These were formatting/environment warnings and did not indicate a material
+source defect.
+
+A sandboxed production build initially encountered `spawn EPERM`; an approved
+execution rerun passed.
+
+An obsolete targeted-lint CLI flag was initially attempted; direct current
+ESLint path invocation passed.
+
+No Playwright/browser binary was available for screenshot-based visual QA.
+
+Those observations do not invalidate the completed package.
+
+### Database Baseline
+
+Unchanged:
+
+- application tables: `40`
+- migrations: `52`
+- permanent database tests: `49`
+- passing permanent database assertions: `2,486`
+
+### Current Book Binding Workflow Progress
+
+Completed customer-side Book Binding stages now include:
+
+1. Registered-Customer pre-order setup
+2. branch selection and locking
+3. private upload
+4. trusted validation
+5. trusted Book Binding AFA
+6. trusted page-count analysis
+7. customer-safe AFA result read
+8. Analysis application page
+9. protected Book Binding configuration DB read/mutation
+10. protected Configuration application page
+11. customer configuration Save through Server Action
+
+### Next Development Direction
+
+The project will continue the Book Binding vertical path before switching to
+the remaining services.
+
+Architecture intends to evaluate one bounded multi-slice completion package
+covering the remaining related Book Binding work:
+
+Slice A:
+- finishing integrity
+- protected finishing read/write
+- Book Binding finishing application integration
+
+Slice B:
+- trusted Automated Cost Computation
+- authoritative cost items
+- read-only cost review
+- final Proceed
+- configuration locking
+- immutable accepted cost snapshot
+
+Slice C:
+- PayMongo online payment
+- trusted/idempotent payment confirmation
+- finalized Registered order
+- status history
+- queue entry
+- applicable estimate
+- order confirmation
+
+Slice D:
+- customer tracking
+- order details
+- order history
+- notifications where supported
+- claim-token presentation when Ready for Claiming
+
+The combined implementation must preserve separate internal verification gates
+for each slice.
+
+SOL is required for high-risk database, pricing, payment, finalization, and
+data-integrity implementation.
+
+LUNA performs mechanical verification including TypeScript, ESLint, production
+build, database tests, catalog verification, runtime QA, and verification
+reporting.
+
+Local-only success will not be treated as final SwiftPress release readiness.
+
+Deployment preparation, hosted integration checks, PayMongo test-mode
+verification, end-to-end QA, and post-deployment smoke/regression testing remain
+required before release.
+
+## Registered-Customer Book Binding Vertical Completion
+
+The bounded Registered-Customer Book Binding vertical is implemented locally:
+
+- database-authoritative exact-decimal costing from completed AFA page counts;
+- immutable Proceed lock and accepted configuration/cost/file snapshot;
+- PayMongo-hosted GCash Checkout with signed webhook-only finalization;
+- idempotent payment, order, Standard queue, estimate, history, and notification creation;
+- customer Orders list, detail, estimate, history, and conditional claim token;
+- assigned-branch staff bridge for Processing, Ready, QR/PIN release, and Completed;
+- bcrypt claim-token verification, encrypted presentation, immediate invalidation;
+- transactional inventory deduction, permanent release audit, and 30-day file retention scheduling.
+
+Canonical provisional values are explicitly seeded for Book Binding pricing,
+ETC, and binding-material inventory consumption until approved business values
+replace them through additive migrations.
+
+Local verification passes:
+
+- TypeScript (`npx tsc --noEmit`)
+- production Next.js build (`npm run build`)
+- database pgTAP suite: 50 files / 2,516 assertions
+
+No deployment, remote Supabase mutation, commit, or push occurred. Hosted
+PayMongo test-mode checkout/webhook QA and a clean destructive local database
+reset remain deployment gates.

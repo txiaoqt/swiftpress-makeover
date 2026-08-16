@@ -1,0 +1,35 @@
+'use server'
+
+import { requireRegisteredCustomer } from '../../../../lib/auth/registered-customer'
+import { analyzeRegisteredCustomerFile } from '../../../../lib/order/registered-customer-analyzer-client'
+import { parseRegisteredCustomerAnalysisResults, type RegisteredCustomerAnalysisResult } from '../../../../lib/order/registered-customer-analysis-results'
+import { normalizeRegisteredCustomerSubmissionId } from '../../../../lib/order/registered-customer-submission'
+
+export type ProceedToAnalysisResult = { status: 'ready' | 'blocked' | 'unavailable' }
+
+async function readResults(submissionId: string): Promise<RegisteredCustomerAnalysisResult | null> {
+  const { supabase } = await requireRegisteredCustomer()
+  const { data, error } = await supabase.rpc('get_registered_customer_file_analysis_results', { p_submission_id: submissionId })
+  return error ? null : parseRegisteredCustomerAnalysisResults(data)
+}
+
+export async function proceedToRegisteredCustomerAnalysis(submissionId: unknown): Promise<ProceedToAnalysisResult> {
+  const normalizedSubmissionId = normalizeRegisteredCustomerSubmissionId(submissionId)
+  if (!normalizedSubmissionId) return { status: 'unavailable' }
+
+  const initial = await readResults(normalizedSubmissionId)
+  if (!initial || initial.submission_id !== normalizedSubmissionId || initial.service_code !== 'book_binding') return { status: 'unavailable' }
+  if (initial.files.length === 0 || initial.files.some((file) => file.validation_status !== 'valid')) return { status: 'blocked' }
+
+  await Promise.all(initial.files.map(async (file) => {
+    if (file.analysis === null || file.analysis.status === 'queued' || file.analysis.status === 'processing') {
+      await analyzeRegisteredCustomerFile(file.file_id)
+    }
+  }))
+
+  const reconciled = await readResults(normalizedSubmissionId)
+  if (!reconciled || reconciled.submission_id !== normalizedSubmissionId || reconciled.service_code !== 'book_binding') return { status: 'unavailable' }
+  if (reconciled.files.some((file) => file.validation_status !== 'valid')) return { status: 'blocked' }
+  if (reconciled.files.some((file) => file.analysis === null || file.analysis.status === 'queued' || file.analysis.status === 'processing')) return { status: 'unavailable' }
+  return { status: 'ready' }
+}

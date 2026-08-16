@@ -6,6 +6,10 @@ import {
   isBranchUuid,
   setSelectedBranchId,
 } from '../../lib/auth/selected-branch'
+import {
+  normalizeRegisteredCustomerSubmissionId,
+  registeredCustomerDraftPath,
+} from '../../lib/order/registered-customer-submission'
 
 export type BranchSelectionActionState = {
   status: 'idle' | 'error'
@@ -32,11 +36,29 @@ export async function selectBranchAction(
       .trim()
       .toLowerCase()
 
+  const submissionParameterPresent =
+    formData.has('submissionId')
+  const submissionId =
+    normalizeRegisteredCustomerSubmissionId(
+      readText(formData, 'submissionId'),
+    )
+
   if (!isBranchUuid(branchId)) {
     return {
       status: 'error',
       message:
         'Select an active SwiftPress branch.',
+    }
+  }
+
+  if (
+    submissionParameterPresent &&
+    !submissionId
+  ) {
+    return {
+      status: 'error',
+      message:
+        'This order setup request is invalid. No branch was changed.',
     }
   }
 
@@ -63,6 +85,67 @@ export async function selectBranchAction(
       message:
         'That branch is no longer available. Select an active SwiftPress branch.',
     }
+  }
+
+  if (submissionId) {
+    const {
+      data: changedSubmissionId,
+      error: changeError,
+    } = await supabase.rpc(
+      'change_registered_customer_submission_branch',
+      {
+        p_submission_id: submissionId,
+        p_branch_id: branch.id,
+      },
+    )
+
+    if (changeError) {
+      if (changeError.code === '42501') {
+        redirect('/auth/error')
+      }
+
+      if (changeError.code === 'P0002') {
+        return {
+          status: 'error',
+          message:
+            'This order setup is unavailable or cannot be accessed. No branch was changed.',
+        }
+      }
+
+      if (changeError.code === '55000') {
+        return {
+          status: 'error',
+          message:
+            'This order setup can no longer change branches. Start another order setup if you need to use another branch.',
+        }
+      }
+
+      return {
+        status: 'error',
+        message:
+          'SwiftPress could not change the order branch. Please try again.',
+      }
+    }
+
+    if (
+      normalizeRegisteredCustomerSubmissionId(
+        changedSubmissionId,
+      ) !== submissionId
+    ) {
+      return {
+        status: 'error',
+        message:
+          'SwiftPress could not change the order branch. Please try again.',
+      }
+    }
+
+    await setSelectedBranchId(branch.id)
+
+    redirect(
+      registeredCustomerDraftPath(
+        submissionId,
+      ),
+    )
   }
 
   await setSelectedBranchId(branch.id)

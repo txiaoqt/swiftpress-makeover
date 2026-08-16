@@ -1064,6 +1064,13 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
+-- The Registered-Customer vertical now seeds the canonical active Short rate.
+-- This transaction uses its own fixed-ID rate fixture for FK coverage.
+UPDATE public.book_binding_rates
+SET is_active = false
+WHERE paper_size = 'short'
+  AND id <> '00000000-0000-0000-0000-000000120012';
+
 INSERT INTO public.book_binding_rates (
   id,
   paper_size,

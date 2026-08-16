@@ -1,0 +1,125 @@
+'use server'
+
+import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
+import { createPayMongoCheckout } from '../../../../../lib/payments/paymongo'
+import { getSiteUrl } from '../../../../../lib/supabase/config'
+import {
+  normalizeRegisteredCustomerSubmissionId,
+  registeredCustomerPaymentPath,
+  registeredCustomerReviewPath,
+} from '../../../../../lib/order/registered-customer-submission'
+
+type RecordValue = Record<string, unknown>
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isRecord(value: unknown): value is RecordValue {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export type PaymentState = {
+  submissionId: string
+  submissionStatus: 'payment_pending' | 'converted'
+  totalAmount: number
+  paymentId: string | null
+  paymentStatus: 'pending' | 'successful' | 'failed' | 'expired' | null
+  orderId: string | null
+  orderReference: string | null
+  orderStatus: string | null
+}
+
+function parseMoney(value: unknown) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string' && /^\d+(?:\.\d{1,2})?$/.test(value)) return Number(value)
+  return null
+}
+
+function parsePaymentState(value: unknown): PaymentState | null {
+  if (!isRecord(value) || !uuidPattern.test(String(value.submission_id))) return null
+  if (value.submission_status !== 'payment_pending' && value.submission_status !== 'converted') return null
+  const totalAmount = parseMoney(value.total_amount)
+  if (totalAmount === null || totalAmount <= 0) return null
+  const nullableUuid = (candidate: unknown) => candidate === null || (typeof candidate === 'string' && uuidPattern.test(candidate))
+  if (!nullableUuid(value.payment_id) || !nullableUuid(value.order_id)) return null
+  if (value.payment_status !== null && value.payment_status !== 'pending' && value.payment_status !== 'successful' && value.payment_status !== 'failed' && value.payment_status !== 'expired') return null
+  if (value.order_reference !== null && typeof value.order_reference !== 'string') return null
+  if (value.order_status !== null && typeof value.order_status !== 'string') return null
+  return {
+    submissionId: String(value.submission_id),
+    submissionStatus: value.submission_status,
+    totalAmount,
+    paymentId: value.payment_id as string | null,
+    paymentStatus: value.payment_status,
+    orderId: value.order_id as string | null,
+    orderReference: value.order_reference as string | null,
+    orderStatus: value.order_status as string | null,
+  }
+}
+
+export async function readRegisteredCustomerPaymentState(submissionId: unknown) {
+  const normalized = normalizeRegisteredCustomerSubmissionId(submissionId)
+  if (!normalized) return null
+  const { supabase } = await requireRegisteredCustomer()
+  const { data, error } = await supabase.rpc('get_registered_customer_payment_state', {
+    p_submission_id: normalized,
+  })
+  return error ? null : parsePaymentState(data)
+}
+
+export async function startPayMongoCheckout(submissionId: unknown): Promise<
+  | { status: 'success'; checkoutUrl: string }
+  | { status: 'error'; message: string }
+> {
+  const normalized = normalizeRegisteredCustomerSubmissionId(submissionId)
+  if (!normalized) return { status: 'error', message: 'This payment is unavailable.' }
+
+  const { supabase } = await requireRegisteredCustomer()
+  const { data, error } = await supabase.rpc(
+    'get_or_create_registered_customer_paymongo_payment',
+    { p_submission_id: normalized },
+  )
+  if (error || !isRecord(data)) {
+    return { status: 'error', message: 'Payment could not be prepared. Please try again.' }
+  }
+
+  if (typeof data.checkout_url === 'string' && /^https:\/\/checkout\.paymongo\.com\//.test(data.checkout_url)) {
+    return { status: 'success', checkoutUrl: data.checkout_url }
+  }
+
+  const amountCentavos = Number(data.amount_centavos)
+  if (
+    typeof data.payment_id !== 'string' || !uuidPattern.test(data.payment_id) ||
+    typeof data.idempotency_key !== 'string' || !data.idempotency_key ||
+    !Number.isSafeInteger(amountCentavos) || amountCentavos <= 0
+  ) {
+    return { status: 'error', message: 'Payment details are inconsistent. Please contact SwiftPress.' }
+  }
+
+  try {
+    const siteUrl = getSiteUrl()
+    const paymentPath = registeredCustomerPaymentPath(normalized)
+    const checkout = await createPayMongoCheckout({
+      amountCentavos,
+      paymentId: data.payment_id,
+      submissionId: normalized,
+      idempotencyKey: data.idempotency_key,
+      successUrl: `${siteUrl}${paymentPath}?returned=success`,
+      cancelUrl: `${siteUrl}${registeredCustomerReviewPath(normalized)}?payment=cancelled`,
+    })
+
+    const { data: attached, error: attachError } = await supabase.rpc(
+      'attach_registered_customer_paymongo_checkout',
+      {
+        p_payment_id: data.payment_id,
+        p_checkout_session_id: checkout.id,
+        p_checkout_url: checkout.checkoutUrl,
+      },
+    )
+    if (attachError || !isRecord(attached) || attached.checkout_url !== checkout.checkoutUrl) {
+      return { status: 'error', message: 'Payment checkout could not be saved. Please try again.' }
+    }
+
+    return { status: 'success', checkoutUrl: checkout.checkoutUrl }
+  } catch {
+    return { status: 'error', message: 'PayMongo is temporarily unavailable. Your order remains safely locked.' }
+  }
+}

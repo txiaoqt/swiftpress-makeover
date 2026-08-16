@@ -1,7 +1,12 @@
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { CustomerHeader } from '../../components/layout/customer-header'
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
 import { getSelectedBranchId } from '../../lib/auth/selected-branch'
+import {
+  normalizeRegisteredCustomerSubmissionId,
+  registeredCustomerDraftPath,
+} from '../../lib/order/registered-customer-submission'
 import { BranchSelectionForm } from './branch-selection-form'
 
 type PublicBranch = {
@@ -10,9 +15,32 @@ type PublicBranch = {
   address: string
 }
 
-export default async function BranchSelectionPage() {
+type BranchSelectionPageProps = {
+  searchParams: Promise<{
+    submissionId?: string | string[]
+  }>
+}
+
+export default async function BranchSelectionPage({
+  searchParams,
+}: BranchSelectionPageProps) {
   const { supabase } =
     await requireRegisteredCustomer()
+
+  const query = await searchParams
+  const submissionParameterPresent =
+    query.submissionId !== undefined
+  const submissionId =
+    normalizeRegisteredCustomerSubmissionId(
+      query.submissionId,
+    )
+
+  if (
+    submissionParameterPresent &&
+    !submissionId
+  ) {
+    notFound()
+  }
 
   const selectedBranchId =
     await getSelectedBranchId()
@@ -98,9 +126,9 @@ export default async function BranchSelectionPage() {
             </h1>
 
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              Choose an active branch for your current
-              ordering session. You may change this
-              choice before your first file upload.
+              {submissionId
+                ? 'Choose an active branch for this order setup. SwiftPress will perform the protected branch change before updating your current session branch.'
+                : 'Choose an active branch for your current ordering session. You may change this choice before your first file upload.'}
             </p>
 
             {selectedBranch ? (
@@ -109,7 +137,9 @@ export default async function BranchSelectionPage() {
                 className="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4"
               >
                 <p className="text-sm font-semibold text-teal-950">
-                  Current branch
+                  {submissionId
+                    ? 'Current session branch'
+                    : 'Current branch'}
                 </p>
 
                 <p className="mt-2 font-semibold text-slate-950">
@@ -119,6 +149,16 @@ export default async function BranchSelectionPage() {
                 <p className="mt-1 text-sm leading-6 text-slate-700">
                   {selectedBranch.address}
                 </p>
+
+                {submissionId ? (
+                  <p className="mt-3 text-sm leading-6 text-slate-700">
+                    This is your current
+                    ordering-session branch.
+                    SwiftPress is not presenting it
+                    as the stored branch of this
+                    order setup.
+                  </p>
+                ) : null}
               </div>
             ) : null}
 
@@ -126,8 +166,11 @@ export default async function BranchSelectionPage() {
               <BranchSelectionForm
                 branches={branches}
                 selectedBranchId={
-                  selectedBranch?.id ?? null
+                  submissionId
+                    ? null
+                    : selectedBranch?.id ?? null
                 }
+                submissionId={submissionId}
               />
             ) : (
               <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5">
@@ -143,10 +186,18 @@ export default async function BranchSelectionPage() {
 
             <div className="mt-8 border-t border-slate-200 pt-6">
               <Link
-                href="/"
+                href={
+                  submissionId
+                    ? registeredCustomerDraftPath(
+                        submissionId,
+                      )
+                    : '/'
+                }
                 className="rounded-md text-sm font-semibold text-teal-700 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
               >
-                Return to home
+                {submissionId
+                  ? 'Return to order setup'
+                  : 'Return to home'}
               </Link>
             </div>
           </section>

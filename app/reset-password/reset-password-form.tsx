@@ -72,8 +72,7 @@ export function ResetPasswordForm() {
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-slate-600">
-            Choose a new password for your SwiftPress Registered Customer
-            account.
+            Choose a new password for your SwiftPress account.
           </p>
         </div>
 

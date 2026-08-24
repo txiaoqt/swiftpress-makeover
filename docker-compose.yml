@@ -1,0 +1,56 @@
+name: swiftpress-document-services
+
+services:
+  file-validator:
+    build:
+      context: ./services/file-validator
+      dockerfile: Dockerfile
+    image: swiftpress-services-file-validator
+    container_name: swiftpress-file-validator
+    environment:
+      SUPABASE_URL: http://host.docker.internal:41321
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY must be set}
+      SWIFTPRESS_VALIDATOR_SHARED_SECRET: ${SWIFTPRESS_VALIDATOR_SHARED_SECRET:?SWIFTPRESS_VALIDATOR_SHARED_SECRET must be set}
+      LIBREOFFICE_BINARY: /usr/bin/soffice
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - 127.0.0.1:8000:8000
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  file-analyzer:
+    build:
+      context: ./services/file-analyzer
+      dockerfile: Dockerfile
+    image: swiftpress-services-file-analyzer
+    container_name: swiftpress-file-analyzer
+    environment:
+      SUPABASE_URL: http://host.docker.internal:41321
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY must be set}
+      SWIFTPRESS_AFA_SHARED_SECRET: ${SWIFTPRESS_AFA_SHARED_SECRET:?SWIFTPRESS_AFA_SHARED_SECRET must be set}
+      SWIFTPRESS_AFA_ENGINE_VERSION: ${SWIFTPRESS_AFA_ENGINE_VERSION:-swiftpress-afa-v1}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - 127.0.0.1:8001:8000
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

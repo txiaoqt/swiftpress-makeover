@@ -88,7 +88,7 @@ export async function proceedToRegisteredCustomerAnalysis(
     !initial ||
     initial.submission_id !==
       normalizedSubmissionId ||
-    initial.service_code !== 'book_binding'
+    (initial.service_code !== 'book_binding' && initial.service_code !== 'bw_print')
   ) {
     return {
       status: 'unavailable',
@@ -131,7 +131,7 @@ export async function proceedToRegisteredCustomerAnalysis(
     !reconciled ||
     reconciled.submission_id !==
       normalizedSubmissionId ||
-    reconciled.service_code !== 'book_binding'
+    reconciled.service_code !== initial.service_code
   ) {
     return {
       status: 'unavailable',

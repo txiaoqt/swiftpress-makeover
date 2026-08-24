@@ -695,6 +695,15 @@ SwiftPress Final Consolidated System Specification v3.1
    Graphics
    Printable page coverage
 
+A genuinely blank page is an explicit AFA content state evaluated before ordinary
+percentage-tier classification. It remains part of the source document, page
+numbering, production page count, Standard ETC page basis, and simplex paper
+consumption, but has 0.00% commercial coverage and a customer base price of PHP
+0.00 with no visual or logo surcharge. Minimum remains the 0.00–25.00% tier for
+every nonblank page in that range, including nonblank content whose displayed
+percentage rounds to 0.00%. Customer pricing and physical paper consumption are
+separate concepts; a zero-priced Blank page is not removed from printing.
+
 A page is assigned one of the following categories
    Minimum text without logo
    With logo or graphic
@@ -895,6 +904,7 @@ Later rate changes do not alter the locked submission or historical order.
            Classification              Price per
                                          Page
 
+Blank PHP 0.00
 Minimum text without logo PHP 1.50
 With logo or graphic PHP 2.00
 Quarter-page coverage PHP 3.00

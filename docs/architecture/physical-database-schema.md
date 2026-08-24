@@ -406,8 +406,11 @@ SwiftPress Final Physical Database Schema Design v3.2
     public.coverage_trigger
        - minimum_text
        - graphic_presence
-
--    percentage_range
+       - percentage_range
+    The approved B&W Blank extension adds through
+    20260824130000_add_blank_content_coverage_trigger.sql:
+       public.coverage_trigger
+          - blank_content
     public.tarpaulin_addon_charging_basis
           -   included_in_base
           -   per_submission
@@ -689,9 +692,14 @@ updated_at timestamptz No now()
                                                        NULL
     A validation trigger must prevent overlapping active percentage ranges for the same service.
     Classification priority is:
-       1. Graphic-presence rule
-       2. Percentage-range rule
-       3. Minimum-text fallback
+       1. Blank-content rule
+       2. Graphic-presence rule
+       3. Percentage-range rule
+       4. Minimum-text fallback
+    B&W defines bw_blank with display name Blank, trigger_type blank_content,
+    NULL percentage endpoints, sort_order 5, active/non-provisional state, and
+    an authoritative PHP 0.00 document rate. Minimum remains an independent
+    nonblank percentage tier covering 0.00–25.00%.
     Required Indexes
           -   CREATE UNIQUE INDEX coverage_tiers_service_code_uidx
           -   ON public.coverage_tiers(service_code, tier_code);
@@ -810,9 +818,14 @@ SwiftPress Final Physical Database Schema Design v3.2
 
        Foreign Keys - service_code - -> services.code - ON DELETE RESTRICT - - coverage_tier_id - ->
                                    coverage_tiers.id - ON DELETE RESTRICT
-        Constraints - amount > 0 - - service_code = 'bw_print' - -> paper_size IS NULL - - service_code =
+        Constraints - amount >= 0 - - service_code = 'bw_print' - -> paper_size IS NULL - - service_code =
              'colored_print' - -> paper_size IS NOT NULL - - service_code IN ('bw_print', 'colored_print')
-A trigger must verify that the coverage tier belongs to the same service.
+A trigger must verify that the coverage tier belongs to the same service. A
+zero document rate is valid only when the referenced tier uses blank_content,
+regardless of active/inactive state. Coverage-tier validation must enforce the
+reverse invariant so a tier referenced by a zero rate cannot change trigger or
+service in a way that leaves an invalid relationship. Negative rates remain
+prohibited. This extension creates no application table.
     Required Indexes
        -   CREATE UNIQUE INDEX bw_document_rate_active_uidx
        -   ON public.document_print_rates(service_code, coverage_tier_id)

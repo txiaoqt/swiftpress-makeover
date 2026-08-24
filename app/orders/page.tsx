@@ -26,7 +26,7 @@ export default async function OrdersPage() {
             <div className="mt-8 overflow-hidden rounded-2xl border border-slate-200 shadow-md">
               {orders.map((order) => (
                 <Link key={order.id} href={`/orders/${order.id}`} className="grid gap-3 border-b border-slate-200 p-5 transition last:border-0 hover:bg-slate-50 sm:grid-cols-[1fr_auto_auto] sm:items-center">
-                  <div><p className="text-lg font-bold text-slate-950">{order.order_reference}</p><p className="mt-1 text-sm text-slate-500">{order.service_display_name} · {new Date(order.created_at).toLocaleString('en-PH')}</p></div>
+                  <div><p className="text-lg font-bold text-slate-950">{order.order_reference}</p><p className="mt-1 text-sm text-slate-500">{order.service_display_name} · {new Date(order.created_at).toLocaleString('en-PH')}</p><p className="mt-1 text-sm font-semibold text-slate-700">Branch: {order.branch_name}</p></div>
                   <p className="font-bold text-[#19285f]">{formatPhp(Number(order.total_amount))}</p>
                   <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${order.status === 'ready_for_claiming' ? 'bg-emerald-100 text-emerald-900' : order.status === 'completed' ? 'bg-slate-200 text-slate-800' : 'bg-blue-100 text-blue-900'}`}>{readableOrderStatus(order.status)}</span>
                 </Link>

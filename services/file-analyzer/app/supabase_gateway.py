@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import TypeAdapter, ValidationError
 from supabase import Client, create_client
 
-from .models import AnalysisState, ClaimContext, ProcessorResult
+from .models import AnalysisArtifact, AnalysisState, ClaimContext, ProcessorResult
 from .settings import Settings
 
 
@@ -36,7 +36,7 @@ def _error_code(error: Exception) -> str | None:
 
 
 class SupabaseGateway:
-    """The sole service-role boundary; application state is accessed by RPC only."""
+    """Sole service-role boundary for protected RPC state and private artifacts."""
 
     def __init__(self, settings: Settings, client: Client | None = None) -> None:
         self._client = client or create_client(
@@ -84,6 +84,32 @@ class SupabaseGateway:
             return ClaimContext.model_validate(data)
         except ValidationError as error:
             raise GatewayUnavailable("analysis claim returned an invalid response") from error
+
+    def download_analysis_artifact(self, context: ClaimContext) -> AnalysisArtifact:
+        if context.service_code != "bw_print":
+            raise AnalysisNotEligible("this analysis does not require a private artifact")
+
+        if context.extension == "pdf":
+            bucket = context.original_bucket
+            object_path = context.original_object_path
+            source = "validated_original"
+        elif context.extension == "docx":
+            bucket = context.preview_bucket
+            object_path = context.preview_object_path
+            source = "validated_preview"
+        else:
+            raise AnalysisNotEligible("the validated artifact format is unsupported")
+
+        if not bucket or not object_path:
+            raise AnalysisNotEligible("the validated analysis artifact is unavailable")
+
+        try:
+            content = self._client.storage.from_(bucket).download(object_path)
+        except Exception as error:
+            raise GatewayUnavailable("analysis artifact download is unavailable") from error
+        if not isinstance(content, bytes) or not content.startswith(b"%PDF-"):
+            raise AnalysisNotEligible("analysis artifact is not a validated PDF representation")
+        return AnalysisArtifact(content=content, source=source)
 
     def complete_analysis(
         self, analysis_id: UUID, result: ProcessorResult

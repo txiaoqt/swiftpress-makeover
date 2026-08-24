@@ -4,6 +4,7 @@ from collections import deque
 from uuid import UUID
 
 from app.models import (
+    AnalysisArtifact,
     AnalysisState,
     AnalyzeOutcome,
     ClaimContext,
@@ -67,6 +68,7 @@ class Gateway:
         self.state_error: Exception | None = None
         self.claim_error: Exception | None = None
         self.complete_error: Exception | None = None
+        self.artifact_error: Exception | None = None
         self.context = claim()
 
     def queue_analysis(self, file_id: UUID) -> UUID:
@@ -92,6 +94,12 @@ class Gateway:
         if self.complete_error:
             raise self.complete_error
         return analysis_id
+
+    def download_analysis_artifact(self, context: ClaimContext) -> AnalysisArtifact:
+        self.calls.append(("artifact", context.file_id))
+        if self.artifact_error:
+            raise self.artifact_error
+        return AnalysisArtifact(content=b"%PDF-test", source="validated_original")
 
     def fail_analysis(self, *args: object) -> UUID:
         self.calls.append(("fail", args))
@@ -156,11 +164,45 @@ def test_different_engine_processing_is_not_stolen(settings: Settings) -> None:
     assert names(gateway) == ["queue", "state"]
 
 
-def test_bw_is_not_claimed_completed_or_failed(settings: Settings) -> None:
+def test_bw_is_claimed_with_private_artifact_and_completed(settings: Settings) -> None:
+    class Processor:
+        requires_artifact = True
+
+        def process(
+            self, context: ClaimContext, artifact: AnalysisArtifact | None = None
+        ) -> ProcessorResult:
+            assert artifact is not None
+            return ProcessorResult(total_pages=12, summary={}, page_results=[])
+
     gateway = Gateway([state(service_code="bw_print")])
+    gateway.context = claim(service_code="bw_print", coverage_tiers=[])
+    response = AnalysisOrchestrator(
+        gateway, settings, {"bw_print": Processor()}  # type: ignore[arg-type]
+    ).analyze(FILE_ID)
+    assert response.status is AnalyzeOutcome.COMPLETED
+    assert names(gateway) == ["queue", "state", "claim", "artifact", "complete"]
+
+
+def test_ineligible_private_artifact_marks_claimed_bw_analysis_failed(
+    settings: Settings,
+) -> None:
+    gateway = Gateway([state(service_code="bw_print")])
+    gateway.context = claim(service_code="bw_print", coverage_tiers=[])
+    gateway.artifact_error = AnalysisNotEligible("invalid artifact")
     response = orchestrator(settings, gateway).analyze(FILE_ID)
-    assert response.status is AnalyzeOutcome.UNSUPPORTED
-    assert names(gateway) == ["queue", "state"]
+    assert response.status is AnalyzeOutcome.FAILED
+    assert names(gateway) == ["queue", "state", "claim", "artifact", "fail"]
+
+
+def test_private_artifact_outage_is_retryable_without_false_failure(
+    settings: Settings,
+) -> None:
+    gateway = Gateway([state(service_code="bw_print")])
+    gateway.context = claim(service_code="bw_print", coverage_tiers=[])
+    gateway.artifact_error = GatewayUnavailable("storage outage")
+    response = orchestrator(settings, gateway).analyze(FILE_ID)
+    assert response.status is AnalyzeOutcome.RETRYABLE
+    assert names(gateway) == ["queue", "state", "claim", "artifact"]
 
 
 def test_colored_is_not_claimed_completed_or_failed(settings: Settings) -> None:

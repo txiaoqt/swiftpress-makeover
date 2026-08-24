@@ -49,6 +49,7 @@ export async function createPayMongoCheckout(input: {
   idempotencyKey: string
   successUrl: string
   cancelUrl: string
+  serviceDisplayName: string
 }): Promise<PayMongoCheckout> {
   if (!Number.isSafeInteger(input.amountCentavos) || input.amountCentavos <= 0) {
     throw new Error('PayMongo amount must be a positive centavo integer.')
@@ -67,8 +68,8 @@ export async function createPayMongoCheckout(input: {
       data: {
         attributes: {
           line_items: [{
-            name: 'SwiftPress Book Binding order',
-            description: 'Book Binding printing and binding service',
+            name: `SwiftPress ${input.serviceDisplayName} order`,
+            description: `${input.serviceDisplayName} service`,
             amount: input.amountCentavos,
             currency: 'PHP',
             quantity: 1,

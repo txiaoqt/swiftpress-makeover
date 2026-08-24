@@ -9,12 +9,24 @@ import {
   registeredCustomerDraftPath,
 } from '../../../../../lib/order/registered-customer-submission'
 import { BookBindingConfigurationForm } from './book-binding-configuration-form'
+import { parseRegisteredCustomerAnalysisResults } from '../../../../../lib/order/registered-customer-analysis-results'
+import { parseBwPrintConfiguration } from '../../../../../lib/order/registered-customer-bw-print'
+import { BwPrintConfigurationForm } from './bw-print-configuration-form'
 
 type ConfigurationPageProps = {
   params: Promise<{ submissionId: string }>
 }
 
-export default async function BookBindingConfigurationPage({
+function throwConfigurationLoadError(rpc: string, reason: string, code?: string): never {
+  console.error('Registered-Customer configuration load failed', {
+    rpc,
+    reason,
+    code: code ?? null,
+  })
+  throw new Error('SwiftPress could not load the order configuration')
+}
+
+export default async function OrderConfigurationPage({
   params,
 }: ConfigurationPageProps) {
   const { submissionId: routeSubmissionId } = await params
@@ -22,16 +34,57 @@ export default async function BookBindingConfigurationPage({
   if (!submissionId) notFound()
 
   const { supabase } = await requireRegisteredCustomer()
-  const { data, error } = await supabase.rpc(
-    'get_registered_customer_book_binding_configuration',
+  const { data: analysisData, error: analysisError } = await supabase.rpc(
+    'get_registered_customer_file_analysis_results',
     { p_submission_id: submissionId },
   )
-  const configuration = error
-    ? null
-    : parseRegisteredCustomerBookBindingConfiguration(data)
+  if (analysisError?.code === 'P0002') notFound()
+  if (analysisError) {
+    throwConfigurationLoadError(
+      'get_registered_customer_file_analysis_results',
+      'rpc_error',
+      analysisError.code,
+    )
+  }
 
-  if (!configuration || configuration.submission_id !== submissionId) {
-    notFound()
+  const analysis = parseRegisteredCustomerAnalysisResults(analysisData)
+  if (!analysis) {
+    throwConfigurationLoadError(
+      'get_registered_customer_file_analysis_results',
+      'response_contract_rejected',
+    )
+  }
+  if (analysis.submission_id !== submissionId) {
+    throwConfigurationLoadError(
+      'get_registered_customer_file_analysis_results',
+      'submission_mismatch',
+    )
+  }
+
+  const isBwPrint = analysis.service_code === 'bw_print'
+  const { data, error } = await supabase.rpc(
+    isBwPrint
+      ? 'get_registered_customer_bw_print_configuration'
+      : 'get_registered_customer_book_binding_configuration',
+    { p_submission_id: submissionId },
+  )
+  const configurationRpc = isBwPrint
+    ? 'get_registered_customer_bw_print_configuration'
+    : 'get_registered_customer_book_binding_configuration'
+  if (error?.code === 'P0002') notFound()
+  if (error) throwConfigurationLoadError(configurationRpc, 'rpc_error', error.code)
+
+  const bookConfiguration = !isBwPrint
+    ? parseRegisteredCustomerBookBindingConfiguration(data)
+    : null
+  const bwConfiguration = isBwPrint ? parseBwPrintConfiguration(data) : null
+
+  const configuration = bookConfiguration ?? bwConfiguration
+  if (!configuration) {
+    throwConfigurationLoadError(configurationRpc, 'response_contract_rejected')
+  }
+  if (configuration.submission_id !== submissionId) {
+    throwConfigurationLoadError(configurationRpc, 'submission_mismatch')
   }
 
   return (
@@ -61,14 +114,15 @@ export default async function BookBindingConfigurationPage({
               <li aria-current="step"><span className="flex size-8 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-white">3</span></li>
             </ol>
             <h1 id="configuration-heading" className="mt-7 text-4xl font-bold tracking-tight text-[#19285f]">Configuration</h1>
-            <p className="mt-3 text-lg text-slate-700">Set your Book Binding preferences</p>
+            <p className="mt-3 text-lg text-slate-700">Set your {isBwPrint ? 'B&W Print' : 'Book Binding'} preferences</p>
           </section>
 
           <section aria-labelledby="book-binding-options-heading" className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7">
             <div className="rounded-xl border border-[#d8def1] bg-[#edf0ff] p-5 sm:p-7">
-              <h2 id="book-binding-options-heading" className="text-2xl font-bold text-[#19285f]">Book Binding Options</h2>
+              <h2 id="book-binding-options-heading" className="text-2xl font-bold text-[#19285f]">{isBwPrint ? 'Print Preferences' : 'Book Binding Options'}</h2>
               <div className="mt-6">
-                <BookBindingConfigurationForm initialConfiguration={configuration} />
+                {bwConfiguration ? <BwPrintConfigurationForm initialConfiguration={bwConfiguration} /> : null}
+                {bookConfiguration ? <BookBindingConfigurationForm initialConfiguration={bookConfiguration} /> : null}
               </div>
             </div>
           </section>

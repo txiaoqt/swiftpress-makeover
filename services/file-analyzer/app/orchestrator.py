@@ -6,6 +6,7 @@ from uuid import UUID
 
 from .models import (
     AnalysisLifecycleStatus,
+    AnalysisArtifact,
     AnalysisState,
     AnalyzeOutcome,
     AnalyzeResponse,
@@ -13,6 +14,7 @@ from .models import (
     ProcessorResult,
 )
 from .processors.book_binding import BookBindingProcessor
+from .processors.bw_print import BwPrintProcessingError, BwPrintProcessor
 from .settings import Settings
 from .supabase_gateway import (
     AnalysisNotEligible,
@@ -22,7 +24,11 @@ from .supabase_gateway import (
 
 
 class Processor(Protocol):
-    def process(self, context: ClaimContext) -> ProcessorResult: ...
+    requires_artifact: bool
+
+    def process(
+        self, context: ClaimContext, artifact: AnalysisArtifact | None = None
+    ) -> ProcessorResult: ...
 
 
 class AnalysisOrchestrator:
@@ -37,7 +43,11 @@ class AnalysisOrchestrator:
         self._gateway = gateway
         self._engine_version = settings.swiftpress_afa_engine_version
         self._processors = dict(
-            processors or {BookBindingProcessor.service_code: BookBindingProcessor()}
+            processors
+            or {
+                BookBindingProcessor.service_code: BookBindingProcessor(),
+                BwPrintProcessor.service_code: BwPrintProcessor(),
+            }
         )
 
     def analyze(self, file_id: UUID) -> AnalyzeResponse:
@@ -81,7 +91,23 @@ class AnalysisOrchestrator:
         ):
             return self._retryable(file_id, state)
 
-        result = processor.process(context)
+        artifact: AnalysisArtifact | None = None
+        if getattr(processor, "requires_artifact", False):
+            try:
+                artifact = self._gateway.download_analysis_artifact(context)
+            except AnalysisNotEligible:
+                return self._fail_processing(
+                    file_id, state, "artifact_ineligible", "Validated analysis artifact is unavailable."
+                )
+            except GatewayUnavailable:
+                return self._retryable(file_id, state)
+
+        try:
+            result = processor.process(context, artifact)
+        except BwPrintProcessingError:
+            return self._fail_processing(
+                file_id, state, "analysis_content_error", "Document content could not be analyzed safely."
+            )
 
         try:
             self._gateway.complete_analysis(analysis_id, result)
@@ -89,6 +115,25 @@ class AnalysisOrchestrator:
             return self._recover_after_completion(file_id, analysis_id, state)
 
         return self._completed(file_id, state)
+
+    def _fail_processing(
+        self,
+        file_id: UUID,
+        state: AnalysisState,
+        error_code: str,
+        message: str,
+    ) -> AnalyzeResponse:
+        try:
+            self._gateway.fail_analysis(state.analysis_id, error_code, message)
+        except (GatewayUnavailable, AnalysisNotEligible):
+            return self._retryable(file_id, state)
+        return AnalyzeResponse(
+            file_id=file_id,
+            analysis_id=state.analysis_id,
+            service_code=state.service_code,
+            status=AnalyzeOutcome.FAILED,
+            message="Analysis could not be completed.",
+        )
 
     def _recover_after_claim(
         self, file_id: UUID, analysis_id: UUID

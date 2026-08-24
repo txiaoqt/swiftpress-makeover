@@ -90,6 +90,7 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
     typeof data.payment_id !== 'string' || !uuidPattern.test(data.payment_id) ||
     typeof data.idempotency_key !== 'string' || !data.idempotency_key ||
     !Number.isSafeInteger(amountCentavos) || amountCentavos <= 0
+    || typeof data.service_display_name !== 'string' || !data.service_display_name.trim()
   ) {
     return { status: 'error', message: 'Payment details are inconsistent. Please contact SwiftPress.' }
   }
@@ -104,6 +105,7 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
       idempotencyKey: data.idempotency_key,
       successUrl: `${siteUrl}${paymentPath}?returned=success`,
       cancelUrl: `${siteUrl}${registeredCustomerReviewPath(normalized)}?payment=cancelled`,
+      serviceDisplayName: data.service_display_name,
     })
 
     const { data: attached, error: attachError } = await supabase.rpc(

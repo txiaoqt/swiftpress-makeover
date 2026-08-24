@@ -355,6 +355,14 @@ VALUES
   )
 ON CONFLICT (code) DO NOTHING;
 
+-- Isolate the validator fixtures from production B&W percentage tiers while
+-- preserving all test assertions. ROLLBACK restores the active configuration.
+UPDATE public.coverage_tiers
+SET is_active = false
+WHERE service_code = 'bw_print'
+  AND trigger_type = 'percentage_range'
+  AND is_active;
+
 -- ============================================================
 -- COVERAGE-RANGE VALIDATION
 -- ============================================================

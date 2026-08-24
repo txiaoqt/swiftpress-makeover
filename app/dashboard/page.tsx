@@ -37,10 +37,10 @@ export default async function DashboardPage() {
               <span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-[#cbd8ff] text-3xl text-[#345ac3]">☁</span>
               <span><span className="block text-2xl font-bold tracking-tight text-[#1f306f]">Upload New Order</span><span className="mt-1 block text-sm text-slate-500">Submit a new print job</span></span>
             </Link>
-            <div className="flex min-h-32 items-center gap-5 rounded-2xl bg-white p-6 shadow-md ring-1 ring-slate-200" aria-disabled="true">
+            <Link href="/orders" className="group flex min-h-32 items-center gap-5 rounded-2xl bg-white p-6 shadow-md ring-1 ring-slate-200 outline-none transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-[#31559d] focus-visible:ring-offset-2">
               <span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-[#d9f2ed] text-3xl text-[#08745f]">▰</span>
-              <span><span className="block text-2xl font-bold tracking-tight text-[#1f306f]">Orders</span><span className="mt-1 block text-sm text-slate-500">Track your print orders — coming soon</span></span>
-            </div>
+              <span><span className="block text-2xl font-bold tracking-tight text-[#1f306f]">Orders</span><span className="mt-1 block text-sm text-slate-500">Track your print orders</span></span>
+            </Link>
           </section>
 
           <section aria-labelledby="branch-heading" className="mt-5 rounded-2xl border border-[#bfd5e8] bg-[#e8f5ff] p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">

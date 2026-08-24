@@ -414,8 +414,7 @@ export function RegisteredCustomerFileUpload({
   async function proceedToAnalysis() {
     if (
       proceedInFlightRef.current ||
-      context.service_code !==
-        'book_binding'
+      (context.service_code !== 'book_binding' && context.service_code !== 'bw_print')
     ) {
       return
     }
@@ -831,8 +830,7 @@ export function RegisteredCustomerFileUpload({
         )}
       </section>
 
-      {context.service_code ===
-      'book_binding' ? (
+      {context.service_code === 'book_binding' || context.service_code === 'bw_print' ? (
         <button
           type="button"
           onClick={() =>

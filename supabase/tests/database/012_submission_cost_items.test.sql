@@ -1136,6 +1136,13 @@ VALUES
   )
 ON CONFLICT (code) DO NOTHING;
 
+-- Isolate this transaction's finishing-rate fixtures from active production
+-- configuration. ROLLBACK restores every pre-existing active rate.
+UPDATE public.finishing_rates
+SET is_active = false
+WHERE is_active
+  AND finishing_code IN ('staple', 'folder', 'lamination');
+
 INSERT INTO public.finishing_rates (
   id,
   finishing_code,

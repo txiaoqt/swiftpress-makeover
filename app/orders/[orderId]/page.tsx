@@ -10,6 +10,14 @@ import { ClaimTokenCard } from './claim-token-card'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+function throwOrderDetailLoadError(reason: string, code?: string): never {
+  console.error('Registered-Customer order detail load failed', {
+    reason,
+    code: code ?? null,
+  })
+  throw new Error('SwiftPress could not load the order details')
+}
+
 export default async function OrderDetailPage({
   params,
   searchParams,
@@ -22,8 +30,10 @@ export default async function OrderDetailPage({
   if (!uuidPattern.test(orderId)) notFound()
   const { supabase } = await requireRegisteredCustomer()
   const { data, error } = await supabase.rpc('get_registered_customer_order_detail', { p_order_id: orderId })
-  const order = error ? null : parseCustomerOrderDetail(data)
-  if (!order) notFound()
+  if (error?.code === 'P0002') notFound()
+  if (error) throwOrderDetailLoadError('rpc_error', error.code)
+  const order = parseCustomerOrderDetail(data)
+  if (!order) throwOrderDetailLoadError('response_contract_rejected')
 
   let claim: { token: string; qrDataUrl: string } | null = null
   if (order.status === 'ready_for_claiming') {
@@ -60,7 +70,7 @@ export default async function OrderDetailPage({
 
             <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
               <h2 className="text-xl font-bold">Cost Summary</h2>
-              <dl className="mt-5 space-y-3"><div className="flex justify-between"><dt>Service</dt><dd className="font-bold">{order.service_display_name}</dd></div><div className="flex justify-between"><dt>Total Pages</dt><dd className="font-bold">{order.total_pages}</dd></div><div className="flex justify-between"><dt>Paper Size</dt><dd className="font-bold uppercase">{order.paper_size}</dd></div><div className="flex justify-between border-t pt-4 text-xl"><dt className="font-bold">Total</dt><dd className="font-bold text-[#19285f]">{formatPhp(Number(order.total_amount))}</dd></div></dl>
+              <dl className="mt-5 space-y-3"><div className="flex justify-between gap-4"><dt>Service</dt><dd className="text-right font-bold">{order.service_display_name}</dd></div><div className="flex justify-between gap-4"><dt>Shop Branch</dt><dd className="text-right font-bold">{order.branch_name}</dd></div><div className="flex justify-between"><dt>Total Pages</dt><dd className="font-bold">{order.total_pages}</dd></div><div className="flex justify-between"><dt>Paper Size</dt><dd className="font-bold uppercase">{order.paper_size}</dd></div><div className="flex justify-between border-t pt-4 text-xl"><dt className="font-bold">Total</dt><dd className="font-bold text-[#19285f]">{formatPhp(Number(order.total_amount))}</dd></div></dl>
             </section>
 
             <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
@@ -70,6 +80,7 @@ export default async function OrderDetailPage({
 
             {claim ? <ClaimTokenCard token={claim.token} qrDataUrl={claim.qrDataUrl} /> : <section className="rounded-2xl border border-[#d8def1] bg-[#edf0ff] p-7"><h2 className="text-xl font-bold">Claim Token</h2><p className="mt-4 text-slate-700">{order.status === 'completed' ? 'This order has been claimed and its credential is invalid.' : 'Your claim token will appear here once the order is ready for pickup.'}</p></section>}
           </div>
+          {order.service_code === 'bw_print' && order.page_analyses.length > 0 ? <details className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"><summary className="cursor-pointer text-xl font-bold text-[#19285f]">Per-page Analysis</summary><p className="mt-3 text-sm text-slate-600">This is the trusted analysis snapshot accepted before payment.</p><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-[#c7d4ff] text-xs uppercase text-[#19285f]"><tr><th className="px-4 py-3">Page</th><th className="px-4 py-3">Analysis</th><th className="px-4 py-3">Coverage</th><th className="px-4 py-3">Visual</th><th className="px-4 py-3">Logo</th></tr></thead><tbody className="divide-y">{order.page_analyses.map((page) => <tr key={`${page.file_id}-${page.page_number}`}><td className="px-4 py-3">File {page.file_sequence} · Page {page.page_number}</td><td className="px-4 py-3">{page.analysis_payload.is_blank ? 'Blank' : page.analysis_payload.visual_only ? 'Scanned/Image-only' : page.tier_name}</td><td className="px-4 py-3">{Number(page.analysis_payload.commercial_coverage_pct ?? page.black_coverage_pct).toFixed(2)}%</td><td className="px-4 py-3">{page.analysis_payload.visual_content_state === 'DETECTED' ? `Visual surcharge applied (${Number(page.analysis_payload.visual_content_union_pct).toFixed(2)}%)` : 'No visual surcharge'}</td><td className="px-4 py-3">{page.analysis_payload.logo_state === 'DETECTED' ? 'Logo surcharge applied' : 'No logo surcharge'}</td></tr>)}</tbody></table></div></details> : null}
         </div>
       </main>
     </>

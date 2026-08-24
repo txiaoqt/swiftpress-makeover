@@ -10,8 +10,9 @@ import {
   registeredCustomerPaymentPath,
 } from '../../../../../lib/order/registered-customer-submission'
 import { ProceedButton } from './proceed-button'
+import { parseBwCostPreview } from '../../../../../lib/order/registered-customer-bw-print'
 
-export default async function BookBindingReviewPage({
+export default async function OrderReviewPage({
   params,
 }: {
   params: Promise<{ submissionId: string }>
@@ -21,12 +22,13 @@ export default async function BookBindingReviewPage({
   if (!submissionId) notFound()
 
   const { supabase } = await requireRegisteredCustomer()
-  const { data, error } = await supabase.rpc(
-    'get_registered_customer_book_binding_cost_preview',
-    { p_submission_id: submissionId },
-  )
-  const preview = error ? null : parseBookBindingCostPreview(data)
+  const bwResponse = await supabase.rpc('get_registered_customer_bw_print_cost_preview', { p_submission_id: submissionId })
+  const bwPreview = bwResponse.error ? null : parseBwCostPreview(bwResponse.data)
+  const bookResponse = bwPreview ? null : await supabase.rpc('get_registered_customer_book_binding_cost_preview', { p_submission_id: submissionId })
+  const bookPreview = bookResponse && !bookResponse.error ? parseBookBindingCostPreview(bookResponse.data) : null
+  const preview = bwPreview ?? bookPreview
   if (!preview) notFound()
+  const isBwPrint = preview.service.code === 'bw_print'
 
   const isLocked = preview.status === 'payment_pending' && preview.is_locked
   const isEditable = preview.status === 'draft' && !preview.is_locked
@@ -98,7 +100,7 @@ export default async function BookBindingReviewPage({
               </div>
 
               {preview.uses_provisional_configuration ? (
-                <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This order uses the approved provisional Book Binding rate configuration. The accepted amount will be preserved when you proceed.</p>
+                <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This order uses approved provisional {isBwPrint ? 'B&W Print' : 'Book Binding'} configuration. The accepted amount will be preserved when you proceed.</p>
               ) : null}
 
               <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]">

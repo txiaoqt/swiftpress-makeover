@@ -101,3 +101,11 @@ class ProcessorResult(BaseModel):
     summary: dict[str, object]
     page_results: list[dict[str, object]]
 
+
+class AnalysisArtifact(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    content: bytes
+    media_type: Literal["application/pdf"] = "application/pdf"
+    source: Literal["validated_original", "validated_preview"]
+

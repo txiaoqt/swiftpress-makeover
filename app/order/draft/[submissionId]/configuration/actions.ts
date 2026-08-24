@@ -13,6 +13,7 @@ import {
   normalizeRegisteredCustomerSubmissionId,
   registeredCustomerReviewPath,
 } from '../../../../../lib/order/registered-customer-submission'
+import { isBwPaperSize, parseBwCostPreview, parseBwPrintConfiguration } from '../../../../../lib/order/registered-customer-bw-print'
 
 type ConfigurationField =
   | 'paper_size'
@@ -156,4 +157,44 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
     configuration,
     reviewPath: registeredCustomerReviewPath(normalizedSubmissionId),
   }
+}
+
+export async function saveRegisteredCustomerBwPrintConfiguration(
+  submissionId: unknown,
+  submitted: {
+    paper_size: unknown
+    quantity: unknown
+    finishing_code: unknown
+    folder_quantity: unknown
+    lamination_targets: unknown
+  },
+): Promise<{ status: 'success'; reviewPath: string } | { status: 'error'; message: string }> {
+  const normalized = normalizeRegisteredCustomerSubmissionId(submissionId)
+  const quantity = parseIntegerText(submitted.quantity)
+  const folderQuantity = submitted.folder_quantity === null ? null : parseIntegerText(submitted.folder_quantity)
+  const finishing = submitted.finishing_code
+  if (!normalized || !isBwPaperSize(submitted.paper_size) || quantity === null || quantity < 1 || quantity > postgresIntegerMaximum || !['none', 'staple', 'folder', 'lamination'].includes(String(finishing)) || !Array.isArray(submitted.lamination_targets)) {
+    return { status: 'error', message: 'Review the B&W print preferences and try again.' }
+  }
+  if ((finishing === 'folder' && (folderQuantity === null || folderQuantity < 1 || folderQuantity > postgresIntegerMaximum)) || (finishing !== 'folder' && folderQuantity !== null)) {
+    return { status: 'error', message: 'Enter a valid Folder quantity.' }
+  }
+  const targets = submitted.lamination_targets.map((target) => {
+    if (!target || typeof target !== 'object') return null
+    const value = target as Record<string, unknown>
+    if (typeof value.file_id !== 'string' || !Number.isSafeInteger(value.page_number) || Number(value.page_number) < 1 || !Number.isSafeInteger(value.quantity) || Number(value.quantity) < 1 || Number(value.quantity) > quantity) return null
+    return { file_id: value.file_id, page_number: value.page_number, quantity: value.quantity }
+  })
+  if (targets.some((target) => !target) || (finishing === 'lamination') !== (targets.length > 0)) {
+    return { status: 'error', message: 'Select valid Lamination pages and quantities.' }
+  }
+  const { supabase } = await requireRegisteredCustomer()
+  const { data, error } = await supabase.rpc('set_registered_customer_bw_print_configuration', {
+    p_submission_id: normalized, p_paper_size: submitted.paper_size, p_quantity: quantity,
+    p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
+  })
+  if (error || !parseBwPrintConfiguration(data)) return { status: 'error', message: 'B&W preferences could not be saved. Please try again.' }
+  const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_bw_print_cost', { p_submission_id: normalized })
+  if (previewError || !parseBwCostPreview(previewData)) return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
+  return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
 }

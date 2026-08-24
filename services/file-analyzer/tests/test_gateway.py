@@ -5,7 +5,7 @@ from uuid import UUID
 
 import pytest
 
-from app.models import ProcessorResult
+from app.models import ClaimContext, ProcessorResult
 from app.settings import Settings
 from app.supabase_gateway import (
     AnalysisNotEligible,
@@ -36,10 +36,33 @@ class Client:
         self.calls: list[tuple[str, dict[str, object]]] = []
         self.responses: dict[str, object] = {}
         self.error: Exception | None = None
+        self.storage = Storage()
 
     def rpc(self, name: str, parameters: dict[str, object]) -> Query:
         self.calls.append((name, parameters))
         return Query(self.responses.get(name), self.error)
+
+
+class Bucket:
+    def __init__(self, storage: "Storage", name: str) -> None:
+        self.storage = storage
+        self.name = name
+
+    def download(self, object_path: str) -> bytes:
+        self.storage.calls.append((self.name, object_path))
+        if self.storage.error:
+            raise self.storage.error
+        return self.storage.content
+
+
+class Storage:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []
+        self.content = b"%PDF-1.7 private"
+        self.error: Exception | None = None
+
+    def from_(self, bucket: str) -> Bucket:
+        return Bucket(self, bucket)
 
 
 def state_data(**changes: object) -> dict[str, object]:
@@ -85,6 +108,16 @@ def claim_data(**changes: object) -> dict[str, object]:
 def gateway(settings: Settings) -> tuple[SupabaseGateway, Client]:
     client = Client()
     return SupabaseGateway(settings, client), client  # type: ignore[arg-type]
+
+
+def bw_context(**changes: object) -> ClaimContext:
+    return ClaimContext.model_validate(
+        claim_data(
+            service_code="bw_print",
+            coverage_tiers=[],
+            **changes,
+        )
+    )
 
 
 def test_queue_uses_exact_approved_rpc(settings: Settings) -> None:
@@ -158,6 +191,42 @@ def test_failure_uses_exact_rpc_mapping(settings: Settings) -> None:
     }
 
 
+def test_pdf_analysis_downloads_only_the_trusted_private_original(
+    settings: Settings,
+) -> None:
+    subject, client = gateway(settings)
+    artifact = subject.download_analysis_artifact(bw_context())
+    assert artifact.source == "validated_original"
+    assert client.storage.calls == [("order-files", "registered/source.pdf")]
+
+
+def test_docx_analysis_downloads_only_the_trusted_private_preview(
+    settings: Settings,
+) -> None:
+    subject, client = gateway(settings)
+    artifact = subject.download_analysis_artifact(
+        bw_context(
+            extension="docx",
+            mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            preview_bucket="order-previews",
+            preview_object_path="registered/preview.pdf",
+        )
+    )
+    assert artifact.source == "validated_preview"
+    assert client.storage.calls == [("order-previews", "registered/preview.pdf")]
+
+
+def test_artifact_download_fails_closed_for_untrusted_shape(
+    settings: Settings,
+) -> None:
+    subject, client = gateway(settings)
+    with pytest.raises(AnalysisNotEligible):
+        subject.download_analysis_artifact(bw_context(original_object_path=None))
+    client.storage.content = b"not a pdf"
+    with pytest.raises(AnalysisNotEligible):
+        subject.download_analysis_artifact(bw_context())
+
+
 @pytest.mark.parametrize(
     ("method", "response"),
     [
@@ -208,9 +277,9 @@ def test_error_code_reads_structured_postgrest_errors() -> None:
     assert _error_code(RuntimeError({"code": "P0002"})) == "P0002"
 
 
-def test_gateway_exposes_no_table_or_storage_api(settings: Settings) -> None:
+def test_gateway_exposes_no_public_table_or_storage_api(settings: Settings) -> None:
     subject, client = gateway(settings)
     assert not hasattr(subject, "table")
     assert not hasattr(subject, "storage")
-    assert not hasattr(client, "storage")
+    assert hasattr(client, "storage")
 

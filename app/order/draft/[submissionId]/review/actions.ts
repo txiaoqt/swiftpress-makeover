@@ -6,6 +6,7 @@ import {
   normalizeRegisteredCustomerSubmissionId,
   registeredCustomerPaymentPath,
 } from '../../../../../lib/order/registered-customer-submission'
+import { parseBwCostPreview } from '../../../../../lib/order/registered-customer-bw-print'
 
 export type ProceedResult =
   | { status: 'success'; paymentPath: string }
@@ -18,12 +19,12 @@ export async function proceedBookBindingSubmission(
   if (!normalized) return { status: 'error', message: 'This order is unavailable.' }
 
   const { supabase } = await requireRegisteredCustomer()
-  const { data, error } = await supabase.rpc(
-    'proceed_registered_customer_book_binding_submission',
-    { p_submission_id: normalized },
-  )
+  const bwResult = await supabase.rpc('proceed_registered_customer_bw_print_submission', { p_submission_id: normalized })
+  const bwPreview = bwResult.error ? null : parseBwCostPreview(bwResult.data)
+  const bookResult = bwPreview ? null : await supabase.rpc('proceed_registered_customer_book_binding_submission', { p_submission_id: normalized })
+  const bookPreview = bookResult && !bookResult.error ? parseBookBindingCostPreview(bookResult.data) : null
 
-  if (error || !parseBookBindingCostPreview(data)) {
+  if (!bwPreview && !bookPreview) {
     return {
       status: 'error',
       message: 'Your order could not be locked. Refresh the cost breakdown and try again.',

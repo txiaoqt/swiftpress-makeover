@@ -1,0 +1,46 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function orderId(formData: FormData) {
+  const value = formData.get('order_id')
+  if (typeof value !== 'string' || !uuidPattern.test(value)) throw new Error('Invalid order.')
+  return value
+}
+
+function claimCredential(formData: FormData, expectedOrderId: string) {
+  const value = formData.get('claim_token')
+  if (typeof value !== 'string') throw new Error('Scan the claim QR or enter the PIN.')
+  const normalized = value.trim()
+  if (/^[0-9]{6,8}$/.test(normalized)) return { token: normalized, method: 'pin_entry' as const }
+  try {
+    const payload: unknown = JSON.parse(normalized)
+    if (typeof payload === 'object' && payload !== null && 'order_id' in payload && payload.order_id === expectedOrderId && 'token' in payload && typeof payload.token === 'string' && /^[0-9]{6,8}$/.test(payload.token)) return { token: payload.token, method: 'qr_scan' as const }
+  } catch { /* The common fail-closed message is returned below. */ }
+  throw new Error('The claim QR or PIN is invalid for this order.')
+}
+
+export async function startBwPrintOrderAction(formData: FormData) {
+  const { supabase } = await requireBranchAdmin()
+  const { error } = await supabase.rpc('start_next_bw_print_order', { p_order_id: orderId(formData) })
+  if (error) throw new Error('The order could not be started. Verify it is next in the Standard queue.')
+  revalidatePath('/staff/bw-print')
+}
+
+export async function markBwPrintReadyAction(formData: FormData) {
+  const { supabase } = await requireBranchAdmin()
+  const { error } = await supabase.rpc('mark_bw_print_order_ready', { p_order_id: orderId(formData) })
+  if (error) throw new Error('The order could not be marked Ready for Claiming.')
+  revalidatePath('/staff/bw-print')
+}
+
+export async function releaseBwPrintOrderAction(formData: FormData) {
+  const id = orderId(formData); const credential = claimCredential(formData, id)
+  const { supabase } = await requireBranchAdmin()
+  const { error } = await supabase.rpc('release_bw_print_order', { p_order_id: id, p_token: credential.token, p_verification_method: credential.method })
+  if (error) throw new Error('Release failed. Check the PIN, branch, payment, status, and inventory balance.')
+  revalidatePath('/staff/bw-print')
+}

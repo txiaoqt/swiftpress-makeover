@@ -89,86 +89,156 @@ The Final Consolidated System Specification remains Version 3.1.
 The Final Physical Database Schema Design is Version 3.2.
 
 ## Current Verified Project Checkpoint
-
-As of August 11, 2026:
+As of August 25, 2026:
 
 - Current phase:
   Phase 3 — Post-Table Database Implementation
-- Current delivery track:
-  Vertical Slice B — Registered and Walk-in Order Intake
+- Current delivery approach:
+  Vertical Implementation
 - Current functional-module focus:
   Registered Customer
 - Current module-development branch:
-  `module-registered-customer`
-- Module branch source:
+  `module-bw-print`
+- Current B&W implementation commit:
+  `caa68dfb8cfb1b8187fec7a2fadbcb225ab2bc20`
+- Current B&W implementation commit message:
+  `feat: complete registered customer B&W print vertical`
+- Current B&W Git synchronization:
+  local `module-bw-print` and `origin/module-bw-print` are synchronized at
+  `caa68dfb8cfb1b8187fec7a2fadbcb225ab2bc20`
+- Current B&W upstream:
+  `origin/module-bw-print`
+- `database-architecture` current Git checkpoint:
+  `3074f5c7e4f1939f066792090bfcaae2ac1863f0`
+- `database-architecture` remained unchanged before and after the B&W push.
+- `module-bw-print -> database-architecture` integration:
+  NOT performed
+- B&W Vercel deployment:
+  NOT performed
+- Current Vercel staging branch:
   `database-architecture`
-- Module branch source checkpoint:
-  `605734195038af7ce569ef19d8626430d3cf6c75`
-- Latest completed implementation package:
-  RC-ORDER-ENTRY-1 — Registered-Customer Service Selection, Protected Submission Creation, and Pre-Upload Branch Synchronization
-- Latest implementation commit:
-  `74913e9da1103b486543e52d176a1b768644bb8a`
-- Latest implementation commit message:
-  `feat(order): add registered customer draft entry`
-- RC-ORDER-ENTRY-1 architecture review:
-  APPROVED
-- RC-ORDER-ENTRY-1 implementation branch:
-  `module-registered-customer`
-- RC-ORDER-ENTRY-1 Git synchronization:
-  local and `origin/module-registered-customer` synchronized
-- Registered-Customer Authentication:
-  complete and integrated
-- Registered-Customer protected submission creation:
-  implemented and integrated into the application
-- Registered-Customer protected pre-upload branch reassignment:
-  implemented and integrated into the application
-- Registered-Customer Service Selection:
-  implemented
-- Registered-Customer order-setup handoff:
-  implemented
-- Registered-Customer draft-aware/internal submission-aware branch synchronization:
-  implemented
-- Customer-facing terminology:
-  uses `order setup`; internal `draft` terminology remains implementation/database terminology only
-- Browser-facing direct application-base-table privilege lockdown:
-  preserved
-- Application database migrations:
-  42
-- Permanent database pgTAP test files:
-  39
-- Passing database assertions:
-  2,034
-- Current RLS-enabled application-table count:
-  1
-- Current RLS-enabled application table:
-  `public.order_submissions`
-- First-file upload:
-  not yet implemented
-- First-file branch locking:
-  not yet implemented
-- Supabase Storage authorization:
-  not yet implemented
-- `order_files` authorization:
-  not yet implemented
-- Application-wide authorization:
-  still incomplete
-- Guest/Walk-in order intake:
-  not yet implemented
-- Branch Admin authorization:
-  incomplete
-- Super Admin authorization:
-  incomplete
-- `module-registered-customer -> database-architecture` integration:
-  not performed and not authorized by RC-ORDER-ENTRY-1 completion
-- `database-architecture -> dev` integration:
+- Vercel staging application:
+  `swiftpress-staging`
+- Registered-Customer Book Binding:
+  complete for its implemented end-to-end scope and human-confirmed deployed
+  to the SwiftPress Vercel staging environment
+- Exact currently deployed Book Binding Vercel SHA:
+  not independently re-verified during this documentation update; do not
+  fabricate a deployment SHA from Git state alone
+- Book Binding implementation branch checkpoint:
+  `module-registered-customer` at `7e323bf`
+  (`feat: complete registered customer book binding flow`)
+- Registered-Customer B&W Print:
+  implementation complete on `module-bw-print`, committed, pushed, and
+  synchronized on its dedicated remote branch
+- B&W analyzer:
+  `bw-printable-visual-v6`
+- B&W pricing snapshot:
+  version `3`
+- B&W Blank-page behavior:
+  genuine blank pages remain physical pages but have PHP 0.00 page pricing,
+  no visual surcharge, and no logo surcharge
+- B&W commercial coverage:
+  `commercial_coverage_pct` is authoritative for customer coverage
+  classification and pricing
+- B&W toner coverage:
+  `black_coverage_pct` remains separate and is authoritative for toner
+  inventory usage
+- B&W visual surcharge classification:
+  below 30.00% = none;
+  30.00–49.99% = LOW;
+  50.00% and above = HIGH
+- B&W logo classification:
+  supports legitimate single-occurrence and stable repeated document branding;
+  QR/barcode content is excluded;
+  uncertain detections fail closed from customer surcharge display
+- Registered-Customer historical order branch visibility:
+  implemented and browser-accepted
+- `/orders`:
+  displays each order's persisted branch
+- Order Details:
+  displays the persisted order branch
+- Changing the currently selected branch:
+  does not mutate or hide historical orders
+- Analysis → Configuration:
+  functioning after the stale Next.js development route/module state was
+  invalidated; configuration-route error handling was also hardened so
+  unexpected RPC/parser failures are not misrepresented as ordinary 404s
+- PayMongo Registered-Customer TEST workflow:
+  previously human-verified end-to-end;
+  later analyzer/configuration/branch-display corrections did not alter the
+  signed-webhook payment-authority boundary
+- Application tables:
+  exactly `40`
+- Repository migration files after B&W implementation:
+  `56`
+- Permanent database pgTAP files after B&W implementation:
+  `54`
+- Current permanent assertion plan:
+  `2,697`
+- Latest complete database-suite execution before Test 054:
+  53 files / 2,678 assertions executed;
+  one known Test 014 populated-local-state fixture-count failure remained;
+  all other assertions passed
+- Test 051:
+  `68 / 68 PASS`
+- Test 052:
+  `31 / 31 PASS`
+- Test 053:
+  `63 / 63 PASS`
+- Test 054:
+  `19 / 19 PASS`
+- Complete 54-file pgTAP suite after Test 054:
+  not rerun yet
+- B&W analyzer v6 automated verification:
+  focused repeated-logo/QR tests `15 PASS`;
+  complete B&W analyzer file `75 PASS`;
+  complete analyzer suite `141 PASS`
+- Analyzer runtime:
+  healthy and reporting `bw-printable-visual-v6`
+- Expanded fresh-browser v6 regression corpus:
+  not fully repeated for every previously named document after v6;
+  this remains a pre-merge/pre-deployment QA item
+- Remote Supabase deployment for B&W:
   not performed
-- Production deployment:
-  not performed
+- Guest/Walk-in workflow:
+  incomplete
+- Colored Print Registered-Customer vertical:
+  incomplete
+- Photo Print Registered-Customer vertical:
+  incomplete
+- Tarpaulin Registered-Customer vertical:
+  incomplete
+- Complete Branch Admin authorization and operations:
+  incomplete system-wide
+- Super Admin workflows:
+  incomplete
+- Final UI/Design Fidelity Pass:
+  future work
+
+### Current Integration and Deployment Hold
+
+Until August 29, 2026, unless the human Technical Lead explicitly changes the
+instruction:
+
+- remain on `module-bw-print` for B&W source work;
+- do not merge `module-bw-print` into `database-architecture`;
+- do not push B&W source to `database-architecture`;
+- do not replace the currently deployed Vercel staging state with the B&W
+  branch;
+- do not treat a Git push as authorization for a remote Supabase migration.
+
+Historical sections below remain valid point-in-time implementation records.
+
+When an older section says that a capability is not implemented, not committed,
+not pushed, or not deployed, the newest Current Verified Project Checkpoint and
+newer committed repository evidence take precedence for present-state
+decisions.
 
 ### Authentication and Staging Baseline
 
-The Registered-Customer Authentication functional module remains complete and
-integrated.
+The Registered-Customer Authentication functional module remains complete,
+integrated, and hosted-QA verified.
 
 Authentication integration source:
 
@@ -182,11 +252,11 @@ Reviewed Authentication integration checkpoint:
 
 `fb7b377ffd94c7ab5cd4b06209775bd6f023c913`
 
-Hosted Authentication QA remains:
+Hosted Authentication QA:
 
 `PASS`
 
-Hosted staging remains classified:
+Hosted environment classification:
 
 `STAGING / PRE-PRODUCTION`
 
@@ -198,6 +268,10 @@ Stable staging application URL:
 
 `https://swiftpress-staging.vercel.app`
 
+Vercel staging branch:
+
+`database-architecture`
+
 Hosted Supabase staging project reference:
 
 `ybsxpfqkniikufbxotup`
@@ -206,73 +280,97 @@ Hosted Supabase region:
 
 `ap-southeast-1`
 
-Hosted Supabase staging remains synchronized through:
+The August 10 Authentication-only hosted database baseline recorded:
 
-`Migration 40`
-
-Hosted staging database baseline remains:
-
-- 40 migrations
+- 40 hosted migrations
 - 37 permanent pgTAP files
 - 1,938 passing assertions
 - database lint PASS
 - hosted Authentication QA PASS
 
-Migrations 41 and 42 remain local/repository-only at this checkpoint.
+That August 10 database count is a historical Authentication deployment
+checkpoint and must not be treated as the current repository migration count.
 
-RC-ORDER-ENTRY-1 is application code committed to:
+The human Technical Lead confirms that the completed Registered-Customer Book
+Binding vertical is now deployed in the Vercel staging environment.
 
-`module-registered-customer`
+The exact current Vercel deployment SHA and exact current hosted Supabase
+migration count were not independently re-verified during this documentation
+update and must not be fabricated.
 
-It does not perform a hosted Supabase database migration.
+Current Git evidence establishes:
 
-Git push is not remote database deployment.
+- `database-architecture`:
+  `3074f5c7e4f1939f066792090bfcaae2ac1863f0`
+- `module-bw-print`:
+  `caa68dfb8cfb1b8187fec7a2fadbcb225ab2bc20`
+
+B&W remains isolated from staging until a separately controlled
+`module-bw-print -> database-architecture` integration and deployment operation
+is explicitly authorized.
+
+A Git push remains distinct from remote Supabase database deployment.
 
 ### Database Baseline
 
-- Application tables completed:
-  40 of 40
-- Migration files completed:
-  42
-- Permanent database pgTAP test files:
-  39
-- Passing database assertions:
-  2,034
-- Latest completed database migration:
-  `20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql`
+- Application tables:
+  exactly `40 of 40`
+- Repository migration files:
+  `56`
+- Permanent database pgTAP files:
+  `54`
+- Current permanent assertion plan:
+  `2,697`
+- Latest B&W migration files:
+  - `20260822120000_registered_customer_bw_print_vertical.sql`
+  - `20260824130000_add_blank_content_coverage_trigger.sql`
+  - `20260824130100_create_bw_blank_page_pricing.sql`
+  - `20260825120000_add_customer_order_history_branch_visibility.sql`
 - Latest permanent database test:
-  `039_registered_customer_pre_upload_branch_reassignment.test.sql`
-- Latest database/security implementation commit:
-  `6a927c193b47852936bcb36818588a366233b2a8`
-- Protected Registered-Customer submission creator:
-  `public.create_registered_customer_submission(uuid, text)`
-- Protected Registered-Customer pre-upload branch reassignment:
-  `public.change_registered_customer_submission_branch(uuid, uuid)`
-- Current RLS-enabled application table:
-  `public.order_submissions`
-- Current RLS-enabled application-table count:
-  1
-- Browser-facing application-base-table privileges:
-  zero for `PUBLIC`, `anon`, and `authenticated`
-- Local Supabase reset:
-  PASS through all 42 migrations
-- Local database lint:
-  PASS; no schema errors
-- Permanent Tests 034 through 039:
+  `054_customer_order_history_branch_visibility.test.sql`
+- Latest B&W implementation commit:
+  `caa68dfb8cfb1b8187fec7a2fadbcb225ab2bc20`
+- Browser-facing application-base-table lockdown:
+  preserved
+- Customer ownership:
+  enforced through protected Registered-Customer workflow functions
+- Branch locking:
+  implemented
+- Private Registered-Customer file handling:
+  implemented
+- Protected B&W configuration:
+  implemented
+- Protected B&W Automated Cost Computation:
+  implemented
+- B&W Proceed locking:
+  implemented
+- Registered payment/order finalization:
+  extended to B&W through the existing trusted PayMongo signed-webhook path
+- Standard queue and ETC integration:
+  implemented for B&W
+- Claim/release/completion:
+  integrated for B&W through the protected lifecycle infrastructure
+- Historical order branch display:
+  implemented
+- Test 051:
+  `68 / 68 PASS`
+- Test 052:
+  `31 / 31 PASS`
+- Test 053:
+  `63 / 63 PASS`
+- Test 054:
+  `19 / 19 PASS`
+- Latest full permanent-suite execution:
+  53 files / 2,678 assertions attempted before Test 054;
+  one known populated-local-state Test 014 fixture-count failure;
+  all other assertions passed
+- Complete 54-file suite after Test 054:
+  not rerun
+- Database lint for the latest branch-visibility correction:
   PASS
-- Complete permanent database suite:
-  PASS; 39 files and 2,034 assertions
-- Full-suite failures:
-  0
-- RC-ORDER-ENTRY-1 database changes:
-  none
-- RC-ORDER-ENTRY-1 migration count change:
-  none
-- RC-ORDER-ENTRY-1 permanent-test count change:
-  none
-- Hosted Migration 41 deployment:
-  not performed
-- Hosted Migration 42 deployment:
+- Application-table count:
+  remains exactly `40`
+- B&W remote Supabase database deployment:
   not performed
 
 ### Authentication Dependency Baseline
@@ -14091,81 +14189,290 @@ Production deployment and hosted QA remain required before SwiftPress release.
 
 ### Current Book Binding Registered-Customer Vertical Path
 
-The implemented Book Binding path now contains:
+The Registered-Customer Book Binding vertical is complete for its implemented
+scope.
 
-1. protected Registered-Customer pre-order creation
-2. protected branch selection/reassignment
-3. private authenticated file upload
-4. first-file branch locking
-5. trusted file validation
-6. trusted Book Binding AFA lifecycle
-7. trusted Book Binding page-count analyzer
-8. customer-safe AFA result projection
-9. Proceed-to-Analysis application integration
-10. Book Binding Analysis page
-11. protected Book Binding configuration database read/mutation boundary
-12. Analysis-to-Configuration application navigation
-13. protected Configuration server route
-14. protected Configuration Server Action
-15. Book Binding Configuration customer interface
+The completed path includes:
 
-### Remaining Book Binding Work
+1. Registered-Customer authentication
+2. active branch selection
+3. protected draft creation
+4. protected pre-upload branch reassignment
+5. private PDF/DOCX upload
+6. first-file branch locking
+7. trusted file validation
+8. trusted DOCX preview processing
+9. trusted Book Binding AFA
+10. authoritative file-level page count
+11. customer Analysis
+12. protected Book Binding configuration
+13. finishing integrity and finishing persistence
+14. database-authoritative Automated Cost Computation
+15. itemized read-only cost review
+16. Proceed configuration/cost/file locking
+17. immutable accepted cost snapshot
+18. PayMongo GCash Checkout
+19. signed-webhook-only payment finalization
+20. Confirmed order creation
+21. Standard queue entry
+22. applicable ETC
+23. customer Orders and Order Details
+24. customer tracking
+25. conditional claim-token presentation
+26. assigned-branch Processing
+27. Ready for Claiming
+28. secure QR/PIN verification
+29. secure order release
+30. Completed status
+31. transactional inventory deduction
+32. permanent release audit
+33. Registered-file retention scheduling
 
-The next approved Architecture review must complete the remaining Book Binding
-vertical path.
+### Book Binding Commercial and Security Authority
 
-Remaining areas include:
+Book Binding costing remains database-authoritative.
 
-- authoritative finishing integrity and customer finishing integration
-- Automated Cost Computation
-- authoritative Book Binding cost items
-- read-only cost review
-- final Proceed
-- configuration locking
-- immutable accepted cost snapshot
-- PayMongo Registered-Customer online payment integration
-- trusted/idempotent payment finalization
-- finalized order creation
-- queue entry
-- applicable estimate
-- customer order confirmation
-- tracking
-- order details
-- order history
-- claim-token presentation
-- deployment readiness
-- hosted integration verification
-- end-to-end QA
-- post-deployment smoke/regression testing
+The frontend does not determine final prices, payment success, queue position,
+order lifecycle state, claim validity, inventory deduction, or revenue.
 
-These remaining areas may be implemented as one bounded multi-slice
-Book Binding completion package when Architecture confirms the dependency and
-security boundaries.
+The PayMongo browser return is non-authoritative.
 
-High-risk database, pricing, payment, and finalization work requires SOL.
+Only the correctly signed PayMongo paid webhook may invoke trusted payment
+finalization.
 
-Mechanical verification belongs to LUNA.
+Claim credentials, release state, inventory mutation, and lifecycle history
+remain protected backend/database responsibilities.
 
-## Registered-Customer Book Binding Vertical Completion Checkpoint
+### Book Binding Git and Deployment State
 
-The local module now covers the Book Binding transaction from authoritative
-cost review through verified PayMongo GCash payment, idempotent order/Standard
-queue finalization, customer tracking, claim-token presentation, assigned-
-branch Processing/Ready operations, secure QR-or-PIN release, Completed status,
-inventory deduction, release audit, and Registered-file retention scheduling.
+Book Binding implementation checkpoint:
 
-The payment return URL is never authoritative. Only a correctly signed
-`checkout_session.payment.paid` PayMongo webhook may invoke the service-role
-database finalizer, which revalidates provider identifiers, environment,
-currency, GCash source, and exact locked centavo amount.
+`module-registered-customer`
+→ `7e323bf`
+→ `feat: complete registered customer book binding flow`
 
-The implementation uses a dedicated non-login/non-inheriting database function
-owner so the payment and operations policies do not broaden earlier protected
-Registered-Customer function contracts. The full local database suite passes
-50 files and 2,516 assertions.
+The human Technical Lead confirms that the completed Book Binding service is
+currently deployed in the SwiftPress Vercel staging environment.
 
-Current deployment gates are server-only environment configuration, PayMongo
-test-mode hosted integration, confirmation that database
-`app.settings.jwt_secret` is available for encrypted claim presentation, a
-clean approved local reset, hosted smoke/regression QA, and explicit deployment
-authorization. No remote mutation, deployment, commit, or push is included.
+The exact current deployment SHA was not independently verified during this
+documentation update.
+
+Do not fabricate a Vercel deployment SHA.
+
+The environment remains:
+
+`STAGING / PRE-PRODUCTION`
+
+Book Binding staging deployment does not mean the complete SwiftPress system is
+production-ready.
+
+### Remaining Book Binding-Specific Work
+
+No missing core transaction stage remains in the implemented Registered-
+Customer Book Binding vertical.
+
+Future Book Binding-related work is limited to broader project concerns such
+as:
+
+- replacing provisional Book Binding business values when approved;
+- final UI/Design Fidelity;
+- full-system authorization and security closure;
+- final production configuration;
+- final acceptance testing;
+- production deployment review.
+
+These are not reasons to treat the Book Binding transaction flow as
+unimplemented.
+
+## Registered-Customer B&W Print Vertical Completion Checkpoint
+
+Status:
+
+`IMPLEMENTED / VERIFIED FOR CURRENT MODULE SCOPE / COMMITTED / PUSHED`
+
+Implementation branch:
+
+`module-bw-print`
+
+Implementation commit:
+
+`caa68dfb8cfb1b8187fec7a2fadbcb225ab2bc20`
+
+Commit message:
+
+`feat: complete registered customer B&W print vertical`
+
+Remote:
+
+`origin/module-bw-print`
+
+Local and remote SHA:
+
+`caa68dfb8cfb1b8187fec7a2fadbcb225ab2bc20`
+
+### B&W Analysis Contract
+
+Analyzer algorithm:
+
+`bw-printable-visual-v6`
+
+Commercial page coverage and toner coverage remain permanently separate:
+
+- `commercial_coverage_pct`
+  → customer coverage tier / ACC / pricing
+- `black_coverage_pct`
+  → toner inventory consumption
+
+Commercial nonblank tiers:
+
+- Minimum:
+  0.00–25.00%
+- Quarter:
+  25.01–50.00%
+- Half:
+  50.01–75.00%
+- Whole:
+  75.01–100.00%
+
+Blank is a separate content state and does not redefine Minimum.
+
+A genuine blank page:
+
+- remains part of total page count;
+- remains a physical production page;
+- remains part of simplex paper consumption;
+- uses `bw_blank`;
+- has PHP 0.00 customer page price;
+- receives no visual surcharge;
+- receives no logo surcharge.
+
+Visual-content thresholds:
+
+- below 30.00%:
+  no visual surcharge
+- 30.00–49.99%:
+  LOW configured visual rate
+- 50.00% and above:
+  HIGH configured visual rate
+
+The active database configuration remains authoritative.
+
+Logo pricing is independent and may stack with other applicable components.
+
+QR/barcode content is not a logo.
+
+Internal `UNCERTAIN` remains fail-closed and must never be shown as customer
+confidence/debug terminology.
+
+### B&W Application Flow
+
+The implemented Registered-Customer B&W flow contains:
+
+1. service selection
+2. protected draft creation
+3. branch selection/reassignment before upload
+4. private upload
+5. first-file branch locking
+6. validation
+7. trusted B&W analysis
+8. per-page customer-safe Analysis
+9. protected Configuration
+10. paper size
+11. quantity/copies
+12. finishing
+13. authoritative ACC
+14. read-only Review
+15. Proceed locking
+16. pricing snapshot version 3
+17. PayMongo TEST-mode payment path through the existing signed-webhook
+    architecture
+18. Confirmed order creation
+19. Standard queue
+20. applicable ETC
+21. customer Orders
+22. Order Details
+23. persisted historical branch display
+24. assigned-branch staff processing
+25. Ready for Claiming
+26. secure release
+27. completion
+28. inventory integration
+29. audit/retention integration
+
+### B&W Verification
+
+Analyzer v6:
+
+- focused repeated-logo / QR regressions:
+  `15 PASS`
+- complete B&W analyzer file:
+  `75 PASS`
+- complete analyzer suite:
+  `141 PASS`
+- running container:
+  healthy
+- runtime algorithm:
+  `bw-printable-visual-v6`
+
+Database:
+
+- Test 051:
+  `68 / 68 PASS`
+- Test 052:
+  `31 / 31 PASS`
+- Test 053:
+  `63 / 63 PASS`
+- Test 054:
+  `19 / 19 PASS`
+- database lint:
+  PASS for the latest database correction
+- application tables:
+  exactly `40`
+
+The most recent complete suite before Test 054 executed 53 files and 2,678
+assertions.
+
+One immutable Test 014 assertion fails only against the populated local QA
+database because a legitimate pre-existing queue row contributes to its
+global count.
+
+Do not modify Test 014 and do not delete legitimate local data merely to force
+that populated-database assertion green.
+
+A complete 54-file / 2,697-assertion suite has not yet been rerun after
+Test 054.
+
+### B&W Browser Acceptance
+
+Manual browser verification confirmed:
+
+- Analysis → Configuration works;
+- Configuration can load after a clean route recompilation;
+- order history displays the actual persisted order branch;
+- Order Details displays the actual persisted branch;
+- changing current selected branch does not alter or hide historical orders.
+
+The larger fresh-browser v6 document regression corpus was not fully repeated
+for every previously named local sample after v6.
+
+That remains a required pre-merge/pre-deployment QA check if it has not been
+completed by the time integration is proposed.
+
+### B&W Deployment Boundary
+
+B&W is NOT merged into:
+
+`database-architecture`
+
+B&W is NOT deployed to:
+
+Vercel staging
+
+B&W has NOT been remotely deployed to hosted Supabase.
+
+Until August 29, 2026, unless explicitly changed by the human Technical Lead:
+
+- do not merge `module-bw-print` into `database-architecture`;
+- do not push B&W source to `database-architecture`;
+- do not alter the currently deployed Vercel staging state;
+- do not run a remote Supabase migration for B&W.

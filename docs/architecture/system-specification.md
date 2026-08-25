@@ -647,13 +647,64 @@ Photo Print JPG, JPEG, PNG
 Tarpaulin Printing PDF, DOCX, PNG, JPG, JPEG
 The default maximum file size is 100 MB per file.
 
-10.4 DOCX Preview Processing SwiftPress:
-      1. Stores the original DOCX file.
-      2. Converts it to PDF for browser preview.
-      3. Shows the generated PDF to the customer.
-      4. Retains the original DOCX for production.
+10.4 DOCX Canonical Production Artifact Processing
 
-The generated preview does not replace the original file.
+For a supported DOCX upload, SwiftPress:
+      1. Stores the original DOCX privately as immutable source/provenance.
+      2. Validates the original DOCX through the trusted file-validation path.
+      3. Converts the validated DOCX to PDF using the approved server-side
+         LibreOffice conversion process.
+      4. Validates the generated PDF before it becomes usable.
+      5. Calculates and stores the trusted SHA-256 fingerprint of the generated
+         PDF.
+      6. Treats the generated PDF as the canonical production artifact.
+      7. Shows that exact canonical PDF to the customer before Proceed.
+      8. Uses that exact canonical PDF as AFA input where AFA applies.
+      9. Uses the canonical PDF page count and analysis as the basis for
+         applicable pricing, ETC, inventory, finishing, and production
+         calculations.
+      10. Locks the canonical production-artifact identity when the customer
+          selects Proceed.
+      11. Uses that same canonical PDF in Customer Order Details while the file
+          is retained.
+      12. Uses that same canonical PDF in the authorized Branch Admin Secure
+          File Viewer.
+      13. Uses that canonical PDF as the production and printing file rather
+          than the original DOCX.
+
+The original DOCX remains privately retained as source/provenance according to
+the applicable retention policy. After successful canonical conversion, it is
+not the production file.
+
+For a direct PDF upload, the uploaded PDF itself is the canonical production
+artifact and no document conversion is required.
+
+The permanent production-artifact invariant is:
+
+Customer preview
+= AFA input where applicable
+= canonical page count
+= applicable pricing/ETC/inventory production basis
+= Proceed-locked production artifact
+= Customer Order Details file
+= Branch Admin Secure File Viewer file
+= printed production file.
+
+This shared canonical-artifact architecture currently applies to the
+implemented B&W Print and Book Binding document workflows and must be reused by
+future DOCX-capable service implementations, including Colored Print and
+Tarpaulin Printing where applicable. Photo Print does not accept DOCX and is
+not part of this document-conversion contract.
+
+Historical locked, paid, or Completed orders are not silently regenerated or
+rewritten when the canonical-artifact implementation changes.
+
+For DOCX files, SwiftPress displays the following customer warning before
+Proceed:
+
+"DOCX layout may change during conversion. Review the PDF preview before proceeding. For exact layout, upload a PDF."
+
+The DOCX conversion warning is not displayed for a direct PDF upload.
 
 
 11. AUTOMATED FILE ANALYSIS
@@ -696,13 +747,33 @@ SwiftPress Final Consolidated System Specification v3.1
    Printable page coverage
 
 A genuinely blank page is an explicit AFA content state evaluated before ordinary
-percentage-tier classification. It remains part of the source document, page
-numbering, production page count, Standard ETC page basis, and simplex paper
-consumption, but has 0.00% commercial coverage and a customer base price of PHP
-0.00 with no visual or logo surcharge. Minimum remains the 0.00–25.00% tier for
-every nonblank page in that range, including nonblank content whose displayed
-percentage rounds to 0.00%. Customer pricing and physical paper consumption are
-separate concepts; a zero-priced Blank page is not removed from printing.
+percentage-tier classification. It remains represented in the source document,
+source page numbering, and AFA results, but it is excluded from printable
+production output.
+
+A blank B&W page:
+- has 0.00% commercial coverage;
+- has a customer page price of PHP 0.00;
+- receives no visual surcharge;
+- receives no logo surcharge;
+- consumes no production paper;
+- consumes no toner;
+- consumes no page-attributable per-piece finishing;
+- contributes no per-page production time to ETC; and
+- is not included in printable production page count.
+
+SwiftPress therefore distinguishes source page count from printable production
+page count.
+
+Minimum remains the 0.00–25.00% tier for every NONBLANK page in that range,
+including nonblank content whose displayed percentage rounds to 0.00%.
+
+An all-blank B&W submission contains no printable production content and must
+not be allowed to Proceed to payment.
+
+The customer-facing B&W Analysis result uses the exact Base Analysis label:
+
+BLANK
 
 A page is assigned one of the following categories
    Minimum text without logo
@@ -1452,6 +1523,62 @@ Temporary signed URLs expire after approximately 60 seconds.
 23.3 Access Rules ● Registered Customers access only their own files. ● Guest files are
 accessible only through the valid guest session. ● Branch Admins access only files belonging to
 their branch. ● Super Admin may access authorized files across branches.
+
+23.3.1 Secure Canonical PDF Viewer
+
+Protected production PDFs are displayed through the SwiftPress-controlled PDF
+viewer using PDF.js.
+
+The viewer obtains PDF bytes through the authenticated and authorized
+server-side canonical-file boundary. Private Supabase Storage bucket names and
+object paths are not used as browser-authoritative file locations.
+
+The Secure File Viewer does not require:
+- a public customer-file URL;
+- a permanent signed Storage URL; or
+- browser access to the Supabase service-role credential.
+
+Registered Customer:
+- may view only files authorized for that customer;
+- may inspect the canonical production PDF during the mutable Analysis/Review
+  stage before Proceed;
+- may view the same canonical PDF from Customer Order Details while retained;
+- may open the expanded file viewer; and
+- may download that customer's own canonical production PDF.
+
+Branch Admin:
+- may view only files belonging to an authorized order in the assigned branch;
+- may use the embedded and expanded Secure File Viewer;
+- may print the canonical production PDF; and
+- is not provided a SwiftPress Download, Save, or Save As control.
+
+The Branch Admin no-download requirement is an application-control requirement
+and is not absolute DRM. A browser or operating-system print dialog may
+independently expose printer destinations such as "Save to PDF"; those controls
+are outside the SwiftPress viewer.
+
+For a DOCX-origin file, the viewer displays and prints the canonical generated
+PDF rather than the original DOCX.
+
+The production display filename for a successfully converted DOCX uses the
+original safe filename with a .pdf extension.
+
+Example:
+
+Chapters-1-3-Template.docx
+→
+Chapters-1-3-Template.pdf
+
+The expanded viewer browser title uses:
+
+<production-pdf-filename> | SwiftPress
+
+Internal architecture terminology such as "canonical" must not be used as the
+customer- or staff-facing file title.
+
+Viewer capabilities and filename authority are derived from trusted
+authenticated server-side context. Browser-controlled query parameters,
+client state, or user-provided filename values are not authoritative.
 
 23.4 Registered File Retention Registered-customer files are deleted 30 days after Completion.
 Tarpaulin files use the registered retention rule.

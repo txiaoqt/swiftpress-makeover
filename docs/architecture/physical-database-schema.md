@@ -1394,6 +1394,7 @@ SwiftPress Final Physical Database Schema Design v3.2
     extension text No -
     size_bytes bigint No -
     sha256_hex text Yes NULL
+    canonical_sha256_hex text Yes NULL
     original_bucket text Yes NULL
     original_object_path text Yes NULL
     preview_bucket text Yes NULL
@@ -1414,7 +1415,7 @@ SwiftPress Final Physical Database Schema Design v3.2
 -    Constraints:
 -    UNIQUE(submission_id, file_sequence).
 -    file_sequence > 0; size_bytes > 0; extension must be lowercase.
--    page_count is null or positive; sha256 is null or 64 lowercase hexadecimal characters.
+-    page_count is null or positive; sha256_hex and canonical_sha256_hex are each null or 64 lowercase hexadecimal characters.
 -    Original and preview bucket/path values must appear as complete pairs.
 -    An active nondeleted file requires original storage metadata.
 -    A deleted file requires a deletion reason.
@@ -1428,6 +1429,29 @@ SwiftPress Final Physical Database Schema Design v3.2
 -    B&W Print, Colored Print, and Book Binding files receive file_analyses rows.
 -    Photo Print and Tarpaulin files do not receive file_analyses rows.
 -    order_files does not duplicate AFA state.
+-    Canonical production-artifact contract:
+-    canonical_sha256_hex stores the trusted SHA-256 fingerprint of the
+     production artifact.
+-    For a direct PDF, the uploaded original PDF is canonical and
+     canonical_sha256_hex equals sha256_hex.
+-    For a successfully converted DOCX, the generated validated PDF is
+     canonical and canonical_sha256_hex is the SHA-256 fingerprint of that
+     generated PDF.
+-    The original DOCX remains private source/provenance and is not used as the
+     printed production file after successful canonical conversion.
+-    DOCX canonical readiness requires complete preview bucket/path metadata and
+     a non-null preview_generated_at timestamp.
+-    A trusted canonical artifact requires a positive page_count and valid
+     canonical_sha256_hex before AFA/Proceed use.
+-    Historical locked, paid, or Completed rows may retain a null
+     canonical_sha256_hex and are not silently regenerated or rewritten.
+-    Proceed locks the approved canonical artifact identity/fingerprint.
+-    Post-lock production-artifact substitution must fail closed.
+-    B&W Print, Colored Print, and Book Binding use the shared canonical-analysis
+     artifact path where applicable.
+-    Photo Print remains outside AFA.
+-    Tarpaulin Printing remains outside AFA even when its future DOCX production
+     path uses canonical conversion.
 -    Required trigger:
 -    set_order_files_updated_at executes public.set_updated_at().
 

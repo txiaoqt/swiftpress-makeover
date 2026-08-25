@@ -76,12 +76,12 @@ INSERT INTO public.order_submissions (
 
 INSERT INTO public.order_files (
   id, submission_id, file_sequence, storage_scope,
-  original_file_name, mime_type, extension, size_bytes, sha256_hex,
+  original_file_name, mime_type, extension, size_bytes, sha256_hex, canonical_sha256_hex,
   original_bucket, original_object_path, page_count, validation_status
 ) VALUES (
   '00000000-0000-0000-0000-000000500201',
   '00000000-0000-0000-0000-000000500101',1,'registered',
-  'vertical-050.pdf','application/pdf','pdf',2048,repeat('a',64),
+  'vertical-050.pdf','application/pdf','pdf',2048,repeat('a',64),repeat('a',64),
   'order-files','test/050/vertical',225,'valid'
 );
 

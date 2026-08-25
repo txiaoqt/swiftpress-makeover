@@ -77,8 +77,8 @@ SELECT is(
     WHERE table_schema = 'public'
       AND table_name = 'order_files'
   ),
-  23::bigint,
-  'order_files has exactly 23 columns'
+  24::bigint,
+  'order_files has exactly 24 columns'
 );
 
 SELECT is(
@@ -114,7 +114,8 @@ SELECT is(
     'deleted_at',
     'deletion_reason',
     'created_at',
-    'updated_at'
+    'updated_at',
+    'canonical_sha256_hex'
   ]::text[],
   'order_files has the exact approved column order'
 );

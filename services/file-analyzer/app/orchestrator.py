@@ -13,7 +13,7 @@ from .models import (
     ClaimContext,
     ProcessorResult,
 )
-from .processors.book_binding import BookBindingProcessor
+from .processors.book_binding import BookBindingProcessingError, BookBindingProcessor
 from .processors.bw_print import BwPrintProcessingError, BwPrintProcessor
 from .settings import Settings
 from .supabase_gateway import (
@@ -104,7 +104,7 @@ class AnalysisOrchestrator:
 
         try:
             result = processor.process(context, artifact)
-        except BwPrintProcessingError:
+        except (BookBindingProcessingError, BwPrintProcessingError):
             return self._fail_processing(
                 file_id, state, "analysis_content_error", "Document content could not be analyzed safely."
             )

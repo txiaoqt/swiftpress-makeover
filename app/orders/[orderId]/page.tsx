@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import QRCode from 'qrcode'
 
 import { CustomerHeader } from '../../../components/layout/customer-header'
+import { CanonicalPdfPreview } from '../../../components/order/canonical-pdf-preview'
 import { requireRegisteredCustomer } from '../../../lib/auth/registered-customer'
 import { formatPhp } from '../../../lib/order/registered-customer-book-binding-cost'
 import { parseCustomerOrderDetail, readableOrderStatus, isRecord } from '../../../lib/order/registered-customer-orders'
@@ -75,7 +76,7 @@ export default async function OrderDetailPage({
 
             <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
               <h2 className="text-xl font-bold">Order Contents</h2>
-              <div className="mt-4 space-y-3">{order.files.map((file) => <div key={file.id} className="rounded-xl bg-[#edf0ff] p-4"><p className="font-semibold">{file.original_file_name}</p><p className="mt-1 text-sm text-slate-500">{file.page_count} pages</p></div>)}</div>
+              <div className="mt-4 space-y-3">{order.files.map((file) => <div key={file.id} className="rounded-xl bg-[#edf0ff] p-4"><p className="font-semibold">{file.original_file_name}</p><p className="mt-1 text-sm text-slate-500">{file.page_count} pages</p><CanonicalPdfPreview fileId={file.id} fileName={file.original_file_name} orderId={order.id} /></div>)}</div>
             </section>
 
             {claim ? <ClaimTokenCard token={claim.token} qrDataUrl={claim.qrDataUrl} /> : <section className="rounded-2xl border border-[#d8def1] bg-[#edf0ff] p-7"><h2 className="text-xl font-bold">Claim Token</h2><p className="mt-4 text-slate-700">{order.status === 'completed' ? 'This order has been claimed and its credential is invalid.' : 'Your claim token will appear here once the order is ready for pickup.'}</p></section>}

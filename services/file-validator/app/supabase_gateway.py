@@ -8,7 +8,7 @@ from uuid import UUID
 
 from supabase import Client, create_client
 
-from .models import Completion, ValidationContext
+from .models import CanonicalArtifactState, Completion, ValidationContext
 from .settings import Settings
 
 
@@ -77,6 +77,16 @@ class SupabaseGateway:
             raise GatewayUnavailable("original file download returned an invalid response")
         return content
 
+    def get_canonical_artifact_state(self, file_id: UUID) -> CanonicalArtifactState:
+        try:
+            response = self._client.rpc(
+                "get_registered_customer_canonical_artifact_state",
+                {"p_file_id": str(file_id)},
+            ).execute()
+            return CanonicalArtifactState.model_validate(response.data)
+        except Exception as error:
+            raise GatewayUnavailable("canonical artifact state is unavailable") from error
+
     def lookup_preview(self, bucket: str, object_path: str) -> PreviewLookup:
         try:
             content = self._client.storage.from_(bucket).download(object_path)
@@ -120,3 +130,21 @@ class SupabaseGateway:
             ).execute()
         except Exception as error:
             raise GatewayUnavailable("validation completion is unavailable") from error
+
+    def record_canonical_artifact(
+        self,
+        file_id: UUID,
+        expected_original_object_path: str,
+        canonical_sha256_hex: str,
+    ) -> None:
+        try:
+            self._client.rpc(
+                "record_registered_customer_canonical_artifact",
+                {
+                    "p_file_id": str(file_id),
+                    "p_expected_original_object_path": expected_original_object_path,
+                    "p_canonical_sha256_hex": canonical_sha256_hex,
+                },
+            ).execute()
+        except Exception as error:
+            raise GatewayUnavailable("canonical artifact completion is unavailable") from error

@@ -20,6 +20,9 @@ export async function proceedBookBindingSubmission(
 
   const { supabase } = await requireRegisteredCustomer()
   const bwResult = await supabase.rpc('proceed_registered_customer_bw_print_submission', { p_submission_id: normalized })
+  if (bwResult.error?.message.includes('no printable content')) {
+    return { status: 'error', message: 'No printable content was detected in the uploaded document.' }
+  }
   const bwPreview = bwResult.error ? null : parseBwCostPreview(bwResult.data)
   const bookResult = bwPreview ? null : await supabase.rpc('proceed_registered_customer_book_binding_submission', { p_submission_id: normalized })
   const bookPreview = bookResult && !bookResult.error ? parseBookBindingCostPreview(bookResult.data) : null

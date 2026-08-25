@@ -21,6 +21,7 @@ from app.docx_preview import (
     generate_docx_preview,
 )
 from app.models import (
+    CanonicalArtifactState,
     Completion,
     DetectedFormat,
     ValidationContext,
@@ -136,6 +137,12 @@ class FakeGateway:
         self.preview_lookups: list[tuple[str, str]] = []
         self.uploads: list[tuple[str, str, bytes]] = []
         self.completions: list[Completion] = []
+        self.canonical_completions: list[tuple[UUID, str, str]] = []
+        self.canonical_sha256_hex = (
+            hashlib.sha256(content).hexdigest()
+            if context.validation_status is ValidationStatus.VALID
+            else None
+        )
         self.preview = PreviewLookup(PreviewState.ABSENT)
         self.context_error = False
         self.download_error = False
@@ -167,6 +174,18 @@ class FakeGateway:
         if self.completion_error:
             raise GatewayUnavailable("unavailable")
 
+    def get_canonical_artifact_state(self, file_id: UUID) -> CanonicalArtifactState:
+        return CanonicalArtifactState(
+            file_id=file_id,
+            canonical_sha256_hex=self.canonical_sha256_hex,
+        )
+
+    def record_canonical_artifact(
+        self, file_id: UUID, path: str, sha256_hex: str
+    ) -> None:
+        self.canonical_sha256_hex = sha256_hex
+        self.canonical_completions.append((file_id, path, sha256_hex))
+
 
 def run_validator(gateway: FakeGateway):
     return FileValidator(gateway, settings()).validate(FILE_ID)
@@ -190,6 +209,18 @@ def test_already_invalid_short_circuits_without_download() -> None:
     assert response.status is ValidationStatus.INVALID
     assert response.message == "A safe prior result."
     assert gateway.downloads == []
+
+
+def test_safe_unlocked_valid_pdf_backfills_only_canonical_identity() -> None:
+    content = pdf_bytes()
+    context = context_for(content, status=ValidationStatus.VALID).model_copy(
+        update={"sha256_hex": hashlib.sha256(content).hexdigest(), "page_count": 1}
+    )
+    gateway = FakeGateway(context, content)
+    gateway.canonical_sha256_hex = None
+    assert run_validator(gateway).status is ValidationStatus.VALID
+    assert gateway.completions == []
+    assert gateway.canonical_completions[0][2] == hashlib.sha256(content).hexdigest()
 
 
 def test_dependency_failure_remains_pending() -> None:
@@ -350,6 +381,8 @@ def test_successful_docx_conversion_uploads_deterministic_private_preview(
     assert completion.preview_object_path == expected_path
     assert completion.page_count == 2
     assert completion.sha256_hex == hashlib.sha256(content).hexdigest()
+    assert gateway.canonical_completions[0][2] == hashlib.sha256(preview).hexdigest()
+    assert gateway.canonical_completions[0][2] != completion.sha256_hex
     assert gateway.downloads == [("order-files", context.original_object_path)]
 
 
@@ -487,7 +520,12 @@ def test_completion_race_rereads_terminal_result(terminal: ValidationStatus) -> 
         original_complete(completion)
 
     gateway.complete_validation = race  # type: ignore[method-assign]
-    assert run_validator(gateway).status is terminal
+    expected = (
+        ValidationStatus.PENDING
+        if terminal is ValidationStatus.VALID
+        else ValidationStatus.INVALID
+    )
+    assert run_validator(gateway).status is expected
 
 
 def test_libreoffice_missing_and_timeout_are_infrastructure_failures(

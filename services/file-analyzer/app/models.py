@@ -109,3 +109,22 @@ class AnalysisArtifact(BaseModel):
     media_type: Literal["application/pdf"] = "application/pdf"
     source: Literal["validated_original", "validated_preview"]
 
+
+class CanonicalArtifactContext(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    file_id: UUID
+    extension: Literal["pdf", "docx"]
+    canonical_bucket: str
+    canonical_object_path: str
+    canonical_mime_type: Literal["application/pdf"]
+    canonical_sha256_hex: str = Field(pattern=r"^[0-9a-f]{64}$")
+    canonical_page_count: int = Field(gt=0)
+
+    @field_validator("canonical_bucket", "canonical_object_path")
+    @classmethod
+    def reject_blank_canonical_identity(cls, value: str) -> str:
+        if not value.strip() or "://" in value:
+            raise ValueError("trusted canonical object identity is invalid")
+        return value
+

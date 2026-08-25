@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from uuid import UUID
+import hashlib
 
 import pytest
 
@@ -120,6 +121,18 @@ def bw_context(**changes: object) -> ClaimContext:
     )
 
 
+def canonical_data(*, extension: str = "pdf", bucket: str = "order-files", path: str = "registered/source.pdf") -> dict[str, object]:
+    return {
+        "file_id": str(FILE_ID),
+        "extension": extension,
+        "canonical_bucket": bucket,
+        "canonical_object_path": path,
+        "canonical_mime_type": "application/pdf",
+        "canonical_sha256_hex": hashlib.sha256(b"%PDF-1.7 private").hexdigest(),
+        "canonical_page_count": 7,
+    }
+
+
 def test_queue_uses_exact_approved_rpc(settings: Settings) -> None:
     subject, client = gateway(settings)
     client.responses["queue_registered_customer_file_analysis"] = str(ANALYSIS_ID)
@@ -195,6 +208,7 @@ def test_pdf_analysis_downloads_only_the_trusted_private_original(
     settings: Settings,
 ) -> None:
     subject, client = gateway(settings)
+    client.responses["get_registered_customer_canonical_analysis_artifact"] = canonical_data()
     artifact = subject.download_analysis_artifact(bw_context())
     assert artifact.source == "validated_original"
     assert client.storage.calls == [("order-files", "registered/source.pdf")]
@@ -204,6 +218,7 @@ def test_docx_analysis_downloads_only_the_trusted_private_preview(
     settings: Settings,
 ) -> None:
     subject, client = gateway(settings)
+    client.responses["get_registered_customer_canonical_analysis_artifact"] = canonical_data(extension="docx", bucket="order-previews", path="registered/preview.pdf")
     artifact = subject.download_analysis_artifact(
         bw_context(
             extension="docx",
@@ -220,8 +235,10 @@ def test_artifact_download_fails_closed_for_untrusted_shape(
     settings: Settings,
 ) -> None:
     subject, client = gateway(settings)
+    client.responses["get_registered_customer_canonical_analysis_artifact"] = None
     with pytest.raises(AnalysisNotEligible):
         subject.download_analysis_artifact(bw_context(original_object_path=None))
+    client.responses["get_registered_customer_canonical_analysis_artifact"] = canonical_data()
     client.storage.content = b"not a pdf"
     with pytest.raises(AnalysisNotEligible):
         subject.download_analysis_artifact(bw_context())

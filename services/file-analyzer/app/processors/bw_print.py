@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from enum import StrEnum
 import math
-from statistics import median
 from typing import Iterable
 
 import fitz
@@ -60,17 +59,14 @@ class PageObservation:
     vector_regions: tuple[LayoutRegion, ...] = ()
     visible_vector_mark_count: int = 0
     native_text_regions: tuple[LayoutRegion, ...] = ()
+    text_span_count: int = 0
+    bold_text_span_count: int = 0
 
 
-ALGORITHM_VERSION = "bw-printable-visual-v6"
+ALGORITHM_VERSION = "bw-printable-visual-v7"
 
 VISUAL_SURCHARGE_LOW_MINIMUM = Decimal("30.00")
 VISUAL_SURCHARGE_HIGH_MINIMUM = Decimal("50.00")
-
-# Text lines separated by no more than this many typical line heights belong to
-# one semantic flow. The intervening leading / paragraph spacing is page usage;
-# larger blank gaps remain unoccupied and split the flow.
-_TEXT_FLOW_GAP_LINE_HEIGHTS = 1.75
 
 # An unfilled vector path covering almost the complete page is commonly a page
 # border or PDF-generation artifact, not commercial content occupancy.
@@ -600,6 +596,9 @@ def classify_observations(
                     ),
                     "evidence": {
                         "native_text_characters": observation.native_text_characters,
+                        "text_span_count": observation.text_span_count,
+                        "bold_text_span_count": observation.bold_text_span_count,
+                        "bold_text_detected": observation.bold_text_span_count > 0,
                         "image_region_count": len(observation.image_regions),
                         "vector_region_count": observation.vector_region_count,
                         "visible_vector_mark_count": observation.visible_vector_mark_count,
@@ -655,12 +654,20 @@ def _region_from_bbox(
     )
 
 
+def _span_is_bold(span: dict[str, object]) -> bool:
+    """Use the PDF engine's font flag, never a font-family substring alone."""
+    flags = span.get("flags")
+    return isinstance(flags, int) and bool(flags & fitz.TEXT_FONT_BOLD)
+
+
 def _text_flow_regions(
     page: fitz.Page, page_rect: fitz.Rect
-) -> tuple[tuple[LayoutRegion, ...], int, tuple[LayoutRegion, ...]]:
+) -> tuple[tuple[LayoutRegion, ...], int, tuple[LayoutRegion, ...], int, int]:
     text = page.get_text("dict")
-    lines: list[tuple[LayoutRegion, int]] = []
+    lines: list[LayoutRegion] = []
     native_text_characters = 0
+    text_span_count = 0
+    bold_text_span_count = 0
     for block in text.get("blocks", []):
         if not isinstance(block, dict) or block.get("type") != 0:
             continue
@@ -679,35 +686,24 @@ def _text_flow_regions(
             if characters == 0 or region is None:
                 continue
             native_text_characters += characters
-            lines.append((region, characters))
+            text_span_count += len(meaningful_spans)
+            bold_text_span_count += sum(_span_is_bold(span) for span in meaningful_spans)
+            lines.append(region)
 
     if not lines:
-        return (), native_text_characters, ()
+        return (), native_text_characters, (), bold_text_span_count, text_span_count
 
-    lines.sort(key=lambda item: (item[0].y0, item[0].x0))
-    typical_line_height = median(region.y1 - region.y0 for region, _ in lines)
-    maximum_flow_gap = typical_line_height * _TEXT_FLOW_GAP_LINE_HEIGHTS
-    flow_intervals: list[tuple[float, float]] = []
-    current_y0, current_y1 = lines[0][0].y0, lines[0][0].y1
-    for region, _ in lines[1:]:
-        if region.y0 - current_y1 <= maximum_flow_gap:
-            current_y1 = max(current_y1, region.y1)
-        else:
-            flow_intervals.append((current_y0, current_y1))
-            current_y0, current_y1 = region.y0, region.y1
-    flow_intervals.append((current_y0, current_y1))
-
-    # Commercial text coverage models meaningful vertical document flow rather
-    # than painted glyph area. Each continuous flow occupies its page-height
-    # band; disconnected blank gaps remain excluded.
+    # Exact rendered line boxes preserve semantic text occupancy without
+    # promoting paragraph whitespace, trailing line whitespace, or disconnected
+    # layout gaps into content. Font metrics therefore let heavier typography
+    # affect commercial occupancy naturally, while raster darkness remains the
+    # independent physical toner fact.
     return (
-        tuple(
-            LayoutRegion(0.0, y0, float(page_rect.width), y1)
-            for y0, y1 in flow_intervals
-            if y1 > y0
-        ),
+        tuple(lines),
         native_text_characters,
-        tuple(region for region, _ in lines),
+        tuple(lines),
+        bold_text_span_count,
+        text_span_count,
     )
 
 
@@ -900,6 +896,8 @@ def _observe(document: fitz.Document) -> list[PageObservation]:
             text_flow_regions,
             native_text_characters,
             native_text_regions,
+            bold_text_span_count,
+            text_span_count,
         ) = _text_flow_regions(page, page_rect)
         drawings = page.get_drawings()
         observations.append(
@@ -918,6 +916,8 @@ def _observe(document: fitz.Document) -> list[PageObservation]:
                     _drawing_has_visible_mark(drawing) for drawing in drawings
                 ),
                 native_text_regions=native_text_regions,
+                text_span_count=text_span_count,
+                bold_text_span_count=bold_text_span_count,
             )
         )
     return observations
@@ -953,6 +953,18 @@ class BwPrintProcessor:
                 "algorithm_version": ALGORITHM_VERSION,
                 "artifact_source": artifact.source,
                 "page_count": context.page_count,
+                "printable_page_count": sum(
+                    result["analysis_payload"]["is_blank"] is False  # type: ignore[index]
+                    for result in page_results
+                ),
+                "blank_page_count": sum(
+                    result["analysis_payload"]["is_blank"] is True  # type: ignore[index]
+                    for result in page_results
+                ),
+                "bold_text_page_count": sum(
+                    result["analysis_payload"]["evidence"]["bold_text_detected"] is True  # type: ignore[index]
+                    for result in page_results
+                ),
                 "uncertain_logo_pages": sum(
                     result["analysis_payload"]["logo_state"] == DetectionState.UNCERTAIN.value  # type: ignore[index]
                     for result in page_results

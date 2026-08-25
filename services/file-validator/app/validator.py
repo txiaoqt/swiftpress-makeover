@@ -210,6 +210,7 @@ class FileValidator:
         self._libreoffice_binary = settings.libreoffice_binary
 
     def validate(self, file_id: UUID) -> ValidateResponse:
+        backfill_canonical_only = False
         try:
             context = self._gateway.get_validation_context(file_id)
         except GatewayUnavailable:
@@ -218,7 +219,18 @@ class FileValidator:
         if context.file_id != file_id:
             return self._pending(file_id)
         if context.validation_status is ValidationStatus.VALID:
-            return ValidateResponse(file_id=file_id, status=ValidationStatus.VALID)
+            if context.extension not in {"pdf", "docx"}:
+                return ValidateResponse(file_id=file_id, status=ValidationStatus.VALID)
+            try:
+                canonical_state = self._gateway.get_canonical_artifact_state(file_id)
+            except GatewayUnavailable:
+                return self._pending(file_id)
+            if (
+                canonical_state.file_id == file_id
+                and canonical_state.canonical_sha256_hex is not None
+            ):
+                return ValidateResponse(file_id=file_id, status=ValidationStatus.VALID)
+            backfill_canonical_only = True
         if context.validation_status is ValidationStatus.INVALID:
             return ValidateResponse(
                 file_id=file_id,
@@ -237,6 +249,26 @@ class FileValidator:
         if result.status is ValidationStatus.PENDING:
             return self._pending(file_id)
 
+        if backfill_canonical_only:
+            if (
+                result.status is not ValidationStatus.VALID
+                or result.sha256_hex != context.sha256_hex
+                or result.page_count != context.page_count
+                or result.preview_bucket != context.preview_bucket
+                or result.preview_object_path != context.preview_object_path
+                or result.canonical_sha256_hex is None
+            ):
+                return self._pending(file_id)
+            try:
+                self._gateway.record_canonical_artifact(
+                    file_id,
+                    context.original_object_path,
+                    result.canonical_sha256_hex,
+                )
+            except GatewayUnavailable:
+                return self._resolve_completion_race(file_id)
+            return ValidateResponse(file_id=file_id, status=ValidationStatus.VALID)
+
         completion = Completion(
             file_id=file_id,
             expected_original_object_path=context.original_object_path,
@@ -254,6 +286,21 @@ class FileValidator:
             self._gateway.complete_validation(completion)
         except GatewayUnavailable:
             return self._resolve_completion_race(file_id)
+
+        if (
+            result.status is ValidationStatus.VALID
+            and result.detected_format in {DetectedFormat.PDF, DetectedFormat.DOCX}
+        ):
+            if result.canonical_sha256_hex is None:
+                return self._pending(file_id)
+            try:
+                self._gateway.record_canonical_artifact(
+                    file_id,
+                    context.original_object_path,
+                    result.canonical_sha256_hex,
+                )
+            except GatewayUnavailable:
+                return self._resolve_completion_race(file_id)
 
         return ValidateResponse(
             file_id=file_id,
@@ -299,7 +346,12 @@ class FileValidator:
                 sha256_hex=sha256_hex,
                 page_count=result.page_count,
             )
-        return result.model_copy(update={"sha256_hex": sha256_hex})
+        return result.model_copy(
+            update={
+                "sha256_hex": sha256_hex,
+                "canonical_sha256_hex": sha256_hex,
+            }
+        )
 
     def _format_is_authorized(
         self, context: ValidationContext, detected: DetectedFormat
@@ -336,6 +388,7 @@ class FileValidator:
         if existing.state is PreviewState.PRESENT:
             if existing.content is None:
                 return ContentResult(status=ValidationStatus.PENDING, message=PENDING_MESSAGE)
+            canonical_content = existing.content
             preview_result = validate_pdf(existing.content)
             if preview_result.status is not ValidationStatus.VALID:
                 return ContentResult(status=ValidationStatus.PENDING, message=PENDING_MESSAGE)
@@ -367,6 +420,7 @@ class FileValidator:
                 self._gateway.upload_preview(
                     PREVIEW_BUCKET, preview_path, generated.content
                 )
+                canonical_content = generated.content
             except GatewayUnavailable:
                 try:
                     raced = self._gateway.lookup_preview(PREVIEW_BUCKET, preview_path)
@@ -383,6 +437,7 @@ class FileValidator:
                     return ContentResult(
                         status=ValidationStatus.PENDING, message=PENDING_MESSAGE
                     )
+                canonical_content = raced.content
 
         if (
             context.service_code == "tarpaulin_printing"
@@ -399,6 +454,7 @@ class FileValidator:
             detected_format=DetectedFormat.DOCX,
             page_count=preview_result.page_count,
             sha256_hex=sha256_hex,
+            canonical_sha256_hex=hashlib.sha256(canonical_content).hexdigest(),
             preview_bucket=PREVIEW_BUCKET,
             preview_object_path=preview_path,
             preview_generated_at=datetime.now(UTC),
@@ -412,7 +468,17 @@ class FileValidator:
         if context.file_id != file_id:
             return self._pending(file_id)
         if context.validation_status is ValidationStatus.VALID:
-            return ValidateResponse(file_id=file_id, status=ValidationStatus.VALID)
+            if context.extension not in {"pdf", "docx"}:
+                return ValidateResponse(file_id=file_id, status=ValidationStatus.VALID)
+            try:
+                canonical_state = self._gateway.get_canonical_artifact_state(file_id)
+            except GatewayUnavailable:
+                return self._pending(file_id)
+            if (
+                canonical_state.file_id == file_id
+                and canonical_state.canonical_sha256_hex is not None
+            ):
+                return ValidateResponse(file_id=file_id, status=ValidationStatus.VALID)
         if context.validation_status is ValidationStatus.INVALID:
             return ValidateResponse(
                 file_id=file_id,

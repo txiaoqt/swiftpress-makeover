@@ -72,12 +72,12 @@ INSERT INTO public.order_submissions (
 
 INSERT INTO public.order_files (
   id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,
-  extension,size_bytes,sha256_hex,original_bucket,original_object_path,
+  extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,
   page_count,validation_status
 ) VALUES (
   '00000000-0000-0000-0000-000000520201',
   '00000000-0000-0000-0000-000000520101',1,'registered','synthetic-visual-boundaries.pdf',
-  'application/pdf','pdf',4096,repeat('c',64),'order-files','test/052/synthetic.pdf',7,'valid'
+  'application/pdf','pdf',4096,repeat('c',64),repeat('c',64),'order-files','test/052/synthetic.pdf',7,'valid'
 );
 
 INSERT INTO public.file_analyses (

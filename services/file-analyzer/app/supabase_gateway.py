@@ -6,7 +6,14 @@ from uuid import UUID
 from pydantic import TypeAdapter, ValidationError
 from supabase import Client, create_client
 
-from .models import AnalysisArtifact, AnalysisState, ClaimContext, ProcessorResult
+from .canonical_artifact import CanonicalArtifactError, resolve_canonical_artifact
+from .models import (
+    AnalysisArtifact,
+    AnalysisState,
+    CanonicalArtifactContext,
+    ClaimContext,
+    ProcessorResult,
+)
 from .settings import Settings
 
 
@@ -86,30 +93,29 @@ class SupabaseGateway:
             raise GatewayUnavailable("analysis claim returned an invalid response") from error
 
     def download_analysis_artifact(self, context: ClaimContext) -> AnalysisArtifact:
-        if context.service_code != "bw_print":
-            raise AnalysisNotEligible("this analysis does not require a private artifact")
-
-        if context.extension == "pdf":
-            bucket = context.original_bucket
-            object_path = context.original_object_path
-            source = "validated_original"
-        elif context.extension == "docx":
-            bucket = context.preview_bucket
-            object_path = context.preview_object_path
-            source = "validated_preview"
-        else:
-            raise AnalysisNotEligible("the validated artifact format is unsupported")
-
-        if not bucket or not object_path:
-            raise AnalysisNotEligible("the validated analysis artifact is unavailable")
+        data = self._execute(
+            "get_registered_customer_canonical_analysis_artifact",
+            {"p_analysis_id": str(context.analysis_id)},
+        )
+        try:
+            canonical = CanonicalArtifactContext.model_validate(data)
+        except ValidationError as error:
+            raise AnalysisNotEligible("canonical artifact identity is unavailable") from error
+        if canonical.file_id != context.file_id:
+            raise AnalysisNotEligible("canonical artifact file identity does not match")
 
         try:
-            content = self._client.storage.from_(bucket).download(object_path)
+            content = self._client.storage.from_(canonical.canonical_bucket).download(
+                canonical.canonical_object_path
+            )
         except Exception as error:
             raise GatewayUnavailable("analysis artifact download is unavailable") from error
-        if not isinstance(content, bytes) or not content.startswith(b"%PDF-"):
-            raise AnalysisNotEligible("analysis artifact is not a validated PDF representation")
-        return AnalysisArtifact(content=content, source=source)
+        if not isinstance(content, bytes):
+            raise AnalysisNotEligible("canonical artifact bytes are unavailable")
+        try:
+            return resolve_canonical_artifact(canonical, content)
+        except CanonicalArtifactError as error:
+            raise AnalysisNotEligible("canonical artifact integrity check failed") from error
 
     def complete_analysis(
         self, analysis_id: UUID, result: ProcessorResult

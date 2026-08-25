@@ -57,8 +57,8 @@ VALUES('00000000-0000-0000-0000-000000530011','authenticated','authenticated','b
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-0000-0000-000000530011','Synthetic B&W Customer 053','customer',NULL,true);
 INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order_type,status,paper_size,quantity,subtotal_amount,finishing_amount,addon_amount,total_amount,branch_locked_at)
 VALUES('00000000-0000-0000-0000-000000530101','00000000-0000-0000-0000-000000530001','00000000-0000-0000-0000-000000530011','bw_print','registered','draft','a4',3,0,0,0,0,now());
-INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,original_bucket,original_object_path,page_count,validation_status)
-VALUES('00000000-0000-0000-0000-000000530201','00000000-0000-0000-0000-000000530101',1,'registered','synthetic-mixed-blank.pdf','application/pdf','pdf',2048,repeat('d',64),'order-files','test/053/synthetic.pdf',2,'valid');
+INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,page_count,validation_status)
+VALUES('00000000-0000-0000-0000-000000530201','00000000-0000-0000-0000-000000530101',1,'registered','synthetic-mixed-blank.pdf','application/pdf','pdf',2048,repeat('d',64),repeat('d',64),'order-files','test/053/synthetic.pdf',2,'valid');
 INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,started_at,completed_at)
 VALUES('00000000-0000-0000-0000-000000530301','00000000-0000-0000-0000-000000530201','bw_print','completed','bw-printable-visual-v4',2,now(),now());
 INSERT INTO public.file_page_analyses(file_analysis_id,page_number,coverage_tier_id,tier_code_snapshot,tier_name_snapshot,has_graphic,black_coverage_pct,colored_coverage_pct,analysis_payload)

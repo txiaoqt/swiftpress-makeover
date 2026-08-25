@@ -11,6 +11,7 @@ import {
 import { useRouter } from 'next/navigation'
 
 import { createClient } from '../../../../lib/supabase/client'
+import { DOCX_CANONICAL_WARNING } from '../../../../lib/order/canonical-artifact'
 import {
   formatBytes,
   parseRegisteredCustomerUploadContext,
@@ -798,6 +799,9 @@ export function RegisteredCustomerFileUpload({
                       ·{' '}
                       {file.extension.toUpperCase()}
                     </p>
+                    {file.extension === 'docx' && file.validation_status === 'valid' ? (
+                      <p className="mt-2 max-w-2xl text-sm text-amber-950">{DOCX_CANONICAL_WARNING}</p>
+                    ) : null}
                   </div>
 
                   <span

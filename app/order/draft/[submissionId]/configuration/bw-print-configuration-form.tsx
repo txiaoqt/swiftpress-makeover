@@ -18,14 +18,15 @@ const finishingOptions: Array<{ value: BwFinishingCode; label: string }> = [
   { value: 'folder', label: 'Folder' }, { value: 'lamination', label: 'Lamination' },
 ]
 
-export function BwPrintConfigurationForm({ initialConfiguration }: { initialConfiguration: BwPrintConfiguration }) {
+export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys }: { initialConfiguration: BwPrintConfiguration; blankPageKeys: string[] }) {
   const router = useRouter()
   const inFlight = useRef(false)
   const [paperSize, setPaperSize] = useState<BwPaperSize | null>(initialConfiguration.paper_size)
   const [copies, setCopies] = useState(String(initialConfiguration.quantity))
   const [finishing, setFinishing] = useState<BwFinishingCode>(selectedFinishing(initialConfiguration))
   const [folderQuantity, setFolderQuantity] = useState(String(initialConfiguration.finishing_items.find((item) => item.finishing_code === 'folder')?.quantity ?? 1))
-  const [lamination, setLamination] = useState<Record<string, number>>(() => Object.fromEntries(initialConfiguration.finishing_items.filter((item) => item.finishing_code === 'lamination' && item.target_file_id && item.target_page_number).map((item) => [`${item.target_file_id}:${item.target_page_number}`, item.quantity])))
+  const blankPages = new Set(blankPageKeys)
+  const [lamination, setLamination] = useState<Record<string, number>>(() => Object.fromEntries(initialConfiguration.finishing_items.filter((item) => item.finishing_code === 'lamination' && item.target_file_id && item.target_page_number && !blankPages.has(`${item.target_file_id}:${item.target_page_number}`)).map((item) => [`${item.target_file_id}:${item.target_page_number}`, item.quantity])))
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -61,8 +62,8 @@ export function BwPrintConfigurationForm({ initialConfiguration }: { initialConf
       <div><label htmlFor="bw-finishing" className="text-sm font-semibold">Finishing</label><select id="bw-finishing" value={finishing} onChange={(event) => setFinishing(event.target.value as BwFinishingCode)} className="mt-3 min-h-12 w-full max-w-lg rounded-lg border bg-white px-4">{finishingOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
       {finishing === 'folder' ? <div><label htmlFor="folder-quantity" className="text-sm font-semibold">Folder quantity</label><input id="folder-quantity" value={folderQuantity} onChange={(event) => setFolderQuantity(event.target.value)} inputMode="numeric" className="mt-3 block min-h-12 w-full max-w-xs rounded-lg border px-4" /></div> : null}
       {finishing === 'lamination' ? <fieldset><legend className="text-sm font-semibold">Pages to laminate</legend><p className="mt-2 text-sm text-slate-600">Select each physical page and enter how many copies should be laminated.</p><div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-xl bg-white p-4">{initialConfiguration.files.flatMap((file) => Array.from({ length: file.page_count }, (_, index) => {
-        const page = index + 1; const key = `${file.id}:${page}`; const selected = key in lamination
-        return <div key={key} className="grid grid-cols-[auto_1fr_6rem] items-center gap-3"><input id={`laminate-${key}`} type="checkbox" checked={selected} onChange={(event) => setLamination((current) => { const next = { ...current }; if (event.target.checked) next[key] = Math.max(1, Number(copies) || 1); else delete next[key]; return next })} /><label htmlFor={`laminate-${key}`} className="min-w-0 truncate text-sm">{file.original_file_name} - Page {page}</label><input aria-label={`Lamination quantity for ${file.original_file_name} page ${page}`} disabled={!selected} value={lamination[key] ?? ''} onChange={(event) => setLamination((current) => ({ ...current, [key]: Number(event.target.value) }))} inputMode="numeric" className="min-h-10 rounded-lg border px-2" /></div>
+        const page = index + 1; const key = `${file.id}:${page}`; const isBlank = blankPages.has(key); const selected = key in lamination
+        return <div key={key} className="grid grid-cols-[auto_1fr_6rem] items-center gap-3"><input id={`laminate-${key}`} type="checkbox" disabled={isBlank} checked={selected} onChange={(event) => setLamination((current) => { const next = { ...current }; if (event.target.checked) next[key] = Math.max(1, Number(copies) || 1); else delete next[key]; return next })} /><label htmlFor={`laminate-${key}`} className="min-w-0 truncate text-sm">{file.original_file_name} - Page {page}{isBlank ? ' (blank — skipped)' : ''}</label><input aria-label={`Lamination quantity for ${file.original_file_name} page ${page}`} disabled={!selected || isBlank} value={lamination[key] ?? ''} onChange={(event) => setLamination((current) => ({ ...current, [key]: Number(event.target.value) }))} inputMode="numeric" className="min-h-10 rounded-lg border px-2" /></div>
       }))}</div></fieldset> : null}
     </fieldset>
     {message ? <p role="status" aria-live="polite" className="mt-5 rounded-lg border border-blue-200 bg-white p-4 text-sm font-medium text-[#19285f]">{message}</p> : null}

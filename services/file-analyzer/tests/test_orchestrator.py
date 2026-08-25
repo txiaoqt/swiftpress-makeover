@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import deque
 from uuid import UUID
+import fitz
 
 from app.models import (
     AnalysisArtifact,
@@ -99,7 +100,12 @@ class Gateway:
         self.calls.append(("artifact", context.file_id))
         if self.artifact_error:
             raise self.artifact_error
-        return AnalysisArtifact(content=b"%PDF-test", source="validated_original")
+        document = fitz.open()
+        for _ in range(context.page_count):
+            document.new_page()
+        content = document.tobytes()
+        document.close()
+        return AnalysisArtifact(content=content, source="validated_original")
 
     def fail_analysis(self, *args: object) -> UUID:
         self.calls.append(("fail", args))
@@ -118,7 +124,7 @@ def test_book_binding_runs_queue_state_claim_complete(settings: Settings) -> Non
     gateway = Gateway()
     response = orchestrator(settings, gateway).analyze(FILE_ID)
     assert response.status is AnalyzeOutcome.COMPLETED
-    assert names(gateway) == ["queue", "state", "claim", "complete"]
+    assert names(gateway) == ["queue", "state", "claim", "artifact", "complete"]
 
 
 def test_book_binding_uses_trusted_page_count_and_empty_results(settings: Settings) -> None:
@@ -154,7 +160,7 @@ def test_same_engine_processing_is_retried_idempotently(settings: Settings) -> N
     gateway = Gateway([state("processing")])
     response = orchestrator(settings, gateway).analyze(FILE_ID)
     assert response.status is AnalyzeOutcome.COMPLETED
-    assert names(gateway) == ["queue", "state", "claim", "complete"]
+    assert names(gateway) == ["queue", "state", "claim", "artifact", "complete"]
 
 
 def test_different_engine_processing_is_not_stolen(settings: Settings) -> None:
@@ -233,7 +239,7 @@ def test_ambiguous_completion_reconciles_completed_state(settings: Settings) -> 
     gateway.complete_error = GatewayUnavailable("response lost")
     response = orchestrator(settings, gateway).analyze(FILE_ID)
     assert response.status is AnalyzeOutcome.COMPLETED
-    assert names(gateway) == ["queue", "state", "claim", "complete", "state"]
+    assert names(gateway) == ["queue", "state", "claim", "artifact", "complete", "state"]
 
 
 def test_ambiguous_completion_still_processing_is_retryable(settings: Settings) -> None:

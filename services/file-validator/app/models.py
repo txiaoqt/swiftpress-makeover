@@ -108,6 +108,14 @@ class ContentResult(BaseModel):
     detected_format: DetectedFormat | None = None
     page_count: int | None = None
     sha256_hex: str | None = None
+    canonical_sha256_hex: str | None = None
     preview_bucket: str | None = None
     preview_object_path: str | None = None
     preview_generated_at: datetime | None = None
+
+
+class CanonicalArtifactState(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: UUID
+    canonical_sha256_hex: str | None = None

@@ -10,7 +10,7 @@ import {
 } from '../../../../../lib/order/registered-customer-submission'
 import { BookBindingConfigurationForm } from './book-binding-configuration-form'
 import { parseRegisteredCustomerAnalysisResults } from '../../../../../lib/order/registered-customer-analysis-results'
-import { parseBwPrintConfiguration } from '../../../../../lib/order/registered-customer-bw-print'
+import { parseBwAnalysisResults, parseBwPrintConfiguration } from '../../../../../lib/order/registered-customer-bw-print'
 import { BwPrintConfigurationForm } from './bw-print-configuration-form'
 
 type ConfigurationPageProps = {
@@ -78,6 +78,26 @@ export default async function OrderConfigurationPage({
     ? parseRegisteredCustomerBookBindingConfiguration(data)
     : null
   const bwConfiguration = isBwPrint ? parseBwPrintConfiguration(data) : null
+  const bwAnalysisResult = isBwPrint
+    ? await supabase.rpc('get_registered_customer_bw_print_analysis_results', { p_submission_id: submissionId })
+    : null
+  const bwAnalysis = bwAnalysisResult && !bwAnalysisResult.error
+    ? parseBwAnalysisResults(bwAnalysisResult.data)
+    : null
+  if (isBwPrint && !bwAnalysis) {
+    throwConfigurationLoadError(
+      'get_registered_customer_bw_print_analysis_results',
+      bwAnalysisResult?.error ? 'rpc_error' : 'response_contract_rejected',
+      bwAnalysisResult?.error?.code,
+    )
+  }
+  const blankPageKeys = new Set(
+    bwAnalysis?.files.flatMap((file) =>
+      (file.analysis?.pages ?? [])
+        .filter((page) => page.is_blank)
+        .map((page) => `${file.file_id}:${page.page_number}`),
+    ) ?? [],
+  )
 
   const configuration = bookConfiguration ?? bwConfiguration
   if (!configuration) {
@@ -121,7 +141,7 @@ export default async function OrderConfigurationPage({
             <div className="rounded-xl border border-[#d8def1] bg-[#edf0ff] p-5 sm:p-7">
               <h2 id="book-binding-options-heading" className="text-2xl font-bold text-[#19285f]">{isBwPrint ? 'Print Preferences' : 'Book Binding Options'}</h2>
               <div className="mt-6">
-                {bwConfiguration ? <BwPrintConfigurationForm initialConfiguration={bwConfiguration} /> : null}
+                {bwConfiguration ? <BwPrintConfigurationForm initialConfiguration={bwConfiguration} blankPageKeys={[...blankPageKeys]} /> : null}
                 {bookConfiguration ? <BookBindingConfigurationForm initialConfiguration={bookConfiguration} /> : null}
               </div>
             </div>

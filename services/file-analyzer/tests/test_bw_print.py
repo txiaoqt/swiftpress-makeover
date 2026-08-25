@@ -17,6 +17,7 @@ from app.processors.bw_print import (
     PageObservation,
     _looks_like_qr_bitmap,
     _observe,
+    _span_is_bold,
     classify_base_tier,
     classify_observations,
     commercial_coverage_percentage,
@@ -115,6 +116,37 @@ def make_pdf(configure: Callable[[fitz.Page], None]) -> bytes:
     content = document.tobytes()
     document.close()
     return content
+
+
+def make_multi_page_pdf(configurations: list[Callable[[fitz.Page], None]]) -> bytes:
+    document = fitz.open()
+    for configure in configurations:
+        configure(document.new_page(width=300, height=400))
+    content = document.tobytes()
+    document.close()
+    return content
+
+
+def claim_context(tiers: list[CoverageTier], page_count: int, *, extension: str = "pdf") -> ClaimContext:
+    return ClaimContext(
+        analysis_id=UUID(int=1001),
+        file_id=UUID(int=1002),
+        submission_id=UUID(int=1003),
+        service_code="bw_print",
+        extension=extension,
+        mime_type=(
+            "application/pdf"
+            if extension == "pdf"
+            else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ),
+        page_count=page_count,
+        original_bucket="private",
+        original_object_path="customer/document.pdf",
+        preview_bucket="private" if extension == "docx" else None,
+        preview_object_path="customer/document-preview.pdf" if extension == "docx" else None,
+        engine_version="afa-test-v2",
+        coverage_tiers=tiers,
+    )
 
 
 def observe_pdf(configure: Callable[[fitz.Page], None]) -> PageObservation:
@@ -968,8 +1000,8 @@ def test_unclassified_vector_evidence_is_uncertain_and_not_detected(
     ("start", "stop", "minimum", "maximum", "expected_tier"),
     [
         (30, 30, Decimal("0.01"), Decimal("10.00"), "bw_minimum"),
-        (20, 118, Decimal("20.00"), Decimal("30.00"), "bw_quarter"),
-        (20, 216, Decimal("40.00"), Decimal("55.00"), "bw_half"),
+        (20, 118, Decimal("20.00"), Decimal("30.00"), "bw_minimum"),
+        (20, 216, Decimal("40.00"), Decimal("55.00"), "bw_quarter"),
         (20, 370, Decimal("75.01"), Decimal("100.00"), "bw_whole"),
     ],
 )
@@ -1166,7 +1198,7 @@ def test_synthetic_text_page_retains_independent_rendered_toner_fact(
     assert tier_code(result, tiers) == "bw_whole"
 
 
-def test_synthetic_ordinary_text_can_be_half_with_five_to_seven_percent_toner(
+def test_synthetic_ordinary_text_keeps_commercial_and_toner_metrics_separate(
     tiers: list[CoverageTier],
 ) -> None:
     observed = observe_pdf(lambda page: add_text_lines(page, 20, 216))
@@ -1174,29 +1206,15 @@ def test_synthetic_ordinary_text_can_be_half_with_five_to_seven_percent_toner(
     payload = result["analysis_payload"]
     assert isinstance(payload, dict)
     assert Decimal("5.00") <= observed.black_coverage_pct <= Decimal("7.00")
-    assert payload["commercial_coverage_pct"] == 52.44
-    assert tier_code(result, tiers) == "bw_half"
+    assert payload["commercial_coverage_pct"] == 44.2
+    assert tier_code(result, tiers) == "bw_quarter"
 
 
-def test_page_payload_and_processor_summary_use_v6_algorithm_version(
+def test_page_payload_and_processor_summary_use_v7_algorithm_version(
     tiers: list[CoverageTier],
 ) -> None:
     content = make_pdf(lambda page: add_text_lines(page, 20, 370))
-    context = ClaimContext(
-        analysis_id=UUID(int=1001),
-        file_id=UUID(int=1002),
-        submission_id=UUID(int=1003),
-        service_code="bw_print",
-        extension="pdf",
-        mime_type="application/pdf",
-        page_count=1,
-        original_bucket="private",
-        original_object_path="customer/document.pdf",
-        preview_bucket=None,
-        preview_object_path=None,
-        engine_version="afa-test-v2",
-        coverage_tiers=tiers,
-    )
+    context = claim_context(tiers, 1)
     result = BwPrintProcessor().process(
         context,
         AnalysisArtifact(content=content, source="validated_original"),
@@ -1205,4 +1223,133 @@ def test_page_payload_and_processor_summary_use_v6_algorithm_version(
     assert isinstance(payload, dict)
     assert payload["algorithm_version"] == ALGORITHM_VERSION
     assert result.summary["algorithm_version"] == ALGORITHM_VERSION
-    assert ALGORITHM_VERSION == "bw-printable-visual-v6"
+    assert ALGORITHM_VERSION == "bw-printable-visual-v7"
+    assert result.summary["printable_page_count"] == 1
+    assert result.summary["blank_page_count"] == 0
+
+
+def test_bold_pdf_uses_font_flags_and_rendered_metrics_without_artificial_toner_multiplier(
+    tiers: list[CoverageTier],
+) -> None:
+    def page_with(font_name: str) -> PageObservation:
+        return observe_pdf(
+            lambda page: [
+                page.insert_text(
+                    (20, y),
+                    "Meaningful document line fills the ordinary text column.",
+                    fontname=font_name,
+                    fontsize=10,
+                )
+                for y in range(20, 218, 14)
+            ]
+        )
+
+    regular = page_with("helv")
+    bold = page_with("hebo")
+    regular_result, bold_result = classify_observations([regular, bold], tiers)
+    regular_payload = regular_result["analysis_payload"]
+    bold_payload = bold_result["analysis_payload"]
+    assert isinstance(regular_payload, dict) and isinstance(bold_payload, dict)
+    assert regular.bold_text_span_count == 0
+    assert bold.bold_text_span_count == bold.text_span_count > 0
+    assert bold_payload["commercial_coverage_pct"] > regular_payload["commercial_coverage_pct"]
+    assert bold_result["black_coverage_pct"] > regular_result["black_coverage_pct"]
+    assert bold_result["black_coverage_pct"] == float(bold.black_coverage_pct)
+
+
+def test_mixed_bold_heading_and_regular_body_preserve_span_evidence(
+    tiers: list[CoverageTier],
+) -> None:
+    def configure(page: fitz.Page) -> None:
+        page.insert_text((20, 30), "Bold heading", fontname="hebo", fontsize=16)
+        add_text_lines(page, 60, 172)
+
+    observed = observe_pdf(configure)
+    result = classify_observations([observed], tiers)[0]
+    evidence = result["analysis_payload"]["evidence"]  # type: ignore[index]
+    assert observed.bold_text_span_count == 1
+    assert observed.text_span_count > observed.bold_text_span_count
+    assert evidence["bold_text_detected"] is True
+
+
+def test_font_name_alone_never_declares_bold() -> None:
+    assert _span_is_bold({"font": "Misleading-Bold-Name", "flags": 0}) is False
+    assert _span_is_bold({"font": "Subset+Unknown", "flags": fitz.TEXT_FONT_BOLD}) is True
+
+
+def test_vectorized_text_like_marks_remain_visible_without_font_metadata(
+    tiers: list[CoverageTier],
+) -> None:
+    def configure(page: fitz.Page) -> None:
+        for offset in range(6):
+            page.draw_rect(
+                fitz.Rect(20 + offset * 8, 20, 24 + offset * 8, 38),
+                color=(0, 0, 0),
+                fill=(0, 0, 0),
+            )
+
+    observed = observe_pdf(configure)
+    result = classify_observations([observed], tiers)[0]
+    assert observed.native_text_characters == 0
+    assert observed.bold_text_span_count == 0
+    assert result["analysis_payload"]["is_blank"] is False  # type: ignore[index]
+    assert result["black_coverage_pct"] > 0
+
+
+def test_docx_preview_bold_uses_same_rendered_analysis_contract(
+    tiers: list[CoverageTier],
+) -> None:
+    content = make_pdf(
+        lambda page: page.insert_text(
+            (20, 40), "Inherited bold preview text", fontname="hebo", fontsize=14
+        )
+    )
+    result = BwPrintProcessor().process(
+        claim_context(tiers, 1, extension="docx"),
+        AnalysisArtifact(content=content, source="validated_preview"),
+    )
+    payload = result.page_results[0]["analysis_payload"]
+    assert result.summary["artifact_source"] == "validated_preview"
+    assert result.summary["bold_text_page_count"] == 1
+    assert payload["evidence"]["bold_text_detected"] is True  # type: ignore[index]
+
+
+@pytest.mark.parametrize("blank_positions", [{1}, {2}, {3}, {1, 3}, {1, 2, 3}])
+def test_mixed_and_all_blank_documents_preserve_source_identity_and_production_count(
+    tiers: list[CoverageTier], blank_positions: set[int]
+) -> None:
+    configurations = [
+        (lambda page: None)
+        if page_number in blank_positions
+        else (lambda page, number=page_number: page.insert_text((20, 30), f"Page {number}"))
+        for page_number in range(1, 4)
+    ]
+    result = BwPrintProcessor().process(
+        claim_context(tiers, 3),
+        AnalysisArtifact(
+            content=make_multi_page_pdf(configurations), source="validated_original"
+        ),
+    )
+    assert result.total_pages == 3
+    assert [page["page_number"] for page in result.page_results] == [1, 2, 3]
+    assert result.summary["blank_page_count"] == len(blank_positions)
+    assert result.summary["printable_page_count"] == 3 - len(blank_positions)
+    for page in result.page_results:
+        payload = page["analysis_payload"]
+        if page["page_number"] in blank_positions:
+            assert payload["is_blank"] is True  # type: ignore[index]
+            assert tier_code(page, tiers) == "bw_blank"
+            assert page["black_coverage_pct"] == 0.0
+
+
+def test_blank_docx_preview_is_completed_with_zero_printable_pages(
+    tiers: list[CoverageTier],
+) -> None:
+    result = BwPrintProcessor().process(
+        claim_context(tiers, 1, extension="docx"),
+        AnalysisArtifact(content=make_pdf(lambda page: None), source="validated_preview"),
+    )
+    assert result.total_pages == 1
+    assert result.summary["printable_page_count"] == 0
+    assert result.summary["blank_page_count"] == 1
+    assert result.page_results[0]["analysis_payload"]["is_blank"] is True  # type: ignore[index]

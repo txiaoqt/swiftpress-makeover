@@ -11,6 +11,8 @@ import {
 } from '../../../../../lib/order/registered-customer-submission'
 import { ProceedButton } from './proceed-button'
 import { parseBwCostPreview } from '../../../../../lib/order/registered-customer-bw-print'
+import { CanonicalPdfPreview } from '../../../../../components/order/canonical-pdf-preview'
+import { isDocxFileName } from '../../../../../lib/order/canonical-artifact'
 
 export default async function OrderReviewPage({
   params,
@@ -70,12 +72,15 @@ export default async function OrderReviewPage({
               <h2 className="text-xl font-bold text-[#19285f]">Uploaded documents</h2>
               <div className="mt-4 space-y-3">
                 {preview.files.map((file) => (
-                  <div key={file.id} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div key={file.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-slate-950">{file.original_file_name}</p>
                       <p className="mt-1 text-sm text-slate-600">{file.page_count} pages</p>
                     </div>
                     <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-900">Accepted</span>
+                    </div>
+                    <CanonicalPdfPreview fileId={file.id} fileName={file.original_file_name} isDocx={isDocxFileName(file.original_file_name)} />
                   </div>
                 ))}
               </div>

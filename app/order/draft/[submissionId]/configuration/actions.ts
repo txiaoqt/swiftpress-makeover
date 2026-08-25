@@ -193,6 +193,7 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     p_submission_id: normalized, p_paper_size: submitted.paper_size, p_quantity: quantity,
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
+  if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
   if (error || !parseBwPrintConfiguration(data)) return { status: 'error', message: 'B&W preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_bw_print_cost', { p_submission_id: normalized })
   if (previewError || !parseBwCostPreview(previewData)) return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }

@@ -124,6 +124,24 @@ def test_context_uses_only_approved_rpc_and_parameter() -> None:
     ]
 
 
+def test_canonical_state_and_completion_use_server_only_rpcs() -> None:
+    subject, client = gateway()
+    client.context_data = {
+        "file_id": str(FILE_ID),
+        "canonical_sha256_hex": "c" * 64,
+    }
+    assert subject.get_canonical_artifact_state(FILE_ID).canonical_sha256_hex == "c" * 64
+    subject.record_canonical_artifact(FILE_ID, "registered/source/1", "d" * 64)
+    assert client.rpc_calls == [
+        ("get_registered_customer_canonical_artifact_state", {"p_file_id": str(FILE_ID)}),
+        ("record_registered_customer_canonical_artifact", {
+            "p_file_id": str(FILE_ID),
+            "p_expected_original_object_path": "registered/source/1",
+            "p_canonical_sha256_hex": "d" * 64,
+        }),
+    ]
+
+
 def test_invalid_context_fails_closed() -> None:
     subject, client = gateway()
     client.context_data = {"file_id": str(FILE_ID)}

@@ -15,6 +15,7 @@ from .models import (
 )
 from .processors.book_binding import BookBindingProcessingError, BookBindingProcessor
 from .processors.bw_print import BwPrintProcessingError, BwPrintProcessor
+from .processors.colored_print import ColoredPrintProcessingError, ColoredPrintProcessor
 from .settings import Settings
 from .supabase_gateway import (
     AnalysisNotEligible,
@@ -47,6 +48,7 @@ class AnalysisOrchestrator:
             or {
                 BookBindingProcessor.service_code: BookBindingProcessor(),
                 BwPrintProcessor.service_code: BwPrintProcessor(),
+                ColoredPrintProcessor.service_code: ColoredPrintProcessor(),
             }
         )
 
@@ -104,7 +106,7 @@ class AnalysisOrchestrator:
 
         try:
             result = processor.process(context, artifact)
-        except (BookBindingProcessingError, BwPrintProcessingError):
+        except (BookBindingProcessingError, BwPrintProcessingError, ColoredPrintProcessingError):
             return self._fail_processing(
                 file_id, state, "analysis_content_error", "Document content could not be analyzed safely."
             )

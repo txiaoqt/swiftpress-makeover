@@ -211,11 +211,57 @@ def test_private_artifact_outage_is_retryable_without_false_failure(
     assert names(gateway) == ["queue", "state", "claim", "artifact"]
 
 
-def test_colored_is_not_claimed_completed_or_failed(settings: Settings) -> None:
+def test_colored_is_claimed_with_canonical_artifact_and_completed(settings: Settings) -> None:
     gateway = Gateway([state(service_code="colored_print")])
+    gateway.context = claim(
+        service_code="colored_print",
+        page_count=12,
+        coverage_tiers=[
+            {
+                "coverage_tier_id": "00000000-0000-0000-0000-000000000611",
+                "tier_code": "colored_blank",
+                "display_name": "Blank",
+                "trigger_type": "blank_content",
+                "minimum_coverage_pct": None,
+                "maximum_coverage_pct": None,
+            },
+            {
+                "coverage_tier_id": "00000000-0000-0000-0000-000000000612",
+                "tier_code": "colored_minimum",
+                "display_name": "Minimum Color",
+                "trigger_type": "percentage_range",
+                "minimum_coverage_pct": 0.01,
+                "maximum_coverage_pct": 8.57,
+            },
+            {
+                "coverage_tier_id": "00000000-0000-0000-0000-000000000613",
+                "tier_code": "colored_quarter",
+                "display_name": "Quarter Color",
+                "trigger_type": "percentage_range",
+                "minimum_coverage_pct": 8.58,
+                "maximum_coverage_pct": 13.29,
+            },
+            {
+                "coverage_tier_id": "00000000-0000-0000-0000-000000000614",
+                "tier_code": "colored_medium",
+                "display_name": "Medium Color",
+                "trigger_type": "percentage_range",
+                "minimum_coverage_pct": 13.30,
+                "maximum_coverage_pct": 19.95,
+            },
+            {
+                "coverage_tier_id": "00000000-0000-0000-0000-000000000615",
+                "tier_code": "colored_whole",
+                "display_name": "Whole Color",
+                "trigger_type": "percentage_range",
+                "minimum_coverage_pct": 19.96,
+                "maximum_coverage_pct": 100,
+            },
+        ],
+    )
     response = orchestrator(settings, gateway).analyze(FILE_ID)
-    assert response.status is AnalyzeOutcome.UNSUPPORTED
-    assert names(gateway) == ["queue", "state"]
+    assert response.status is AnalyzeOutcome.COMPLETED
+    assert names(gateway) == ["queue", "state", "claim", "artifact", "complete"]
 
 
 def test_non_afa_database_rejection_is_not_processed(settings: Settings) -> None:

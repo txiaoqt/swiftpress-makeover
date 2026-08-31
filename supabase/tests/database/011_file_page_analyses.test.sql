@@ -747,6 +747,14 @@ SELECT is(
 -- COVERAGE-TIER PREREQUISITES
 -- ============================================================
 
+-- This AFA fixture needs its historical Colored range. Keep the production
+-- ranges isolated within this rollback-only test transaction.
+UPDATE public.coverage_tiers
+SET is_active = false
+WHERE service_code = 'colored_print'
+  AND trigger_type = 'percentage_range'
+  AND is_active;
+
 INSERT INTO public.coverage_tiers (
   id,
   service_code,

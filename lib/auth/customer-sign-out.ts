@@ -3,9 +3,19 @@
 import { redirect } from 'next/navigation'
 import { clearCustomerTransientSessionState } from './customer-session-state'
 import { createClient } from '../supabase/server'
+import { requestRegisteredCustomerActiveOrderCancellation } from '../order/registered-customer-active-order-cancellation'
 
-export async function signOutRegisteredCustomerAction() {
+export async function signOutRegisteredCustomerAction(formData: FormData) {
   const supabase = await createClient()
+
+  const activeSubmissionId = formData.get('activeSubmissionId')
+  if (activeSubmissionId) {
+    try {
+      await requestRegisteredCustomerActiveOrderCancellation(supabase, activeSubmissionId)
+    } catch (error) {
+      console.error('Active-order cancellation could not finish before sign-out', error)
+    }
+  }
 
   await clearCustomerTransientSessionState()
 

@@ -79,7 +79,7 @@ export async function proceedToRegisteredCustomerAnalysis(
     }
   }
 
-  const initial =
+  let initial =
     await readResults(
       normalizedSubmissionId,
     )
@@ -88,10 +88,31 @@ export async function proceedToRegisteredCustomerAnalysis(
     !initial ||
     initial.submission_id !==
       normalizedSubmissionId ||
-    (initial.service_code !== 'book_binding' && initial.service_code !== 'bw_print')
+    (initial.service_code !== 'book_binding' &&
+      initial.service_code !== 'bw_print' &&
+      initial.service_code !== 'colored_print')
   ) {
     return {
       status: 'unavailable',
+    }
+  }
+
+  if (
+    initial.service_code === 'colored_print' &&
+    initial.files.some(
+      (file) =>
+        file.analysis?.status === 'completed',
+    )
+  ) {
+    const { supabase } = await requireRegisteredCustomer()
+    const { error } = await supabase.rpc(
+      'requeue_registered_customer_stale_colored_analyses',
+      { p_submission_id: normalizedSubmissionId },
+    )
+    if (error) return { status: 'unavailable' }
+    initial = await readResults(normalizedSubmissionId)
+    if (!initial || initial.service_code !== 'colored_print') {
+      return { status: 'unavailable' }
     }
   }
 
@@ -152,10 +173,7 @@ export async function proceedToRegisteredCustomerAnalysis(
   if (
     reconciled.files.some(
       (file) =>
-        file.analysis === null ||
-        file.analysis.status === 'queued' ||
-        file.analysis.status ===
-          'processing',
+        file.analysis === null,
     )
   ) {
     return {

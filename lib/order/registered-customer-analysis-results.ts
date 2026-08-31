@@ -16,8 +16,8 @@ export type RegisteredCustomerAnalysisResult = {
       total_pages: number | null
       pages: Array<{
         page_number: number
-        tier_code_snapshot: string
-        tier_name_snapshot: string
+        tier_code_snapshot: string | null
+        tier_name_snapshot: string | null
         has_graphic: boolean
         black_coverage_pct: number
         colored_coverage_pct: number
@@ -47,10 +47,38 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 }
 
-function parsePage(value: unknown) {
+function parsePage(
+  value: unknown,
+  serviceCode: RegisteredCustomerAnalysisService,
+): RegisteredCustomerAnalysisPage | null {
   if (!isRecord(value) || !hasExactlyKeys(value, ['black_coverage_pct', 'colored_coverage_pct', 'has_graphic', 'page_number', 'tier_code_snapshot', 'tier_name_snapshot'])) return null
-  if (!isPositiveInteger(value.page_number) || typeof value.tier_code_snapshot !== 'string' || typeof value.tier_name_snapshot !== 'string' || typeof value.has_graphic !== 'boolean' || typeof value.black_coverage_pct !== 'number' || !Number.isFinite(value.black_coverage_pct) || typeof value.colored_coverage_pct !== 'number' || !Number.isFinite(value.colored_coverage_pct)) return null
-  return value as RegisteredCustomerAnalysisPage
+  let tierCodeSnapshot: string | null
+  let tierNameSnapshot: string | null
+  if (
+    typeof value.tier_code_snapshot === 'string' &&
+    typeof value.tier_name_snapshot === 'string'
+  ) {
+    tierCodeSnapshot = value.tier_code_snapshot
+    tierNameSnapshot = value.tier_name_snapshot
+  } else if (
+    serviceCode === 'colored_print' &&
+    value.tier_code_snapshot === null &&
+    value.tier_name_snapshot === null
+  ) {
+    tierCodeSnapshot = null
+    tierNameSnapshot = null
+  } else {
+    return null
+  }
+  if (!isPositiveInteger(value.page_number) || typeof value.has_graphic !== 'boolean' || typeof value.black_coverage_pct !== 'number' || !Number.isFinite(value.black_coverage_pct) || typeof value.colored_coverage_pct !== 'number' || !Number.isFinite(value.colored_coverage_pct)) return null
+  return {
+    page_number: value.page_number,
+    tier_code_snapshot: tierCodeSnapshot,
+    tier_name_snapshot: tierNameSnapshot,
+    has_graphic: value.has_graphic,
+    black_coverage_pct: value.black_coverage_pct,
+    colored_coverage_pct: value.colored_coverage_pct,
+  }
 }
 
 function parseAnalysis(value: unknown, serviceCode: RegisteredCustomerAnalysisService) {
@@ -59,8 +87,12 @@ function parseAnalysis(value: unknown, serviceCode: RegisteredCustomerAnalysisSe
   if (value.status !== 'queued' && value.status !== 'processing' && value.status !== 'completed' && value.status !== 'failed') return undefined
   if (value.total_pages !== null && !isPositiveInteger(value.total_pages)) return undefined
   if (value.status === 'completed' ? !isPositiveInteger(value.total_pages) : value.total_pages !== null) return undefined
-  const pages = value.pages.map(parsePage)
-  if (pages.some((page) => page === null)) return undefined
+  const pages: RegisteredCustomerAnalysisPage[] = []
+  for (const pageValue of value.pages) {
+    const page = parsePage(pageValue, serviceCode)
+    if (page === null) return undefined
+    pages.push(page)
+  }
   if (serviceCode === 'book_binding' && pages.length !== 0) return undefined
   return { status: value.status, total_pages: value.total_pages, pages } as NonNullable<RegisteredCustomerAnalysisResult['files'][number]['analysis']>
 }

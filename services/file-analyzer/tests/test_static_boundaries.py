@@ -51,11 +51,21 @@ def test_gateway_rpc_allowlist_is_exact() -> None:
     expected = {
         "queue_registered_customer_file_analysis",
         "get_registered_customer_file_analysis_state",
-        "claim_registered_customer_file_analysis",
-        "complete_registered_customer_file_analysis",
-        "fail_registered_customer_file_analysis",
+        "claim_next_registered_customer_file_analysis",
+        "claim_next_registered_customer_file_analysis_lane",
+        "renew_registered_customer_file_analysis_lease",
+        "recover_stale_registered_customer_file_analyses",
+        "complete_registered_customer_file_analysis_attempt",
+        "fail_registered_customer_file_analysis_attempt",
+        "release_registered_customer_file_analysis_attempt",
     }
-    assert {line.strip().strip('",') for line in gateway.splitlines() if "registered_customer_file_analysis" in line} == expected
+    rpc_lines = {
+        line.strip().strip('",')
+        for line in gateway.splitlines()
+        if "registered_customer_file_analysis" in line
+        or "recover_stale_registered_customer_file_analyses" in line
+    }
+    assert rpc_lines == expected
 
 
 def test_environment_example_has_placeholders_and_no_public_secret_names() -> None:
@@ -72,6 +82,18 @@ def test_dependencies_are_minimal() -> None:
     assert "pillow" not in requirements
     assert "python-docx" not in requirements
     assert "pymupdf==1.26.7" in requirements
+    assert "numpy==2.4.2" in requirements
+
+
+def test_control_plane_and_document_workers_are_separate_processes() -> None:
+    compose = (REPOSITORY_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    main = (APP_ROOT / "main.py").read_text(encoding="utf-8")
+    worker_process = (APP_ROOT / "worker_process.py").read_text(encoding="utf-8")
+    assert 'start_worker: bool = False' in main
+    assert '"--lane", "interactive"' in compose
+    assert '"--lane", "general"' in compose
+    assert "max_workers=1" in (APP_ROOT / "worker.py").read_text(encoding="utf-8")
+    assert "choices=(\"interactive\", \"general\")" in worker_process
 
 
 def test_container_runs_as_non_root_user() -> None:

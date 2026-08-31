@@ -10,6 +10,7 @@ import {
   registeredCustomerDraftBranchSelectionPath,
 } from '../../../../lib/order/registered-customer-submission'
 import { RegisteredCustomerFileUpload } from './registered-customer-file-upload'
+import { ActiveOrderExit } from '../../../../components/order/active-order-exit'
 
 type DraftUploadPageProps = {
   params: Promise<{
@@ -187,7 +188,7 @@ export default async function DraftUploadPage({
 
   return (
     <>
-      <CustomerHeader showBranchLink={false} />
+      <CustomerHeader showBranchLink={false} activeSubmissionId={submissionId} />
 
       <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
         <div className="mx-auto w-full max-w-5xl">
@@ -195,19 +196,13 @@ export default async function DraftUploadPage({
             aria-label="Order setup breadcrumb"
             className="flex flex-wrap items-center gap-2 text-sm text-slate-600"
           >
-            <Link
-              href="/dashboard"
-              className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2"
-            >
-              Main
-            </Link>
+            <ActiveOrderExit submissionId={submissionId} kind="main" className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2" />
             <span aria-hidden="true">/</span>
-            <Link
-              href="/order/new"
+            <ActiveOrderExit
+              submissionId={submissionId}
+              kind="choose-service"
               className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2"
-            >
-              Choose a Service
-            </Link>
+            />
             <span aria-hidden="true">/</span>
             <span aria-current="page" className="font-semibold text-slate-900">
               Upload
@@ -309,6 +304,7 @@ export default async function DraftUploadPage({
                 key={`${context.file_count}:${context.next_storage_object_name ?? 'full'}`}
                 context={context}
               />
+              <ActiveOrderExit submissionId={submissionId} kind="cancel" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50" />
             </div>
           </section>
         </div>

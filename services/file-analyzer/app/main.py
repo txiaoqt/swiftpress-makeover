@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import secrets
+from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from .models import AnalyzeOutcome, AnalyzeRequest, AnalyzeResponse
 from .orchestrator import AnalysisOrchestrator
 from .settings import Settings
 from .supabase_gateway import SupabaseGateway
+from .worker import DurableAnalysisWorker
 
 
 def constant_time_secret_matches(supplied: str, expected: str) -> bool:
@@ -19,16 +23,38 @@ def constant_time_secret_matches(supplied: str, expected: str) -> bool:
 def create_app(
     settings: Settings | None = None,
     gateway: SupabaseGateway | None = None,
+    *,
+    start_worker: bool = False,
 ) -> FastAPI:
     configured_settings = settings or Settings()  # type: ignore[call-arg]
     configured_gateway = gateway or SupabaseGateway(configured_settings)
     orchestrator = AnalysisOrchestrator(configured_gateway, configured_settings)
+    durable_worker = (
+        DurableAnalysisWorker(configured_gateway, orchestrator, configured_settings)
+        if start_worker
+        else None
+    )
+
+    @asynccontextmanager
+    async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
+        if start_worker:
+            assert durable_worker is not None
+            await durable_worker.start()
+        try:
+            yield
+        finally:
+            if start_worker:
+                assert durable_worker is not None
+                await durable_worker.stop()
+
     application = FastAPI(
         title="SwiftPress File Analyzer",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        lifespan=lifespan,
     )
+    application.state.durable_worker = durable_worker
 
     def require_internal_auth(
         authorization: Annotated[str | None, Header()] = None,
@@ -57,14 +83,16 @@ def create_app(
         dependencies=[Depends(require_internal_auth)],
         include_in_schema=False,
     )
-    def analyze_file(request: AnalyzeRequest) -> AnalyzeResponse | JSONResponse:
-        response = orchestrator.analyze(request.file_id)
+    async def analyze_file(request: AnalyzeRequest) -> AnalyzeResponse | JSONResponse:
+        response = await run_in_threadpool(orchestrator.enqueue, request.file_id)
         http_status = {
+            AnalyzeOutcome.QUEUED: status.HTTP_202_ACCEPTED,
             AnalyzeOutcome.COMPLETED: status.HTTP_200_OK,
             AnalyzeOutcome.FAILED: status.HTTP_200_OK,
             AnalyzeOutcome.UNSUPPORTED: status.HTTP_501_NOT_IMPLEMENTED,
             AnalyzeOutcome.IN_PROGRESS: status.HTTP_409_CONFLICT,
             AnalyzeOutcome.RETRYABLE: status.HTTP_503_SERVICE_UNAVAILABLE,
+            AnalyzeOutcome.CANCELED: status.HTTP_200_OK,
         }[response.status]
         if http_status != status.HTTP_200_OK:
             return JSONResponse(

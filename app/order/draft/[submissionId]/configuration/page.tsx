@@ -12,6 +12,8 @@ import { BookBindingConfigurationForm } from './book-binding-configuration-form'
 import { parseRegisteredCustomerAnalysisResults } from '../../../../../lib/order/registered-customer-analysis-results'
 import { parseBwAnalysisResults, parseBwPrintConfiguration } from '../../../../../lib/order/registered-customer-bw-print'
 import { BwPrintConfigurationForm } from './bw-print-configuration-form'
+import { parseColoredAnalysisResults, parseColoredPrintConfiguration } from '../../../../../lib/order/registered-customer-colored-print'
+import { ActiveOrderExit } from '../../../../../components/order/active-order-exit'
 
 type ConfigurationPageProps = {
   params: Promise<{ submissionId: string }>
@@ -62,22 +64,27 @@ export default async function OrderConfigurationPage({
   }
 
   const isBwPrint = analysis.service_code === 'bw_print'
-  const { data, error } = await supabase.rpc(
-    isBwPrint
-      ? 'get_registered_customer_bw_print_configuration'
-      : 'get_registered_customer_book_binding_configuration',
-    { p_submission_id: submissionId },
-  )
+  const isColoredPrint = analysis.service_code === 'colored_print'
   const configurationRpc = isBwPrint
     ? 'get_registered_customer_bw_print_configuration'
-    : 'get_registered_customer_book_binding_configuration'
+    : isColoredPrint
+      ? 'get_registered_customer_colored_print_configuration'
+      : analysis.service_code === 'book_binding'
+        ? 'get_registered_customer_book_binding_configuration'
+        : null
+  if (!configurationRpc) throwConfigurationLoadError('configuration_dispatch', 'unsupported_service')
+  const { data, error } = await supabase.rpc(
+    configurationRpc,
+    { p_submission_id: submissionId },
+  )
   if (error?.code === 'P0002') notFound()
   if (error) throwConfigurationLoadError(configurationRpc, 'rpc_error', error.code)
 
-  const bookConfiguration = !isBwPrint
+  const bookConfiguration = analysis.service_code === 'book_binding'
     ? parseRegisteredCustomerBookBindingConfiguration(data)
     : null
   const bwConfiguration = isBwPrint ? parseBwPrintConfiguration(data) : null
+  const coloredConfiguration = isColoredPrint ? parseColoredPrintConfiguration(data) : null
   const bwAnalysisResult = isBwPrint
     ? await supabase.rpc('get_registered_customer_bw_print_analysis_results', { p_submission_id: submissionId })
     : null
@@ -91,15 +98,24 @@ export default async function OrderConfigurationPage({
       bwAnalysisResult?.error?.code,
     )
   }
+  const coloredAnalysisResult = isColoredPrint
+    ? await supabase.rpc('get_registered_customer_colored_print_analysis_results', { p_submission_id: submissionId })
+    : null
+  const coloredAnalysis = coloredAnalysisResult && !coloredAnalysisResult.error
+    ? parseColoredAnalysisResults(coloredAnalysisResult.data)
+    : null
+  if (isColoredPrint && !coloredAnalysis) {
+    throwConfigurationLoadError('get_registered_customer_colored_print_analysis_results', coloredAnalysisResult?.error ? 'rpc_error' : 'response_contract_rejected', coloredAnalysisResult?.error?.code)
+  }
   const blankPageKeys = new Set(
-    bwAnalysis?.files.flatMap((file) =>
+    (bwAnalysis ?? coloredAnalysis)?.files.flatMap((file) =>
       (file.analysis?.pages ?? [])
         .filter((page) => page.is_blank)
         .map((page) => `${file.file_id}:${page.page_number}`),
     ) ?? [],
   )
 
-  const configuration = bookConfiguration ?? bwConfiguration
+  const configuration = bookConfiguration ?? bwConfiguration ?? coloredConfiguration
   if (!configuration) {
     throwConfigurationLoadError(configurationRpc, 'response_contract_rejected')
   }
@@ -109,11 +125,11 @@ export default async function OrderConfigurationPage({
 
   return (
     <>
-      <CustomerHeader showBranchLink={false} />
+      <CustomerHeader showBranchLink={false} activeSubmissionId={submissionId} />
       <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
         <div className="mx-auto w-full max-w-5xl">
           <nav aria-label="Order setup breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-            <Link href="/dashboard" className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc]">Main</Link>
+            <ActiveOrderExit submissionId={submissionId} kind="main" className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc]" />
             <span aria-hidden="true">/</span>
             <Link href={registeredCustomerDraftPath(submissionId)} className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc]">Upload</Link>
             <span aria-hidden="true">/</span>
@@ -134,14 +150,15 @@ export default async function OrderConfigurationPage({
               <li aria-current="step"><span className="flex size-8 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-white">3</span></li>
             </ol>
             <h1 id="configuration-heading" className="mt-7 text-4xl font-bold tracking-tight text-[#19285f]">Configuration</h1>
-            <p className="mt-3 text-lg text-slate-700">Set your {isBwPrint ? 'B&W Print' : 'Book Binding'} preferences</p>
+            <p className="mt-3 text-lg text-slate-700">Set your {isBwPrint ? 'B&W Print' : isColoredPrint ? 'Colored Print' : 'Book Binding'} preferences</p>
           </section>
 
           <section aria-labelledby="book-binding-options-heading" className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7">
             <div className="rounded-xl border border-[#d8def1] bg-[#edf0ff] p-5 sm:p-7">
-              <h2 id="book-binding-options-heading" className="text-2xl font-bold text-[#19285f]">{isBwPrint ? 'Print Preferences' : 'Book Binding Options'}</h2>
+              <h2 id="book-binding-options-heading" className="text-2xl font-bold text-[#19285f]">{isBwPrint || isColoredPrint ? 'Print Preferences' : 'Book Binding Options'}</h2>
               <div className="mt-6">
                 {bwConfiguration ? <BwPrintConfigurationForm initialConfiguration={bwConfiguration} blankPageKeys={[...blankPageKeys]} /> : null}
+                {coloredConfiguration ? <BwPrintConfigurationForm initialConfiguration={coloredConfiguration} blankPageKeys={[...blankPageKeys]} /> : null}
                 {bookConfiguration ? <BookBindingConfigurationForm initialConfiguration={bookConfiguration} /> : null}
               </div>
             </div>

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import { proceedBookBindingSubmission } from './actions'
 
-export function ProceedButton({ submissionId }: { submissionId: string }) {
+export function ProceedButton({ submissionId, serviceCode }: { submissionId: string; serviceCode: 'bw_print' | 'colored_print' | 'book_binding' }) {
   const router = useRouter()
   const inFlight = useRef(false)
   const [message, setMessage] = useState('')
@@ -15,7 +15,7 @@ export function ProceedButton({ submissionId }: { submissionId: string }) {
     inFlight.current = true
     setMessage('Locking your reviewed order…')
     try {
-      const result = await proceedBookBindingSubmission(submissionId)
+      const result = await proceedBookBindingSubmission(submissionId, serviceCode)
       if (result.status === 'error') {
         setMessage(result.message)
         return

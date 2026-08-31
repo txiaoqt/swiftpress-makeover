@@ -19,10 +19,9 @@ export default async function BwPrintOperationsPage() {
   }))
   return <ServiceStandardQueue
     serviceName="B&W Print"
+    serviceCode="bw_print"
     description="Process paid B&W orders, mark them Ready for Claiming, and release them using the secure claim credential."
     orders={hydrated}
-    switchHref="/staff/book-binding"
-    switchLabel="Book Binding queue"
     startAction={startBwPrintOrderAction}
     readyAction={markBwPrintReadyAction}
     releaseAction={releaseBwPrintOrderAction}

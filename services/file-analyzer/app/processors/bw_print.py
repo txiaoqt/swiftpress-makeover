@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from enum import StrEnum
@@ -8,8 +9,9 @@ import math
 from typing import Iterable
 
 import fitz
+import numpy as np
 
-from ..models import AnalysisArtifact, ClaimContext, CoverageTier, ProcessorResult
+from ..models import AnalysisArtifact, AnalysisCancelled, ClaimContext, CoverageTier, ProcessorResult
 
 
 class BwPrintProcessingError(RuntimeError):
@@ -63,14 +65,50 @@ class PageObservation:
     bold_text_span_count: int = 0
 
 
-ALGORITHM_VERSION = "bw-printable-visual-v7"
+@dataclass(frozen=True)
+class PageReusableEvidence:
+    """Page-local structures safe to reuse only while page state still matches."""
 
+    document_identity: int
+    page_number: int
+    page_xref: int
+    rotation: int
+    image_info: tuple[dict[str, object], ...]
+    drawings: tuple[dict[str, object], ...]
+
+
+def page_reusable_evidence_matches(
+    page: fitz.Page, evidence: PageReusableEvidence
+) -> bool:
+    parent = page.parent
+    return (
+        parent is not None
+        and id(parent) == evidence.document_identity
+        and page.number == evidence.page_number
+        and page.xref == evidence.page_xref
+        and page.rotation == evidence.rotation
+    )
+
+
+ALGORITHM_VERSION = "bw-printable-visual-v8"
+
+# Retained for the frozen Colored V5 monochrome compatibility path. B&W v8
+# uses the separated surcharge thresholds below.
 VISUAL_SURCHARGE_LOW_MINIMUM = Decimal("30.00")
 VISUAL_SURCHARGE_HIGH_MINIMUM = Decimal("50.00")
+
+BW_VISUAL_SURCHARGE_QUARTER_MINIMUM = Decimal("8.58")
+BW_VISUAL_SURCHARGE_MEDIUM_MINIMUM = Decimal("13.30")
+BW_VISUAL_SURCHARGE_WHOLE_MINIMUM = Decimal("19.96")
 
 # An unfilled vector path covering almost the complete page is commonly a page
 # border or PDF-generation artifact, not commercial content occupancy.
 _VECTOR_OUTLINE_MAX_PAGE_FRACTION = 0.90
+
+# PDF line width zero is a visible device-space hairline. Preserve a small
+# page-space footprint so a rendering stroke is not discarded as zero-area
+# geometry before the established layout union runs.
+_MINIMUM_VISIBLE_VECTOR_STROKE_WIDTH = 0.25
 
 # A standalone branding mark must be anchored to a real document corner, not
 # merely somewhere in the upper or lower part of the page.  These bands retain
@@ -223,7 +261,68 @@ def visual_union_percentage(observation: PageObservation) -> Decimal:
     )
 
 
+def _pricing_visual_regions(observation: PageObservation) -> tuple[LayoutRegion, ...]:
+    """Return existing trusted non-text regions eligible for B&W pricing."""
+    return (
+        *(
+            region
+            for region in observation.image_regions
+            if region.rendered_visible_mark is not False
+        ),
+        *observation.vector_regions,
+    )
+
+
+def _percentage_within_area(
+    regions: Iterable[LayoutRegion], area: LayoutRegion
+) -> Decimal:
+    bounded = _regions_within_area(regions, area)
+    return _rounded_percentage(min((_union_area(bounded) / area.area) * 100, 100))
+
+
+def text_base_coverage_percentage(observation: PageObservation) -> Decimal:
+    """Apply the established layout-union method to trusted text only."""
+    page_area = _page_area(observation)
+    regions = _bounded_regions(
+        observation.text_flow_regions,
+        observation.page_width,
+        observation.page_height,
+    )
+    return _rounded_percentage(min((_union_area(regions) / page_area) * 100, 100))
+
+
+def visual_base_coverage_percentage(observation: PageObservation) -> Decimal:
+    """Price visual-only pages from their trusted visual occupancy union."""
+    return _percentage_within_area(
+        _pricing_visual_regions(observation), printable_content_area(observation)
+    )
+
+
+def ordinary_visual_coverage_percentage(
+    observation: PageObservation, logo_regions: Iterable[ImageRegion]
+) -> Decimal:
+    """Subtract confirmed logo geometry before rounding surcharge coverage."""
+    printable_area = printable_content_area(observation)
+    visual_regions = _regions_within_area(
+        _pricing_visual_regions(observation), printable_area
+    )
+    confirmed_logo_regions = _regions_within_area(logo_regions, printable_area)
+    ordinary_area = max(
+        _union_area(visual_regions) - _union_area(confirmed_logo_regions), 0.0
+    )
+    return _rounded_percentage(min((ordinary_area / printable_area.area) * 100, 100))
+
+
+def logo_coverage_percentage(
+    observation: PageObservation, logo_regions: Iterable[ImageRegion]
+) -> Decimal:
+    return _percentage_within_area(
+        logo_regions, printable_content_area(observation)
+    )
+
+
 def commercial_coverage_percentage(observation: PageObservation) -> Decimal:
+    """Retain the v7 combined-layout metric for frozen Colored V5 reuse."""
     page_area = _page_area(observation)
     regions = _bounded_regions(
         (
@@ -284,7 +383,9 @@ def classify_base_tier(
     visual_only: bool,
     is_blank: bool = False,
 ) -> CoverageTier:
-    tier_code = "bw_blank" if is_blank else "bw_visual_content" if visual_only else None
+    # ``visual_only`` remains in the compatibility signature, but B&W v8
+    # prices visual-only occupancy through the ordinary base percentage tiers.
+    tier_code = "bw_blank" if is_blank else None
     if tier_code:
         match = next((tier for tier in tiers if tier.tier_code == tier_code), None)
     else:
@@ -484,11 +585,17 @@ def _is_structural_logo(
     return _has_strong_seal_profile(region, repeated=repeated)
 
 
-def _logo_states(observations: list[PageObservation]) -> list[DetectionState]:
+@dataclass(frozen=True)
+class LogoEvidence:
+    state: DetectionState
+    regions: tuple[ImageRegion, ...]
+
+
+def _logo_evidence(observations: list[PageObservation]) -> list[LogoEvidence]:
     repeated_header_branding_ids = _stable_repeated_header_branding_ids(
         observations
     )
-    states: list[DetectionState] = []
+    evidence: list[LogoEvidence] = []
     for observation in observations:
         page_area = _page_area(observation)
         candidates = [
@@ -496,37 +603,60 @@ def _logo_states(observations: list[PageObservation]) -> list[DetectionState]:
             for region in observation.image_regions
             if region.digest and region.qr_like is not True and region.area / page_area <= 0.20
         ]
-        if any(
-            id(region) in repeated_header_branding_ids
-            or _is_structural_logo(
-                region,
-                observation,
-                repeated=id(region) in repeated_header_branding_ids,
-            )
+        confirmed_regions = tuple(
+            region
             for region in candidates
-        ):
-            states.append(DetectionState.DETECTED)
+            if (
+                id(region) in repeated_header_branding_ids
+                or _is_structural_logo(
+                    region,
+                    observation,
+                    repeated=id(region) in repeated_header_branding_ids,
+                )
+            )
+        )
+        if confirmed_regions:
+            evidence.append(
+                LogoEvidence(DetectionState.DETECTED, confirmed_regions)
+            )
         elif observation.image_regions and all(
             region.qr_like is True for region in observation.image_regions
         ):
-            states.append(DetectionState.NOT_DETECTED)
+            evidence.append(LogoEvidence(DetectionState.NOT_DETECTED, ()))
         elif observation.image_regions or observation.vector_region_count > 0:
-            states.append(DetectionState.UNCERTAIN)
+            evidence.append(LogoEvidence(DetectionState.UNCERTAIN, ()))
         else:
-            states.append(DetectionState.NOT_DETECTED)
-    return states
+            evidence.append(LogoEvidence(DetectionState.NOT_DETECTED, ()))
+    return evidence
+
+
+def _logo_states(observations: list[PageObservation]) -> list[DetectionState]:
+    """Compatibility projection used by the frozen Colored V5 analyzer."""
+    return [item.state for item in _logo_evidence(observations)]
+
+
+def bw_visual_surcharge_tier(coverage: Decimal) -> str | None:
+    if coverage >= BW_VISUAL_SURCHARGE_WHOLE_MINIMUM:
+        return "WHOLE_VISUAL"
+    if coverage >= BW_VISUAL_SURCHARGE_MEDIUM_MINIMUM:
+        return "MEDIUM_VISUAL"
+    if coverage >= BW_VISUAL_SURCHARGE_QUARTER_MINIMUM:
+        return "QUARTER_VISUAL"
+    return None
 
 
 def classify_observations(
     observations: list[PageObservation], tiers: list[CoverageTier]
 ) -> list[dict[str, object]]:
-    logo_states = _logo_states(observations)
+    logo_evidence = _logo_evidence(observations)
     results: list[dict[str, object]] = []
-    for observation, logo_state in zip(observations, logo_states, strict=True):
+    for observation, page_logo_evidence in zip(
+        observations, logo_evidence, strict=True
+    ):
         page_area = _page_area(observation)
         printable_area = printable_content_area(observation)
         is_blank = is_blank_page(observation)
-        visual_pct = Decimal("0.00") if is_blank else visual_union_percentage(observation)
+        pricing_visual_regions = _pricing_visual_regions(observation)
         dominant_raster = any(
             region.area / page_area >= 0.85
             for region in observation.image_regions
@@ -534,10 +664,7 @@ def classify_observations(
         )
         visual_only = (
             not is_blank
-            and any(
-                region.rendered_visible_mark is not False
-                for region in observation.image_regions
-            )
+            and bool(pricing_visual_regions)
             and observation.native_text_characters <= 20
         )
         scan_state = (
@@ -550,15 +677,35 @@ def classify_observations(
             if observation.image_regions
             else DetectionState.NOT_DETECTED
         )
+        safe_logo_state = (
+            DetectionState.NOT_DETECTED if is_blank else page_logo_evidence.state
+        )
+        logo_pct = (
+            Decimal("0.00")
+            if is_blank
+            else logo_coverage_percentage(observation, page_logo_evidence.regions)
+        )
+        visual_pct = (
+            Decimal("0.00")
+            if is_blank
+            else ordinary_visual_coverage_percentage(
+                observation, page_logo_evidence.regions
+            )
+        )
+        visual_surcharge_tier = (
+            None if visual_only else bw_visual_surcharge_tier(visual_pct)
+        )
         visual_state = (
             DetectionState.DETECTED
-            if visual_pct >= VISUAL_SURCHARGE_LOW_MINIMUM
+            if visual_surcharge_tier is not None
             else DetectionState.NOT_DETECTED
         )
         commercial_coverage = (
             Decimal("0.00")
             if is_blank
-            else commercial_coverage_percentage(observation)
+            else visual_base_coverage_percentage(observation)
+            if visual_only
+            else text_base_coverage_percentage(observation)
         )
         tier = classify_base_tier(
             commercial_coverage,
@@ -578,22 +725,13 @@ def classify_observations(
                     "is_blank": is_blank,
                     "commercial_coverage_pct": float(commercial_coverage),
                     "visual_content_union_pct": float(visual_pct),
+                    "logo_coverage_pct": float(logo_pct),
                     "visual_content_state": visual_state.value,
-                    "visual_surcharge_tier": (
-                        "HIGH"
-                        if visual_pct >= VISUAL_SURCHARGE_HIGH_MINIMUM
-                        else "LOW"
-                        if visual_pct >= VISUAL_SURCHARGE_LOW_MINIMUM
-                        else None
-                    ),
+                    "visual_surcharge_tier": visual_surcharge_tier,
                     "visual_only": visual_only,
                     "scan_state": scan_state.value,
                     "image_state": image_state.value,
-                    "logo_state": (
-                        DetectionState.NOT_DETECTED.value
-                        if is_blank
-                        else logo_state.value
-                    ),
+                    "logo_state": safe_logo_state.value,
                     "evidence": {
                         "native_text_characters": observation.native_text_characters,
                         "text_span_count": observation.text_span_count,
@@ -616,13 +754,20 @@ def classify_observations(
     return results
 
 
+def _grayscale_darkness(samples: memoryview) -> int:
+    sample_values = np.frombuffer(samples, dtype=np.uint8)
+    # uint64 is exact for any sample buffer possible within the bounded worker memory.
+    sample_total = int(np.sum(sample_values, dtype=np.uint64))
+    return 255 * sample_values.size - sample_total
+
+
 def _black_coverage(page: fitz.Page) -> Decimal:
     pixmap = page.get_pixmap(matrix=fitz.Matrix(4 / 3, 4 / 3), colorspace=fitz.csGRAY, alpha=False)
-    samples = pixmap.samples
+    samples = pixmap.samples_mv
     if not samples:
         raise BwPrintProcessingError("page rendering returned no pixels")
-    darkness = sum(255 - sample for sample in samples)
-    return _rounded_percentage((darkness / (255 * len(samples))) * 100)
+    darkness = _grayscale_darkness(samples)
+    return _rounded_percentage((darkness / (255 * samples.nbytes)) * 100)
 
 
 def _region_from_bbox(
@@ -713,13 +858,64 @@ def _vector_regions(
     page_area = float(page_rect.width * page_rect.height)
     regions: list[LayoutRegion] = []
     for drawing in drawings:
-        region = _region_from_bbox(drawing.get("rect"), page_rect)
+        if not _drawing_has_visible_mark(drawing):
+            continue
+
+        bbox = drawing.get("rect")
+        if isinstance(bbox, fitz.Rect):
+            values = (bbox.x0, bbox.y0, bbox.x1, bbox.y1)
+        elif isinstance(bbox, (tuple, list)) and len(bbox) == 4:
+            values = bbox
+        else:
+            continue
+        try:
+            x0, y0, x1, y1 = (float(value) for value in values)
+        except (TypeError, ValueError):
+            continue
+        if not all(math.isfinite(value) for value in (x0, y0, x1, y1)):
+            continue
+
+        stroke = drawing.get("color")
+        stroke_opacity = drawing.get("stroke_opacity", 1.0)
+        has_visible_stroke = (
+            isinstance(stroke, (tuple, list))
+            and isinstance(stroke_opacity, (int, float))
+            and float(stroke_opacity) > 0
+            and any(
+                isinstance(channel, (int, float)) and float(channel) < 0.97
+                for channel in stroke
+            )
+        )
+        if has_visible_stroke:
+            raw_width = drawing.get("width", 1.0)
+            stroke_width = (
+                float(raw_width)
+                if isinstance(raw_width, (int, float))
+                and math.isfinite(float(raw_width))
+                and float(raw_width) > 0
+                else _MINIMUM_VISIBLE_VECTOR_STROKE_WIDTH
+            )
+            half_stroke = stroke_width / 2
+            if x1 <= x0:
+                x0 -= half_stroke
+                x1 += half_stroke
+            if y1 <= y0:
+                y0 -= half_stroke
+                y1 += half_stroke
+
+        region = _region_from_bbox((x0, y0, x1, y1), page_rect)
         if region is None:
             continue
         fill = drawing.get("fill")
-        is_filled = isinstance(fill, (tuple, list)) and any(
-            isinstance(channel, (int, float)) and float(channel) < 0.97
-            for channel in fill
+        fill_opacity = drawing.get("fill_opacity", 1.0)
+        is_filled = (
+            isinstance(fill, (tuple, list))
+            and isinstance(fill_opacity, (int, float))
+            and float(fill_opacity) > 0
+            and any(
+                isinstance(channel, (int, float)) and float(channel) < 0.97
+                for channel in fill
+            )
         )
         page_fraction = region.area / page_area if page_area > 0 else 1.0
         if not is_filled and page_fraction >= _VECTOR_OUTLINE_MAX_PAGE_FRACTION:
@@ -849,49 +1045,89 @@ def _explicit_printable_box(page: fitz.Page, page_rect: fitz.Rect) -> LayoutRegi
     return None
 
 
-def _observe(document: fitz.Document) -> list[PageObservation]:
-    observations: list[PageObservation] = []
-    for index, page in enumerate(document):
-        page_rect = page.rect
-        image_regions: list[ImageRegion] = []
-        for image in page.get_image_info(hashes=True, xrefs=True):
-            region = _region_from_bbox(image.get("bbox"), page_rect)
-            if region is None:
-                continue
-            digest_value = image.get("digest")
-            digest = digest_value.hex() if isinstance(digest_value, bytes) else None
-            raster = page.get_pixmap(
-                matrix=fitz.Matrix(1, 1),
-                colorspace=fitz.csGRAY,
-                alpha=False,
-                clip=fitz.Rect(
-                    region.x0 + float(page_rect.x0),
-                    region.y0 + float(page_rect.y0),
-                    region.x1 + float(page_rect.x0),
-                    region.y1 + float(page_rect.y0),
-                ),
-            )
-            (
+def _image_regions(
+    page: fitz.Page,
+    page_rect: fitz.Rect,
+    feature_predicate: Callable[[ImageRegion], bool] | None = None,
+    *,
+    image_info: tuple[dict[str, object], ...] | None = None,
+) -> tuple[ImageRegion, ...]:
+    image_regions: list[ImageRegion] = []
+    images = (
+        image_info
+        if image_info is not None
+        else tuple(page.get_image_info(hashes=True, xrefs=True))
+    )
+    for image in images:
+        region = _region_from_bbox(image.get("bbox"), page_rect)
+        if region is None:
+            continue
+        digest_value = image.get("digest")
+        digest = digest_value.hex() if isinstance(digest_value, bytes) else None
+        base_region = ImageRegion(region.x0, region.y0, region.x1, region.y1, digest)
+        if feature_predicate is not None and not feature_predicate(base_region):
+            image_regions.append(base_region)
+            continue
+        raster = page.get_pixmap(
+            matrix=fitz.Matrix(1, 1),
+            colorspace=fitz.csGRAY,
+            alpha=False,
+            clip=fitz.Rect(
+                region.x0 + float(page_rect.x0),
+                region.y0 + float(page_rect.y0),
+                region.x1 + float(page_rect.x0),
+                region.y1 + float(page_rect.y0),
+            ),
+        )
+        (
+            qr_like,
+            raster_entropy,
+            transition_density,
+            rendered_visible_mark,
+        ) = _raster_features(raster)
+        image_regions.append(
+            ImageRegion(
+                region.x0,
+                region.y0,
+                region.x1,
+                region.y1,
+                digest,
+                raster.width,
+                raster.height,
                 qr_like,
                 raster_entropy,
                 transition_density,
                 rendered_visible_mark,
-            ) = _raster_features(raster)
-            image_regions.append(
-                ImageRegion(
-                    region.x0,
-                    region.y0,
-                    region.x1,
-                    region.y1,
-                    digest,
-                    raster.width,
-                    raster.height,
-                    qr_like,
-                    raster_entropy,
-                    transition_density,
-                    rendered_visible_mark,
-                )
             )
+        )
+    return tuple(image_regions)
+
+
+def _observe(
+    document: fitz.Document,
+    cancellation_checkpoint: Callable[[], None] | None = None,
+    *,
+    raster_feature_predicate: Callable[[int, ImageRegion], bool] | None = None,
+    reusable_evidence_sink: list[PageReusableEvidence] | None = None,
+) -> list[PageObservation]:
+    observations: list[PageObservation] = []
+    for index, page in enumerate(document):
+        if cancellation_checkpoint:
+            cancellation_checkpoint()
+        page_rect = page.rect
+        image_info = (
+            tuple(page.get_image_info(hashes=True, xrefs=True))
+            if reusable_evidence_sink is not None
+            else None
+        )
+        image_regions = _image_regions(
+            page,
+            page_rect,
+            None
+            if raster_feature_predicate is None
+            else lambda region: raster_feature_predicate(index, region),
+            image_info=image_info,
+        )
         (
             text_flow_regions,
             native_text_characters,
@@ -900,6 +1136,19 @@ def _observe(document: fitz.Document) -> list[PageObservation]:
             text_span_count,
         ) = _text_flow_regions(page, page_rect)
         drawings = page.get_drawings()
+        if reusable_evidence_sink is not None:
+            if image_info is None or page.number is None:
+                raise BwPrintProcessingError("page reusable evidence is incomplete")
+            reusable_evidence_sink.append(
+                PageReusableEvidence(
+                    document_identity=id(document),
+                    page_number=page.number,
+                    page_xref=page.xref,
+                    rotation=page.rotation,
+                    image_info=image_info,
+                    drawings=tuple(drawings),
+                )
+            )
         observations.append(
             PageObservation(
                 page_number=index + 1,
@@ -907,7 +1156,7 @@ def _observe(document: fitz.Document) -> list[PageObservation]:
                 page_height=float(page_rect.height),
                 black_coverage_pct=_black_coverage(page),
                 native_text_characters=native_text_characters,
-                image_regions=tuple(image_regions),
+                image_regions=image_regions,
                 printable_area=_explicit_printable_box(page, page_rect),
                 vector_region_count=len(drawings),
                 text_flow_regions=text_flow_regions,
@@ -920,6 +1169,8 @@ def _observe(document: fitz.Document) -> list[PageObservation]:
                 bold_text_span_count=bold_text_span_count,
             )
         )
+        if cancellation_checkpoint:
+            cancellation_checkpoint()
     return observations
 
 
@@ -928,7 +1179,8 @@ class BwPrintProcessor:
     requires_artifact = True
 
     def process(
-        self, context: ClaimContext, artifact: AnalysisArtifact | None = None
+        self, context: ClaimContext, artifact: AnalysisArtifact | None = None,
+        cancellation_checkpoint: Callable[[], None] | None = None,
     ) -> ProcessorResult:
         if artifact is None or context.coverage_tiers is None:
             raise BwPrintProcessingError("trusted B&W inputs are incomplete")
@@ -936,8 +1188,8 @@ class BwPrintProcessor:
             document = fitz.open(stream=artifact.content, filetype="pdf")
             if document.needs_pass or document.page_count != context.page_count:
                 raise BwPrintProcessingError("validated page identity changed")
-            observations = _observe(document)
-        except BwPrintProcessingError:
+            observations = _observe(document, cancellation_checkpoint)
+        except (AnalysisCancelled, BwPrintProcessingError):
             raise
         except Exception as error:
             raise BwPrintProcessingError("PDF analysis failed") from error

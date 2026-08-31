@@ -622,6 +622,14 @@ SELECT throws_ok(
   'percentage ranges require both boundaries'
 );
 
+-- This legacy fixture validates seed-compatible tiers. Isolate its historical
+-- Colored range from the persistent production ranges; ROLLBACK restores them.
+UPDATE public.coverage_tiers
+SET is_active = false
+WHERE service_code = 'colored_print'
+  AND trigger_type = 'percentage_range'
+  AND is_active;
+
 INSERT INTO public.coverage_tiers (
   service_code,
   tier_code,

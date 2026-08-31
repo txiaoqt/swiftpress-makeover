@@ -13,6 +13,16 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '../../../../lib/supabase/client'
 import { DOCX_CANONICAL_WARNING } from '../../../../lib/order/canonical-artifact'
 import {
+  armRegisteredCustomerAnalysisCycle,
+  consumeRegisteredCustomerAnalysisCycle,
+  isRegisteredCustomerAnalysisCycleArmed,
+} from '../../../../lib/order/registered-customer-analysis-cycle'
+import {
+  registeredCustomerAnalysisObservationState,
+  type RegisteredCustomerAnalysisObservationState,
+} from '../../../../lib/order/registered-customer-analysis-observation'
+import { parseRegisteredCustomerAnalysisResults } from '../../../../lib/order/registered-customer-analysis-results'
+import {
   formatBytes,
   parseRegisteredCustomerUploadContext,
   preflightRegisteredCustomerFile,
@@ -69,6 +79,7 @@ const statusLabels: Partial<
 
 const analyzerWakeWindowMs = 90_000
 const analyzerReadinessRetryMs = 4_000
+const analysisObservationIntervalMs = 1_500
 
 function wait(milliseconds: number) {
   return new Promise<void>((resolve) => {
@@ -94,6 +105,14 @@ export function RegisteredCustomerFileUpload({
     useRef(false)
   const validationAttemptsRef =
     useRef(new Set<string>())
+  const analysisObservationInFlightRef =
+    useRef(false)
+  const analysisNavigationStartedRef =
+    useRef(false)
+  const analysisCycleArmedRef =
+    useRef(false)
+  const analysisCycleSubmissionIdRef =
+    useRef(context.submission_id)
 
   const [operationState, setOperationState] =
     useState<OperationState>('idle')
@@ -105,10 +124,24 @@ export function RegisteredCustomerFileUpload({
     useState(false)
   const [isProceeding, setIsProceeding] =
     useState(false)
+  const [analysisObservationState, setAnalysisObservationState] =
+    useState<RegisteredCustomerAnalysisObservationState>('idle')
+  const [analysisObservationCycle, setAnalysisObservationCycle] =
+    useState(0)
 
   const isBusy =
     operationState !== 'idle' &&
     operationState !== 'halted'
+  const supportsAnalysis =
+    context.service_code === 'book_binding' ||
+    context.service_code === 'bw_print' ||
+    context.service_code === 'colored_print'
+  const canObserveAnalysis =
+    supportsAnalysis &&
+    context.files.length > 0 &&
+    context.files.every(
+      (file) => file.validation_status === 'valid',
+    )
 
   const canChooseFile =
     context.can_upload_more &&
@@ -121,14 +154,14 @@ export function RegisteredCustomerFileUpload({
     }
   }, [])
 
-  function showError(message: string) {
+  const showError = useCallback((message: string) => {
     setErrorMessage(message)
     setStatusMessage('')
 
     window.requestAnimationFrame(() => {
       errorRef.current?.focus()
     })
-  }
+  }, [])
 
   const validateRegisteredFile =
     useCallback(
@@ -415,7 +448,7 @@ export function RegisteredCustomerFileUpload({
   async function proceedToAnalysis() {
     if (
       proceedInFlightRef.current ||
-      (context.service_code !== 'book_binding' && context.service_code !== 'bw_print')
+      !supportsAnalysis
     ) {
       return
     }
@@ -427,7 +460,7 @@ export function RegisteredCustomerFileUpload({
       'Preparing your documents for analysis.',
     )
 
-    let hasNavigated = false
+    let analysisAccepted = false
 
     try {
       const deadline =
@@ -463,11 +496,16 @@ export function RegisteredCustomerFileUpload({
           if (
             result.status === 'ready'
           ) {
-            router.push(
-              `/order/draft/${context.submission_id}/analysis`,
+            analysisAccepted = true
+            analysisCycleArmedRef.current = true
+            armRegisteredCustomerAnalysisCycle(
+              context.submission_id,
             )
-
-            hasNavigated = true
+            setStatusMessage('')
+            setAnalysisObservationState('queued')
+            setAnalysisObservationCycle(
+              (cycle) => cycle + 1,
+            )
             return
           }
 
@@ -509,7 +547,7 @@ export function RegisteredCustomerFileUpload({
         'SwiftPress could not start analysis right now. Please try again later.',
       )
     } finally {
-      if (!hasNavigated) {
+      if (!analysisAccepted) {
         proceedInFlightRef.current =
           false
         setIsProceeding(false)
@@ -593,6 +631,167 @@ export function RegisteredCustomerFileUpload({
   }, [
     context.files,
     validateRegisteredFile,
+  ])
+
+  useEffect(() => {
+    if (!canObserveAnalysis) {
+      return
+    }
+
+    let isMounted = true
+    let observationTimer: number | null = null
+
+    if (
+      analysisCycleSubmissionIdRef.current !==
+      context.submission_id
+    ) {
+      analysisCycleSubmissionIdRef.current =
+        context.submission_id
+      analysisCycleArmedRef.current = false
+      analysisNavigationStartedRef.current = false
+      proceedInFlightRef.current = false
+    }
+
+    analysisCycleArmedRef.current =
+      analysisCycleArmedRef.current ||
+      isRegisteredCustomerAnalysisCycleArmed(
+        context.submission_id,
+      )
+
+    function scheduleNextObservation() {
+      if (!isMounted) return
+      observationTimer = window.setTimeout(
+        () => void observeAnalysis(),
+        analysisObservationIntervalMs,
+      )
+    }
+
+    async function observeAnalysis() {
+      if (
+        !isMounted ||
+        analysisNavigationStartedRef.current
+      ) {
+        return
+      }
+
+      if (analysisObservationInFlightRef.current) {
+        scheduleNextObservation()
+        return
+      }
+
+      analysisObservationInFlightRef.current = true
+
+      try {
+        const supabase = createClient()
+        const { data, error } = await supabase.rpc(
+          'get_registered_customer_file_analysis_results',
+          {
+            p_submission_id: context.submission_id,
+          },
+        )
+
+        if (!isMounted) return
+
+        const results = error
+          ? null
+          : parseRegisteredCustomerAnalysisResults(data)
+
+        if (
+          !results ||
+          results.submission_id !== context.submission_id
+        ) {
+          scheduleNextObservation()
+          return
+        }
+
+        const nextState =
+          registeredCustomerAnalysisObservationState(results)
+
+        if (nextState === 'idle') {
+          analysisCycleArmedRef.current = false
+          consumeRegisteredCustomerAnalysisCycle(
+            context.submission_id,
+          )
+          proceedInFlightRef.current = false
+          setIsProceeding(false)
+          return
+        }
+
+        if (
+          nextState === 'queued' ||
+          nextState === 'processing'
+        ) {
+          analysisCycleArmedRef.current = true
+          armRegisteredCustomerAnalysisCycle(
+            context.submission_id,
+          )
+        }
+
+        setStatusMessage('')
+        setAnalysisObservationState(nextState)
+
+        if (nextState === 'completed') {
+          const shouldRedirect =
+            analysisCycleArmedRef.current ||
+            isRegisteredCustomerAnalysisCycleArmed(
+              context.submission_id,
+            )
+
+          if (!shouldRedirect) {
+            proceedInFlightRef.current = false
+            setIsProceeding(false)
+            return
+          }
+
+          analysisCycleArmedRef.current = false
+          consumeRegisteredCustomerAnalysisCycle(
+            context.submission_id,
+          )
+          analysisNavigationStartedRef.current = true
+          router.replace(
+            `/order/draft/${context.submission_id}/analysis`,
+          )
+          return
+        }
+
+        if (nextState === 'failed') {
+          analysisCycleArmedRef.current = false
+          consumeRegisteredCustomerAnalysisCycle(
+            context.submission_id,
+          )
+          proceedInFlightRef.current = false
+          setIsProceeding(false)
+          showError(
+            'Analysis could not be completed for one or more documents. Please contact SwiftPress for assistance with your order setup.',
+          )
+          return
+        }
+
+        setIsProceeding(true)
+        scheduleNextObservation()
+      } catch {
+        if (isMounted) {
+          scheduleNextObservation()
+        }
+      } finally {
+        analysisObservationInFlightRef.current = false
+      }
+    }
+
+    void observeAnalysis()
+
+    return () => {
+      isMounted = false
+      if (observationTimer !== null) {
+        window.clearTimeout(observationTimer)
+      }
+    }
+  }, [
+    analysisObservationCycle,
+    canObserveAnalysis,
+    context.submission_id,
+    router,
+    showError,
   ])
 
   return (
@@ -719,7 +918,24 @@ export function RegisteredCustomerFileUpload({
           aria-live="polite"
           aria-atomic="true"
         >
-          {statusMessage ||
+          {analysisObservationState === 'queued' ||
+          analysisObservationState === 'processing' ? (
+            <div
+              role="status"
+              aria-busy="true"
+              className="mt-6 flex flex-col items-center justify-center text-center"
+            >
+              <span
+                aria-hidden="true"
+                className="size-8 animate-spin rounded-full border-4 border-slate-200 border-t-[#4774f6]"
+              />
+              <p className="mt-3 text-sm font-medium text-slate-700">
+                {analysisObservationState === 'queued'
+                  ? 'Analysis is starting…'
+                  : 'Analysis is in progress…'}
+              </p>
+            </div>
+          ) : statusMessage ||
           statusLabels[
             operationState
           ] ? (
@@ -834,7 +1050,7 @@ export function RegisteredCustomerFileUpload({
         )}
       </section>
 
-      {context.service_code === 'book_binding' || context.service_code === 'bw_print' ? (
+      {context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print' ? (
         <button
           type="button"
           onClick={() =>
@@ -842,6 +1058,7 @@ export function RegisteredCustomerFileUpload({
           }
           disabled={
             isProceeding ||
+            analysisObservationState === 'failed' ||
             context.files.length === 0 ||
             context.files.some(
               (file) =>
@@ -853,8 +1070,12 @@ export function RegisteredCustomerFileUpload({
           className="mt-8 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isProceeding
-            ? 'Starting analysis…'
-            : 'Proceed to Analysis'}
+            ? analysisObservationState === 'processing'
+              ? 'Analysis in progress…'
+              : 'Starting analysis…'
+            : analysisObservationState === 'failed'
+              ? 'Analysis could not be completed'
+              : 'Proceed to Analysis'}
         </button>
       ) : null}
     </div>

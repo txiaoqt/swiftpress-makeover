@@ -13,6 +13,7 @@ import { ProceedButton } from './proceed-button'
 import { parseBwCostPreview } from '../../../../../lib/order/registered-customer-bw-print'
 import { CanonicalPdfPreview } from '../../../../../components/order/canonical-pdf-preview'
 import { isDocxFileName } from '../../../../../lib/order/canonical-artifact'
+import { parseColoredCostPreview } from '../../../../../lib/order/registered-customer-colored-print'
 
 export default async function OrderReviewPage({
   params,
@@ -24,13 +25,23 @@ export default async function OrderReviewPage({
   if (!submissionId) notFound()
 
   const { supabase } = await requireRegisteredCustomer()
-  const bwResponse = await supabase.rpc('get_registered_customer_bw_print_cost_preview', { p_submission_id: submissionId })
-  const bwPreview = bwResponse.error ? null : parseBwCostPreview(bwResponse.data)
-  const bookResponse = bwPreview ? null : await supabase.rpc('get_registered_customer_book_binding_cost_preview', { p_submission_id: submissionId })
-  const bookPreview = bookResponse && !bookResponse.error ? parseBookBindingCostPreview(bookResponse.data) : null
-  const preview = bwPreview ?? bookPreview
+  const serviceResponse = await supabase.rpc('get_registered_customer_review_service', { p_submission_id: submissionId })
+  if (serviceResponse.error?.code === 'P0002') notFound()
+  if (serviceResponse.error || !['bw_print', 'colored_print', 'book_binding'].includes(String(serviceResponse.data))) throw new Error('SwiftPress could not resolve the reviewed order service')
+  const serviceCode = serviceResponse.data as 'bw_print' | 'colored_print' | 'book_binding'
+  const previewResponse = serviceCode === 'bw_print'
+    ? await supabase.rpc('get_registered_customer_bw_print_cost_preview', { p_submission_id: submissionId })
+    : serviceCode === 'colored_print'
+      ? await supabase.rpc('get_registered_customer_colored_print_cost_preview', { p_submission_id: submissionId })
+      : await supabase.rpc('get_registered_customer_book_binding_cost_preview', { p_submission_id: submissionId })
+  if (previewResponse.error) throw new Error('SwiftPress could not load the authoritative cost preview')
+  const bwPreview = serviceCode === 'bw_print' ? parseBwCostPreview(previewResponse.data) : null
+  const coloredPreview = serviceCode === 'colored_print' ? parseColoredCostPreview(previewResponse.data) : null
+  const bookPreview = serviceCode === 'book_binding' ? parseBookBindingCostPreview(previewResponse.data) : null
+  const preview = bwPreview ?? coloredPreview ?? bookPreview
   if (!preview) notFound()
   const isBwPrint = preview.service.code === 'bw_print'
+  const isColoredPrint = preview.service.code === 'colored_print'
 
   const isLocked = preview.status === 'payment_pending' && preview.is_locked
   const isEditable = preview.status === 'draft' && !preview.is_locked
@@ -38,7 +49,7 @@ export default async function OrderReviewPage({
 
   return (
     <>
-      <CustomerHeader showBranchLink={false} />
+      <CustomerHeader showBranchLink={false} activeSubmissionId={isEditable ? submissionId : undefined} />
       <main className="min-h-screen bg-white px-5 py-8 sm:px-8 sm:py-12">
         <div className="mx-auto max-w-5xl">
           <Link href={isLocked ? registeredCustomerPaymentPath(submissionId) : registeredCustomerConfigurationPath(submissionId)} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#315fdc] hover:underline">
@@ -59,6 +70,7 @@ export default async function OrderReviewPage({
                 ['Branch', preview.branch.name],
                 ['Service', preview.service.display_name],
                 ['Paper Size', preview.paper_size.toUpperCase()],
+                ...(isColoredPrint ? [['Paper Stock', coloredPreview?.paper_stock_display_name ?? 'Standard Bond']] : []),
                 ['Copies', String(preview.quantity)],
               ].map(([label, value]) => (
                 <div key={label} className="bg-[#edf0ff] p-5">
@@ -105,7 +117,7 @@ export default async function OrderReviewPage({
               </div>
 
               {preview.uses_provisional_configuration ? (
-                <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This order uses approved provisional {isBwPrint ? 'B&W Print' : 'Book Binding'} configuration. The accepted amount will be preserved when you proceed.</p>
+                <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This order uses approved provisional {isBwPrint ? 'B&W Print' : isColoredPrint ? 'Colored Print' : 'Book Binding'} configuration. The accepted amount will be preserved when you proceed.</p>
               ) : null}
 
               <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]">
@@ -115,7 +127,7 @@ export default async function OrderReviewPage({
           </section>
 
           <div className="mx-auto mt-7 max-w-xl">
-            {isLocked ? <Link href={registeredCustomerPaymentPath(submissionId)} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc]">Return to Payment</Link> : <ProceedButton submissionId={submissionId} />}
+            {isLocked ? <Link href={registeredCustomerPaymentPath(submissionId)} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc]">Return to Payment</Link> : <ProceedButton submissionId={submissionId} serviceCode={serviceCode} />}
           </div>
         </div>
       </main>

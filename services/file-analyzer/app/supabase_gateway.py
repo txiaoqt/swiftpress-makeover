@@ -13,6 +13,8 @@ from .models import (
     CanonicalArtifactContext,
     ClaimContext,
     ProcessorResult,
+    RecoveryResult,
+    ReleaseResult,
 )
 from .settings import Settings
 
@@ -79,18 +81,70 @@ class SupabaseGateway:
         except ValidationError as error:
             raise GatewayUnavailable("analysis state returned an invalid response") from error
 
-    def claim_analysis(self, analysis_id: UUID, engine_version: str) -> ClaimContext:
-        data = self._execute(
-            "claim_registered_customer_file_analysis",
-            {
-                "p_analysis_id": str(analysis_id),
+    def claim_next_analysis(
+        self,
+        worker_id: str,
+        engine_version: str,
+        workload_class: str,
+        lease_seconds: int,
+        max_attempts: int,
+        interactive_max_pages: int | None = None,
+        interactive_max_bytes: int | None = None,
+    ) -> ClaimContext | None:
+        parameters: dict[str, object] = {
+                "p_worker_id": worker_id,
                 "p_engine_version": engine_version,
-            },
-        )
+                "p_workload_class": workload_class,
+                "p_lease_seconds": lease_seconds,
+                "p_max_attempts": max_attempts,
+        }
+        if workload_class in {"interactive", "general"}:
+            parameters.update(
+                {
+                    "p_interactive_max_pages": interactive_max_pages,
+                    "p_interactive_max_bytes": interactive_max_bytes,
+                }
+            )
+            data = self._execute(
+                "claim_next_registered_customer_file_analysis_lane",
+                parameters,
+            )
+        else:
+            data = self._execute(
+                "claim_next_registered_customer_file_analysis",
+                parameters,
+            )
+        if data is None:
+            return None
         try:
             return ClaimContext.model_validate(data)
         except ValidationError as error:
             raise GatewayUnavailable("analysis claim returned an invalid response") from error
+
+    def renew_analysis_lease(
+        self, analysis_id: UUID, worker_id: str, lease_seconds: int
+    ) -> bool:
+        data = self._execute(
+            "renew_registered_customer_file_analysis_lease",
+            {
+                "p_analysis_id": str(analysis_id),
+                "p_worker_id": worker_id,
+                "p_lease_seconds": lease_seconds,
+            },
+        )
+        if not isinstance(data, bool):
+            raise GatewayUnavailable("analysis lease renewal returned an invalid response")
+        return data
+
+    def recover_stale_analyses(self, max_attempts: int) -> RecoveryResult:
+        data = self._execute(
+            "recover_stale_registered_customer_file_analyses",
+            {"p_max_attempts": max_attempts, "p_limit": 25},
+        )
+        try:
+            return RecoveryResult.model_validate(data)
+        except ValidationError as error:
+            raise GatewayUnavailable("analysis recovery returned an invalid response") from error
 
     def download_analysis_artifact(self, context: ClaimContext) -> AnalysisArtifact:
         data = self._execute(
@@ -118,12 +172,13 @@ class SupabaseGateway:
             raise AnalysisNotEligible("canonical artifact integrity check failed") from error
 
     def complete_analysis(
-        self, analysis_id: UUID, result: ProcessorResult
+        self, analysis_id: UUID, worker_id: str, result: ProcessorResult
     ) -> UUID:
         data = self._execute(
-            "complete_registered_customer_file_analysis",
+            "complete_registered_customer_file_analysis_attempt",
             {
                 "p_analysis_id": str(analysis_id),
+                "p_worker_id": worker_id,
                 "p_total_pages": result.total_pages,
                 "p_summary": result.summary,
                 "p_page_results": result.page_results,
@@ -140,12 +195,13 @@ class SupabaseGateway:
         return completed_id
 
     def fail_analysis(
-        self, analysis_id: UUID, error_code: str, error_message: str
+        self, analysis_id: UUID, worker_id: str, error_code: str, error_message: str
     ) -> UUID:
         data = self._execute(
-            "fail_registered_customer_file_analysis",
+            "fail_registered_customer_file_analysis_attempt",
             {
                 "p_analysis_id": str(analysis_id),
+                "p_worker_id": worker_id,
                 "p_error_code": error_code,
                 "p_error_message": error_message,
             },
@@ -157,4 +213,54 @@ class SupabaseGateway:
         if failed_id != analysis_id:
             raise GatewayUnavailable("analysis failure identity does not match")
         return failed_id
+
+    def release_analysis(self, analysis_id: UUID, worker_id: str) -> ReleaseResult:
+        data = self._execute(
+            "release_registered_customer_file_analysis_attempt",
+            {"p_analysis_id": str(analysis_id), "p_worker_id": worker_id},
+        )
+        try:
+            return ReleaseResult.model_validate(data)
+        except ValidationError as error:
+            raise GatewayUnavailable("analysis release returned an invalid response") from error
+
+    def is_cancellation_requested(self, analysis_id: UUID) -> bool:
+        data = self._execute(
+            "is_registered_customer_analysis_cancellation_requested",
+            {"p_analysis_id": str(analysis_id)},
+        )
+        if not isinstance(data, bool):
+            raise GatewayUnavailable("analysis cancellation state is invalid")
+        return data
+
+    def retire_canceled_analysis(self, analysis_id: UUID) -> UUID:
+        data = self._execute(
+            "retire_registered_customer_canceled_analysis",
+            {"p_analysis_id": str(analysis_id)},
+        )
+        try:
+            return _UUID_ADAPTER.validate_python(data)
+        except ValidationError as error:
+            raise GatewayUnavailable("canceled analysis retirement is invalid") from error
+
+    def finalize_canceled_submission(self, submission_id: UUID) -> None:
+        data = self._execute(
+            "finalize_registered_customer_active_order_cancellation",
+            {"p_submission_id": str(submission_id)},
+        )
+        if not isinstance(data, dict) or data.get("cleanup_ready") is not True:
+            return
+        objects = data.get("objects")
+        if not isinstance(objects, list):
+            raise GatewayUnavailable("canceled storage cleanup context is invalid")
+        grouped: dict[str, list[str]] = {}
+        for item in objects:
+            if not isinstance(item, dict) or not isinstance(item.get("bucket"), str) or not isinstance(item.get("path"), str):
+                raise GatewayUnavailable("canceled storage object identity is invalid")
+            grouped.setdefault(item["bucket"], []).append(item["path"])
+        for bucket, paths in grouped.items():
+            try:
+                self._client.storage.from_(bucket).remove(paths)
+            except Exception as error:
+                raise GatewayUnavailable("canceled storage cleanup is unavailable") from error
 

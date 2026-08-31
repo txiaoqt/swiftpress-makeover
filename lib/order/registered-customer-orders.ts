@@ -12,6 +12,8 @@ export type CustomerOrderSummary = {
   status: string
   total_amount: number | string
   total_pages: number
+  printable_pages?: number | null
+  blank_pages?: number | null
   created_at: string
   earliest_ready_at: string | null
 }
@@ -35,7 +37,10 @@ export type CustomerOrderDetail = {
   branch_name: string
   quantity: number
   paper_size: string
+  paper_stock_display_name: string | null
   total_pages: number
+  printable_pages: number | null
+  blank_pages: number | null
   total_amount: number | string
   created_at: string
   confirmed_at: string | null
@@ -50,24 +55,120 @@ export type CustomerOrderDetail = {
     file_id: string
     file_sequence: number
     page_number: number
-    tier_code: string
-    tier_name: string
+    tier_code: string | null
+    tier_name: string | null
     black_coverage_pct: number
+    colored_coverage_pct?: number
+    colored_pricing_coverage_pct?: number
     analysis_payload: {
+      algorithm_version?: string
       is_blank?: boolean
       commercial_coverage_pct?: number
+      colored_coverage_pct?: number
+      colored_pricing_coverage_pct?: number
       visual_content_state?: string
       visual_content_union_pct?: number
       visual_only?: boolean
       logo_state?: string
+      page_classification?: 'BLANK' | 'SCANNED' | 'MONOCHROME' | 'ACTUAL_COLOR'
+      pricing_family?: 'blank' | 'scanned' | 'bw' | 'colored'
     }
   }>
   finishing_items: unknown[]
 }
 
 export function parseCustomerOrderDetail(value: unknown): CustomerOrderDetail | null {
-  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.order_reference !== 'string' || typeof value.status !== 'string' || typeof value.service_code !== 'string' || typeof value.service_display_name !== 'string' || typeof value.branch_name !== 'string' || value.branch_name.trim() === '' || !Array.isArray(value.files) || !Array.isArray(value.history) || !Array.isArray(value.cost_items) || !Array.isArray(value.page_analyses) || !Array.isArray(value.finishing_items)) return null
-  return value as unknown as CustomerOrderDetail
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.order_reference !== 'string' || typeof value.status !== 'string' || typeof value.service_code !== 'string' || typeof value.service_display_name !== 'string' || typeof value.branch_name !== 'string' || value.branch_name.trim() === '' || typeof value.quantity !== 'number' || !Number.isSafeInteger(value.quantity) || typeof value.paper_size !== 'string' || !isNullableString(value.paper_stock_display_name) || typeof value.total_pages !== 'number' || !Number.isSafeInteger(value.total_pages) || value.total_pages < 0 || !isNullablePageCount(value.printable_pages) || !isNullablePageCount(value.blank_pages) || (typeof value.total_amount !== 'number' && typeof value.total_amount !== 'string') || typeof value.created_at !== 'string' || !isNullableString(value.confirmed_at) || !isNullableString(value.processing_started_at) || !isNullableString(value.ready_at) || !isNullableString(value.completed_at) || !Array.isArray(value.files) || !Array.isArray(value.history) || !Array.isArray(value.cost_items) || !Array.isArray(value.page_analyses) || !Array.isArray(value.finishing_items)) return null
+
+  const estimate = parseOrderEstimate(value.estimate)
+  if (estimate === undefined) return null
+  const files = value.files.map(parseOrderFile)
+  const history = value.history.map(parseOrderHistory)
+  const pageAnalyses = value.page_analyses.map(parseOrderPageAnalysis)
+  if (files.some((file) => file === null) || history.some((entry) => entry === null) || pageAnalyses.some((page) => page === null)) return null
+
+  return {
+    id: value.id,
+    order_reference: value.order_reference,
+    status: value.status,
+    service_code: value.service_code,
+    service_display_name: value.service_display_name,
+    branch_name: value.branch_name,
+    quantity: value.quantity,
+    paper_size: value.paper_size,
+    paper_stock_display_name: value.paper_stock_display_name,
+    total_pages: value.total_pages,
+    printable_pages: value.printable_pages,
+    blank_pages: value.blank_pages,
+    total_amount: value.total_amount,
+    created_at: value.created_at,
+    confirmed_at: value.confirmed_at,
+    processing_started_at: value.processing_started_at,
+    ready_at: value.ready_at,
+    completed_at: value.completed_at,
+    estimate,
+    files: files.filter((file): file is NonNullable<typeof file> => file !== null),
+    history: history.filter((entry): entry is NonNullable<typeof entry> => entry !== null),
+    cost_items: value.cost_items,
+    page_analyses: pageAnalyses.filter((page): page is NonNullable<typeof page> => page !== null),
+    finishing_items: value.finishing_items,
+  }
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
+}
+
+function isNullablePageCount(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
+}
+
+function parseOrderEstimate(value: unknown): CustomerOrderDetail['estimate'] | undefined {
+  if (value === null) return null
+  if (!isRecord(value) || typeof value.status !== 'string' || !isNullableString(value.earliest_ready_at) || !isNullableString(value.latest_ready_at) || !isNullableString(value.unavailable_reason)) return undefined
+  return { status: value.status, earliest_ready_at: value.earliest_ready_at, latest_ready_at: value.latest_ready_at, unavailable_reason: value.unavailable_reason }
+}
+
+function parseOrderFile(value: unknown): CustomerOrderDetail['files'][number] | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.original_file_name !== 'string' || typeof value.page_count !== 'number' || !Number.isSafeInteger(value.page_count) || value.page_count < 0 || typeof value.created_at !== 'string') return null
+  return { id: value.id, original_file_name: value.original_file_name, page_count: value.page_count, created_at: value.created_at }
+}
+
+function parseOrderHistory(value: unknown): CustomerOrderDetail['history'][number] | null {
+  if (!isRecord(value) || !isNullableString(value.from_status) || typeof value.to_status !== 'string' || typeof value.changed_at !== 'string' || !isNullableString(value.reason)) return null
+  return { from_status: value.from_status, to_status: value.to_status, changed_at: value.changed_at, reason: value.reason }
+}
+
+function parseOrderPageAnalysis(value: unknown): CustomerOrderDetail['page_analyses'][number] | null {
+  if (!isRecord(value) || typeof value.file_id !== 'string' || typeof value.file_sequence !== 'number' || !Number.isSafeInteger(value.file_sequence) || typeof value.page_number !== 'number' || !Number.isSafeInteger(value.page_number) || !isNullableString(value.tier_code) || !isNullableString(value.tier_name) || typeof value.black_coverage_pct !== 'number' || (value.colored_coverage_pct !== undefined && typeof value.colored_coverage_pct !== 'number') || (value.colored_pricing_coverage_pct !== undefined && typeof value.colored_pricing_coverage_pct !== 'number') || !isRecord(value.analysis_payload)) return null
+  const payload = value.analysis_payload
+  const classification = payload.page_classification
+  const pricingFamily = payload.pricing_family
+  if (classification !== undefined && classification !== 'BLANK' && classification !== 'SCANNED' && classification !== 'MONOCHROME' && classification !== 'ACTUAL_COLOR') return null
+  if (pricingFamily !== undefined && pricingFamily !== 'blank' && pricingFamily !== 'scanned' && pricingFamily !== 'bw' && pricingFamily !== 'colored') return null
+  return {
+    file_id: value.file_id,
+    file_sequence: value.file_sequence,
+    page_number: value.page_number,
+    tier_code: value.tier_code,
+    tier_name: value.tier_name,
+    black_coverage_pct: value.black_coverage_pct,
+    colored_coverage_pct: value.colored_coverage_pct,
+    colored_pricing_coverage_pct: value.colored_pricing_coverage_pct,
+    analysis_payload: {
+      algorithm_version: typeof payload.algorithm_version === 'string' ? payload.algorithm_version : undefined,
+      is_blank: typeof payload.is_blank === 'boolean' ? payload.is_blank : undefined,
+      commercial_coverage_pct: typeof payload.commercial_coverage_pct === 'number' ? payload.commercial_coverage_pct : undefined,
+      colored_coverage_pct: typeof payload.colored_coverage_pct === 'number' ? payload.colored_coverage_pct : typeof value.colored_coverage_pct === 'number' ? value.colored_coverage_pct : undefined,
+      colored_pricing_coverage_pct: typeof payload.colored_pricing_coverage_pct === 'number' ? payload.colored_pricing_coverage_pct : typeof value.colored_pricing_coverage_pct === 'number' ? value.colored_pricing_coverage_pct : undefined,
+      visual_content_state: typeof payload.visual_content_state === 'string' ? payload.visual_content_state : undefined,
+      visual_content_union_pct: typeof payload.visual_content_union_pct === 'number' ? payload.visual_content_union_pct : undefined,
+      visual_only: typeof payload.visual_only === 'boolean' ? payload.visual_only : undefined,
+      logo_state: typeof payload.logo_state === 'string' ? payload.logo_state : undefined,
+      page_classification: classification,
+      pricing_family: pricingFamily,
+    },
+  }
 }
 
 export function readableOrderStatus(status: string) {

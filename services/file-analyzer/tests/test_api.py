@@ -5,7 +5,6 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 
 from app.main import constant_time_secret_matches, create_app
-from app.models import AnalysisState
 from app.settings import Settings
 
 
@@ -21,30 +20,11 @@ class ApiGateway:
         self.calls.append("queue")
         return ANALYSIS_ID
 
-    def get_analysis_state(self, _analysis_id: UUID) -> AnalysisState:
-        self.calls.append("state")
-        return AnalysisState.model_validate(
-            {
-                "analysis_id": ANALYSIS_ID,
-                "file_id": FILE_ID,
-                "service_code": "book_binding",
-                "status": "completed",
-                "engine_version": "afa-book-binding-test-v1",
-                "validated_page_count": 3,
-                "total_pages": 3,
-                "summary": {},
-                "error_code": None,
-                "error_message": None,
-                "started_at": None,
-                "completed_at": "2026-08-14T00:00:00Z",
-                "page_analysis_count": 0,
-            }
-        )
-
-
 def client(settings: Settings, gateway: ApiGateway | None = None) -> tuple[TestClient, ApiGateway]:
     configured_gateway = gateway or ApiGateway()
-    application = create_app(settings, configured_gateway)  # type: ignore[arg-type]
+    application = create_app(
+        settings, configured_gateway, start_worker=False  # type: ignore[arg-type]
+    )
     return TestClient(application), configured_gateway
 
 
@@ -91,9 +71,9 @@ def test_correct_auth_accepts_file_id_only(settings: Settings) -> None:
     response = api.post(
         "/v1/analyze", headers=headers(), json={"file_id": str(FILE_ID)}
     )
-    assert response.status_code == 200
-    assert response.json()["status"] == "completed"
-    assert gateway.calls == ["queue", "state"]
+    assert response.status_code == 202
+    assert response.json()["status"] == "queued"
+    assert gateway.calls == ["queue"]
 
 
 def test_invalid_uuid_is_rejected_before_database_work(settings: Settings) -> None:

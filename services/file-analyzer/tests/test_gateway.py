@@ -55,10 +55,16 @@ class Bucket:
             raise self.storage.error
         return self.storage.content
 
+    def remove(self, object_paths: list[str]) -> None:
+        self.storage.removals.append((self.name, object_paths))
+        if self.storage.error:
+            raise self.storage.error
+
 
 class Storage:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
+        self.removals: list[tuple[str, list[str]]] = []
         self.content = b"%PDF-1.7 private"
         self.error: Exception | None = None
 
@@ -100,6 +106,10 @@ def claim_data(**changes: object) -> dict[str, object]:
         "preview_bucket": None,
         "preview_object_path": None,
         "engine_version": "afa-book-binding-test-v1",
+        "worker_id": "worker-test",
+        "attempt_count": 1,
+        "queued_at": "2026-08-29T00:00:00Z",
+        "lease_expires_at": "2026-08-29T00:02:00Z",
         "coverage_tiers": None,
     }
     result.update(changes)
@@ -154,36 +164,99 @@ def test_state_read_uses_exact_approved_rpc(settings: Settings) -> None:
     ]
 
 
-def test_claim_uses_server_engine_and_exact_parameters(settings: Settings) -> None:
+def test_claim_next_uses_worker_lease_and_workload_parameters(settings: Settings) -> None:
     subject, client = gateway(settings)
-    client.responses["claim_registered_customer_file_analysis"] = claim_data()
-    context = subject.claim_analysis(ANALYSIS_ID, "afa-book-binding-test-v1")
+    client.responses["claim_next_registered_customer_file_analysis"] = claim_data()
+    context = subject.claim_next_analysis(
+        "worker-test", "afa-book-binding-test-v1", "book_binding", 120, 3
+    )
+    assert context is not None
     assert context.page_count == 7
     assert client.calls == [
         (
-            "claim_registered_customer_file_analysis",
+            "claim_next_registered_customer_file_analysis",
             {
-                "p_analysis_id": str(ANALYSIS_ID),
+                "p_worker_id": "worker-test",
                 "p_engine_version": "afa-book-binding-test-v1",
+                "p_workload_class": "book_binding",
+                "p_lease_seconds": 120,
+                "p_max_attempts": 3,
             },
         )
     ]
 
 
+def test_idle_claim_returns_no_context(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["claim_next_registered_customer_file_analysis"] = None
+    assert subject.claim_next_analysis(
+        "worker-test", "afa-book-binding-test-v1", "document", 120, 3
+    ) is None
+
+
+def test_lane_claim_uses_configurable_immutable_workload_thresholds(
+    settings: Settings,
+) -> None:
+    subject, client = gateway(settings)
+    client.responses["claim_next_registered_customer_file_analysis_lane"] = claim_data()
+    context = subject.claim_next_analysis(
+        "worker-interactive", "afa-book-binding-test-v1", "interactive", 120, 3, 10, 10_485_760
+    )
+    assert context is not None
+    assert client.calls == [
+        (
+            "claim_next_registered_customer_file_analysis_lane",
+            {
+                "p_worker_id": "worker-interactive",
+                "p_engine_version": "afa-book-binding-test-v1",
+                "p_workload_class": "interactive",
+                "p_lease_seconds": 120,
+                "p_max_attempts": 3,
+                "p_interactive_max_pages": 10,
+                "p_interactive_max_bytes": 10_485_760,
+            },
+        )
+    ]
+
+
+def test_lease_recovery_and_release_use_only_worker_rpcs(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["renew_registered_customer_file_analysis_lease"] = True
+    client.responses["recover_stale_registered_customer_file_analyses"] = {
+        "requeued": 1,
+        "failed": 0,
+        "canceled_submission_ids": [],
+    }
+    client.responses["release_registered_customer_file_analysis_attempt"] = {
+        "released": False,
+        "canceled_submission_id": None,
+    }
+    assert subject.renew_analysis_lease(ANALYSIS_ID, "worker-test", 120) is True
+    recovered = subject.recover_stale_analyses(3)
+    assert (recovered.requeued, recovered.failed) == (1, 0)
+    assert subject.release_analysis(ANALYSIS_ID, "worker-test").released is False
+    assert [call[0] for call in client.calls] == [
+        "renew_registered_customer_file_analysis_lease",
+        "recover_stale_registered_customer_file_analyses",
+        "release_registered_customer_file_analysis_attempt",
+    ]
+
+
 def test_completion_uses_exact_rpc_mapping(settings: Settings) -> None:
     subject, client = gateway(settings)
-    client.responses["complete_registered_customer_file_analysis"] = str(ANALYSIS_ID)
+    client.responses["complete_registered_customer_file_analysis_attempt"] = str(ANALYSIS_ID)
     result = ProcessorResult(
         total_pages=7,
         summary={"processor": "book_binding"},
         page_results=[],
     )
-    assert subject.complete_analysis(ANALYSIS_ID, result) == ANALYSIS_ID
+    assert subject.complete_analysis(ANALYSIS_ID, "worker-test", result) == ANALYSIS_ID
     assert client.calls == [
         (
-            "complete_registered_customer_file_analysis",
+            "complete_registered_customer_file_analysis_attempt",
             {
                 "p_analysis_id": str(ANALYSIS_ID),
+                "p_worker_id": "worker-test",
                 "p_total_pages": 7,
                 "p_summary": {"processor": "book_binding"},
                 "p_page_results": [],
@@ -194,14 +267,43 @@ def test_completion_uses_exact_rpc_mapping(settings: Settings) -> None:
 
 def test_failure_uses_exact_rpc_mapping(settings: Settings) -> None:
     subject, client = gateway(settings)
-    client.responses["fail_registered_customer_file_analysis"] = str(ANALYSIS_ID)
-    assert subject.fail_analysis(ANALYSIS_ID, "bad_content", "Unreadable") == ANALYSIS_ID
-    assert client.calls[0][0] == "fail_registered_customer_file_analysis"
+    client.responses["fail_registered_customer_file_analysis_attempt"] = str(ANALYSIS_ID)
+    assert subject.fail_analysis(ANALYSIS_ID, "worker-test", "bad_content", "Unreadable") == ANALYSIS_ID
+    assert client.calls[0][0] == "fail_registered_customer_file_analysis_attempt"
     assert set(client.calls[0][1]) == {
         "p_analysis_id",
+        "p_worker_id",
         "p_error_code",
         "p_error_message",
     }
+
+
+def test_cancellation_signal_and_retirement_use_service_rpcs(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["is_registered_customer_analysis_cancellation_requested"] = True
+    client.responses["retire_registered_customer_canceled_analysis"] = str(SUBMISSION_ID)
+    assert subject.is_cancellation_requested(ANALYSIS_ID) is True
+    assert subject.retire_canceled_analysis(ANALYSIS_ID) == SUBMISSION_ID
+    assert client.calls[-2:] == [
+        ("is_registered_customer_analysis_cancellation_requested", {"p_analysis_id": str(ANALYSIS_ID)}),
+        ("retire_registered_customer_canceled_analysis", {"p_analysis_id": str(ANALYSIS_ID)}),
+    ]
+
+
+def test_canceled_submission_cleanup_removes_only_returned_private_objects(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["finalize_registered_customer_active_order_cancellation"] = {
+        "cleanup_ready": True,
+        "objects": [
+            {"bucket": "order-files", "path": "registered/source.pdf"},
+            {"bucket": "validation-previews", "path": "registered/preview.pdf"},
+        ],
+    }
+    subject.finalize_canceled_submission(SUBMISSION_ID)
+    assert client.storage.removals == [
+        ("order-files", ["registered/source.pdf"]),
+        ("validation-previews", ["registered/preview.pdf"]),
+    ]
 
 
 def test_pdf_analysis_downloads_only_the_trusted_private_original(
@@ -260,8 +362,8 @@ def test_invalid_rpc_responses_fail_closed(
     names = {
         "queue": "queue_registered_customer_file_analysis",
         "state": "get_registered_customer_file_analysis_state",
-        "claim": "claim_registered_customer_file_analysis",
-        "complete": "complete_registered_customer_file_analysis",
+        "claim": "claim_next_registered_customer_file_analysis",
+        "complete": "complete_registered_customer_file_analysis_attempt",
     }
     client.responses[names[method]] = response
     with pytest.raises(GatewayUnavailable):
@@ -270,10 +372,11 @@ def test_invalid_rpc_responses_fail_closed(
         elif method == "state":
             subject.get_analysis_state(ANALYSIS_ID)
         elif method == "claim":
-            subject.claim_analysis(ANALYSIS_ID, "engine")
+            subject.claim_next_analysis("worker-test", "engine", "book_binding", 120, 3)
         else:
             subject.complete_analysis(
                 ANALYSIS_ID,
+                "worker-test",
                 ProcessorResult(total_pages=1, summary={}, page_results=[]),
             )
 

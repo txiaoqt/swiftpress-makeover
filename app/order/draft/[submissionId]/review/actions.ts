@@ -7,6 +7,7 @@ import {
   registeredCustomerPaymentPath,
 } from '../../../../../lib/order/registered-customer-submission'
 import { parseBwCostPreview } from '../../../../../lib/order/registered-customer-bw-print'
+import { parseColoredCostPreview } from '../../../../../lib/order/registered-customer-colored-print'
 
 export type ProceedResult =
   | { status: 'success'; paymentPath: string }
@@ -14,20 +15,28 @@ export type ProceedResult =
 
 export async function proceedBookBindingSubmission(
   submissionId: unknown,
+  serviceCode: unknown,
 ): Promise<ProceedResult> {
   const normalized = normalizeRegisteredCustomerSubmissionId(submissionId)
-  if (!normalized) return { status: 'error', message: 'This order is unavailable.' }
+  if (!normalized || !['bw_print', 'colored_print', 'book_binding'].includes(String(serviceCode))) return { status: 'error', message: 'This order is unavailable.' }
 
   const { supabase } = await requireRegisteredCustomer()
-  const bwResult = await supabase.rpc('proceed_registered_customer_bw_print_submission', { p_submission_id: normalized })
-  if (bwResult.error?.message.includes('no printable content')) {
+  const result = serviceCode === 'bw_print'
+    ? await supabase.rpc('proceed_registered_customer_bw_print_submission', { p_submission_id: normalized })
+    : serviceCode === 'colored_print'
+      ? await supabase.rpc('proceed_registered_customer_colored_print_submission', { p_submission_id: normalized })
+      : await supabase.rpc('proceed_registered_customer_book_binding_submission', { p_submission_id: normalized })
+  if (result.error?.message.includes('no printable content')) {
     return { status: 'error', message: 'No printable content was detected in the uploaded document.' }
   }
-  const bwPreview = bwResult.error ? null : parseBwCostPreview(bwResult.data)
-  const bookResult = bwPreview ? null : await supabase.rpc('proceed_registered_customer_book_binding_submission', { p_submission_id: normalized })
-  const bookPreview = bookResult && !bookResult.error ? parseBookBindingCostPreview(bookResult.data) : null
-
-  if (!bwPreview && !bookPreview) {
+  const preview = result.error
+    ? null
+    : serviceCode === 'bw_print'
+      ? parseBwCostPreview(result.data)
+      : serviceCode === 'colored_print'
+        ? parseColoredCostPreview(result.data)
+        : parseBookBindingCostPreview(result.data)
+  if (!preview) {
     return {
       status: 'error',
       message: 'Your order could not be locked. Refresh the cost breakdown and try again.',

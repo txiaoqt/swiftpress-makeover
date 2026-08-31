@@ -61,5 +61,58 @@ def test_valid_engine_version_is_trimmed_and_server_only() -> None:
     assert not any(name.startswith("next_public") for name in Settings.model_fields)
 
 
+def test_active_analysis_limit_defaults_to_one() -> None:
+    subject = Settings.model_validate(values())
+    assert subject.swiftpress_afa_max_active_analyses == 1
+    assert subject.swiftpress_afa_max_active_book_binding_analyses == 4
+    assert subject.swiftpress_afa_poll_interval_seconds == 2
+    assert subject.swiftpress_afa_lease_seconds == 120
+    assert subject.swiftpress_afa_heartbeat_seconds == 30
+    assert subject.swiftpress_afa_max_attempts == 3
+    assert subject.swiftpress_afa_interactive_max_pages == 10
+    assert subject.swiftpress_afa_interactive_max_bytes == 10_485_760
+
+
+@pytest.mark.parametrize("limit", ["0", "-1", "1.5", "many"])
+def test_active_analysis_limit_rejects_nonpositive_or_noninteger_values(
+    limit: str,
+) -> None:
+    configured = values()
+    configured["SWIFTPRESS_AFA_MAX_ACTIVE_ANALYSES"] = limit
+    with pytest.raises(ValidationError):
+        Settings.model_validate(configured)
+
+
+def test_active_analysis_limit_accepts_positive_integer_configuration() -> None:
+    configured = values()
+    configured["SWIFTPRESS_AFA_MAX_ACTIVE_ANALYSES"] = "2"
+    subject = Settings.model_validate(configured)
+    assert subject.swiftpress_afa_max_active_analyses == 2
+
+
+def test_lease_requires_three_heartbeat_intervals() -> None:
+    configured = values()
+    configured["SWIFTPRESS_AFA_LEASE_SECONDS"] = "60"
+    configured["SWIFTPRESS_AFA_HEARTBEAT_SECONDS"] = "30"
+    with pytest.raises(ValidationError):
+        Settings.model_validate(configured)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("SWIFTPRESS_AFA_INTERACTIVE_MAX_PAGES", "0"),
+        ("SWIFTPRESS_AFA_INTERACTIVE_MAX_PAGES", "101"),
+        ("SWIFTPRESS_AFA_INTERACTIVE_MAX_BYTES", "0"),
+        ("SWIFTPRESS_AFA_INTERACTIVE_MAX_BYTES", "104857601"),
+    ],
+)
+def test_interactive_lane_thresholds_are_bounded(name: str, value: str) -> None:
+    configured = values()
+    configured[name] = value
+    with pytest.raises(ValidationError):
+        Settings.model_validate(configured)
+
+
 def test_settings_do_not_read_an_env_file() -> None:
     assert Settings.model_config["env_file"] is None

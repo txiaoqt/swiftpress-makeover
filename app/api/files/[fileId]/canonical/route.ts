@@ -9,6 +9,36 @@ import {
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+type CanonicalRouteFailureClass =
+  | 'authenticated_subject_missing'
+  | 'authorization_false'
+  | 'authorization_rpc_error'
+  | 'claims_resolution_error'
+  | 'integrity_failure'
+  | 'resolver_error'
+  | 'resolver_unavailable'
+  | 'storage_error'
+
+function errorCode(error: unknown) {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string'
+  ) return error.code
+  return undefined
+}
+
+function logCanonicalRouteFailure(
+  failureClass: CanonicalRouteFailureClass,
+  error?: unknown,
+) {
+  console.error('SwiftPress canonical route failed', {
+    failureClass,
+    errorCode: errorCode(error),
+  })
+}
+
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ fileId: string }> },
@@ -17,11 +47,27 @@ export async function GET(
   if (!uuidPattern.test(fileId)) return new Response('Not found', { status: 404 })
 
   const supabase = await createClient()
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims()
+  if (claimsError) {
+    logCanonicalRouteFailure('claims_resolution_error', claimsError)
+    return new Response('Not found', { status: 404 })
+  }
+  const subject = claimsData?.claims?.sub
+  if (typeof subject !== 'string' || !uuidPattern.test(subject)) {
+    logCanonicalRouteFailure('authenticated_subject_missing')
+    return new Response('Not found', { status: 404 })
+  }
+
   const { data: authorized, error: authorizationError } = await supabase.rpc(
     'can_view_canonical_artifact',
     { p_file_id: fileId },
   )
-  if (authorizationError || authorized !== true) {
+  if (authorizationError) {
+    logCanonicalRouteFailure('authorization_rpc_error', authorizationError)
+    return new Response('Not found', { status: 404 })
+  }
+  if (authorized !== true) {
+    logCanonicalRouteFailure('authorization_false')
     return new Response('Not found', { status: 404 })
   }
 
@@ -30,20 +76,36 @@ export async function GET(
     'get_canonical_artifact_for_secure_viewer',
     { p_file_id: fileId },
   )
-  if (error || !data) return new Response('Not found', { status: 404 })
+  if (error) {
+    logCanonicalRouteFailure('resolver_error', error)
+    return new Response('Not found', { status: 404 })
+  }
+  if (!data) {
+    logCanonicalRouteFailure('resolver_unavailable')
+    return new Response('Not found', { status: 404 })
+  }
 
   const artifact = resolveCanonicalArtifact(data as CanonicalArtifactRow)
-  if (!artifact) return new Response('Canonical artifact unavailable', { status: 409 })
+  if (!artifact) {
+    logCanonicalRouteFailure('resolver_unavailable')
+    return new Response('Canonical artifact unavailable', { status: 409 })
+  }
 
   const { data: stored, error: storageError } = await admin.storage
     .from(artifact.bucket)
     .download(artifact.objectPath)
-  if (storageError || !stored) return new Response('Canonical artifact unavailable', { status: 409 })
+  if (storageError || !stored) {
+    logCanonicalRouteFailure('storage_error', storageError)
+    return new Response('Canonical artifact unavailable', { status: 409 })
+  }
   const content = Buffer.from(await stored.arrayBuffer())
   if (
     !content.subarray(0, 5).equals(Buffer.from('%PDF-')) ||
     createHash('sha256').update(content).digest('hex') !== artifact.sha256Hex
-  ) return new Response('Canonical artifact integrity check failed', { status: 409 })
+  ) {
+    logCanonicalRouteFailure('integrity_failure')
+    return new Response('Canonical artifact integrity check failed', { status: 409 })
+  }
 
   return new Response(content, {
     headers: {

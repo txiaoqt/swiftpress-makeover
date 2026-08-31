@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Callable
 from uuid import UUID
 
 import fitz
+import numpy as np
 import pytest
 
 from app.models import AnalysisArtifact, ClaimContext, CoverageTier
@@ -15,6 +17,7 @@ from app.processors.bw_print import (
     ImageRegion,
     LayoutRegion,
     PageObservation,
+    _grayscale_darkness,
     _looks_like_qr_bitmap,
     _observe,
     _span_is_bold,
@@ -25,6 +28,31 @@ from app.processors.bw_print import (
     printable_content_area,
     visual_union_percentage,
 )
+
+
+@pytest.mark.parametrize(
+    "samples",
+    [
+        pytest.param(bytes([0, 1, 63, 64, 127, 128, 254, 255]), id="edge-values"),
+        pytest.param(bytes([0]) * 4096, id="all-black"),
+        pytest.param(bytes([255]) * 4096, id="all-white"),
+        pytest.param(bytes([0, 255]) * 4096, id="alternating-black-white"),
+        pytest.param(
+            bytes((index * 73 + 19) % 256 for index in range(10_000)),
+            id="deterministic-arbitrary",
+        ),
+    ],
+)
+def test_grayscale_darkness_matches_original_integer_accumulation(samples: bytes) -> None:
+    expected = sum(255 - sample for sample in samples)
+    assert _grayscale_darkness(memoryview(samples)) == expected
+
+
+def test_grayscale_darkness_uses_wide_exact_accumulation() -> None:
+    samples = bytes(17_000_000)
+    expected = 255 * len(samples)
+    assert expected > np.iinfo(np.uint32).max
+    assert _grayscale_darkness(memoryview(samples)) == expected
 
 
 def tier(
@@ -128,6 +156,7 @@ def make_multi_page_pdf(configurations: list[Callable[[fitz.Page], None]]) -> by
 
 
 def claim_context(tiers: list[CoverageTier], page_count: int, *, extension: str = "pdf") -> ClaimContext:
+    claimed_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     return ClaimContext(
         analysis_id=UUID(int=1001),
         file_id=UUID(int=1002),
@@ -145,6 +174,10 @@ def claim_context(tiers: list[CoverageTier], page_count: int, *, extension: str 
         preview_bucket="private" if extension == "docx" else None,
         preview_object_path="customer/document-preview.pdf" if extension == "docx" else None,
         engine_version="afa-test-v2",
+        worker_id="bw-test-worker",
+        attempt_count=1,
+        queued_at=claimed_at,
+        lease_expires_at=claimed_at,
         coverage_tiers=tiers,
     )
 
@@ -235,7 +268,7 @@ def test_visual_union_uses_printable_content_area_not_whole_physical_page(
     assert visual_union_percentage(page) == Decimal("56.25")
     payload = classify_observations([page], tiers)[0]["analysis_payload"]
     assert isinstance(payload, dict)
-    assert payload["visual_surcharge_tier"] == "HIGH"
+    assert payload["visual_surcharge_tier"] == "WHOLE_VISUAL"
 
 
 def test_visual_union_is_deterministic_with_overlap_inside_printable_area() -> None:
@@ -280,14 +313,14 @@ def test_malformed_and_off_page_geometry_is_safely_bounded() -> None:
 @pytest.mark.parametrize(
     ("width", "expected_state", "expected_tier"),
     [
-        (29.99, DetectionState.NOT_DETECTED.value, None),
-        (30.00, DetectionState.DETECTED.value, "LOW"),
-        (49.99, DetectionState.DETECTED.value, "LOW"),
-        (50.00, DetectionState.DETECTED.value, "HIGH"),
-        (73.25, DetectionState.DETECTED.value, "HIGH"),
+        (29.99, DetectionState.DETECTED.value, "WHOLE_VISUAL"),
+        (30.00, DetectionState.DETECTED.value, "WHOLE_VISUAL"),
+        (49.99, DetectionState.DETECTED.value, "WHOLE_VISUAL"),
+        (50.00, DetectionState.DETECTED.value, "WHOLE_VISUAL"),
+        (73.25, DetectionState.DETECTED.value, "WHOLE_VISUAL"),
     ],
 )
-def test_visual_surcharge_uses_approved_low_and_high_boundaries(
+def test_visual_surcharge_uses_approved_v8_boundaries(
     tiers: list[CoverageTier],
     width: float,
     expected_state: str,
@@ -302,7 +335,7 @@ def test_visual_surcharge_uses_approved_low_and_high_boundaries(
     assert payload["visual_surcharge_tier"] == expected_tier
 
 
-def test_visual_only_uses_visual_primary_tier_without_percentage_tier(
+def test_visual_only_uses_normal_base_tier_without_visual_surcharge(
     tiers: list[CoverageTier],
 ) -> None:
     result = classify_observations(
@@ -317,8 +350,11 @@ def test_visual_only_uses_visual_primary_tier_without_percentage_tier(
     )[0]
     payload = result["analysis_payload"]
     assert isinstance(payload, dict)
-    assert tier_code(result, tiers) == "bw_visual_content"
+    assert tier_code(result, tiers) == "bw_whole"
     assert payload["visual_only"] is True
+    assert payload["commercial_coverage_pct"] == 100.0
+    assert payload["visual_content_state"] == DetectionState.NOT_DETECTED.value
+    assert payload["visual_surcharge_tier"] is None
     assert payload["scan_state"] == DetectionState.DETECTED.value
 
 
@@ -692,7 +728,7 @@ def test_qr_finder_pattern_detector_requires_three_structural_markers() -> None:
     assert _looks_like_qr_bitmap(bitmap) is False
 
 
-def test_visual_only_low_tier_has_no_ordinary_commercial_base_tier(
+def test_visual_only_quarter_tier_uses_base_without_visual_surcharge(
     tiers: list[CoverageTier],
 ) -> None:
     result = classify_observations(
@@ -708,8 +744,10 @@ def test_visual_only_low_tier_has_no_ordinary_commercial_base_tier(
     payload = result["analysis_payload"]
     assert isinstance(payload, dict)
     assert payload["visual_only"] is True
-    assert payload["visual_surcharge_tier"] == "LOW"
-    assert tier_code(result, tiers) == "bw_visual_content"
+    assert payload["commercial_coverage_pct"] == 40.0
+    assert payload["visual_content_state"] == DetectionState.NOT_DETECTED.value
+    assert payload["visual_surcharge_tier"] is None
+    assert tier_code(result, tiers) == "bw_quarter"
 
 
 def test_repeated_candidate_without_branding_evidence_is_not_a_logo(
@@ -1135,8 +1173,13 @@ def test_synthetic_tiny_visible_image_is_nonblank(
     )
     result = classify_observations([observed], tiers)[0]
     assert observed.image_regions[0].rendered_visible_mark is True
-    assert result["analysis_payload"]["is_blank"] is False  # type: ignore[index]
-    assert tier_code(result, tiers) == "bw_visual_content"
+    payload = result["analysis_payload"]
+    assert isinstance(payload, dict)
+    assert payload["is_blank"] is False
+    assert payload["visual_only"] is True
+    assert payload["visual_content_state"] == DetectionState.NOT_DETECTED.value
+    assert payload["visual_surcharge_tier"] is None
+    assert tier_code(result, tiers) == "bw_minimum"
 
 
 def test_synthetic_heading_plus_distant_footer_does_not_become_whole() -> None:
@@ -1210,7 +1253,7 @@ def test_synthetic_ordinary_text_keeps_commercial_and_toner_metrics_separate(
     assert tier_code(result, tiers) == "bw_quarter"
 
 
-def test_page_payload_and_processor_summary_use_v7_algorithm_version(
+def test_page_payload_and_processor_summary_use_v8_algorithm_version(
     tiers: list[CoverageTier],
 ) -> None:
     content = make_pdf(lambda page: add_text_lines(page, 20, 370))
@@ -1223,7 +1266,7 @@ def test_page_payload_and_processor_summary_use_v7_algorithm_version(
     assert isinstance(payload, dict)
     assert payload["algorithm_version"] == ALGORITHM_VERSION
     assert result.summary["algorithm_version"] == ALGORITHM_VERSION
-    assert ALGORITHM_VERSION == "bw-printable-visual-v7"
+    assert ALGORITHM_VERSION == "bw-printable-visual-v8"
     assert result.summary["printable_page_count"] == 1
     assert result.summary["blank_page_count"] == 0
 

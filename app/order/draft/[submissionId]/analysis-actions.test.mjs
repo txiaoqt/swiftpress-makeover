@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import ts from 'typescript'
+
+function loadCommonJs(file, requireModule = () => {
+  throw new Error('Unexpected dependency')
+}) {
+  const source = readFileSync(file, 'utf8')
+  const transpiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const cjsModule = { exports: {} }
+  new Function('exports', 'require', 'module', transpiled)(cjsModule.exports, requireModule, cjsModule)
+  return cjsModule.exports
+}
+
+const submissionId = '00000000-0000-0000-0000-000000000001'
+const fileId = '00000000-0000-0000-0000-000000000002'
+
+function loadActionForPayload(payload, { readError = null } = {}) {
+  const rpcCalls = []
+  let analyzerCalls = 0
+  const supabase = {
+    rpc: async (name, args) => {
+      rpcCalls.push({ name, args })
+      if (name === 'get_registered_customer_file_analysis_results') {
+        return { data: payload, error: readError }
+      }
+      if (name === 'requeue_registered_customer_stale_colored_analyses') {
+        return { data: 0, error: null }
+      }
+      throw new Error(`Unexpected RPC: ${name}`)
+    },
+  }
+  const parser = loadCommonJs(
+    new URL('../../../../lib/order/registered-customer-analysis-results.ts', import.meta.url),
+  )
+  const action = loadCommonJs(
+    new URL('./analysis-actions.ts', import.meta.url),
+    (specifier) => {
+      if (specifier.endsWith('/lib/auth/registered-customer')) {
+        return { requireRegisteredCustomer: async () => ({ supabase }) }
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-analyzer-client')) {
+        return {
+          analyzeRegisteredCustomerFile: async () => {
+            analyzerCalls += 1
+            return { available: false }
+          },
+          checkRegisteredCustomerAnalyzerReadiness: async () => 'ready',
+        }
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-analysis-results')) {
+        return parser
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-submission')) {
+        return { normalizeRegisteredCustomerSubmissionId: (value) => value === submissionId ? value : null }
+      }
+      throw new Error(`Unexpected dependency: ${specifier}`)
+    },
+  )
+  return {
+    action,
+    rpcCalls,
+    getAnalyzerCalls: () => analyzerCalls,
+  }
+}
+
+for (const status of ['queued', 'processing', 'failed']) {
+  test(`${status} authoritative analysis state is durably accepted for observation`, async () => {
+    const payload = {
+      submission_id: submissionId,
+      service_code: 'colored_print',
+      files: [{
+        file_id: fileId,
+        file_sequence: 1,
+        original_file_name: 'synthetic-document.pdf',
+        validation_status: 'valid',
+        analysis: {
+          status,
+          total_pages: null,
+          pages: [],
+        },
+      }],
+    }
+    const originalPayload = structuredClone(payload)
+    const { action, rpcCalls, getAnalyzerCalls } = loadActionForPayload(payload)
+
+    const result = await action.proceedToRegisteredCustomerAnalysis(submissionId)
+
+    assert.deepEqual(result, { status: 'ready' })
+    assert.equal(getAnalyzerCalls(), status === 'failed' ? 0 : 1)
+    assert.equal(
+      rpcCalls.filter(({ name }) => name === 'requeue_registered_customer_stale_colored_analyses').length,
+      0,
+    )
+    assert.deepEqual(payload, originalPayload)
+  })
+}
+
+test('authoritative result-read failure remains unavailable', async () => {
+  const { action, getAnalyzerCalls } = loadActionForPayload(null, {
+    readError: { code: '08006' },
+  })
+
+  const result = await action.proceedToRegisteredCustomerAnalysis(submissionId)
+
+  assert.deepEqual(result, { status: 'unavailable' })
+  assert.equal(getAnalyzerCalls(), 0)
+})
+
+test('completed Colored draft with a scanned non-tier page reaches ready without analyzer work', async () => {
+  const payload = {
+    submission_id: submissionId,
+    service_code: 'colored_print',
+    files: [{
+      file_id: fileId,
+      file_sequence: 1,
+      original_file_name: 'synthetic-scan.pdf',
+      validation_status: 'valid',
+      analysis: {
+        status: 'completed',
+        total_pages: 1,
+        pages: [{
+          page_number: 1,
+          tier_code_snapshot: null,
+          tier_name_snapshot: null,
+          has_graphic: true,
+          black_coverage_pct: 8,
+          colored_coverage_pct: 22,
+        }],
+      },
+    }],
+  }
+  const rpcCalls = []
+  let analyzerCalls = 0
+  const supabase = {
+    rpc: async (name, args) => {
+      rpcCalls.push({ name, args })
+      if (name === 'get_registered_customer_file_analysis_results') {
+        return { data: payload, error: null }
+      }
+      if (name === 'requeue_registered_customer_stale_colored_analyses') {
+        return { data: 0, error: null }
+      }
+      throw new Error(`Unexpected RPC: ${name}`)
+    },
+  }
+  const parser = loadCommonJs(
+    new URL('../../../../lib/order/registered-customer-analysis-results.ts', import.meta.url),
+  )
+  const action = loadCommonJs(
+    new URL('./analysis-actions.ts', import.meta.url),
+    (specifier) => {
+      if (specifier.endsWith('/lib/auth/registered-customer')) {
+        return { requireRegisteredCustomer: async () => ({ supabase }) }
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-analyzer-client')) {
+        return {
+          analyzeRegisteredCustomerFile: async () => { analyzerCalls += 1 },
+          checkRegisteredCustomerAnalyzerReadiness: async () => 'ready',
+        }
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-analysis-results')) {
+        return parser
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-submission')) {
+        return { normalizeRegisteredCustomerSubmissionId: (value) => value === submissionId ? value : null }
+      }
+      throw new Error(`Unexpected dependency: ${specifier}`)
+    },
+  )
+
+  const result = await action.proceedToRegisteredCustomerAnalysis(submissionId)
+
+  assert.deepEqual(result, { status: 'ready' })
+  assert.equal(analyzerCalls, 0)
+  assert.equal(
+    rpcCalls.filter(({ name }) => name === 'requeue_registered_customer_stale_colored_analyses').length,
+    1,
+  )
+  assert.equal(
+    rpcCalls.filter(({ name }) => name === 'get_registered_customer_file_analysis_results').length,
+    3,
+  )
+})
+
+test('Proceed preserves a completed file while admitting only a newly added valid file', async () => {
+  const secondFileId = '00000000-0000-0000-0000-000000000003'
+  const payload = {
+    submission_id: submissionId,
+    service_code: 'colored_print',
+    files: [
+      {
+        file_id: fileId,
+        file_sequence: 1,
+        original_file_name: 'completed.pdf',
+        validation_status: 'valid',
+        analysis: {
+          status: 'completed',
+          total_pages: 1,
+          pages: [],
+        },
+      },
+      {
+        file_id: secondFileId,
+        file_sequence: 2,
+        original_file_name: 'new.pdf',
+        validation_status: 'valid',
+        analysis: null,
+      },
+    ],
+  }
+  const analyzerFileIds = []
+  const rpcCalls = []
+  const supabase = {
+    rpc: async (name, args) => {
+      rpcCalls.push({ name, args })
+      if (name === 'get_registered_customer_file_analysis_results') {
+        return { data: payload, error: null }
+      }
+      if (name === 'requeue_registered_customer_stale_colored_analyses') {
+        return { data: 0, error: null }
+      }
+      throw new Error(`Unexpected RPC: ${name}`)
+    },
+  }
+  const parser = loadCommonJs(
+    new URL('../../../../lib/order/registered-customer-analysis-results.ts', import.meta.url),
+  )
+  const action = loadCommonJs(
+    new URL('./analysis-actions.ts', import.meta.url),
+    (specifier) => {
+      if (specifier.endsWith('/lib/auth/registered-customer')) {
+        return { requireRegisteredCustomer: async () => ({ supabase }) }
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-analyzer-client')) {
+        return {
+          analyzeRegisteredCustomerFile: async (analyzerFileId) => {
+            analyzerFileIds.push(analyzerFileId)
+            const file = payload.files.find(({ file_id }) => file_id === analyzerFileId)
+            file.analysis = {
+              status: 'queued',
+              total_pages: null,
+              pages: [],
+            }
+            return { available: true }
+          },
+          checkRegisteredCustomerAnalyzerReadiness: async () => 'ready',
+        }
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-analysis-results')) {
+        return parser
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-submission')) {
+        return { normalizeRegisteredCustomerSubmissionId: (value) => value === submissionId ? value : null }
+      }
+      throw new Error(`Unexpected dependency: ${specifier}`)
+    },
+  )
+
+  const result = await action.proceedToRegisteredCustomerAnalysis(submissionId)
+
+  assert.deepEqual(result, { status: 'ready' })
+  assert.deepEqual(analyzerFileIds, [secondFileId])
+  assert.equal(payload.files[0].analysis.status, 'completed')
+  assert.equal(payload.files[1].analysis.status, 'queued')
+  assert.equal(
+    rpcCalls.filter(({ name }) => name === 'requeue_registered_customer_stale_colored_analyses').length,
+    1,
+  )
+})

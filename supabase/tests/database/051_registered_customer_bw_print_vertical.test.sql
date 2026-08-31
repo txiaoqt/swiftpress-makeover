@@ -104,7 +104,16 @@ SELECT ok(
   'Registered-order owner retains no unsafe inherited or settable role membership'
 );
 SELECT ok(NOT has_schema_privilege('swiftpress_registered_order_owner','public','CREATE'),'temporary Registered-order owner schema CREATE is revoked');
-SELECT matches(pg_get_functiondef('public.get_or_create_registered_customer_paymongo_payment(uuid)'::regprocedure),$regex$service_code IN \('book_binding','bw_print'\)$regex$,'payment initiation remains limited to Book Binding and B&W Print');
+SELECT ok(
+  EXISTS(
+    SELECT 1
+    FROM public.services
+    WHERE code='bw_print'
+      AND is_active
+      AND allows_registered_orders
+  ),
+  'B&W remains an active Registered-Customer service for its protected payment flow'
+);
 SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.calculate_registered_customer_bw_print_cost(uuid)'::regprocedure),'ACC is SECURITY DEFINER');
 SELECT is((SELECT proconfig[1] FROM pg_proc WHERE oid='public.calculate_registered_customer_bw_print_cost(uuid)'::regprocedure),'search_path=pg_catalog','ACC has safe search_path');
 SELECT ok(NOT EXISTS(
@@ -172,13 +181,12 @@ INSERT INTO public.order_submissions (
 
 INSERT INTO public.order_submissions (
   id,branch_id,customer_id,service_code,order_type,status,paper_size,quantity,
-  subtotal_amount,finishing_amount,addon_amount,total_amount,
-  branch_locked_at,configuration_locked_at
+  subtotal_amount,finishing_amount,addon_amount,total_amount,branch_locked_at
 ) VALUES (
   '00000000-0000-0000-0000-000000510102',
   '00000000-0000-0000-0000-000000510001',
   '00000000-0000-0000-0000-000000510011',
-  'colored_print','registered','payment_pending','a4',1,10,0,0,10,now(),now()
+  'bw_print','registered','draft','a4',1,0,0,0,0,now()
 );
 
 INSERT INTO public.order_files (
@@ -278,7 +286,7 @@ SELECT is(
 SELECT throws_ok(
   $$SELECT public.get_or_create_registered_customer_paymongo_payment('00000000-0000-0000-0000-000000510102')$$,
   '55000','SwiftPress submission is not eligible for payment',
-  'an unrelated service cannot use the protected Registered-Customer payment path'
+  'a B&W draft that has not Proceeded cannot use the protected Registered-Customer payment path'
 );
 SELECT throws_ok(
   $$SELECT public.set_registered_customer_bw_print_configuration(

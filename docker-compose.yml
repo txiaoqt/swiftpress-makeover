@@ -39,6 +39,12 @@ services:
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY must be set}
       SWIFTPRESS_AFA_SHARED_SECRET: ${SWIFTPRESS_AFA_SHARED_SECRET:?SWIFTPRESS_AFA_SHARED_SECRET must be set}
       SWIFTPRESS_AFA_ENGINE_VERSION: ${SWIFTPRESS_AFA_ENGINE_VERSION:-swiftpress-afa-v1}
+      SWIFTPRESS_AFA_POLL_INTERVAL_SECONDS: ${SWIFTPRESS_AFA_POLL_INTERVAL_SECONDS:-2}
+      SWIFTPRESS_AFA_LEASE_SECONDS: ${SWIFTPRESS_AFA_LEASE_SECONDS:-120}
+      SWIFTPRESS_AFA_HEARTBEAT_SECONDS: ${SWIFTPRESS_AFA_HEARTBEAT_SECONDS:-30}
+      SWIFTPRESS_AFA_MAX_ATTEMPTS: ${SWIFTPRESS_AFA_MAX_ATTEMPTS:-3}
+      SWIFTPRESS_AFA_INTERACTIVE_MAX_PAGES: ${SWIFTPRESS_AFA_INTERACTIVE_MAX_PAGES:-10}
+      SWIFTPRESS_AFA_INTERACTIVE_MAX_BYTES: ${SWIFTPRESS_AFA_INTERACTIVE_MAX_BYTES:-10485760}
     extra_hosts:
       - host.docker.internal:host-gateway
     ports:
@@ -54,3 +60,51 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  file-analyzer-interactive-worker:
+    build:
+      context: ./services/file-analyzer
+      dockerfile: Dockerfile
+    image: swiftpress-services-file-analyzer
+    container_name: swiftpress-file-analyzer-interactive-worker
+    command: ["python", "-m", "app.worker_process", "--lane", "interactive"]
+    environment:
+      SUPABASE_URL: http://host.docker.internal:41321
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY must be set}
+      SWIFTPRESS_AFA_SHARED_SECRET: ${SWIFTPRESS_AFA_SHARED_SECRET:?SWIFTPRESS_AFA_SHARED_SECRET must be set}
+      SWIFTPRESS_AFA_ENGINE_VERSION: ${SWIFTPRESS_AFA_ENGINE_VERSION:-swiftpress-afa-v1}
+      SWIFTPRESS_AFA_POLL_INTERVAL_SECONDS: ${SWIFTPRESS_AFA_POLL_INTERVAL_SECONDS:-2}
+      SWIFTPRESS_AFA_LEASE_SECONDS: ${SWIFTPRESS_AFA_LEASE_SECONDS:-120}
+      SWIFTPRESS_AFA_HEARTBEAT_SECONDS: ${SWIFTPRESS_AFA_HEARTBEAT_SECONDS:-30}
+      SWIFTPRESS_AFA_MAX_ATTEMPTS: ${SWIFTPRESS_AFA_MAX_ATTEMPTS:-3}
+      SWIFTPRESS_AFA_INTERACTIVE_MAX_PAGES: ${SWIFTPRESS_AFA_INTERACTIVE_MAX_PAGES:-10}
+      SWIFTPRESS_AFA_INTERACTIVE_MAX_BYTES: ${SWIFTPRESS_AFA_INTERACTIVE_MAX_BYTES:-10485760}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    cpus: 3.0
+    mem_limit: 1280m
+    restart: unless-stopped
+
+  file-analyzer-general-worker:
+    build:
+      context: ./services/file-analyzer
+      dockerfile: Dockerfile
+    image: swiftpress-services-file-analyzer
+    container_name: swiftpress-file-analyzer-general-worker
+    command: ["python", "-m", "app.worker_process", "--lane", "general"]
+    environment:
+      SUPABASE_URL: http://host.docker.internal:41321
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY must be set}
+      SWIFTPRESS_AFA_SHARED_SECRET: ${SWIFTPRESS_AFA_SHARED_SECRET:?SWIFTPRESS_AFA_SHARED_SECRET must be set}
+      SWIFTPRESS_AFA_ENGINE_VERSION: ${SWIFTPRESS_AFA_ENGINE_VERSION:-swiftpress-afa-v1}
+      SWIFTPRESS_AFA_POLL_INTERVAL_SECONDS: ${SWIFTPRESS_AFA_POLL_INTERVAL_SECONDS:-2}
+      SWIFTPRESS_AFA_LEASE_SECONDS: ${SWIFTPRESS_AFA_LEASE_SECONDS:-120}
+      SWIFTPRESS_AFA_HEARTBEAT_SECONDS: ${SWIFTPRESS_AFA_HEARTBEAT_SECONDS:-30}
+      SWIFTPRESS_AFA_MAX_ATTEMPTS: ${SWIFTPRESS_AFA_MAX_ATTEMPTS:-3}
+      SWIFTPRESS_AFA_INTERACTIVE_MAX_PAGES: ${SWIFTPRESS_AFA_INTERACTIVE_MAX_PAGES:-10}
+      SWIFTPRESS_AFA_INTERACTIVE_MAX_BYTES: ${SWIFTPRESS_AFA_INTERACTIVE_MAX_BYTES:-10485760}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    cpus: 3.0
+    mem_limit: 1280m
+    restart: unless-stopped

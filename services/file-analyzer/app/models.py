@@ -8,6 +8,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class AnalysisCancelled(RuntimeError):
+    """The durable active-order cancellation signal was observed safely."""
+
+
 class AnalysisLifecycleStatus(StrEnum):
     QUEUED = "queued"
     PROCESSING = "processing"
@@ -16,11 +20,13 @@ class AnalysisLifecycleStatus(StrEnum):
 
 
 class AnalyzeOutcome(StrEnum):
+    QUEUED = "queued"
     COMPLETED = "completed"
     FAILED = "failed"
     UNSUPPORTED = "unsupported"
     IN_PROGRESS = "in_progress"
     RETRYABLE = "retryable"
+    CANCELED = "canceled"
 
 
 class AnalyzeRequest(BaseModel):
@@ -84,6 +90,14 @@ class ClaimContext(BaseModel):
     preview_bucket: str | None
     preview_object_path: str | None
     engine_version: str
+    worker_id: str = Field(
+        min_length=1,
+        max_length=128,
+        pattern=r"^[^\x00-\x1f\x7f-\x9f]+$",
+    )
+    attempt_count: int = Field(ge=1)
+    queued_at: datetime
+    lease_expires_at: datetime
     coverage_tiers: list[CoverageTier] | None
 
     @field_validator("engine_version")
@@ -100,6 +114,21 @@ class ProcessorResult(BaseModel):
     total_pages: int = Field(gt=0)
     summary: dict[str, object]
     page_results: list[dict[str, object]]
+
+
+class RecoveryResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    requeued: int = Field(ge=0)
+    failed: int = Field(ge=0)
+    canceled_submission_ids: list[UUID]
+
+
+class ReleaseResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    released: bool
+    canceled_submission_id: UUID | None
 
 
 class AnalysisArtifact(BaseModel):

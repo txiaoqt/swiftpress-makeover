@@ -116,12 +116,9 @@ SELECT is(
   (
     SELECT count(*)
     FROM expected_afa_functions AS expected
-    WHERE has_function_privilege(
-      'service_role', expected.function_identity, 'EXECUTE'
+    WHERE NOT has_function_privilege(
+      'anon', expected.function_identity, 'EXECUTE'
     )
-      AND NOT has_function_privilege(
-        'anon', expected.function_identity, 'EXECUTE'
-      )
       AND NOT has_function_privilege(
         'authenticated', expected.function_identity, 'EXECUTE'
       )
@@ -141,7 +138,15 @@ SELECT is(
       )
   ),
   4::bigint,
-  'service_role alone among direct API roles may execute every AFA RPC'
+  'legacy AFA RPCs remain unavailable to browser roles and PUBLIC'
+);
+
+SELECT ok(
+  has_function_privilege('service_role','public.queue_registered_customer_file_analysis(uuid)','EXECUTE')
+  AND NOT has_function_privilege('service_role','public.claim_registered_customer_file_analysis(uuid,text)','EXECUTE')
+  AND NOT has_function_privilege('service_role','public.complete_registered_customer_file_analysis(uuid,integer,jsonb,jsonb)','EXECUTE')
+  AND NOT has_function_privilege('service_role','public.fail_registered_customer_file_analysis(uuid,text,text)','EXECUTE'),
+  'Package 3 keeps durable queue admission and closes ownerless legacy execution RPCs'
 );
 
 SELECT ok(

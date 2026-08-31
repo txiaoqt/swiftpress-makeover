@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
+from typing import Self
+
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +24,54 @@ class Settings(BaseSettings):
     )
     swiftpress_afa_engine_version: str = Field(
         validation_alias="SWIFTPRESS_AFA_ENGINE_VERSION"
+    )
+    swiftpress_afa_max_active_analyses: int = Field(
+        default=1,
+        ge=1,
+        le=32,
+        validation_alias="SWIFTPRESS_AFA_MAX_ACTIVE_ANALYSES",
+    )
+    swiftpress_afa_max_active_book_binding_analyses: int = Field(
+        default=4,
+        ge=1,
+        le=32,
+        validation_alias="SWIFTPRESS_AFA_MAX_ACTIVE_BOOK_BINDING_ANALYSES",
+    )
+    swiftpress_afa_poll_interval_seconds: float = Field(
+        default=2.0,
+        ge=0.25,
+        le=60.0,
+        validation_alias="SWIFTPRESS_AFA_POLL_INTERVAL_SECONDS",
+    )
+    swiftpress_afa_lease_seconds: int = Field(
+        default=120,
+        ge=30,
+        le=3600,
+        validation_alias="SWIFTPRESS_AFA_LEASE_SECONDS",
+    )
+    swiftpress_afa_heartbeat_seconds: int = Field(
+        default=30,
+        ge=5,
+        le=1200,
+        validation_alias="SWIFTPRESS_AFA_HEARTBEAT_SECONDS",
+    )
+    swiftpress_afa_max_attempts: int = Field(
+        default=3,
+        ge=1,
+        le=10,
+        validation_alias="SWIFTPRESS_AFA_MAX_ATTEMPTS",
+    )
+    swiftpress_afa_interactive_max_pages: int = Field(
+        default=10,
+        ge=1,
+        le=100,
+        validation_alias="SWIFTPRESS_AFA_INTERACTIVE_MAX_PAGES",
+    )
+    swiftpress_afa_interactive_max_bytes: int = Field(
+        default=10_485_760,
+        ge=1,
+        le=104_857_600,
+        validation_alias="SWIFTPRESS_AFA_INTERACTIVE_MAX_BYTES",
     )
 
     @field_validator(
@@ -47,3 +97,9 @@ class Settings(BaseSettings):
         ):
             raise ValueError("analysis engine version must be safe and nonblank")
         return cleaned
+
+    @model_validator(mode="after")
+    def validate_lease_heartbeat_ratio(self) -> Self:
+        if self.swiftpress_afa_heartbeat_seconds * 3 > self.swiftpress_afa_lease_seconds:
+            raise ValueError("analysis lease must be at least three heartbeat intervals")
+        return self

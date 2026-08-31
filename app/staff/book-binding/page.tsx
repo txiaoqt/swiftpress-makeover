@@ -19,10 +19,9 @@ export default async function BookBindingOperationsPage() {
   }))
   return <ServiceStandardQueue
     serviceName="Book Binding"
+    serviceCode="book_binding"
     description="Only assigned-branch actions required to complete the Registered-Customer order are available here."
     orders={hydrated}
-    switchHref="/staff/bw-print"
-    switchLabel="B&W Print queue"
     startAction={startBookBindingOrderAction}
     readyAction={markBookBindingReadyAction}
     releaseAction={releaseBookBindingOrderAction}

@@ -9,9 +9,11 @@ const documentBlackWhite = [
 ]
 
 const coloredPrint = [
-  ['Long', '1–50%', '₱5.00', '50–100%', '₱20.00'],
-  ['Short', '1–50%', '₱4.00', '50–100%', '₱15.00'],
-  ['A4', '1–50%', '₱5.00', '50–100%', '₱20.00'],
+  ['Blank', 'True blank page', '₱0.00'],
+  ['Minimum Color', '>0–17.29%', '₱5.00'],
+  ['Quarter Color', '17.30–26.73%', '₱8.00'],
+  ['Medium Color', '26.74–40.97%', '₱10.00'],
+  ['Whole Color', '40.98–100%', '₱15.00'],
 ]
 
 const bookbindPackages = [
@@ -48,7 +50,7 @@ export function ServicePricingGuide() {
           <h2 id="service-pricing-heading" className="text-2xl font-bold tracking-tight text-[#1f306f] sm:text-3xl">Service Pricing Guide</h2>
           <p className="mt-2 text-sm text-slate-600">A visual reference for common printing services and packages.</p>
         </div>
-        <p className="max-w-sm rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">Reference placeholders only. Final SwiftPress pricing is determined later during order processing.</p>
+        <p className="max-w-sm rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-950">Base rates are shown for guidance. Your authoritative itemized total is calculated from the uploaded file, selected configuration, and active shop rates.</p>
       </div>
 
       <div className="mt-7 grid items-start gap-5 lg:grid-cols-3">
@@ -60,7 +62,7 @@ export function ServicePricingGuide() {
           </div>
           <div className="mt-4 overflow-hidden rounded-lg bg-white shadow-sm">
             <h4 className="bg-[#bdcdfa] px-4 py-3 text-center text-lg font-bold text-[#233d82]">Colored Print</h4>
-            <table className="w-full text-sm"><thead><tr className="border-b border-slate-200"><TableHeading>Size</TableHeading><TableHeading>Color coverage</TableHeading><TableHeading>Price</TableHeading></tr></thead><tbody>{coloredPrint.map(([size, low, lowPrice, high, highPrice]) => <tr key={size} className="border-b border-slate-200 last:border-0"><td className="px-3 py-4 text-slate-700">{size}</td><td className="px-3 py-4 text-xs text-slate-600">{low}<br />{high}</td><td className="px-3 py-4 font-bold leading-6 text-[#233d82]">{lowPrice}<br />{highPrice}</td></tr>)}</tbody></table>
+            <p className="px-4 pt-4 text-xs leading-5 text-slate-600">Color Coverage counts rendered non-white pixels except visible black or near-black native PDF text. Every nonblank raster or flattened page uses the same coverage tiers.</p><table className="w-full text-sm"><thead><tr className="border-b border-slate-200"><TableHeading>Analysis</TableHeading><TableHeading>Color Coverage</TableHeading><TableHeading>Price / page</TableHeading></tr></thead><tbody>{coloredPrint.map(([tier, coverage, price]) => <tr key={tier} className="border-b border-slate-200 last:border-0"><td className="px-3 py-4 text-slate-700">{tier}</td><td className="px-3 py-4 text-xs text-slate-600">{coverage}</td><td className="px-3 py-4 font-bold leading-6 text-[#233d82]">{price}</td></tr>)}</tbody></table>
           </div>
         </article>
 

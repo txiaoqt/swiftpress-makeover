@@ -65,7 +65,7 @@ SELECT is(
 );
 
 -- ============================================================
--- EXACT 13-COLUMN CONTRACT
+-- EXACT 16-COLUMN CONTRACT
 -- ============================================================
 
 CREATE TEMP TABLE expected_file_analysis_columns (
@@ -102,7 +102,10 @@ VALUES
   (10, 'started_at',     'pg_catalog', 'timestamptz',     'YES', false, NULL, NULL),
   (11, 'completed_at',   'pg_catalog', 'timestamptz',     'YES', false, NULL, NULL),
   (12, 'created_at',     'pg_catalog', 'timestamptz',     'NO',  true,  NULL, NULL),
-  (13, 'updated_at',     'pg_catalog', 'timestamptz',     'NO',  true,  NULL, NULL);
+  (13, 'updated_at',      'pg_catalog', 'timestamptz', 'NO',  true,  NULL, NULL),
+  (14, 'worker_id',       'pg_catalog', 'text',        'YES', false, NULL, NULL),
+  (15, 'lease_expires_at','pg_catalog', 'timestamptz', 'YES', false, NULL, NULL),
+  (16, 'attempt_count',   'pg_catalog', 'int4',        'NO',  true,  32,   0);
 
 SELECT is(
   (
@@ -111,8 +114,8 @@ SELECT is(
     WHERE table_schema = 'public'
       AND table_name = 'file_analyses'
   ),
-  13::bigint,
-  'file_analyses has exactly 13 columns'
+  16::bigint,
+  'file_analyses has exactly 16 columns'
 );
 
 SELECT is(
@@ -138,7 +141,10 @@ SELECT is(
     'started_at',
     'completed_at',
     'created_at',
-    'updated_at'
+    'updated_at',
+    'worker_id',
+    'lease_expires_at',
+    'attempt_count'
   ]::text[],
   'file_analyses has the exact approved column order'
 );
@@ -163,7 +169,7 @@ SELECT is(
       AND actual.numeric_scale
         IS NOT DISTINCT FROM expected.numeric_scale
   ),
-  13::bigint,
+  16::bigint,
   'all file-analysis columns match type, nullability, default presence, precision, and scale'
 );
 
@@ -521,8 +527,8 @@ SELECT is(
     WHERE conrelid = 'public.file_analyses'::regclass
       AND contype = 'c'
   ),
-  4::bigint,
-  'file_analyses has exactly four CHECK constraints'
+  7::bigint,
+  'file_analyses has exactly seven CHECK constraints including durable worker ownership'
 );
 
 -- ============================================================
@@ -540,10 +546,11 @@ SELECT is(
       AND tablename = 'file_analyses'
   ),
   ARRAY[
+    'file_analyses_durable_queue_order_idx',
     'file_analyses_file_key',
     'file_analyses_pkey'
   ]::text[],
-  'only the primary-key and unique-file indexes exist'
+  'only the primary-key, unique-file, and durable queued-order indexes exist'
 );
 
 -- ============================================================

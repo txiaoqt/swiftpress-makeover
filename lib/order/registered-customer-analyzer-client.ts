@@ -4,11 +4,13 @@ const canonicalUuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 type AnalyzerOutcome =
+  | 'queued'
   | 'completed'
   | 'failed'
   | 'unsupported'
   | 'in_progress'
   | 'retryable'
+  | 'canceled'
 
 export type RegisteredCustomerAnalyzerReadiness =
   | 'ready'
@@ -69,11 +71,13 @@ function isAnalyzerResponse(
       : value.analysis_id === null) &&
     (typeof value.service_code === 'string' ||
       value.service_code === null) &&
-    (value.status === 'completed' ||
+    (value.status === 'queued' ||
+      value.status === 'completed' ||
       value.status === 'failed' ||
       value.status === 'unsupported' ||
       value.status === 'in_progress' ||
-      value.status === 'retryable') &&
+      value.status === 'retryable' ||
+      value.status === 'canceled') &&
     typeof value.retryable === 'boolean' &&
     (typeof value.message === 'string' ||
       value.message === null)
@@ -238,9 +242,13 @@ export async function analyzeRegisteredCustomerFile(
     }
 
     const accepted =
+      (response.status === 202 &&
+        body.status === 'queued' &&
+        !body.retryable) ||
       (response.status === 200 &&
         (body.status === 'completed' ||
-          body.status === 'failed') &&
+          body.status === 'failed' ||
+          body.status === 'canceled') &&
         !body.retryable) ||
       (response.status === 501 &&
         body.status === 'unsupported' &&

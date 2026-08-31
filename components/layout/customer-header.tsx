@@ -5,11 +5,13 @@ import { signOutRegisteredCustomerAction } from '../../lib/auth/customer-sign-ou
 type CustomerHeaderProps = {
   showBranchLink?: boolean
   variant?: 'default' | 'dashboard'
+  activeSubmissionId?: string
 }
 
 export function CustomerHeader({
   showBranchLink = true,
   variant = 'default',
+  activeSubmissionId,
 }: CustomerHeaderProps) {
   if (variant === 'dashboard') {
     return (
@@ -60,6 +62,7 @@ export function CustomerHeader({
               </Link>
             ) : null}
             <form action={signOutRegisteredCustomerAction}>
+              {activeSubmissionId ? <input type="hidden" name="activeSubmissionId" value={activeSubmissionId} /> : null}
               <button
                 type="submit"
                 className="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#123f5b] outline-none transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
@@ -92,6 +95,7 @@ export function CustomerHeader({
           ) : null}
 
           <form action={signOutRegisteredCustomerAction}>
+            {activeSubmissionId ? <input type="hidden" name="activeSubmissionId" value={activeSubmissionId} /> : null}
             <button
               type="submit"
               className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none transition hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"

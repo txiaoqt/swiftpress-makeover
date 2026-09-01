@@ -8,6 +8,7 @@ import {
   registeredCustomerPaymentPath,
   registeredCustomerReviewPath,
 } from '../../../../../lib/order/registered-customer-submission'
+import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
 
 type RecordValue = Record<string, unknown>
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -77,6 +78,21 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
     'get_or_create_registered_customer_paymongo_payment',
     { p_submission_id: normalized },
   )
+  if (error) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: 'get_or_create_registered_customer_paymongo_payment',
+      stage: 'rpc_error',
+      error,
+      data,
+    })
+  } else if (!isRecord(data)) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: 'get_or_create_registered_customer_paymongo_payment',
+      stage: 'parser_rejection',
+      error: null,
+      data,
+    })
+  }
   if (error || !isRecord(data)) {
     return { status: 'error', message: 'Payment could not be prepared. Please try again.' }
   }

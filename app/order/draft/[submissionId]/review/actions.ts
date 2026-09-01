@@ -8,6 +8,7 @@ import {
 } from '../../../../../lib/order/registered-customer-submission'
 import { parseBwCostPreview } from '../../../../../lib/order/registered-customer-bw-print'
 import { parseColoredCostPreview } from '../../../../../lib/order/registered-customer-colored-print'
+import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
 
 export type ProceedResult =
   | { status: 'success'; paymentPath: string }
@@ -21,11 +22,23 @@ export async function proceedBookBindingSubmission(
   if (!normalized || !['bw_print', 'colored_print', 'book_binding'].includes(String(serviceCode))) return { status: 'error', message: 'This order is unavailable.' }
 
   const { supabase } = await requireRegisteredCustomer()
+  const diagnosticRpc = serviceCode === 'bw_print'
+    ? 'proceed_registered_customer_bw_print_submission'
+    : 'proceed_registered_customer_colored_print_submission'
   const result = serviceCode === 'bw_print'
     ? await supabase.rpc('proceed_registered_customer_bw_print_submission', { p_submission_id: normalized })
     : serviceCode === 'colored_print'
       ? await supabase.rpc('proceed_registered_customer_colored_print_submission', { p_submission_id: normalized })
       : await supabase.rpc('proceed_registered_customer_book_binding_submission', { p_submission_id: normalized })
+  if ((serviceCode === 'bw_print' || serviceCode === 'colored_print') && result.error) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: diagnosticRpc,
+      stage: 'rpc_error',
+      error: result.error,
+      data: result.data,
+      serviceCode,
+    })
+  }
   if (result.error?.message.includes('no printable content')) {
     return { status: 'error', message: 'No printable content was detected in the uploaded document.' }
   }
@@ -36,6 +49,15 @@ export async function proceedBookBindingSubmission(
       : serviceCode === 'colored_print'
         ? parseColoredCostPreview(result.data)
         : parseBookBindingCostPreview(result.data)
+  if ((serviceCode === 'bw_print' || serviceCode === 'colored_print') && !result.error && !preview) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: diagnosticRpc,
+      stage: 'parser_rejection',
+      error: null,
+      data: result.data,
+      serviceCode,
+    })
+  }
   if (!preview) {
     return {
       status: 'error',

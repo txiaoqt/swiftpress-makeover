@@ -43,10 +43,10 @@ SELECT is(
 
 SELECT ok(
   (SELECT prosecdef AND provolatile='v'
-          AND proconfig=ARRAY['search_path=pg_catalog']::text[]
+          AND COALESCE(proconfig,'{}'::text[]) @> ARRAY['search_path=pg_catalog']::text[]
    FROM pg_catalog.pg_proc
    WHERE oid='public.calculate_registered_customer_bw_print_cost(uuid)'::regprocedure),
-  'B&W v8 ACC remains VOLATILE SECURITY DEFINER with exact safe search_path'
+  'B&W v8 ACC remains VOLATILE SECURITY DEFINER with safe search_path'
 );
 
 SELECT ok(

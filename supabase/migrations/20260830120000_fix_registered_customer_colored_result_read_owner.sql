@@ -20,7 +20,7 @@ GRANT swiftpress_function_owner
 TO swiftpress_registered_order_owner
 WITH INHERIT FALSE, SET TRUE;
 
-SET ROLE swiftpress_function_owner;
+SET ROLE swiftpress_registered_order_owner;
 
 REVOKE ALL
 ON FUNCTION public.get_registered_customer_colored_print_analysis_results(uuid)

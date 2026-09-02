@@ -59,13 +59,13 @@ INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order
 VALUES('00000000-0000-0000-0000-000000530101','00000000-0000-0000-0000-000000530001','00000000-0000-0000-0000-000000530011','bw_print','registered','draft','a4',3,0,0,0,0,now());
 INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,page_count,validation_status)
 VALUES('00000000-0000-0000-0000-000000530201','00000000-0000-0000-0000-000000530101',1,'registered','synthetic-mixed-blank.pdf','application/pdf','pdf',2048,repeat('d',64),repeat('d',64),'order-files','test/053/synthetic.pdf',2,'valid');
-INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,started_at,completed_at)
-VALUES('00000000-0000-0000-0000-000000530301','00000000-0000-0000-0000-000000530201','bw_print','completed','bw-printable-visual-v4',2,now(),now());
+INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,summary,started_at,completed_at)
+VALUES('00000000-0000-0000-0000-000000530301','00000000-0000-0000-0000-000000530201','bw_print','completed','bw-printable-visual-v8',2,'{"algorithm_version":"bw-printable-visual-v8"}'::jsonb,now(),now());
 INSERT INTO public.file_page_analyses(file_analysis_id,page_number,coverage_tier_id,tier_code_snapshot,tier_name_snapshot,has_graphic,black_coverage_pct,colored_coverage_pct,analysis_payload)
 SELECT '00000000-0000-0000-0000-000000530301',configured.page_number,tier_record.id,tier_record.tier_code,tier_record.display_name,configured.has_graphic,configured.black_coverage,0,configured.payload
 FROM (VALUES
-  (1,'bw_blank',false,0.00::numeric,'{"algorithm_version":"bw-printable-visual-v4","is_blank":true,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_only":false,"logo_state":"NOT_DETECTED"}'::jsonb),
-  (2,'bw_minimum',false,0.01::numeric,'{"algorithm_version":"bw-printable-visual-v4","is_blank":false,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_only":false,"logo_state":"NOT_DETECTED"}'::jsonb)
+  (1,'bw_blank',false,0.00::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":true,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb),
+  (2,'bw_minimum',false,0.01::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb)
 ) AS configured(page_number,tier_code,has_graphic,black_coverage,payload)
 JOIN public.coverage_tiers AS tier_record ON tier_record.service_code='bw_print' AND tier_record.tier_code=configured.tier_code;
 
@@ -74,7 +74,7 @@ UPDATE public.file_page_analyses
 SET analysis_payload=analysis_payload || '{"visual_content_state":"DETECTED","visual_content_union_pct":30}'::jsonb
 WHERE file_analysis_id='00000000-0000-0000-0000-000000530301' AND page_number=1;
 SET LOCAL ROLE authenticated;
-SELECT throws_ok($$SELECT public.calculate_registered_customer_bw_print_cost('00000000-0000-0000-0000-000000530101')$$,'55000','SwiftPress B&W analysis evidence is incomplete or inconsistent','ACC rejects incoherent Blank surcharge evidence');
+SELECT throws_ok($$SELECT public.calculate_registered_customer_bw_print_cost('00000000-0000-0000-0000-000000530101')$$,'55000','SwiftPress B&W v8 pricing evidence is incomplete or inconsistent','ACC rejects incoherent Blank surcharge evidence');
 RESET ROLE;
 UPDATE public.file_page_analyses
 SET analysis_payload=analysis_payload || '{"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0}'::jsonb
@@ -93,7 +93,7 @@ SELECT is((SELECT quantity FROM public.submission_cost_items WHERE submission_id
 SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000530301' AND page_number=1) AND metadata->>'component'='visual_content'),0::bigint,'Blank receives no visual item');
 SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000530301' AND page_number=1) AND metadata->>'component'='logo'),0::bigint,'Blank receives no logo item');
 SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000530101' AND metadata->>'component'='base'),2::bigint,'mixed document keeps both truthful page cost items');
-SELECT is(((SELECT calculation_snapshot FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000530101')->>'version')::integer,3,'new calculation uses snapshot version 3');
+SELECT is(((SELECT calculation_snapshot FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000530101')->>'version')::integer,4,'new calculation uses snapshot version 4');
 
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.proceed_registered_customer_bw_print_submission('00000000-0000-0000-0000-000000530101')$$,'Proceed locks the accepted Blank-aware total');
@@ -105,11 +105,11 @@ FROM public.coverage_tiers AS tier_record
 WHERE tier_record.id=rate_record.coverage_tier_id AND tier_record.service_code='bw_print'
   AND tier_record.tier_code='bw_minimum' AND rate_record.is_active;
 SELECT is((SELECT total_amount FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000530101'),4.50::numeric,'later nonblank rate change does not rewrite locked total');
-SELECT is((SELECT unit_amount FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000530101' AND metadata->>'component'='base' AND metadata->>'classification' IS NULL),1.50::numeric,'locked nonblank cost-item snapshot remains unchanged');
+SELECT is((SELECT unit_amount FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000530101' AND metadata->>'component'='base' AND metadata->>'classification'='bw_minimum'),1.50::numeric,'locked nonblank cost-item snapshot remains unchanged');
 SET LOCAL ROLE authenticated;
-SELECT throws_ok($$SELECT public.calculate_registered_customer_bw_print_cost('00000000-0000-0000-0000-000000530101')$$,'P0002',NULL,'locked v3 submission cannot be recalculated');
+SELECT throws_ok($$SELECT public.calculate_registered_customer_bw_print_cost('00000000-0000-0000-0000-000000530101')$$,'P0002',NULL,'locked v8 submission cannot be recalculated');
 RESET ROLE;
-SELECT is(((SELECT calculation_snapshot FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000530101')->>'version')::integer,3,'locked snapshot remains version 3');
+SELECT is(((SELECT calculation_snapshot FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000530101')->>'version')::integer,4,'locked snapshot remains version 4');
 
 INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order_type,status,paper_size,quantity,subtotal_amount,finishing_amount,addon_amount,total_amount,branch_locked_at,configuration_locked_at,calculation_snapshot)
 VALUES('00000000-0000-0000-0000-000000530102','00000000-0000-0000-0000-000000530001','00000000-0000-0000-0000-000000530011','bw_print','registered','payment_pending','a4',1,1.50,0,0,1.50,now(),now(),'{"version":2,"total_amount":1.50}'::jsonb);

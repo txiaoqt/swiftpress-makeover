@@ -235,9 +235,15 @@ SELECT ok(
     'swiftpress_function_owner', 'public.file_page_analyses', 'coverage_tier_id', 'SELECT'
   )
   AND NOT has_column_privilege(
-    'swiftpress_function_owner', 'public.file_page_analyses', 'analysis_payload', 'SELECT'
+    'swiftpress_function_owner', 'public.file_analyses', 'worker_id', 'SELECT'
+  )
+  AND NOT has_column_privilege(
+    'swiftpress_function_owner', 'public.file_analyses', 'lease_expires_at', 'SELECT'
+  )
+  AND NOT has_column_privilege(
+    'swiftpress_function_owner', 'public.file_analyses', 'attempt_count', 'SELECT'
   ),
-  'the customer projection owner cannot read forbidden AFA internals'
+  'the customer projection owner has only its cumulative safe reader inputs and cannot read worker internals'
 );
 
 SELECT ok(
@@ -801,17 +807,20 @@ SELECT is(
     SELECT pg_catalog.count(*)
     FROM (VALUES
       ('public.queue_registered_customer_file_analysis(uuid)'),
-      ('public.claim_registered_customer_file_analysis(uuid,text)'),
-      ('public.complete_registered_customer_file_analysis(uuid,integer,jsonb,jsonb)'),
-      ('public.fail_registered_customer_file_analysis(uuid,text,text)')
+      ('public.claim_next_registered_customer_file_analysis(text,text,text,integer,integer)'),
+      ('public.renew_registered_customer_file_analysis_lease(uuid,text,integer)'),
+      ('public.recover_stale_registered_customer_file_analyses(integer,integer)'),
+      ('public.complete_registered_customer_file_analysis_attempt(uuid,text,integer,jsonb,jsonb)'),
+      ('public.fail_registered_customer_file_analysis_attempt(uuid,text,text,text)'),
+      ('public.release_registered_customer_file_analysis_attempt(uuid,text)')
     ) AS expected(function_identity)
     WHERE pg_catalog.to_regprocedure(expected.function_identity) IS NOT NULL
       AND has_function_privilege(
         'service_role', expected.function_identity, 'EXECUTE'
       )
   ),
-  4::bigint,
-  'all four service-role AFA mutation RPCs remain unchanged and executable'
+  7::bigint,
+  'queue and all six durable service-role AFA worker RPCs remain executable'
 );
 
 SELECT ok(

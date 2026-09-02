@@ -356,7 +356,11 @@ SELECT ok(
   )
   AND NOT has_table_privilege(
     'swiftpress_file_analysis_owner',
-    'public.file_page_analyses', 'UPDATE, DELETE'
+    'public.file_page_analyses', 'UPDATE'
+  )
+  AND has_table_privilege(
+    'swiftpress_file_analysis_owner',
+    'public.file_page_analyses', 'DELETE'
   )
   AND NOT has_table_privilege(
     'swiftpress_file_analysis_owner',
@@ -370,7 +374,7 @@ SELECT ok(
     'swiftpress_file_analysis_owner',
     'public.queue_entries', 'SELECT, INSERT, UPDATE, DELETE'
   ),
-  'analysis owner has narrow column mutation and no pricing payment or queue authority'
+  'analysis owner has cumulative atomic page-replacement authority and no pricing payment or queue authority'
 );
 
 -- ============================================================
@@ -645,6 +649,18 @@ INSERT INTO afa_ids VALUES
   ('validation', public.queue_registered_customer_file_analysis('00000000-0000-0000-0000-000000450214')),
   ('failure', public.queue_registered_customer_file_analysis('00000000-0000-0000-0000-000000450215'));
 
+UPDATE public.file_analyses AS analysis_record
+SET created_at = timestamp with time zone '2000-01-01 00:00:00+00'
+  + CASE id_record.label
+      WHEN 'bw' THEN interval '0 seconds'
+      WHEN 'colored' THEN interval '1 second'
+      WHEN 'validation' THEN interval '2 seconds'
+      WHEN 'failure' THEN interval '3 seconds'
+      ELSE interval '4 seconds'
+    END
+FROM afa_ids AS id_record
+WHERE analysis_record.id = id_record.analysis_id;
+
 SELECT is(
   (
     SELECT count(*)
@@ -705,9 +721,8 @@ SELECT throws_ok($$SELECT public.queue_registered_customer_file_analysis('000000
 -- ============================================================
 
 SELECT is(
-  public.claim_registered_customer_file_analysis(
-    (SELECT analysis_id FROM afa_ids WHERE label = 'bw'),
-    'afa-engine-045'
+  public.claim_next_registered_customer_file_analysis(
+    'afa-worker-bw-045','afa-engine-045','document',120,3
   ) ->> 'service_code',
   'bw_print',
   'queued B&W analysis transitions to processing and returns its trusted service'
@@ -725,34 +740,31 @@ SELECT ok(
 );
 
 SELECT is(
-  public.claim_registered_customer_file_analysis(
+  public.renew_registered_customer_file_analysis_lease(
     (SELECT analysis_id FROM afa_ids WHERE label = 'bw'),
-    'afa-engine-045'
-  ) ->> 'engine_version',
-  'afa-engine-045',
-  'processing replay with the identical engine version is idempotent'
+    'afa-worker-bw-045',120
+  ),
+  true,
+  'the owning worker can renew its processing lease'
+);
+
+SELECT ok(
+  NOT public.renew_registered_customer_file_analysis_lease(
+    (SELECT analysis_id FROM afa_ids WHERE label = 'bw'),
+    'conflicting-worker-045',120
+  ),
+  'a conflicting worker cannot renew another worker lease'
 );
 
 SELECT throws_ok(
-  pg_catalog.format(
-    'SELECT public.claim_registered_customer_file_analysis(%L::uuid, %L)',
-    (SELECT analysis_id FROM afa_ids WHERE label = 'bw'),
-    'conflicting-engine-045'
-  ),
-  '55000',
-  NULL::text,
-  'conflicting processing claim fails closed'
-);
-
-SELECT throws_ok(
-  pg_catalog.format(
-    'SELECT public.claim_registered_customer_file_analysis(%L::uuid, %L)',
-    (SELECT analysis_id FROM afa_ids WHERE label = 'colored'),
-    '   '
-  ),
+  $$SELECT public.claim_next_registered_customer_file_analysis('afa-worker-invalid-045','   ','document',120,3)$$,
   '22023',
   NULL::text,
   'blank engine version is rejected'
+);
+
+SELECT public.claim_next_registered_customer_file_analysis(
+  'afa-worker-colored-045','afa-engine-045','document',120,3
 );
 
 SELECT ok(
@@ -772,28 +784,20 @@ SELECT ok(
         context_record.context -> 'coverage_tiers'
       ) >= 2
     FROM (
-      SELECT public.claim_registered_customer_file_analysis(
-        (SELECT analysis_id FROM afa_ids WHERE label = 'validation'),
-        'afa-engine-045'
+      SELECT public.claim_next_registered_customer_file_analysis(
+        'afa-worker-validation-045','afa-engine-045','document',120,3
       ) AS context
     ) AS context_record
   ),
   'claim returns minimized trusted context and current active B&W coverage configuration without PII or pricing'
 );
 
-SELECT public.claim_registered_customer_file_analysis(
-  (SELECT analysis_id FROM afa_ids WHERE label = 'colored'),
-  'afa-engine-045'
+SELECT public.claim_next_registered_customer_file_analysis(
+  'afa-worker-book-045','afa-engine-045','book_binding',120,3
 );
 
-SELECT public.claim_registered_customer_file_analysis(
-  (SELECT analysis_id FROM afa_ids WHERE label = 'book'),
-  'afa-engine-045'
-);
-
-SELECT public.claim_registered_customer_file_analysis(
-  (SELECT analysis_id FROM afa_ids WHERE label = 'failure'),
-  'afa-engine-045'
+SELECT public.claim_next_registered_customer_file_analysis(
+  'afa-worker-failure-045','afa-engine-045','document',120,3
 );
 
 -- ============================================================
@@ -802,7 +806,7 @@ SELECT public.claim_registered_customer_file_analysis(
 
 SELECT throws_ok(
   pg_catalog.format(
-    'SELECT public.complete_registered_customer_file_analysis(%L::uuid,1,%L::jsonb,%L::jsonb)',
+    'SELECT public.complete_registered_customer_file_analysis_attempt(%L::uuid,''afa-worker-validation-045'',1,%L::jsonb,%L::jsonb)',
     (SELECT analysis_id FROM afa_ids WHERE label = 'validation'),
     '{"kind":"bad-total"}',
     '[]'
@@ -813,7 +817,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   pg_catalog.format(
-    'SELECT public.complete_registered_customer_file_analysis(%L::uuid,2,%L::jsonb,%L::jsonb)',
+    'SELECT public.complete_registered_customer_file_analysis_attempt(%L::uuid,''afa-worker-validation-045'',2,%L::jsonb,%L::jsonb)',
     (SELECT analysis_id FROM afa_ids WHERE label = 'validation'),
     '{"kind":"duplicate"}',
     (
@@ -831,7 +835,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   pg_catalog.format(
-    'SELECT public.complete_registered_customer_file_analysis(%L::uuid,2,%L::jsonb,%L::jsonb)',
+    'SELECT public.complete_registered_customer_file_analysis_attempt(%L::uuid,''afa-worker-validation-045'',2,%L::jsonb,%L::jsonb)',
     (SELECT analysis_id FROM afa_ids WHERE label = 'validation'),
     '{"kind":"missing"}',
     (
@@ -848,7 +852,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   pg_catalog.format(
-    'SELECT public.complete_registered_customer_file_analysis(%L::uuid,2,%L::jsonb,%L::jsonb)',
+    'SELECT public.complete_registered_customer_file_analysis_attempt(%L::uuid,''afa-worker-validation-045'',2,%L::jsonb,%L::jsonb)',
     (SELECT analysis_id FROM afa_ids WHERE label = 'validation'),
     '{"kind":"extra"}',
     (
@@ -867,7 +871,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   pg_catalog.format(
-    'SELECT public.complete_registered_customer_file_analysis(%L::uuid,2,%L::jsonb,%L::jsonb)',
+    'SELECT public.complete_registered_customer_file_analysis_attempt(%L::uuid,''afa-worker-validation-045'',2,%L::jsonb,%L::jsonb)',
     (SELECT analysis_id FROM afa_ids WHERE label = 'validation'),
     '{"kind":"cross-service"}',
     (
@@ -885,7 +889,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   pg_catalog.format(
-    'SELECT public.complete_registered_customer_file_analysis(%L::uuid,2,%L::jsonb,%L::jsonb)',
+    'SELECT public.complete_registered_customer_file_analysis_attempt(%L::uuid,''afa-worker-validation-045'',2,%L::jsonb,%L::jsonb)',
     (SELECT analysis_id FROM afa_ids WHERE label = 'validation'),
     '{"kind":"inactive"}',
     (
@@ -903,7 +907,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   pg_catalog.format(
-    'SELECT public.complete_registered_customer_file_analysis(%L::uuid,2,%L::jsonb,%L::jsonb)',
+    'SELECT public.complete_registered_customer_file_analysis_attempt(%L::uuid,''afa-worker-validation-045'',2,%L::jsonb,%L::jsonb)',
     (SELECT analysis_id FROM afa_ids WHERE label = 'validation'),
     '{"kind":"caller-snapshot"}',
     (
@@ -929,7 +933,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   pg_catalog.format(
-    'SELECT public.complete_registered_customer_file_analysis(%L::uuid,2,%L::jsonb,%L::jsonb)',
+    'SELECT public.complete_registered_customer_file_analysis_attempt(%L::uuid,''afa-worker-validation-045'',2,%L::jsonb,%L::jsonb)',
     (SELECT analysis_id FROM afa_ids WHERE label = 'validation'),
     '["not-an-object"]',
     '[]'
@@ -939,8 +943,9 @@ SELECT throws_ok(
 );
 
 SELECT is(
-  public.complete_registered_customer_file_analysis(
+  public.complete_registered_customer_file_analysis_attempt(
     (SELECT analysis_id FROM afa_ids WHERE label = 'bw'),
+    'afa-worker-bw-045',
     2,
     '{"kind":"bw-complete"}'::jsonb,
     (
@@ -979,14 +984,33 @@ SELECT ok(
 );
 
 SELECT is(
-  public.complete_registered_customer_file_analysis(
+  public.complete_registered_customer_file_analysis_attempt(
     (SELECT analysis_id FROM afa_ids WHERE label = 'colored'),
+    'afa-worker-colored-045',
     2,
-    '{"kind":"colored-complete"}'::jsonb,
+    '{"kind":"colored-complete","algorithm_version":"colored-printable-color-v5"}'::jsonb,
     (
       SELECT pg_catalog.jsonb_build_array(
-        pg_catalog.jsonb_build_object('page_number',1,'coverage_tier_id',tier.id,'colored_coverage_pct',25.00),
-        pg_catalog.jsonb_build_object('page_number',2,'coverage_tier_id',tier.id,'colored_coverage_pct',75.00)
+        pg_catalog.jsonb_build_object(
+          'page_number',1,'coverage_tier_id',tier.id,
+          'colored_coverage_pct',25.00,'colored_pricing_coverage_pct',25.00,
+          'analysis_payload',pg_catalog.jsonb_build_object(
+            'algorithm_version','colored-printable-color-v5','page_classification','ACTUAL_COLOR',
+            'pricing_family','colored','commercial_coverage_pct',25,
+            'colored_coverage_pct',25,'colored_pricing_coverage_pct',25,'color_detection_state','DETECTED',
+            'is_blank',false,'visual_surcharge_tier',NULL,'logo_state','NOT_DETECTED','visual_only',false
+          )
+        ),
+        pg_catalog.jsonb_build_object(
+          'page_number',2,'coverage_tier_id',tier.id,
+          'colored_coverage_pct',75.00,'colored_pricing_coverage_pct',75.00,
+          'analysis_payload',pg_catalog.jsonb_build_object(
+            'algorithm_version','colored-printable-color-v5','page_classification','ACTUAL_COLOR',
+            'pricing_family','colored','commercial_coverage_pct',75,
+            'colored_coverage_pct',75,'colored_pricing_coverage_pct',75,'color_detection_state','DETECTED',
+            'is_blank',false,'visual_surcharge_tier',NULL,'logo_state','NOT_DETECTED','visual_only',false
+          )
+        )
       )
       FROM public.coverage_tiers AS tier
       WHERE tier.service_code = 'colored_print'
@@ -998,8 +1022,9 @@ SELECT is(
 );
 
 SELECT is(
-  public.complete_registered_customer_file_analysis(
+  public.complete_registered_customer_file_analysis_attempt(
     (SELECT analysis_id FROM afa_ids WHERE label = 'book'),
+    'afa-worker-book-045',
     3,
     '{"kind":"book-complete"}'::jsonb,
     '[]'::jsonb
@@ -1031,13 +1056,10 @@ SELECT ok(
   'file-level completion stores trusted totals summary and database-controlled timestamp'
 );
 
-SELECT throws_ok(
-  pg_catalog.format(
-    'SELECT public.claim_registered_customer_file_analysis(%L::uuid,%L)',
-    (SELECT analysis_id FROM afa_ids WHERE label = 'bw'),
-    'afa-engine-045'
-  ),
-  '55000', NULL::text, 'completed work cannot be claimed again'
+SELECT ok(
+  (SELECT status = 'completed' AND worker_id IS NULL AND lease_expires_at IS NULL
+   FROM public.file_analyses WHERE id = (SELECT analysis_id FROM afa_ids WHERE label = 'bw')),
+  'completed work is terminal and releases worker ownership'
 );
 
 SELECT ok(
@@ -1058,7 +1080,7 @@ SELECT ok(
 
 SELECT throws_ok(
   pg_catalog.format(
-    'SELECT public.fail_registered_customer_file_analysis(%L::uuid,%L,%L)',
+    'SELECT public.fail_registered_customer_file_analysis_attempt(%L::uuid,''afa-worker-failure-045'',%L,%L)',
     (SELECT analysis_id FROM afa_ids WHERE label = 'failure'),
     '   ',
     '   '
@@ -1068,8 +1090,9 @@ SELECT throws_ok(
 );
 
 SELECT is(
-  public.fail_registered_customer_file_analysis(
+  public.fail_registered_customer_file_analysis_attempt(
     (SELECT analysis_id FROM afa_ids WHERE label = 'failure'),
+    'afa-worker-failure-045',
     '  analyzer_unreadable  ',
     '  The analyzer could not interpret this document.  '
   ),
@@ -1101,13 +1124,10 @@ SELECT is(
   'failure creates no page-classification rows'
 );
 
-SELECT throws_ok(
-  pg_catalog.format(
-    'SELECT public.claim_registered_customer_file_analysis(%L::uuid,%L)',
-    (SELECT analysis_id FROM afa_ids WHERE label = 'failure'),
-    'afa-engine-045'
-  ),
-  '55000', NULL::text, 'failed work cannot be claimed again'
+SELECT ok(
+  (SELECT status = 'failed' AND worker_id IS NULL AND lease_expires_at IS NULL
+   FROM public.file_analyses WHERE id = (SELECT analysis_id FROM afa_ids WHERE label = 'failure')),
+  'failed work is terminal and releases worker ownership'
 );
 
 SELECT ok(

@@ -26,7 +26,7 @@ SELECT ok(
 );
 
 -- ============================================================
--- EXACT 11-COLUMN CONTRACT
+-- EXACT 12-COLUMN CONTRACT
 -- ============================================================
 
 CREATE TEMP TABLE expected_file_page_analysis_columns (
@@ -186,6 +186,18 @@ VALUES
     NULL,
     NULL,
     NULL
+  ),
+  (
+    12,
+    'colored_pricing_coverage_pct',
+    'pg_catalog',
+    'numeric',
+    'YES',
+    false,
+    'NO',
+    NULL,
+    5,
+    2
   );
 
 SELECT is(
@@ -195,8 +207,8 @@ SELECT is(
     WHERE table_schema = 'public'
       AND table_name = 'file_page_analyses'
   ),
-  11::bigint,
-  'file_page_analyses has exactly 11 columns'
+  12::bigint,
+  'file_page_analyses has exactly 12 columns'
 );
 
 SELECT is(
@@ -220,7 +232,8 @@ SELECT is(
     'black_coverage_pct',
     'colored_coverage_pct',
     'analysis_payload',
-    'created_at'
+    'created_at',
+    'colored_pricing_coverage_pct'
   ]::text[],
   'file_page_analyses has the exact approved column order'
 );
@@ -248,7 +261,7 @@ SELECT is(
       AND actual.numeric_scale
         IS NOT DISTINCT FROM expected.numeric_scale
   ),
-  11::bigint,
+  12::bigint,
   'all page-analysis columns match type, nullability, defaults, identity, precision, and scale'
 );
 
@@ -570,7 +583,28 @@ SELECT ok(
         IN pg_get_constraintdef(oid)
       ) > 0
   ),
-  'colored-coverage range constraint exists'
+  'colored physical-coverage range constraint exists'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conrelid =
+        'public.file_page_analyses'::regclass
+      AND conname =
+        'file_page_analyses_colored_pricing_coverage_pct_check'
+      AND contype = 'c'
+      AND position(
+        'colored_pricing_coverage_pct'
+        IN pg_get_constraintdef(oid)
+      ) > 0
+      AND position(
+        '100'
+        IN pg_get_constraintdef(oid)
+      ) > 0
+  ),
+  'colored pricing-coverage range constraint exists'
 );
 
 SELECT is(
@@ -581,8 +615,8 @@ SELECT is(
         'public.file_page_analyses'::regclass
       AND contype = 'c'
   ),
-  3::bigint,
-  'file_page_analyses has exactly three CHECK constraints'
+  4::bigint,
+  'file_page_analyses has exactly four CHECK constraints'
 );
 
 -- ============================================================

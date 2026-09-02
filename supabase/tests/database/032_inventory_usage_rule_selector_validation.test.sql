@@ -264,6 +264,12 @@ VALUES
   ('services', 'is_active', 'SELECT'),
 
   ('inventory_items', 'id', 'SELECT'),
+  ('inventory_items', 'code', 'SELECT'),
+  ('inventory_items', 'display_name', 'SELECT'),
+  ('inventory_items', 'category', 'SELECT'),
+  ('inventory_items', 'base_unit', 'SELECT'),
+  ('inventory_items', 'reporting_unit', 'SELECT'),
+  ('inventory_items', 'units_per_reporting_unit', 'SELECT'),
   (
     'inventory_items',
     'default_minimum_threshold',

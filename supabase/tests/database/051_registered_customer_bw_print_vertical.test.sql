@@ -4,7 +4,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = extensions, public, pg_catalog;
 SELECT plan(68);
 
-SELECT is((SELECT count(*) FROM public.coverage_tiers WHERE service_code='bw_print' AND is_active),9::bigint,'B&W has four commercial, one analysis-only, two visual surcharge, one logo, and one blank tier');
+SELECT is((SELECT count(*) FROM public.coverage_tiers WHERE service_code='bw_print' AND is_active),12::bigint,'B&W has the cumulative v8 base, analysis, visual surcharge, logo, and blank tiers');
 SELECT is((SELECT minimum_coverage_pct FROM public.coverage_tiers WHERE service_code='bw_print' AND tier_code='bw_minimum'),0.00::numeric,'Minimum begins at 0.00');
 SELECT is((SELECT maximum_coverage_pct FROM public.coverage_tiers WHERE service_code='bw_print' AND tier_code='bw_minimum'),25.00::numeric,'Minimum ends at 25.00');
 SELECT is((SELECT minimum_coverage_pct FROM public.coverage_tiers WHERE service_code='bw_print' AND tier_code='bw_quarter'),25.01::numeric,'Quarter begins at 25.01');
@@ -16,7 +16,7 @@ SELECT is((SELECT maximum_coverage_pct FROM public.coverage_tiers WHERE service_
 
 SELECT results_eq(
   $$SELECT tier_record.tier_code,rate_record.amount FROM public.document_print_rates AS rate_record JOIN public.coverage_tiers AS tier_record ON tier_record.id=rate_record.coverage_tier_id WHERE rate_record.service_code='bw_print' AND rate_record.paper_size IS NULL AND rate_record.is_active ORDER BY tier_record.tier_code$$,
-  $$VALUES ('bw_blank',0.00::numeric),('bw_half',4.00::numeric),('bw_logo',2.00::numeric),('bw_minimum',1.50::numeric),('bw_quarter',3.00::numeric),('bw_visual_high',2.00::numeric),('bw_visual_low',1.00::numeric),('bw_whole',5.00::numeric)$$,
+  $$VALUES ('bw_blank',0.00::numeric),('bw_half',4.00::numeric),('bw_logo',2.00::numeric),('bw_minimum',1.50::numeric),('bw_quarter',3.00::numeric),('bw_visual_high',2.00::numeric),('bw_visual_low',1.00::numeric),('bw_visual_medium',2.00::numeric),('bw_visual_quarter',1.00::numeric),('bw_visual_whole',3.00::numeric),('bw_whole',5.00::numeric)$$,
   'B&W active database rates match the approved configuration'
 );
 SELECT is((SELECT count(*) FROM public.document_print_rates WHERE service_code='bw_print' AND is_active AND paper_size IS NOT NULL),0::bigint,'B&W rates remain paper-size independent');
@@ -200,10 +200,11 @@ INSERT INTO public.order_files (
 );
 
 INSERT INTO public.file_analyses (
-  id,file_id,service_code,status,engine_version,total_pages,started_at,completed_at
+  id,file_id,service_code,status,engine_version,total_pages,summary,started_at,completed_at
 ) VALUES (
   '00000000-0000-0000-0000-000000510301',
-  '00000000-0000-0000-0000-000000510201','bw_print','completed','bw-test-051',4,now(),now()
+  '00000000-0000-0000-0000-000000510201','bw_print','completed','bw-test-051',4,
+  '{"algorithm_version":"bw-printable-visual-v8"}'::jsonb,now(),now()
 );
 
 INSERT INTO public.file_page_analyses (
@@ -215,13 +216,13 @@ SELECT '00000000-0000-0000-0000-000000510301',configured.page_number,
   configured.black_coverage,0,configured.payload
 FROM (VALUES
   (1,'bw_half',false,60.00::numeric,
-    '{"is_blank":false,"commercial_coverage_pct":60,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_only":false,"logo_state":"NOT_DETECTED"}'::jsonb),
+    '{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":60,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb),
   (2,'bw_half',true,60.00::numeric,
-    '{"is_blank":false,"commercial_coverage_pct":60,"visual_content_state":"DETECTED","visual_content_union_pct":70,"visual_only":false,"logo_state":"DETECTED"}'::jsonb),
-  (3,'bw_visual_content',true,90.00::numeric,
-    '{"is_blank":false,"commercial_coverage_pct":90,"visual_content_state":"DETECTED","visual_content_union_pct":100,"visual_only":true,"logo_state":"DETECTED"}'::jsonb),
+    '{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":60,"visual_content_state":"DETECTED","visual_content_union_pct":70,"visual_surcharge_tier":"WHOLE_VISUAL","visual_only":false,"logo_coverage_pct":1,"logo_state":"DETECTED"}'::jsonb),
+  (3,'bw_whole',true,90.00::numeric,
+    '{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":90,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":100,"visual_surcharge_tier":null,"visual_only":true,"logo_coverage_pct":1,"logo_state":"DETECTED"}'::jsonb),
   (4,'bw_quarter',true,40.00::numeric,
-    '{"is_blank":false,"commercial_coverage_pct":40,"visual_content_state":"UNCERTAIN","visual_content_union_pct":50,"visual_only":false,"logo_state":"UNCERTAIN"}'::jsonb)
+    '{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":40,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb)
 ) AS configured(page_number,tier_code,has_graphic,black_coverage,payload)
 JOIN public.coverage_tiers AS tier_record
   ON tier_record.service_code='bw_print' AND tier_record.tier_code=configured.tier_code;
@@ -241,23 +242,23 @@ SELECT lives_ok(
 );
 SELECT is(
   (public.get_registered_customer_bw_print_cost_preview('00000000-0000-0000-0000-000000510101')->>'total_amount')::numeric,
-  38.00::numeric,
-  'base, visual-only, visual surcharge, logo, copies, and free Staple produce the exact trusted total'
+  42.00::numeric,
+  'v8 base, mixed-page visual surcharge, logo, copies, and free Staple produce the exact trusted total'
 );
 SELECT is(
   (SELECT count(*) FROM pg_catalog.jsonb_array_elements(public.get_registered_customer_bw_print_cost_preview('00000000-0000-0000-0000-000000510101')->'cost_items') AS item(value) WHERE item.value->'metadata'->>'component'='base'),
-  3::bigint,
-  'ACC omits an ordinary commercial base item for the visual-only page'
+  4::bigint,
+  'v8 ACC gives every nonblank page its ordinary base item'
 );
 SELECT is(
   (SELECT count(*) FROM pg_catalog.jsonb_array_elements(public.get_registered_customer_bw_print_cost_preview('00000000-0000-0000-0000-000000510101')->'cost_items') AS item(value) WHERE item.value->'metadata'->>'component'='visual_content'),
-  2::bigint,
-  'mixed and visual-only qualifying pages each receive exactly one visual charge'
+  1::bigint,
+  'only the mixed qualifying page receives a visual surcharge'
 );
 SELECT is(
   (SELECT count(*) FROM pg_catalog.jsonb_array_elements(public.get_registered_customer_bw_print_cost_preview('00000000-0000-0000-0000-000000510101')->'cost_items') AS item(value) WHERE item.value->'metadata'->>'component'='logo'),
-  2::bigint,
-  'each confidently detected logo page receives exactly one independent logo charge'
+  1::bigint,
+  'only the mixed confidently detected logo page receives an independent logo charge'
 );
 SELECT is(
   (SELECT count(*) FROM pg_catalog.jsonb_array_elements(public.get_registered_customer_bw_print_cost_preview('00000000-0000-0000-0000-000000510101')->'cost_items') AS item(value) WHERE item.value->>'description' LIKE '%Page 4%'),
@@ -275,7 +276,7 @@ SELECT lives_ok(
 );
 SELECT is(
   (public.get_or_create_registered_customer_paymongo_payment('00000000-0000-0000-0000-000000510101')->>'amount')::numeric,
-  38.00::numeric,
+  42.00::numeric,
   'B&W payment initiation uses the exact database-authoritative locked total'
 );
 SELECT is(

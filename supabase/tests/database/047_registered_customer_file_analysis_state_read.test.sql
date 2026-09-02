@@ -158,17 +158,20 @@ SELECT is(
     SELECT count(*)
     FROM (VALUES
       ('public.queue_registered_customer_file_analysis(uuid)'),
-      ('public.claim_registered_customer_file_analysis(uuid,text)'),
-      ('public.complete_registered_customer_file_analysis(uuid,integer,jsonb,jsonb)'),
-      ('public.fail_registered_customer_file_analysis(uuid,text,text)')
+      ('public.claim_next_registered_customer_file_analysis(text,text,text,integer,integer)'),
+      ('public.renew_registered_customer_file_analysis_lease(uuid,text,integer)'),
+      ('public.recover_stale_registered_customer_file_analyses(integer,integer)'),
+      ('public.complete_registered_customer_file_analysis_attempt(uuid,text,integer,jsonb,jsonb)'),
+      ('public.fail_registered_customer_file_analysis_attempt(uuid,text,text,text)'),
+      ('public.release_registered_customer_file_analysis_attempt(uuid,text)')
     ) AS expected(function_identity)
     WHERE pg_catalog.to_regprocedure(expected.function_identity) IS NOT NULL
       AND has_function_privilege(
         'service_role', expected.function_identity, 'EXECUTE'
       )
   ),
-  4::bigint,
-  'all four existing service-role AFA mutation RPCs remain present and executable'
+  7::bigint,
+  'queue and all six durable service-role AFA worker RPCs remain present and executable'
 );
 
 SELECT ok(
@@ -306,30 +309,29 @@ VALUES
 
 SET LOCAL ROLE service_role;
 
-SELECT public.claim_registered_customer_file_analysis(
-  '00000000-0000-0000-0000-000000470302',
-  'afa-state-engine-047'
+SELECT public.claim_next_registered_customer_file_analysis(
+  'afa-state-worker-processing-047','afa-state-engine-047','book_binding',120,3
 );
 
-SELECT public.claim_registered_customer_file_analysis(
-  '00000000-0000-0000-0000-000000470303',
-  'afa-state-engine-047'
+SELECT public.claim_next_registered_customer_file_analysis(
+  'afa-state-worker-completed-047','afa-state-engine-047','book_binding',120,3
 );
 
-SELECT public.complete_registered_customer_file_analysis(
+SELECT public.complete_registered_customer_file_analysis_attempt(
   '00000000-0000-0000-0000-000000470303',
+  'afa-state-worker-completed-047',
   4,
   '{"kind":"book-binding-complete","source":"afa-047"}'::jsonb,
   '[]'::jsonb
 );
 
-SELECT public.claim_registered_customer_file_analysis(
-  '00000000-0000-0000-0000-000000470304',
-  'afa-state-engine-047'
+SELECT public.claim_next_registered_customer_file_analysis(
+  'afa-state-worker-failed-047','afa-state-engine-047','book_binding',120,3
 );
 
-SELECT public.fail_registered_customer_file_analysis(
+SELECT public.fail_registered_customer_file_analysis_attempt(
   '00000000-0000-0000-0000-000000470304',
+  'afa-state-worker-failed-047',
   'analyzer_unreadable',
   'The analyzer could not interpret this document.'
 );

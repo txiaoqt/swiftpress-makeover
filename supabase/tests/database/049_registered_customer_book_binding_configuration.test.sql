@@ -340,10 +340,11 @@ SELECT is(
   ARRAY[
     'book_name_count',
     'book_title_line_count',
+    'colored_paper_stock',
     'paper_size',
     'quantity'
   ]::text[],
-  'the dedicated owner has UPDATE only on the four approved configuration columns'
+  'the dedicated owner has UPDATE only on the five cumulative approved configuration columns'
 );
 
 SELECT ok(
@@ -573,8 +574,8 @@ SELECT is(
     FROM pg_catalog.pg_enum AS enum_record
     WHERE enum_record.enumtypid = 'public.paper_size'::regtype
   ),
-  ARRAY['short','long','a4']::text[],
-  'paper_size remains exactly short long and a4 with no A3 value introduced'
+  ARRAY['short','long','a4','a5']::text[],
+  'paper_size contains the cumulative global labels including service-gated A5'
 );
 
 SELECT ok(

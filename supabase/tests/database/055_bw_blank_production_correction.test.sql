@@ -36,16 +36,16 @@ INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order
 VALUES('00000000-0000-0000-0000-000000550101','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','draft','a4',2,0,0,0,0,now());
 INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,page_count,validation_status)
 VALUES('00000000-0000-0000-0000-000000550201','00000000-0000-0000-0000-000000550101',1,'registered','mixed-blank-055.pdf','application/pdf','pdf',4096,repeat('5',64),repeat('5',64),'order-files','test/055/mixed.pdf',5,'valid');
-INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,started_at,completed_at)
-VALUES('00000000-0000-0000-0000-000000550301','00000000-0000-0000-0000-000000550201','bw_print','completed','bw-printable-visual-v7',5,now(),now());
+INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,summary,started_at,completed_at)
+VALUES('00000000-0000-0000-0000-000000550301','00000000-0000-0000-0000-000000550201','bw_print','completed','bw-printable-visual-v8',5,'{"algorithm_version":"bw-printable-visual-v8"}'::jsonb,now(),now());
 INSERT INTO public.file_page_analyses(file_analysis_id,page_number,coverage_tier_id,tier_code_snapshot,tier_name_snapshot,has_graphic,black_coverage_pct,colored_coverage_pct,analysis_payload)
 SELECT '00000000-0000-0000-0000-000000550301',configured.page_number,tier_record.id,tier_record.tier_code,tier_record.display_name,false,configured.black_coverage,0,configured.payload
 FROM (VALUES
-  (1,'bw_minimum',5.00::numeric,'{"is_blank":false,"commercial_coverage_pct":10,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_only":false,"logo_state":"NOT_DETECTED"}'::jsonb),
-  (2,'bw_blank',0.00::numeric,'{"is_blank":true,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_only":false,"logo_state":"NOT_DETECTED"}'::jsonb),
-  (3,'bw_quarter',10.00::numeric,'{"is_blank":false,"commercial_coverage_pct":40,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_only":false,"logo_state":"NOT_DETECTED"}'::jsonb),
-  (4,'bw_blank',0.00::numeric,'{"is_blank":true,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_only":false,"logo_state":"NOT_DETECTED"}'::jsonb),
-  (5,'bw_half',15.00::numeric,'{"is_blank":false,"commercial_coverage_pct":60,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_only":false,"logo_state":"NOT_DETECTED"}'::jsonb)
+  (1,'bw_minimum',5.00::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":10,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb),
+  (2,'bw_blank',0.00::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":true,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb),
+  (3,'bw_quarter',10.00::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":40,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb),
+  (4,'bw_blank',0.00::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":true,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb),
+  (5,'bw_half',15.00::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":60,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb)
 ) AS configured(page_number,tier_code,black_coverage,payload)
 JOIN public.coverage_tiers AS tier_record ON tier_record.service_code='bw_print' AND tier_record.tier_code=configured.tier_code;
 
@@ -64,7 +64,7 @@ RESET ROLE;
 SELECT is((SELECT total_pages FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000550101'),5,'submission total_pages remains source truth');
 SELECT is(((SELECT calculation_snapshot FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000550101')->>'printable_pages_per_copy')::integer,3,'accepted snapshot records three printable pages');
 SELECT is(((SELECT calculation_snapshot FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000550101')->>'blank_pages_skipped_per_copy')::integer,2,'accepted snapshot records two skipped blank pages');
-SELECT is(((SELECT calculation_snapshot FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000550101')->>'version')::integer,3,'non-monetary production metadata does not change pricing version 3');
+SELECT is(((SELECT calculation_snapshot FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000550101')->>'version')::integer,4,'production metadata retains the current pricing snapshot version 4');
 
 INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,paper_size,total_pages,total_amount,customer_display_name_snapshot,service_display_name_snapshot,pricing_snapshot,created_at,confirmed_at)
 SELECT '00000000-0000-0000-0000-000000550401','ORD-055-MIXED',id,branch_id,customer_id,service_code,order_type,'confirmed','standard',quantity,paper_size,total_pages,total_amount,'B&W Customer 055','Black-and-White Printing',calculation_snapshot,now(),now()
@@ -108,22 +108,22 @@ SELECT is((SELECT count(*) FROM public.release_records WHERE order_id='00000000-
 
 -- Set-level Staple remains per copy even when one source page is skipped.
 INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order_type,status,paper_size,quantity,total_pages,subtotal_amount,finishing_amount,addon_amount,total_amount,branch_locked_at,configuration_locked_at,calculation_snapshot)
-VALUES('00000000-0000-0000-0000-000000550102','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','converted','a4',2,2,3,0,0,3,now(),now(),'{"version":3}'::jsonb);
+VALUES('00000000-0000-0000-0000-000000550102','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','converted','a4',2,2,3,0,0,3,now(),now(),'{"version":4}'::jsonb);
 INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,page_count,validation_status)
 VALUES('00000000-0000-0000-0000-000000550202','00000000-0000-0000-0000-000000550102',1,'registered','staple-055.pdf','application/pdf','pdf',2048,repeat('6',64),repeat('6',64),'order-files','test/055/staple.pdf',2,'valid');
-INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,started_at,completed_at)
-VALUES('00000000-0000-0000-0000-000000550302','00000000-0000-0000-0000-000000550202','bw_print','completed','bw-printable-visual-v7',2,now(),now());
+INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,summary,started_at,completed_at)
+VALUES('00000000-0000-0000-0000-000000550302','00000000-0000-0000-0000-000000550202','bw_print','completed','bw-printable-visual-v8',2,'{"algorithm_version":"bw-printable-visual-v8"}'::jsonb,now(),now());
 INSERT INTO public.file_page_analyses(file_analysis_id,page_number,coverage_tier_id,tier_code_snapshot,tier_name_snapshot,has_graphic,black_coverage_pct,colored_coverage_pct,analysis_payload)
 SELECT '00000000-0000-0000-0000-000000550302',configured.page_number,tier.id,tier.tier_code,tier.display_name,false,configured.black_coverage,0,configured.payload
 FROM (VALUES
-  (1,'bw_blank',0.00::numeric,'{"is_blank":true}'::jsonb),
-  (2,'bw_minimum',5.00::numeric,'{"is_blank":false}'::jsonb)
+  (1,'bw_blank',0.00::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":true,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb),
+  (2,'bw_minimum',5.00::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":10,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb)
 ) AS configured(page_number,tier_code,black_coverage,payload)
 JOIN public.coverage_tiers AS tier ON tier.service_code='bw_print' AND tier.tier_code=configured.tier_code;
 INSERT INTO public.submission_finishing_items(submission_id,finishing_code,quantity) VALUES('00000000-0000-0000-0000-000000550102','staple',2);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000550011","role":"authenticated"}',true);
 INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,paper_size,total_pages,total_amount,customer_display_name_snapshot,service_display_name_snapshot,pricing_snapshot,created_at,confirmed_at)
-VALUES('00000000-0000-0000-0000-000000550402','ORD-055-STAPLE','00000000-0000-0000-0000-000000550102','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','confirmed','standard',2,'a4',2,3,'B&W Customer 055','Black-and-White Printing','{"version":3}',now(),now());
+VALUES('00000000-0000-0000-0000-000000550402','ORD-055-STAPLE','00000000-0000-0000-0000-000000550102','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','confirmed','standard',2,'a4',2,3,'B&W Customer 055','Black-and-White Printing','{"version":4}',now(),now());
 UPDATE public.order_files SET order_id='00000000-0000-0000-0000-000000550402' WHERE submission_id='00000000-0000-0000-0000-000000550102';
 INSERT INTO public.payments(id,submission_id,order_id,branch_id,method,status,amount,provider,idempotency_key,paid_at)
 VALUES('00000000-0000-0000-0000-000000550502','00000000-0000-0000-0000-000000550102','00000000-0000-0000-0000-000000550402','00000000-0000-0000-0000-000000550001','gcash_online','successful',3,'paymongo','payment-055-staple',now());
@@ -147,10 +147,10 @@ INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order
 VALUES('00000000-0000-0000-0000-000000550103','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','draft','a4',1,0,0,0,0,now());
 INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,page_count,validation_status)
 VALUES('00000000-0000-0000-0000-000000550203','00000000-0000-0000-0000-000000550103',1,'registered','all-blank-055.pdf','application/pdf','pdf',1024,repeat('7',64),repeat('7',64),'order-files','test/055/all-blank.pdf',2,'valid');
-INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,started_at,completed_at)
-VALUES('00000000-0000-0000-0000-000000550303','00000000-0000-0000-0000-000000550203','bw_print','completed','bw-printable-visual-v7',2,now(),now());
+INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,summary,started_at,completed_at)
+VALUES('00000000-0000-0000-0000-000000550303','00000000-0000-0000-0000-000000550203','bw_print','completed','bw-printable-visual-v8',2,'{"algorithm_version":"bw-printable-visual-v8"}'::jsonb,now(),now());
 INSERT INTO public.file_page_analyses(file_analysis_id,page_number,coverage_tier_id,tier_code_snapshot,tier_name_snapshot,has_graphic,black_coverage_pct,colored_coverage_pct,analysis_payload)
-SELECT '00000000-0000-0000-0000-000000550303',page_number,tier.id,tier.tier_code,tier.display_name,false,0,0,'{"is_blank":true,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_only":false,"logo_state":"NOT_DETECTED"}'::jsonb
+SELECT '00000000-0000-0000-0000-000000550303',page_number,tier.id,tier.tier_code,tier.display_name,false,0,0,'{"algorithm_version":"bw-printable-visual-v8","is_blank":true,"commercial_coverage_pct":0,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb
 FROM (VALUES(1),(2)) AS pages(page_number)
 CROSS JOIN LATERAL(SELECT * FROM public.coverage_tiers WHERE service_code='bw_print' AND tier_code='bw_blank') AS tier;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000550011","role":"authenticated"}',true);
@@ -164,7 +164,7 @@ SELECT throws_ok(
   $$INSERT INTO public.payments(submission_id,branch_id,method,status,amount,provider,idempotency_key) VALUES('00000000-0000-0000-0000-000000550103','00000000-0000-0000-0000-000000550001','gcash_online','pending',7,'paymongo','payment-055-all-blank')$$,
   '55000','SwiftPress B&W submission has no printable content','all-blank submission cannot create a payment');
 SELECT throws_ok(
-  $$INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,paper_size,total_pages,total_amount,customer_display_name_snapshot,service_display_name_snapshot,pricing_snapshot,confirmed_at) VALUES('00000000-0000-0000-0000-000000550403','ORD-055-BLANK','00000000-0000-0000-0000-000000550103','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','confirmed','standard',1,'a4',2,7,'B&W Customer 055','Black-and-White Printing','{"version":3}',now())$$,
+  $$INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,paper_size,total_pages,total_amount,customer_display_name_snapshot,service_display_name_snapshot,pricing_snapshot,confirmed_at) VALUES('00000000-0000-0000-0000-000000550403','ORD-055-BLANK','00000000-0000-0000-0000-000000550103','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','confirmed','standard',1,'a4',2,7,'B&W Customer 055','Black-and-White Printing','{"version":4}',now())$$,
   '55000','SwiftPress B&W submission has no printable content','all-blank submission cannot create a confirmed zero-output order');
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE order_id='00000000-0000-0000-0000-000000550403'),0::bigint,'all-blank submission creates no inventory deduction');
 

@@ -81,7 +81,8 @@ SELECT is(
   ARRAY[
     'short',
     'long',
-    'a4'
+    'a4',
+    'a5'
   ]::text[],
   'paper_size contains exactly the approved labels'
 );

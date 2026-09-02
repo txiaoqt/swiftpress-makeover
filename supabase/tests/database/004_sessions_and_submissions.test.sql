@@ -41,7 +41,7 @@ SELECT is((
   FROM information_schema.columns
   WHERE table_schema = 'public'
     AND table_name = 'order_submissions'
-), 25::bigint, 'order_submissions has 25 columns');
+), 26::bigint, 'order_submissions has 26 cumulative columns');
 
 SELECT ok(
   EXISTS (

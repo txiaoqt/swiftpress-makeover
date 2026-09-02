@@ -9,10 +9,10 @@ SELECT results_eq(
     FROM public.document_print_rates AS rate_record
     JOIN public.coverage_tiers AS tier_record ON tier_record.id=rate_record.coverage_tier_id
     WHERE rate_record.service_code='bw_print' AND rate_record.paper_size IS NULL
-      AND rate_record.is_active AND tier_record.tier_code IN ('bw_visual_low','bw_visual_high')
+      AND rate_record.is_active AND tier_record.tier_code IN ('bw_visual_quarter','bw_visual_medium','bw_visual_whole')
     ORDER BY tier_record.tier_code$$,
-  $$VALUES ('bw_visual_high',2.00::numeric),('bw_visual_low',1.00::numeric)$$,
-  'active trusted B&W visual configuration contains the approved low and high defaults'
+  $$VALUES ('bw_visual_medium',2.00::numeric),('bw_visual_quarter',1.00::numeric),('bw_visual_whole',3.00::numeric)$$,
+  'active trusted B&W v8 visual configuration contains the approved surcharge defaults'
 );
 SELECT is(
   (
@@ -42,9 +42,9 @@ SELECT ok(NOT EXISTS(
     AND privilege_record.privilege_type='EXECUTE'
 ),'PUBLIC cannot execute final ACC');
 SELECT ok(has_function_privilege('authenticated','public.calculate_registered_customer_bw_print_cost(uuid)','EXECUTE'),'authenticated retains protected ACC execution');
-SELECT ok(pg_catalog.strpos(pg_get_functiondef('public.calculate_registered_customer_bw_print_cost(uuid)'::regprocedure),$needle$visual_content_union_pct')::numeric < 30.00$needle$)>0,'ACC validates the exact 30.00 low boundary');
-SELECT ok(pg_catalog.strpos(pg_get_functiondef('public.calculate_registered_customer_bw_print_cost(uuid)'::regprocedure),$needle$visual_content_union_pct')::numeric >= 50.00$needle$)>0,'ACC applies the exact 50.00 high boundary');
-SELECT ok(pg_catalog.strpos(pg_get_functiondef('public.calculate_registered_customer_bw_print_cost(uuid)'::regprocedure),$needle$tier_code_snapshot<>'bw_visual_content'$needle$)>0,'visual-only pages retain a non-commercial analysis classification');
+SELECT ok(pg_get_functiondef('public.calculate_registered_customer_bw_print_cost(uuid)'::regprocedure) LIKE '%8.57%13.29%19.95%','ACC validates the exact v8 visual boundaries');
+SELECT ok(pg_get_functiondef('public.calculate_registered_customer_bw_print_cost(uuid)'::regprocedure) LIKE '%QUARTER_VISUAL%MEDIUM_VISUAL%WHOLE_VISUAL%','ACC applies the three exact v8 surcharge tiers');
+SELECT ok(pg_get_functiondef('public.calculate_registered_customer_bw_print_cost(uuid)'::regprocedure) NOT LIKE '%tier_code_snapshot <> ''bw_visual_content''%','visual-only pages now retain their ordinary base classification');
 
 INSERT INTO public.branches (id,name,address,is_active)
 VALUES ('00000000-0000-0000-0000-000000520001','B&W Correction Branch 052','Correction Address 052',true);
@@ -81,10 +81,11 @@ INSERT INTO public.order_files (
 );
 
 INSERT INTO public.file_analyses (
-  id,file_id,service_code,status,engine_version,total_pages,started_at,completed_at
+  id,file_id,service_code,status,engine_version,total_pages,summary,started_at,completed_at
 ) VALUES (
   '00000000-0000-0000-0000-000000520301',
-  '00000000-0000-0000-0000-000000520201','bw_print','completed','bw-printable-visual-v3',7,now(),now()
+  '00000000-0000-0000-0000-000000520201','bw_print','completed','bw-printable-visual-v8',7,
+  '{"algorithm_version":"bw-printable-visual-v8"}'::jsonb,now(),now()
 );
 
 INSERT INTO public.file_page_analyses (
@@ -95,21 +96,24 @@ SELECT '00000000-0000-0000-0000-000000520301',configured.page_number,
   tier_record.id,tier_record.tier_code,tier_record.display_name,true,
   5.00,0,pg_catalog.jsonb_build_object(
     'is_blank',false,
+    'algorithm_version','bw-printable-visual-v8',
     'commercial_coverage_pct',configured.commercial_pct,
     'visual_content_state',configured.visual_state,
     'visual_content_union_pct',configured.visual_pct,
+    'visual_surcharge_tier',configured.visual_tier,
     'visual_only',configured.visual_only,
+    'logo_coverage_pct',0,
     'logo_state',configured.logo_state
   )
 FROM (VALUES
-  (1,'bw_minimum',10.00::numeric,29.99::numeric,'NOT_DETECTED',false,'NOT_DETECTED'),
-  (2,'bw_minimum',10.00::numeric,30.00::numeric,'DETECTED',false,'NOT_DETECTED'),
-  (3,'bw_minimum',10.00::numeric,49.99::numeric,'DETECTED',false,'NOT_DETECTED'),
-  (4,'bw_minimum',10.00::numeric,50.00::numeric,'DETECTED',false,'NOT_DETECTED'),
-  (5,'bw_minimum',10.00::numeric,73.25::numeric,'DETECTED',false,'NOT_DETECTED'),
-  (6,'bw_visual_content',40.00::numeric,40.00::numeric,'DETECTED',true,'NOT_DETECTED'),
-  (7,'bw_minimum',10.00::numeric,75.00::numeric,'UNCERTAIN',false,'UNCERTAIN')
-) AS configured(page_number,tier_code,commercial_pct,visual_pct,visual_state,visual_only,logo_state)
+  (1,'bw_minimum',10.00::numeric,8.57::numeric,'NOT_DETECTED',NULL::text,false,'NOT_DETECTED'),
+  (2,'bw_minimum',10.00::numeric,8.58::numeric,'DETECTED','QUARTER_VISUAL',false,'NOT_DETECTED'),
+  (3,'bw_minimum',10.00::numeric,13.29::numeric,'DETECTED','QUARTER_VISUAL',false,'NOT_DETECTED'),
+  (4,'bw_minimum',10.00::numeric,13.30::numeric,'DETECTED','MEDIUM_VISUAL',false,'NOT_DETECTED'),
+  (5,'bw_minimum',10.00::numeric,19.96::numeric,'DETECTED','WHOLE_VISUAL',false,'NOT_DETECTED'),
+  (6,'bw_quarter',40.00::numeric,40.00::numeric,'NOT_DETECTED',NULL::text,true,'NOT_DETECTED'),
+  (7,'bw_minimum',10.00::numeric,0.00::numeric,'NOT_DETECTED',NULL::text,false,'NOT_DETECTED')
+) AS configured(page_number,tier_code,commercial_pct,visual_pct,visual_state,visual_tier,visual_only,logo_state)
 JOIN public.coverage_tiers AS tier_record
   ON tier_record.service_code='bw_print' AND tier_record.tier_code=configured.tier_code;
 
@@ -117,26 +121,26 @@ UPDATE public.document_print_rates AS rate_record
 SET amount=1.25,updated_at=pg_catalog.clock_timestamp()
 FROM public.coverage_tiers AS tier_record
 WHERE rate_record.coverage_tier_id=tier_record.id AND rate_record.is_active
-  AND tier_record.service_code='bw_print' AND tier_record.tier_code='bw_visual_low';
+  AND tier_record.service_code='bw_print' AND tier_record.tier_code='bw_visual_quarter';
 
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000520011","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 
 SELECT lives_ok($$SELECT public.calculate_registered_customer_bw_print_cost('00000000-0000-0000-0000-000000520101')$$,'approved visual boundaries produce a trusted unlocked cost');
 RESET ROLE;
-SELECT is((SELECT total_amount FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000520101'),16.75::numeric,'boundary fixture uses the changed active configuration rather than a hardcoded amount');
-SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'component'='base'),6::bigint,'visual-only page receives no ordinary commercial base item');
-SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'component'='visual_content'),5::bigint,'one combined visual item is created on each qualifying page');
-SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'visual_tier'='LOW'),3::bigint,'30.00, 49.99, and visual-only 40.00 use LOW');
-SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'visual_tier'='HIGH'),2::bigint,'50.00 and values above 50 use HIGH');
-SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=1) AND metadata->>'component'='visual_content'),0::bigint,'29.99 receives no visual surcharge');
-SELECT is((SELECT metadata->>'visual_tier' FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=2) AND metadata->>'component'='visual_content'),'LOW','exactly 30.00 receives LOW');
-SELECT is((SELECT metadata->>'visual_tier' FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=3) AND metadata->>'component'='visual_content'),'LOW','49.99 receives LOW');
-SELECT is((SELECT metadata->>'visual_tier' FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=4) AND metadata->>'component'='visual_content'),'HIGH','exactly 50.00 receives HIGH');
-SELECT is((SELECT metadata->>'visual_tier' FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=5) AND metadata->>'component'='visual_content'),'HIGH','values above 50 receive HIGH');
-SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=6)),1::bigint,'visual-only 40-percent page receives only its LOW visual item');
-SELECT is((SELECT unit_amount FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=6)),1.25::numeric,'visual-only LOW amount comes from the trusted active rate');
-SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=7) AND metadata->>'component' IN ('visual_content','logo')),0::bigint,'internal UNCERTAIN remains fail-closed with no visual or logo charge');
+SELECT is((SELECT total_amount FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000520101'),19.50::numeric,'v8 boundary fixture uses the changed active Quarter Visual configuration');
+SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'component'='base'),7::bigint,'every nonblank page receives an ordinary base item');
+SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'component'='visual_content'),4::bigint,'one visual item is created on each qualifying mixed page');
+SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'visual_tier'='QUARTER_VISUAL'),2::bigint,'8.58 and 13.29 use Quarter Visual');
+SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'visual_tier' IN ('MEDIUM_VISUAL','WHOLE_VISUAL')),2::bigint,'13.30 and 19.96 use the higher v8 tiers');
+SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=1) AND metadata->>'component'='visual_content'),0::bigint,'8.57 receives no visual surcharge');
+SELECT is((SELECT metadata->>'visual_tier' FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=2) AND metadata->>'component'='visual_content'),'QUARTER_VISUAL','exactly 8.58 receives Quarter Visual');
+SELECT is((SELECT metadata->>'visual_tier' FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=3) AND metadata->>'component'='visual_content'),'QUARTER_VISUAL','exactly 13.29 remains Quarter Visual');
+SELECT is((SELECT metadata->>'visual_tier' FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=4) AND metadata->>'component'='visual_content'),'MEDIUM_VISUAL','exactly 13.30 receives Medium Visual');
+SELECT is((SELECT metadata->>'visual_tier' FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=5) AND metadata->>'component'='visual_content'),'WHOLE_VISUAL','19.96 receives Whole Visual');
+SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=6)),1::bigint,'visual-only page receives only its ordinary base item');
+SELECT is((SELECT unit_amount FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=6)),3.00::numeric,'visual-only amount comes from the ordinary Quarter base rate');
+SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE file_page_analysis_id=(SELECT id FROM public.file_page_analyses WHERE file_analysis_id='00000000-0000-0000-0000-000000520301' AND page_number=7) AND metadata->>'component' IN ('visual_content','logo')),0::bigint,'below-threshold non-detected evidence creates no visual or logo charge');
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.proceed_registered_customer_bw_print_submission('00000000-0000-0000-0000-000000520101')$$,'customer can lock the corrected trusted snapshot');
 RESET ROLE;
@@ -146,10 +150,10 @@ UPDATE public.document_print_rates AS rate_record
 SET amount=1.50,updated_at=pg_catalog.clock_timestamp()
 FROM public.coverage_tiers AS tier_record
 WHERE rate_record.coverage_tier_id=tier_record.id AND rate_record.is_active
-  AND tier_record.service_code='bw_print' AND tier_record.tier_code='bw_visual_low';
+  AND tier_record.service_code='bw_print' AND tier_record.tier_code='bw_visual_quarter';
 
-SELECT is((SELECT total_amount FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000520101'),16.75::numeric,'active rate changes do not rewrite a locked total');
-SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'visual_tier'='LOW' AND unit_amount=1.25),3::bigint,'locked LOW cost-item snapshots retain their accepted unit amount');
+SELECT is((SELECT total_amount FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000520101'),19.50::numeric,'active rate changes do not rewrite a locked total');
+SELECT is((SELECT count(*) FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000520101' AND metadata->>'visual_tier'='QUARTER_VISUAL' AND unit_amount=1.25),2::bigint,'locked Quarter Visual cost-item snapshots retain their accepted unit amount');
 
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.calculate_registered_customer_bw_print_cost('00000000-0000-0000-0000-000000520101')$$,'P0002',NULL,'locked submission cannot be recalculated after the active rate changes');

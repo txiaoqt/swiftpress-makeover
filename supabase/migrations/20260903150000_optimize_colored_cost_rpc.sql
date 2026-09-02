@@ -671,7 +671,8 @@ SET ROLE postgres;
 
 REVOKE CREATE ON SCHEMA public FROM swiftpress_registered_order_owner;
 
-REVOKE swiftpress_registered_order_owner FROM postgres;
+REVOKE swiftpress_registered_order_owner FROM postgres
+GRANTED BY postgres;
 
 RESET ROLE;
 

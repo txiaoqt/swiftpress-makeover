@@ -3,7 +3,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = extensions, public, pg_catalog;
 
-SELECT plan(27);
+SELECT plan(28);
 
 INSERT INTO public.branches (id, name, address, is_active)
 VALUES ('00000000-0000-0000-0000-000000710001', 'Colored Cost Branch 071', 'Colored Address 071', true);
@@ -376,6 +376,19 @@ SELECT ok(
   AND (SELECT count(*) FROM information_schema.tables
        WHERE table_schema = 'public' AND table_type = 'BASE TABLE') = 40,
   'RLS remains enabled and exactly 40 public application tables remain'
+);
+
+SELECT ok(
+  (
+    SELECT count(*) = 1
+      AND bool_and(admin_option)
+      AND NOT bool_or(inherit_option)
+      AND NOT bool_or(set_option)
+    FROM pg_catalog.pg_auth_members
+    WHERE roleid = 'swiftpress_registered_order_owner'::regrole
+      AND member = 'postgres'::regrole
+  ),
+  'migration preserves the exact non-inherited non-settable postgres administrative membership'
 );
 
 SELECT * FROM finish();

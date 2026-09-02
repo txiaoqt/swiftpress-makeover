@@ -1,5 +1,7 @@
 BEGIN;
 
+SET ROLE postgres;
+
 GRANT swiftpress_registered_order_owner TO postgres
   WITH INHERIT FALSE, SET TRUE;
 
@@ -31,8 +33,10 @@ ALTER FUNCTION public.confirm_registered_customer_paymongo_payment(
 )
   SET statement_timeout TO '60s';
 
-RESET ROLE;
+SET ROLE postgres;
 
 REVOKE swiftpress_registered_order_owner FROM postgres;
+
+RESET ROLE;
 
 COMMIT;

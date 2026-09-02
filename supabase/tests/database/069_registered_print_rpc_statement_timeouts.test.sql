@@ -3,7 +3,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 
-SELECT plan(5);
+SELECT plan(6);
 
 SELECT is(
   (
@@ -114,6 +114,21 @@ SELECT ok(
   AND NOT has_function_privilege('service_role','public.get_or_create_registered_customer_paymongo_payment(uuid)','EXECUTE')
   AND has_function_privilege('service_role','public.confirm_registered_customer_paymongo_payment(uuid,text,text,bigint,timestamp with time zone,text,boolean)','EXECUTE'),
   'bounded Registered Print RPC EXECUTE exposure remains unchanged'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_auth_members
+    WHERE roleid =
+      'swiftpress_registered_order_owner'::regrole
+      AND member = 'postgres'::regrole
+      AND (
+        inherit_option
+        OR set_option
+      )
+  ),
+  'timeout migration leaves no inherited or settable postgres access to the isolated Registered-order owner'
 );
 
 SELECT * FROM finish();

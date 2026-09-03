@@ -89,7 +89,8 @@ The Final Consolidated System Specification remains Version 3.1.
 The Final Physical Database Schema Design is Version 3.2.
 
 ## Current Verified Project Checkpoint
-As of August 26, 2026:
+
+As of September 3, 2026:
 
 - Current phase:
   Phase 3 — Post-Table Database Implementation
@@ -97,207 +98,228 @@ As of August 26, 2026:
   Vertical Implementation
 - Current functional-module focus:
   Registered Customer
-- Current module-development branch:
-  `module-bw-print`
-- Current module checkpoint commit:
-  `3afb873dbfa39dd386fa645287ffcef0cd7e1246`
-- Current module checkpoint commit message:
-  `feat: finalize canonical document workflow and secure viewer`
-- Current Git synchronization:
-  local `module-bw-print` and `origin/module-bw-print` are synchronized at
-  `3afb873dbfa39dd386fa645287ffcef0cd7e1246`
-- Current upstream:
-  `origin/module-bw-print`
-- Latest checkpoint implementation size:
-  57 files changed;
-  3,620 insertions;
-  119 deletions
-- Previous B&W vertical implementation checkpoint:
-  `caa68dfb8cfb1b8187fec7a2fadbcb225ab2bc20`
-  (`feat: complete registered customer B&W print vertical`)
-- `database-architecture` current Git checkpoint:
-  `3074f5c7e4f1939f066792090bfcaae2ac1863f0`
-- `database-architecture` remained unchanged by the canonical-workflow push.
-- `module-bw-print -> database-architecture` integration:
-  NOT performed
-- B&W Vercel deployment:
-  NOT performed
-- B&W hosted Supabase migration deployment:
-  NOT performed
-- Current Vercel staging branch:
+- Current completed Registered-Customer service package:
+  Book Binding + B&W Print + Colored Print
+- Current three-service closure status:
+  `CLOSED FOR APPROVED REGISTERED-CUSTOMER THREE-SERVICE SCOPE`
+- Final service-package development branch:
+  `module-colored-print`
+- Current integrated/production branch:
   `database-architecture`
-- Vercel staging application:
-  `swiftpress-staging`
-- Registered-Customer Book Binding:
-  complete for its implemented end-to-end scope and human-confirmed deployed
-  to the SwiftPress Vercel staging environment
-- Exact currently deployed Book Binding Vercel SHA:
-  not independently re-verified; do not fabricate a deployment SHA from Git
-  state alone
-- Book Binding implementation branch checkpoint:
-  `module-registered-customer` at `7e323bf`
-  (`feat: complete registered customer book binding flow`)
-- Registered-Customer B&W Print:
-  implementation complete on `module-bw-print`, committed, pushed, and
-  synchronized on its dedicated remote branch
-- Canonical DOCX/PDF production-artifact correction:
-  implemented, verified, committed, and pushed on `module-bw-print`
-- B&W analyzer:
-  `bw-printable-visual-v7`
-- B&W pricing snapshot:
-  version `3`
-- B&W blank-page production behavior:
-  genuine blank source pages remain represented in source/AFA state but are
-  skipped from printable production;
-  blank pages have PHP 0.00 pricing, no visual surcharge, no logo surcharge,
-  no production-paper consumption, no toner consumption, no
-  page-attributable per-piece finishing consumption, and no per-page
-  production ETC
-- All-blank B&W submissions:
-  cannot Proceed
-- Customer-facing blank-page Base Analysis label:
-  `BLANK`
-- Source page count and printable production page count:
-  permanently distinct
-- B&W commercial coverage:
-  `commercial_coverage_pct` remains authoritative for customer coverage
-  classification and pricing
-- B&W toner coverage:
-  `black_coverage_pct` remains separate and authoritative for toner inventory
-  usage
-- B&W visual surcharge classification:
-  below 30.00% = none;
-  30.00–49.99% = LOW;
-  50.00% and above = HIGH
-- Bold content:
-  contributes naturally to commercial and black coverage;
-  no separate bold surcharge or multiplier is used
-- B&W logo classification:
-  supports legitimate single-occurrence and stable repeated document branding;
-  QR/barcode content is excluded;
-  uncertain detections fail closed from customer surcharge display
-- Canonical DOCX contract:
-  original DOCX remains private provenance;
-  the validated LibreOffice-generated PDF becomes the canonical production
-  artifact
-- Direct PDF canonical contract:
-  uploaded PDF itself is canonical
-- Canonical production invariant:
-  customer preview = AFA input where applicable = page-count/production basis
-  = Proceed-locked artifact = Customer Order Details file = Branch Admin
-  viewer file = printed production file
-- Canonical fingerprint:
-  `public.order_files.canonical_sha256_hex`
-- Controlled PDF renderer:
-  `pdfjs-dist@5.7.284`
-- Registered Customer viewer:
-  own-file view and own canonical-PDF Download allowed
-- Branch Admin viewer:
-  branch-authorized View and Print allowed;
-  SwiftPress Download, Save, and Save As controls are absent
-- Viewer capabilities:
-  derived from trusted authenticated server-side context
-- Viewer production filename:
-  DOCX source names are displayed with `.pdf` extension;
-  expanded browser title is `<production-pdf-filename> | SwiftPress`
-- Registered-Customer canonical viewer human browser QA:
-  PASS for the tested B&W DOCX and Book Binding DOCX workflows
-- Registered-Customer own-file Download human browser QA:
-  PASS
-- Branch Admin/staff viewer automated verification:
-  PASS for trusted filename, embedded/expanded viewer, Print, no Download,
-  no Save/Save As, and branch isolation
-- Final Branch Admin/staff browser viewer QA:
-  DEFERRED because the local Cloudflare/PayMongo webhook path is not currently
-  running and no legitimate finalized local order is available;
-  this is an environment/infrastructure limitation, not a known source defect
-- Registered-Customer historical order branch visibility:
-  implemented and browser-accepted
-- `/orders`:
-  displays each order's persisted branch
-- Order Details:
-  displays the persisted order branch
-- Changing the currently selected branch:
-  does not mutate or hide historical orders
-- PayMongo Registered-Customer TEST workflow:
-  previously human-verified end-to-end;
-  the canonical/analyzer/viewer corrections did not modify signed-webhook
-  payment authority
-- Application tables:
+- Current synchronized implementation SHA:
+  `7281b70470ee41608275ae846f1fd0fb3b62bfca`
+- Current implementation commit:
+  `fix: close B&W post-cost lifecycle hot paths`
+- `module-colored-print` and `database-architecture`:
+  synchronized at the implementation checkpoint
+- Hosted Supabase migration state:
+  synchronized through
+  `20260903180000_close_bw_post_cost_lifecycle.sql`
+- Hosted Supabase post-deployment dry-run:
+  remote database is up to date
+- Vercel production branch:
+  `database-architecture`
+- Vercel production implementation SHA:
+  `7281b70470ee41608275ae846f1fd0fb3b62bfca`
+- Vercel production deployment:
+  READY
+- SwiftPress public application-table contract:
   exactly `40`
-- Repository migration files:
-  `61`
-- Permanent database pgTAP files:
-  `58`
-- Current permanent assertion plan:
-  `2,854`
-- New Migration 55-equivalent correction:
-  `20260825130000_correct_bw_blank_production_behavior.sql`
-- Canonical production-artifact migration:
-  `20260825140000_create_canonical_production_artifact_contract.sql`
-- Canonical secure-viewer resolver migration:
-  `20260826090000_create_canonical_secure_viewer_resolver.sql`
-- Canonical secure-viewer owner-resolution correction:
-  `20260826100000_allow_canonical_secure_viewer_owner_resolution.sql`
-- Canonical analysis-owner privilege closure:
-  `20260826110000_complete_canonical_analysis_owner_privileges.sql`
-- Test 055:
-  `47 / 47 PASS`
-- Test 056:
-  `28 / 28 PASS`
-- Test 057:
-  `29 / 29 PASS`
-- Test 058:
-  `53 / 53 PASS`
-- Test 006 after approved schema-contract expectation correction:
-  `72 / 72 PASS`
-- Latest complete database-suite execution:
-  56 files / 2,772 assertions;
-  all assertions except the then-stale Test 006 schema-column expectation
-  passed, including Test 014;
-  Test 006 was then corrected under its approved narrow exception and passed
-  `72 / 72`;
-  a redundant complete-suite rerun was intentionally not required
-- Database lint after the latest canonical/privilege corrections:
+
+### Registered-Customer Service-Vertical Closure
+
+Registered-Customer Book Binding:
+
+- complete for its approved end-to-end service scope
+- deployed
+- human-accepted as working
+
+Registered-Customer Colored Print:
+
+- complete for its approved end-to-end service scope
+- authoritative analysis and pricing verified
+- PayMongo finalization verified
+- Standard queue integration verified
+- Processing, Ready for Claiming, secure release, inventory, and Completed
+  workflow human-accepted
+
+Registered-Customer B&W Print:
+
+- complete for its approved service architecture and customer/payment workflow
+- production customer flow verified through:
+  Upload
+  → trusted Analysis
+  → Configuration
+  → authoritative Cost
+  → Review
+  → Proceed
+  → PayMongo TEST Checkout
+  → signed paid webhook
+  → successful payment
+  → authoritative order creation
+  → Confirmed
+  → Standard queue
+  → available ETC
+- B&W staff backend lifecycle verified by Permanent Test 074:
+  Processing
+  → Ready for Claiming
+  → claim verification
+  → Release
+  → inventory deduction
+  → Completed
+- fresh staff-side production-browser execution of the B&W release path is
+  deferred until legitimate Branch Admin application/account availability
+- this deferred Branch Admin browser acceptance does not reopen the completed
+  B&W service architecture
+
+### Frozen Service Contracts
+
+B&W analyzer:
+
+`bw-printable-visual-v8`
+
+B&W pricing snapshot:
+
+version `4`
+
+Colored analyzer:
+
+`colored-printable-color-v5`
+
+Book Binding, B&W Print, and Colored Print accepted analyzer, pricing, and
+service contracts are frozen unless a later concrete defect explicitly reopens
+the affected bounded contract.
+
+Do not spend implementation or verification budget on analyzer
+micro-optimization merely because later modules are being developed.
+
+### Canonical Production Artifact
+
+The shared canonical production invariant remains:
+
+`customer preview`
+=
+`AFA input where applicable`
+=
+`canonical page count`
+=
+`pricing basis`
+=
+`Proceed-locked artifact`
+=
+`Customer Order Details artifact`
+=
+`Branch Admin viewer artifact`
+=
+`printed production artifact`
+
+For DOCX:
+
+- the original DOCX remains private provenance
+- the validated LibreOffice-generated PDF is the canonical production artifact
+
+For direct PDF:
+
+- the uploaded PDF is the canonical production artifact
+
+### Final B&W Post-Cost Lifecycle Closure
+
+Final migration:
+
+`20260903180000_close_bw_post_cost_lifecycle.sql`
+
+Final permanent lifecycle test:
+
+`074_bw_post_cost_lifecycle_closure.test.sql`
+
+Migration 1800 closes the remaining B&W post-cost dependency on repeated raw
+AFA reconstruction.
+
+After the authoritative B&W V8 snapshot is locked, downstream payment, order
+creation, ETC, Standard queue, release, and inventory behavior consume the
+immutable snapshot for already-snapshotted production facts.
+
+The exact previously failing B&W PayMongo paid event was retried once after the
+corrected production deployment.
+
+Verified result:
+
+- SwiftPress webhook:
+  HTTP `200`
+- payment:
+  `successful`
+- submission:
+  `converted`
+- order:
+  `confirmed`
+- Standard queue entry:
+  created
+- ETC:
+  `available`
+- ETC unavailable reason:
+  `NULL`
+
+No replacement payment and no duplicate order were required.
+
+### Final Focused Closure Verification
+
+- Test 069:
+  `6 / 6 PASS`
+- Test 070:
+  `30 / 30 PASS`
+- Test 073:
+  `48 / 48 PASS`
+- Test 074:
+  `50 / 50 PASS`
+- focused registered-order diagnostic tests:
+  `6 / 6 PASS`
+- TypeScript:
   PASS
-- Application-table contract:
-  exactly `40`
-- Canonical-analysis resolver privilege audit:
-  PASS;
-  all 22 resolver-referenced columns verified and no missing privileges remain
-- Guest/Walk-in workflow:
-  incomplete
-- Colored Print Registered-Customer vertical:
-  incomplete
-- Photo Print Registered-Customer vertical:
-  incomplete
-- Tarpaulin Registered-Customer vertical:
-  incomplete
-- Complete Branch Admin authorization and operations:
-  incomplete system-wide
-- Super Admin workflows:
-  incomplete
-- Final UI/Design Fidelity Pass:
-  future work
+- focused ESLint:
+  PASS
+- `git diff --check`:
+  PASS
+- local migration reconstruction through Migration 1800:
+  PASS
+- hosted Migration 1800 pre-push safety audit:
+  `9 / 9 PASS`
+- hosted Migration 1800 deployment:
+  PASS
+- hosted post-push migration synchronization:
+  PASS
 
-### Current Integration and Deployment Hold
+### Current Deferred Work Outside This Closure
 
-Until August 29, 2026, unless the human Technical Lead explicitly changes the
-instruction:
+This three-service closure does not complete:
 
-- remain on `module-bw-print` for B&W source work;
-- do not merge `module-bw-print` into `database-architecture`;
-- do not push B&W source to `database-architecture`;
-- do not replace the currently deployed Vercel staging state with the B&W
-  branch;
-- do not treat a Git push as authorization for a remote Supabase migration.
+- Registered-Customer Photo Print
+- Registered-Customer Tarpaulin Printing
+- Guest/Walk-in Customer
+- complete Branch Admin module
+- Super Admin
+- consolidated reporting
+- final system-wide QA
+- final security acceptance
+- final accessibility acceptance
 
-Historical sections below remain valid point-in-time implementation records.
+Known cross-cutting application follow-up:
 
-When an older section says that a capability is not implemented, not committed,
-not pushed, or not deployed, the newest Current Verified Project Checkpoint and
-newer committed repository evidence take precedence for present-state
-decisions.
+- customer ETC timestamps require explicit target-timezone rendering rather
+  than depending on the server runtime timezone
+
+Known tooling follow-up:
+
+- repository Supabase CLI package baseline requires separate exact-version
+  hardening
+
+Required infrastructure follow-up:
+
+- analyzer worker lanes still require independent `0 → N → 0` autoscaling
+
+No next implementation package is authorized merely by this checkpoint.
+
+A fresh repository and dependency review is required before beginning the next
+module.
 
 ### Canonical Production Artifact and Secure Viewer Contract
 
@@ -338,9 +360,12 @@ Permanent invariant:
 =
 `printed production file`
 
-The shared architecture currently applies to the implemented B&W Print and
-Book Binding flows and must be reused by future Colored Print rather than
-creating a second document-production path.
+The shared architecture applies to the implemented B&W Print, Colored Print,
+and Book Binding flows.
+
+All three services reuse the same canonical document-production path rather
+than maintaining separate preview, analysis, pricing, locking, viewer, or
+production artifacts.
 
 Future Tarpaulin DOCX handling must also reuse the canonical conversion path
 where applicable, while Tarpaulin remains outside AFA.

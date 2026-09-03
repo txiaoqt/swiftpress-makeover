@@ -12,7 +12,8 @@
 3. Branch Admin
 
 **Deferred Primary Module:** Super Admin
-**Current Repository Branch:** `database-architecture`
+**Current Service-Package Development Branch:** `module-colored-print`
+**Current Integrated/Production Branch:** `database-architecture`
 
 ---
 
@@ -152,7 +153,129 @@ post-Migration 35 project state.
 
 Current repository evidence has since advanced beyond that baseline.
 
-### Current Verified Database Checkpoint
+
+### Current Verified Delivery Checkpoint — September 3, 2026
+
+Current functional-module focus:
+
+`Registered Customer`
+
+Current completed Registered-Customer service package:
+
+1. Book Binding
+2. B&W Print
+3. Colored Print
+
+Three-service closure status:
+
+`CLOSED FOR APPROVED REGISTERED-CUSTOMER THREE-SERVICE SCOPE`
+
+Final service-package development branch:
+
+`module-colored-print`
+
+Current integrated/production branch:
+
+`database-architecture`
+
+Current synchronized implementation SHA:
+
+`7281b70470ee41608275ae846f1fd0fb3b62bfca`
+
+Current hosted database migration:
+
+`20260903180000_close_bw_post_cost_lifecycle.sql`
+
+Latest permanent lifecycle-closure test:
+
+`074_bw_post_cost_lifecycle_closure.test.sql`
+
+Public application-table count:
+
+`40`
+
+Hosted Supabase is synchronized through Migration 1800.
+
+Vercel production is READY on `database-architecture` at the synchronized
+implementation SHA.
+
+The completed Registered-Customer Book Binding, B&W Print, and Colored Print
+service package includes:
+
+- protected order setup
+- branch selection and locking
+- private file upload
+- trusted validation
+- canonical DOCX/PDF production-artifact handling
+- trusted AFA where applicable
+- protected configuration
+- authoritative costing
+- immutable Proceed locking
+- signed-webhook PayMongo finalization
+- authoritative order creation
+- Standard queue placement
+- ETC
+- customer Orders and Order Details
+- customer tracking
+- applicable claim-token presentation
+- service-specific production/release backend contracts
+- transactional inventory behavior
+- release audit behavior
+
+Book Binding and Colored Print are human-accepted as completed service
+workflows.
+
+B&W production customer/payment verification is complete through:
+
+PayMongo paid webhook
+→ successful payment
+→ authoritative order creation
+→ Confirmed
+→ Standard queue
+→ available ETC
+
+The B&W Processing → Ready for Claiming → Release → Completed backend lifecycle
+is permanently covered by Test 074.
+
+Fresh B&W staff-side production-browser execution remains deferred until
+legitimate Branch Admin application/account availability.
+
+The completed Book Binding, B&W Print, and Colored Print contracts must not be
+reopened merely because later modules are being implemented.
+
+### Current Explicitly Incomplete Scope
+
+The three-service closure does not complete:
+
+- Registered-Customer Photo Print
+- Registered-Customer Tarpaulin Printing
+- Guest/Walk-in Customer
+- complete Branch Admin application/module
+- Super Admin
+- consolidated reporting
+- final system-wide QA/security/accessibility/acceptance
+
+Cross-cutting application follow-up:
+
+- explicit target-timezone formatting for customer ETC timestamps
+
+Tooling follow-up:
+
+- exact Supabase CLI package-baseline hardening
+
+Infrastructure follow-up:
+
+- independent analyzer-worker `0 → N → 0` autoscaling
+
+No next implementation package is automatically authorized by this checkpoint.
+
+Before every new implementation package, current repository evidence must be
+inspected again.
+
+The historical starting-point material below remains point-in-time delivery
+history and does not override this current checkpoint.
+
+### Historical Starting Database Checkpoint
 
 - 40 of 40 approved application tables implemented
 - 36 committed migration files
@@ -187,7 +310,7 @@ Current repository evidence has since advanced beyond that baseline.
 
 `40695bd1e6d1527fe1d40855b9768d0fc8b2f6be`
 
-### Current Verified Implementation State
+### Historical Verified Implementation State at the Starting Baseline
 
 - Migration 36 committed and pushed
 - Permanent Test 033 committed and pushed
@@ -207,7 +330,7 @@ Current repository evidence has since advanced beyond that baseline.
 - Remote Supabase deployment not performed
 - Application deployment not performed
 
-### Current Completed Application Foundation
+### Historical Completed Application Foundation at the Starting Baseline
 
 The application now has:
 
@@ -224,7 +347,7 @@ The application now has:
 The temporary `/test` database-connection route and primitive
 `lib/supabase.ts` browser client have been removed.
 
-### Important Deferred Work
+### Historical Deferred Work at the Starting Baseline
 
 The following remain incomplete unless newer repository evidence proves
 otherwise:
@@ -1531,23 +1654,33 @@ Use one of these status values:
 
 | Slice | Primary Modules | Status | Architecture Approval | Implementation Commit | QA Status |
 |---|---|---|---|---|---|
-| Shared application and authorization foundation | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
-| Registered and walk-in order intake | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
-| Payment and order finalization | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
-| Queue, production, tracking, and notifications | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
-| Claim, release, completion, inventory, and cleanup | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
-| Three-module integration and QA handoff | Registered, Guest, Branch Admin | Not yet approved | Pending | — | Not ready |
-| Super Admin branch and staff management | Super Admin | Deferred | Pending | — | Not ready |
-| Global configuration management | Super Admin | Deferred | Pending | — | Not ready |
-| Consolidated inventory and reporting | Super Admin | Deferred | Pending | — | Not ready |
-| Full-system security and acceptance closure | All modules | Deferred | Pending | — | Not ready |
+| Registered-Customer Book Binding + B&W + Colored service verticals | Registered Customer | QA PASSED | Approved through completed bounded service packages | `7281b70470ee41608275ae846f1fd0fb3b62bfca` cumulative closure checkpoint | Closed for approved three-service scope |
+| Shared application and authorization foundation | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered foundation implemented; remaining module scope requires separate approval | Multiple completed checkpoints | Registered subset verified; Guest/Branch Admin scope remains |
+| Registered and walk-in order intake | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered three-service intake implemented; remaining services and Guest scope require separate approval | Multiple completed checkpoints | Book Binding/B&W/Colored Registered subset passed |
+| Payment and order finalization | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered three-service PayMongo finalization implemented | `7281b70470ee41608275ae846f1fd0fb3b62bfca` latest closure checkpoint | Registered Book Binding/B&W/Colored passed |
+| Queue, production, tracking, and notifications | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered three-service contracts implemented; broader Branch Admin/Guest scope pending | Multiple completed checkpoints | Registered service subset verified |
+| Claim, release, completion, inventory, and cleanup | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Three-service backend contracts implemented; remaining module scope requires separate approval | Multiple completed checkpoints | Book Binding/Colored human-accepted; B&W backend permanently verified |
+| Three-module integration and QA handoff | Registered, Guest, Branch Admin | PLANNED | Pending remaining Registered/Guest/Branch Admin completion | — | Not ready |
+| Super Admin branch and staff management | Super Admin | DEFERRED | Pending | — | Not ready |
+| Global configuration management | Super Admin | DEFERRED | Pending | — | Not ready |
+| Consolidated inventory and reporting | Super Admin | DEFERRED | Pending | — | Not ready |
+| Full-system security and acceptance closure | All modules | DEFERRED | Pending | — | Not ready |
 
-This tracker records delivery direction only.
+This tracker records the current delivery state.
 
-It does not approve implementation.
+Completion of the Registered-Customer Book Binding, B&W Print, and Colored
+Print subset does not authorize unfinished:
 
-Each row requires a separate architecture review and approved implementation
-package before files may be changed.
+- Photo Print
+- Tarpaulin Printing
+- Guest/Walk-in
+- Branch Admin
+- Super Admin
+- reporting
+- final-system work
+
+Every remaining implementation package still requires a fresh architecture
+review and explicit bounded approval before repository files may be changed.
 
 ---
 

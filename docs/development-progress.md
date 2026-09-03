@@ -7,7 +7,380 @@
 > Current Verified Project Checkpoint and newer committed repository evidence
 > for the present project state.
 
-## Current Verified Project Checkpoint — August 26, 2026
+## Current Verified Project Checkpoint — September 3, 2026
+
+- Current phase:
+  Phase 3 — Post-Table Database Implementation
+- Current delivery approach:
+  Vertical Implementation
+- Current functional-module focus:
+  Registered Customer
+- Current completed service-vertical package:
+  Book Binding + B&W Print + Colored Print
+- Current three-service closure status:
+  `CLOSED FOR APPROVED REGISTERED-CUSTOMER THREE-SERVICE SCOPE`
+- Final service-package development branch:
+  `module-colored-print`
+- Integrated/production branch:
+  `database-architecture`
+- Current synchronized implementation SHA:
+  `7281b70470ee41608275ae846f1fd0fb3b62bfca`
+- Current implementation commit:
+  `fix: close B&W post-cost lifecycle hot paths`
+- Hosted Supabase:
+  synchronized through
+  `20260903180000_close_bw_post_cost_lifecycle.sql`
+- Hosted Supabase post-deployment dry-run:
+  remote database is up to date
+- Vercel production:
+  READY on `database-architecture`
+- Vercel production implementation SHA:
+  `7281b70470ee41608275ae846f1fd0fb3b62bfca`
+- Public SwiftPress application tables:
+  exactly `40`
+- Registered-Customer Book Binding:
+  complete and human-accepted
+- Registered-Customer Colored Print:
+  complete and human-accepted
+- Registered-Customer B&W Print:
+  complete for its approved service architecture and customer/payment workflow
+- B&W production customer/payment verification:
+  Upload → Analysis → Configuration → Cost → Review → Proceed
+  → PayMongo TEST Checkout → signed paid webhook
+  → successful payment → authoritative order
+  → Confirmed → Standard queue → available ETC
+- B&W staff backend lifecycle:
+  Processing → Ready for Claiming → Release → inventory → Completed
+  permanently verified by Test 074
+- B&W fresh staff-side production-browser verification:
+  deferred until Branch Admin application/account availability
+- B&W analyzer:
+  `bw-printable-visual-v8`
+- B&W pricing snapshot:
+  version `4`
+- Colored analyzer:
+  `colored-printable-color-v5`
+- Canonical DOCX/PDF production-artifact contract:
+  active across Book Binding, B&W Print, and Colored Print
+- Final B&W closure migration:
+  `20260903180000_close_bw_post_cost_lifecycle.sql`
+- Final B&W closure permanent test:
+  `074_bw_post_cost_lifecycle_closure.test.sql`
+- Test 069:
+  `6 / 6 PASS`
+- Test 070:
+  `30 / 30 PASS`
+- Test 073:
+  `48 / 48 PASS`
+- Test 074:
+  `50 / 50 PASS`
+- focused registered-order diagnostic tests:
+  `6 / 6 PASS`
+- TypeScript:
+  PASS
+- focused ESLint:
+  PASS
+- `git diff --check`:
+  PASS
+- local migration reconstruction through Migration 1800:
+  PASS
+- Migration 1800 hosted safety audit:
+  `9 / 9 PASS`
+- Migration 1800 hosted deployment:
+  PASS
+- exact previously failing B&W PayMongo paid event:
+  successfully retried once against the corrected production deployment
+- resulting SwiftPress webhook:
+  HTTP `200`
+- resulting payment:
+  `successful`
+- resulting submission:
+  `converted`
+- resulting order:
+  `confirmed`
+- resulting Standard queue:
+  entry created
+- resulting ETC:
+  `available`
+- Known cross-cutting application follow-up:
+  explicit target-timezone formatting for customer ETC timestamps
+- Known tooling follow-up:
+  exact Supabase CLI package-baseline hardening
+- Required infrastructure follow-up:
+  independent analyzer-worker `0 → N → 0` autoscaling
+- Explicitly outside this closure:
+  Photo Print;
+  Tarpaulin Printing;
+  Guest/Walk-in;
+  complete Branch Admin module;
+  Super Admin;
+  consolidated reporting;
+  final system-wide QA/security/accessibility/acceptance
+
+
+## Registered-Customer Book Binding + B&W Print + Colored Print Vertical Closure — September 3, 2026
+
+### Status
+
+`QA PASSED FOR APPROVED THREE-SERVICE SCOPE — INTEGRATED — DEPLOYED`
+
+### Phase
+
+Phase 3 — Post-Table Database Implementation.
+
+### Functional Module
+
+Registered Customer.
+
+### Services Closed
+
+1. Book Binding
+2. B&W Print
+3. Colored Print
+
+### Architecture Decision
+
+Book Binding, B&W Print, and Colored Print are closed as completed
+Registered-Customer service verticals for their approved scope.
+
+Their accepted service-specific analyzer, pricing, canonical-artifact,
+authoritative costing, Proceed, payment-finalization, queue, ETC, and
+release/inventory contracts must not be reopened merely because later modules
+are being implemented.
+
+A later verified defect may explicitly reopen only the affected bounded
+contract.
+
+### Final Implementation Checkpoint
+
+Development branch:
+
+`module-colored-print`
+
+Integrated branch:
+
+`database-architecture`
+
+Implementation SHA:
+
+`7281b70470ee41608275ae846f1fd0fb3b62bfca`
+
+Implementation commit:
+
+`fix: close B&W post-cost lifecycle hot paths`
+
+The development and integrated branches were synchronized at this
+implementation checkpoint.
+
+### Hosted Database Closure
+
+Final B&W lifecycle migration:
+
+`20260903180000_close_bw_post_cost_lifecycle.sql`
+
+Hosted deployment:
+
+PASS
+
+Post-deployment migration synchronization:
+
+PASS
+
+Post-deployment dry-run:
+
+`Remote database is up to date.`
+
+Public application-table contract:
+
+exactly `40`
+
+### Production Deployment Closure
+
+Production branch:
+
+`database-architecture`
+
+Production implementation SHA:
+
+`7281b70470ee41608275ae846f1fd0fb3b62bfca`
+
+Vercel deployment state:
+
+READY
+
+### Final B&W Root Cause
+
+The remaining B&W post-cost lifecycle still reconstructed trusted production
+facts from protected raw AFA tables after the immutable B&W V8 pricing snapshot
+already existed.
+
+Affected downstream behavior included:
+
+- payment output guards
+- trusted PayMongo finalization
+- authoritative order creation
+- ETC duration
+- Standard queue production counts
+- release production counts
+- paper inventory
+- physical black-toner consumption
+- lamination consumption
+
+Migration 1800 moved already-snapshotted B&W production facts to the immutable
+V8 snapshot.
+
+The correction did not:
+
+- change the B&W analyzer
+- change B&W pricing
+- weaken RLS
+- grant the browser raw-analysis access
+- increase timeout values as a substitute for fixing the root cause
+- modify Book Binding
+- modify Colored Print
+
+### Production B&W Payment Recovery
+
+The exact previously paid PayMongo Checkout Session that had repeatedly failed
+before Migration 1800 was retried once after the corrected production
+deployment.
+
+Result:
+
+- SwiftPress webhook:
+  HTTP `200`
+- payment:
+  `successful`
+- submission:
+  `converted`
+- authoritative order:
+  created
+- order status:
+  `confirmed`
+- Standard queue:
+  entry present
+- ETC:
+  `available`
+- unavailable reason:
+  `NULL`
+
+No replacement payment or duplicate order was required.
+
+### Verification Results
+
+Focused permanent database tests:
+
+- Test 069:
+  `6 / 6 PASS`
+- Test 070:
+  `30 / 30 PASS`
+- Test 073:
+  `48 / 48 PASS`
+- Test 074:
+  `50 / 50 PASS`
+
+Focused application diagnostics:
+
+- `6 / 6 PASS`
+
+Application verification:
+
+- TypeScript:
+  PASS
+- focused ESLint:
+  PASS
+- `git diff --check`:
+  PASS
+
+Database reconstruction:
+
+- local reset through Migration 1800:
+  PASS
+
+Hosted Migration 1800 preflight:
+
+- safety/catalog checks:
+  `9 / 9 PASS`
+- exact dry-run:
+  only Migration 1800 pending
+
+Hosted post-push closure:
+
+- Migration 1800 synchronization:
+  PASS
+- remote dry-run:
+  up to date
+
+### Security and Data Integrity
+
+The closure preserves:
+
+- exactly 40 public application tables
+- protected RLS boundaries
+- no authenticated browser direct raw-analysis authority
+- registered-order protected owner remains NOLOGIN
+- registered-order protected owner remains NOINHERIT
+- registered-order protected owner remains NOBYPASSRLS
+- protected administrative membership remains grantor-safe
+- protected functions retain safe search paths
+- PayMongo finalizer retains bounded `statement_timeout=60s`
+- PayMongo finalization remains idempotent
+- release remains idempotent
+- release and inventory evidence remain durable
+- blank B&W pages consume no paper
+- physical `black_coverage_pct` remains the toner basis
+- page-attributable lamination consumes only selected printable pieces
+
+### Human Acceptance Boundary
+
+Book Binding and Colored Print are human-accepted as complete service
+workflows.
+
+B&W production customer/payment verification is complete through Confirmed,
+Standard queue placement, and available ETC.
+
+A legitimate Branch Admin application/account workflow is not yet available
+for a fresh production-browser B&W Processing → Ready for Claiming → Release
+execution.
+
+That staff-browser acceptance step is deferred to the Branch Admin module.
+
+The underlying B&W lifecycle is permanently covered by Test 074, so this
+administrative UI dependency does not reopen the B&W service vertical.
+
+### Deferred Cross-Cutting Work
+
+Separate follow-up remains for:
+
+- explicit Philippine-timezone rendering of customer ETC timestamps
+- exact Supabase CLI package-baseline hardening
+- independent analyzer worker `0 → N → 0` autoscaling
+
+### Scope Not Closed
+
+This entry does not declare completion of:
+
+- Registered-Customer Photo Print
+- Registered-Customer Tarpaulin Printing
+- Guest/Walk-in Customer
+- complete Branch Admin module
+- Super Admin
+- consolidated reporting
+- final system-wide QA
+- final security acceptance
+- final accessibility acceptance
+- final production acceptance
+
+### Current QA Readiness
+
+`QA PASSED FOR APPROVED REGISTERED-CUSTOMER THREE-SERVICE SCOPE`
+
+The next implementation package requires a fresh dependency-safe Architecture
+Review.
+
+No next module is pre-authorized by this closure entry.
+
+## Historical Verified Project Checkpoint — August 26, 2026
 
 - Current phase:
   Phase 3 — Post-Table Database Implementation

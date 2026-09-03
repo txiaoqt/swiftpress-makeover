@@ -1,5 +1,6 @@
 import { parsePayMongoPaidEvent, verifyPayMongoWebhookSignature } from '../../../../lib/payments/paymongo'
 import { createAdminClient } from '../../../../lib/supabase/admin'
+import { logRegisteredOrderRpcDiagnostic } from '../../../../lib/order/registered-order-rpc-diagnostic'
 
 export const runtime = 'nodejs'
 
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
   if (!event) return Response.json({ received: true, ignored: true })
 
   const admin = createAdminClient()
-  const { error } = await admin.rpc('confirm_registered_customer_paymongo_payment', {
+  const { data, error } = await admin.rpc('confirm_registered_customer_paymongo_payment', {
     p_payment_id: event.paymentId,
     p_checkout_session_id: event.checkoutSessionId,
     p_provider_payment_id: event.providerPaymentId,
@@ -30,6 +31,14 @@ export async function POST(request: Request) {
     p_livemode: event.livemode,
   })
 
-  if (error) return Response.json({ received: false }, { status: 500 })
+  if (error) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: 'confirm_registered_customer_paymongo_payment',
+      stage: 'rpc_error',
+      error,
+      data,
+    })
+    return Response.json({ received: false }, { status: 500 })
+  }
   return Response.json({ received: true })
 }

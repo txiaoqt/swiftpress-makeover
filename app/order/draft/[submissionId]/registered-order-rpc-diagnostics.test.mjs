@@ -84,6 +84,29 @@ function loadPaymentAction(rpcResult) {
   })
 }
 
+function loadWebhookRoute(rpcResult) {
+  const admin = { rpc: async () => rpcResult }
+  return loadCommonJs(new URL('../../../api/paymongo/webhook/route.ts', import.meta.url), (specifier) => {
+    if (specifier.endsWith('/lib/payments/paymongo')) {
+      return {
+        verifyPayMongoWebhookSignature: () => true,
+        parsePayMongoPaidEvent: () => ({
+          paymentId: submissionId,
+          checkoutSessionId: 'cs_test',
+          providerPaymentId: 'pay_test',
+          amountCentavos: 100,
+          paidAt: '2026-09-03T00:00:00.000Z',
+          eventId: 'evt_test',
+          livemode: false,
+        }),
+      }
+    }
+    if (specifier.endsWith('/lib/supabase/admin')) return { createAdminClient: () => admin }
+    if (specifier.endsWith('/lib/order/registered-order-rpc-diagnostic')) return loadDiagnostic()
+    throw new Error(`Unexpected webhook dependency: ${specifier}`)
+  })
+}
+
 async function captureDiagnostic(operation) {
   const calls = []
   const original = console.error
@@ -229,4 +252,33 @@ test('payment response-shape rejection logs no raw result and preserves the gene
   assert.equal(diagnostic.data_type, 'array')
   assert.equal(JSON.stringify(diagnostic).includes('must-not-be-logged'), false)
   assert.equal(JSON.stringify(diagnostic).includes(submissionId), false)
+})
+
+test('webhook finalizer RPC error is sanitized and retains the HTTP 500 contract', async () => {
+  const sensitiveUuid = '11111111-1111-1111-1111-111111111111'
+  const route = loadWebhookRoute({
+    data: null,
+    error: {
+      code: '57014',
+      message: `Timed out for ${sensitiveUuid} and cs_PrivateReference123`,
+      details: 'private-customer-file.pdf',
+      hint: null,
+    },
+  })
+  const request = {
+    text: async () => '{}',
+    headers: { get: () => 'trusted-test-signature' },
+  }
+
+  const { result: response, diagnostic } = await captureDiagnostic(() => route.POST(request))
+
+  assert.equal(response.status, 500)
+  assert.deepEqual(await response.json(), { received: false })
+  assertOnlyApprovedKeys(diagnostic, false)
+  assert.equal(diagnostic.rpc, 'confirm_registered_customer_paymongo_payment')
+  assert.equal(diagnostic.stage, 'rpc_error')
+  assert.equal(diagnostic.code, '57014')
+  assert.equal(JSON.stringify(diagnostic).includes(sensitiveUuid), false)
+  assert.equal(JSON.stringify(diagnostic).includes('cs_PrivateReference123'), false)
+  assert.equal(JSON.stringify(diagnostic).includes('private-customer-file.pdf'), false)
 })

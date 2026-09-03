@@ -15,6 +15,7 @@ import {
 } from '../../../../../lib/order/registered-customer-submission'
 import { isBwPaperSize, parseBwCostPreview, parseBwPrintConfiguration } from '../../../../../lib/order/registered-customer-bw-print'
 import { isColoredPaperSize, isColoredPaperStock, isValidColoredStockSize, parseColoredCostPreview, parseColoredPrintConfiguration, type ColoredPaperStock } from '../../../../../lib/order/registered-customer-colored-print'
+import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
 
 type ConfigurationField =
   | 'paper_size'
@@ -198,7 +199,20 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
   if (error || !parseBwPrintConfiguration(data)) return { status: 'error', message: 'B&W preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_bw_print_cost', { p_submission_id: normalized })
-  if (previewError || !parseBwCostPreview(previewData)) return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
+  if (previewError) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: 'calculate_registered_customer_bw_print_cost', stage: 'rpc_error',
+      error: previewError, data: previewData, serviceCode: 'bw_print',
+    })
+    return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
+  }
+  if (!parseBwCostPreview(previewData)) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: 'calculate_registered_customer_bw_print_cost', stage: 'parser_rejection',
+      error: null, data: previewData, serviceCode: 'bw_print',
+    })
+    return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
+  }
   return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
 }
 
@@ -238,6 +252,19 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
   if (error || !parseColoredPrintConfiguration(data)) return { status: 'error', message: 'Colored Print preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_colored_print_cost', { p_submission_id: normalized })
-  if (previewError || !parseColoredCostPreview(previewData)) return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
+  if (previewError) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: 'calculate_registered_customer_colored_print_cost', stage: 'rpc_error',
+      error: previewError, data: previewData, serviceCode: 'colored_print',
+    })
+    return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
+  }
+  if (!parseColoredCostPreview(previewData)) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: 'calculate_registered_customer_colored_print_cost', stage: 'parser_rejection',
+      error: null, data: previewData, serviceCode: 'colored_print',
+    })
+    return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
+  }
   return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
 }

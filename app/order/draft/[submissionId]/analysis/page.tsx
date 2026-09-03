@@ -11,6 +11,7 @@ import { CanonicalPdfPreview } from '../../../../../components/order/canonical-p
 import { isDocxFileName } from '../../../../../lib/order/canonical-artifact'
 import { coloredPageBusinessLabel, parseColoredAnalysisResults } from '../../../../../lib/order/registered-customer-colored-print'
 import { ActiveOrderExit } from '../../../../../components/order/active-order-exit'
+import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
 
 type AnalysisPageProps = { params: Promise<{ submissionId: string }> }
 
@@ -37,8 +38,27 @@ export default async function AnalysisPage({ params }: AnalysisPageProps) {
   const bwResult = isBwPrint
     ? await supabase.rpc('get_registered_customer_bw_print_analysis_results', { p_submission_id: submissionId })
     : null
+  if (bwResult?.error) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: 'get_registered_customer_bw_print_analysis_results',
+      stage: 'rpc_error',
+      error: bwResult.error,
+      data: bwResult.data,
+      serviceCode: 'bw_print',
+    })
+    throw new Error('SwiftPress could not load the B&W Print analysis')
+  }
   const bwAnalysis = bwResult && !bwResult.error ? parseBwAnalysisResults(bwResult.data) : null
-  if (isBwPrint && !bwAnalysis) notFound()
+  if (isBwPrint && !bwAnalysis) {
+    logRegisteredOrderRpcDiagnostic({
+      rpc: 'get_registered_customer_bw_print_analysis_results',
+      stage: 'parser_rejection',
+      error: null,
+      data: bwResult?.data,
+      serviceCode: 'bw_print',
+    })
+    throw new Error('SwiftPress rejected an invalid B&W Print analysis response')
+  }
   const coloredResult = isColoredPrint
     ? await supabase.rpc('get_registered_customer_colored_print_analysis_results', { p_submission_id: submissionId })
     : null

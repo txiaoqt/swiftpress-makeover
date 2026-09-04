@@ -14,6 +14,8 @@ import { parseBwCostPreview } from '../../../../../lib/order/registered-customer
 import { CanonicalPdfPreview } from '../../../../../components/order/canonical-pdf-preview'
 import { isDocxFileName } from '../../../../../lib/order/canonical-artifact'
 import { parseColoredCostPreview } from '../../../../../lib/order/registered-customer-colored-print'
+import { parsePhotoCostPreview } from '../../../../../lib/order/registered-customer-photo-print'
+import { PhotoReview } from './photo-review'
 
 export default async function OrderReviewPage({
   params,
@@ -27,17 +29,24 @@ export default async function OrderReviewPage({
   const { supabase } = await requireRegisteredCustomer()
   const serviceResponse = await supabase.rpc('get_registered_customer_review_service', { p_submission_id: submissionId })
   if (serviceResponse.error?.code === 'P0002') notFound()
-  if (serviceResponse.error || !['bw_print', 'colored_print', 'book_binding'].includes(String(serviceResponse.data))) throw new Error('SwiftPress could not resolve the reviewed order service')
-  const serviceCode = serviceResponse.data as 'bw_print' | 'colored_print' | 'book_binding'
+  if (serviceResponse.error || !['bw_print', 'colored_print', 'book_binding', 'photo_print'].includes(String(serviceResponse.data))) throw new Error('SwiftPress could not resolve the reviewed order service')
+  const serviceCode = serviceResponse.data as 'bw_print' | 'colored_print' | 'book_binding' | 'photo_print'
   const previewResponse = serviceCode === 'bw_print'
     ? await supabase.rpc('get_registered_customer_bw_print_cost_preview', { p_submission_id: submissionId })
     : serviceCode === 'colored_print'
       ? await supabase.rpc('get_registered_customer_colored_print_cost_preview', { p_submission_id: submissionId })
-      : await supabase.rpc('get_registered_customer_book_binding_cost_preview', { p_submission_id: submissionId })
+      : serviceCode === 'photo_print'
+        ? await supabase.rpc('get_registered_customer_photo_print_cost_preview', { p_submission_id: submissionId })
+        : await supabase.rpc('get_registered_customer_book_binding_cost_preview', { p_submission_id: submissionId })
   if (previewResponse.error) throw new Error('SwiftPress could not load the authoritative cost preview')
   const bwPreview = serviceCode === 'bw_print' ? parseBwCostPreview(previewResponse.data) : null
   const coloredPreview = serviceCode === 'colored_print' ? parseColoredCostPreview(previewResponse.data) : null
   const bookPreview = serviceCode === 'book_binding' ? parseBookBindingCostPreview(previewResponse.data) : null
+  if (serviceCode === 'photo_print') {
+    const photoPreview = parsePhotoCostPreview(previewResponse.data)
+    if (!photoPreview) throw new Error('SwiftPress received an invalid Photo Print cost preview')
+    return <PhotoReview preview={photoPreview} />
+  }
   const preview = bwPreview ?? coloredPreview ?? bookPreview
   if (!preview) notFound()
   const isBwPrint = preview.service.code === 'bw_print'

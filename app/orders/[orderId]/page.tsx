@@ -9,6 +9,7 @@ import { formatPhp } from '../../../lib/order/registered-customer-book-binding-c
 import { parseCustomerOrderDetail, readableOrderStatus, isRecord } from '../../../lib/order/registered-customer-orders'
 import { ClaimTokenCard } from './claim-token-card'
 import { coloredPageBusinessLabel } from '../../../lib/order/registered-customer-colored-print'
+import { photoAddOnLabel } from '../../../lib/order/registered-customer-photo-print'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -50,6 +51,7 @@ export default async function OrderDetailPage({
 
   const stages = ['confirmed', 'processing', 'ready_for_claiming', 'completed']
   const currentIndex = stages.indexOf(order.status)
+  const photo = order.photo_configuration
 
   return (
     <>
@@ -59,7 +61,7 @@ export default async function OrderDetailPage({
           <Link href="/orders" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#315fdc] hover:underline">← Return to Orders</Link>
           {query.confirmed === '1' ? <section role="status" className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950"><h2 className="text-xl font-bold">Order successfully placed.</h2><p className="mt-1">Your verified GCash payment was recorded and the order is now Confirmed in the Standard queue.</p></section> : null}
           <div className="mt-4 flex flex-wrap items-center gap-4"><h1 className="text-3xl font-bold text-[#19285f] sm:text-5xl">{order.order_reference}</h1><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900">{readableOrderStatus(order.status)}</span></div>
-          <p className="mt-2 text-lg text-slate-500">{order.service_display_name} · {order.total_pages} source pages{typeof order.printable_pages === 'number' ? ` · ${order.printable_pages} printable` : ''} · {order.quantity} copies</p>
+          <p className="mt-2 text-lg text-slate-500">{photo ? `${order.service_display_name} · ${photo.option_name} · ${photo.sets_or_pieces} ${photo.quantity_label.toLowerCase()} · ${photo.total_physical_pieces} pieces` : `${order.service_display_name} · ${order.total_pages} source pages${typeof order.printable_pages === 'number' ? ` · ${order.printable_pages} printable` : ''} · ${order.quantity} copies`}</p>
 
           <div className="mt-7 space-y-5">
             <div className="grid gap-5 lg:grid-cols-2">
@@ -73,14 +75,15 @@ export default async function OrderDetailPage({
 
               <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
                 <h2 className="text-xl font-bold">Cost Summary</h2>
-                <dl className="mt-5 space-y-3"><div className="flex justify-between gap-4"><dt>Service</dt><dd className="text-right font-bold">{order.service_display_name}</dd></div><div className="flex justify-between gap-4"><dt>Shop Branch</dt><dd className="text-right font-bold">{order.branch_name}</dd></div><div className="flex justify-between"><dt>Source Pages</dt><dd className="font-bold">{order.total_pages}</dd></div>{typeof order.printable_pages === 'number' ? <div className="flex justify-between"><dt>Printable Pages</dt><dd className="font-bold">{order.printable_pages}{order.blank_pages ? ` (${order.blank_pages} blank skipped)` : ''}</dd></div> : null}<div className="flex justify-between"><dt>Paper Size</dt><dd className="font-bold uppercase">{order.paper_size}</dd></div>{order.paper_stock_display_name ? <div className="flex justify-between"><dt>Paper Stock</dt><dd className="font-bold">{order.paper_stock_display_name}</dd></div> : null}<div className="flex justify-between border-t pt-4 text-xl"><dt className="font-bold">Total</dt><dd className="font-bold text-[#19285f]">{formatPhp(Number(order.total_amount))}</dd></div></dl>
+                <dl className="mt-5 space-y-3"><div className="flex justify-between gap-4"><dt>Service</dt><dd className="text-right font-bold">{order.service_display_name}</dd></div><div className="flex justify-between gap-4"><dt>Shop Branch</dt><dd className="text-right font-bold">{order.branch_name}</dd></div>{photo ? <><div className="flex justify-between"><dt>{photo.mode === 'package' ? 'Package' : 'Size'}</dt><dd className="font-bold">{photo.option_name}</dd></div><div className="flex justify-between"><dt>{photo.quantity_label}</dt><dd className="font-bold">{photo.sets_or_pieces}</dd></div><div className="flex justify-between"><dt>Total Pieces</dt><dd className="font-bold">{photo.total_physical_pieces}</dd></div><div className="flex justify-between"><dt>Material</dt><dd className="font-bold">{photo.material_display_name}</dd></div>{photo.mode === 'package' ? <div className="flex justify-between"><dt>White Background</dt><dd className="font-bold">Required</dd></div> : null}</> : <><div className="flex justify-between"><dt>Source Pages</dt><dd className="font-bold">{order.total_pages}</dd></div>{typeof order.printable_pages === 'number' ? <div className="flex justify-between"><dt>Printable Pages</dt><dd className="font-bold">{order.printable_pages}{order.blank_pages ? ` (${order.blank_pages} blank skipped)` : ''}</dd></div> : null}<div className="flex justify-between"><dt>Paper Size</dt><dd className="font-bold uppercase">{order.paper_size}</dd></div>{order.paper_stock_display_name ? <div className="flex justify-between"><dt>Paper Stock</dt><dd className="font-bold">{order.paper_stock_display_name}</dd></div> : null}</>}<div className="flex justify-between border-t pt-4 text-xl"><dt className="font-bold">Total</dt><dd className="font-bold text-[#19285f]">{formatPhp(Number(order.total_amount))}</dd></div></dl>
               </section>
             </div>
 
             <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
               <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
                 <h2 className="text-xl font-bold">Order Contents</h2>
-                <div className="mt-4 space-y-3">{order.files.map((file) => <div key={file.id} className="rounded-xl bg-[#edf0ff] p-4"><p className="font-semibold">{file.original_file_name}</p><p className="mt-1 text-sm text-slate-500">{file.page_count} pages</p><CanonicalPdfPreview fileId={file.id} fileName={file.original_file_name} orderId={order.id} /></div>)}</div>
+                <div className="mt-4 space-y-3">{order.files.map((file) => <div key={file.id} className="rounded-xl bg-[#edf0ff] p-4"><p className="font-semibold">{file.original_file_name}</p>{photo ? <a href={`/api/photo-original/${file.id}?orderId=${order.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#315fdc] hover:underline">Download Original Photo</a> : <><p className="mt-1 text-sm text-slate-500">{file.page_count} pages</p><CanonicalPdfPreview fileId={file.id} fileName={file.original_file_name} orderId={order.id} /></>}</div>)}</div>
+                {photo?.mode === 'package' ? <div className="mt-4 rounded-xl border border-slate-200 p-4 text-sm"><p><strong>Package inclusion:</strong> {photo.components.map((item) => `${item.total_quantity} pieces of ${item.display_name}`).join(', ')}</p><p className="mt-2"><strong>Add-ons:</strong> {photo.selected_add_ons.length ? photo.selected_add_ons.map(photoAddOnLabel).join(', ') : 'None'}</p>{photo.name_to_display !== null ? <p className="mt-2"><strong>Name to Display:</strong> {photo.name_to_display}</p> : null}</div> : null}
               </section>
 
               {claim ? <ClaimTokenCard token={claim.token} qrDataUrl={claim.qrDataUrl} /> : <section className="rounded-2xl border border-[#d8def1] bg-[#edf0ff] p-7"><h2 className="text-xl font-bold">Claim Token</h2><p className="mt-4 text-slate-700">{order.status === 'completed' ? 'This order has been claimed and its credential is invalid.' : 'Your claim token will appear here once the order is ready for pickup.'}</p></section>}

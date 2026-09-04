@@ -9,6 +9,7 @@ import {
 import { parseBwCostPreview } from '../../../../../lib/order/registered-customer-bw-print'
 import { parseColoredCostPreview } from '../../../../../lib/order/registered-customer-colored-print'
 import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
+import { parsePhotoCostPreview } from '../../../../../lib/order/registered-customer-photo-print'
 
 export type ProceedResult =
   | { status: 'success'; paymentPath: string }
@@ -19,7 +20,7 @@ export async function proceedBookBindingSubmission(
   serviceCode: unknown,
 ): Promise<ProceedResult> {
   const normalized = normalizeRegisteredCustomerSubmissionId(submissionId)
-  if (!normalized || !['bw_print', 'colored_print', 'book_binding'].includes(String(serviceCode))) return { status: 'error', message: 'This order is unavailable.' }
+  if (!normalized || !['bw_print', 'colored_print', 'book_binding', 'photo_print'].includes(String(serviceCode))) return { status: 'error', message: 'This order is unavailable.' }
 
   const { supabase } = await requireRegisteredCustomer()
   const diagnosticRpc = serviceCode === 'bw_print'
@@ -29,7 +30,9 @@ export async function proceedBookBindingSubmission(
     ? await supabase.rpc('proceed_registered_customer_bw_print_submission', { p_submission_id: normalized })
     : serviceCode === 'colored_print'
       ? await supabase.rpc('proceed_registered_customer_colored_print_submission', { p_submission_id: normalized })
-      : await supabase.rpc('proceed_registered_customer_book_binding_submission', { p_submission_id: normalized })
+      : serviceCode === 'photo_print'
+        ? await supabase.rpc('proceed_registered_customer_photo_print_submission', { p_submission_id: normalized })
+        : await supabase.rpc('proceed_registered_customer_book_binding_submission', { p_submission_id: normalized })
   if ((serviceCode === 'bw_print' || serviceCode === 'colored_print') && result.error) {
     logRegisteredOrderRpcDiagnostic({
       rpc: diagnosticRpc,
@@ -48,7 +51,9 @@ export async function proceedBookBindingSubmission(
       ? parseBwCostPreview(result.data)
       : serviceCode === 'colored_print'
         ? parseColoredCostPreview(result.data)
-        : parseBookBindingCostPreview(result.data)
+        : serviceCode === 'photo_print'
+          ? parsePhotoCostPreview(result.data)
+          : parseBookBindingCostPreview(result.data)
   if ((serviceCode === 'bw_print' || serviceCode === 'colored_print') && !result.error && !preview) {
     logRegisteredOrderRpcDiagnostic({
       rpc: diagnosticRpc,

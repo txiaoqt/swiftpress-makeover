@@ -453,7 +453,7 @@ WITH expected_services (
     true,
     true,
     false,
-    10,
+    1,
     ARRAY['jpg', 'jpeg', 'png']::text[],
     ARRAY['image/jpeg', 'image/png']::text[],
     'standard',

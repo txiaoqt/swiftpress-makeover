@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import { proceedBookBindingSubmission } from './actions'
 
-export function ProceedButton({ submissionId, serviceCode }: { submissionId: string; serviceCode: 'bw_print' | 'colored_print' | 'book_binding' }) {
+export function ProceedButton({ submissionId, serviceCode }: { submissionId: string; serviceCode: 'bw_print' | 'colored_print' | 'book_binding' | 'photo_print' }) {
   const router = useRouter()
   const inFlight = useRef(false)
   const [message, setMessage] = useState('')

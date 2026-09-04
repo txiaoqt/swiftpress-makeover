@@ -11,6 +11,8 @@ import {
 } from '../../../../lib/order/registered-customer-submission'
 import { RegisteredCustomerFileUpload } from './registered-customer-file-upload'
 import { ActiveOrderExit } from '../../../../components/order/active-order-exit'
+import { parsePhotoConfiguration } from '../../../../lib/order/registered-customer-photo-print'
+import { PhotoPrintSetup } from './photo-print-setup'
 
 type DraftUploadPageProps = {
   params: Promise<{
@@ -186,6 +188,16 @@ export default async function DraftUploadPage({
     )
   }
 
+  const photoConfiguration = context.service_code === 'photo_print'
+    ? await supabase.rpc('get_registered_customer_photo_print_configuration', { p_submission_id: submissionId })
+    : null
+  const parsedPhotoConfiguration = photoConfiguration && !photoConfiguration.error
+    ? parsePhotoConfiguration(photoConfiguration.data)
+    : null
+  if (context.service_code === 'photo_print' && !parsedPhotoConfiguration) {
+    throw new Error('SwiftPress could not load the Photo Print configuration.')
+  }
+
   return (
     <>
       <CustomerHeader showBranchLink={false} activeSubmissionId={submissionId} />
@@ -217,7 +229,9 @@ export default async function DraftUploadPage({
               aria-label="Order setup progress"
               className="mx-auto flex max-w-md items-center"
             >
-              {['Upload', 'Validation', 'Configuration'].map(
+              {(context.service_code === 'photo_print'
+                ? ['Setup', 'Review', 'Payment']
+                : ['Upload', 'Validation', 'Configuration']).map(
                 (label, index) => (
                   <li
                     key={label}
@@ -258,7 +272,9 @@ export default async function DraftUploadPage({
                 Upload
               </h1>
               <p className="mt-3 text-base leading-7 text-slate-700 sm:text-lg">
-                Add your file securely to this order setup
+                {context.service_code === 'photo_print'
+                  ? 'Upload one photo and set Package or Loose Photo Print preferences'
+                  : 'Add your file securely to this order setup'}
               </p>
             </div>
 
@@ -304,6 +320,7 @@ export default async function DraftUploadPage({
                 key={`${context.file_count}:${context.next_storage_object_name ?? 'full'}`}
                 context={context}
               />
+              {parsedPhotoConfiguration ? <PhotoPrintSetup configuration={parsedPhotoConfiguration} /> : null}
               <ActiveOrderExit submissionId={submissionId} kind="cancel" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50" />
             </div>
           </section>

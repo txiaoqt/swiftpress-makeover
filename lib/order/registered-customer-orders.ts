@@ -36,9 +36,9 @@ export type CustomerOrderDetail = {
   service_display_name: string
   branch_name: string
   quantity: number
-  paper_size: string
+  paper_size: string | null
   paper_stock_display_name: string | null
-  total_pages: number
+  total_pages: number | null
   printable_pages: number | null
   blank_pages: number | null
   total_amount: number | string
@@ -48,7 +48,7 @@ export type CustomerOrderDetail = {
   ready_at: string | null
   completed_at: string | null
   estimate: null | { status: string; earliest_ready_at: string | null; latest_ready_at: string | null; unavailable_reason: string | null }
-  files: Array<{ id: string; original_file_name: string; page_count: number; created_at: string }>
+  files: Array<{ id: string; original_file_name: string; page_count: number | null; created_at: string }>
   history: Array<{ from_status: string | null; to_status: string; changed_at: string; reason: string | null }>
   cost_items: unknown[]
   page_analyses: Array<{
@@ -75,10 +75,29 @@ export type CustomerOrderDetail = {
     }
   }>
   finishing_items: unknown[]
+  photo_configuration: null | {
+    mode: 'package' | 'loose_print'
+    option_name: string
+    dimensions: string
+    sets_or_pieces: number
+    quantity_label: 'Sets' | 'Pieces'
+    components: Array<{ size_code: string; display_name: string; quantity: number; total_quantity: number }>
+    total_physical_pieces: number
+    material_display_name: string
+    white_background_required: boolean
+    selected_add_ons: Array<'with_name' | 'formal_attire' | 'toga'>
+    name_to_display: string | null
+  }
 }
 
 export function parseCustomerOrderDetail(value: unknown): CustomerOrderDetail | null {
-  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.order_reference !== 'string' || typeof value.status !== 'string' || typeof value.service_code !== 'string' || typeof value.service_display_name !== 'string' || typeof value.branch_name !== 'string' || value.branch_name.trim() === '' || typeof value.quantity !== 'number' || !Number.isSafeInteger(value.quantity) || typeof value.paper_size !== 'string' || !isNullableString(value.paper_stock_display_name) || typeof value.total_pages !== 'number' || !Number.isSafeInteger(value.total_pages) || value.total_pages < 0 || !isNullablePageCount(value.printable_pages) || !isNullablePageCount(value.blank_pages) || (typeof value.total_amount !== 'number' && typeof value.total_amount !== 'string') || typeof value.created_at !== 'string' || !isNullableString(value.confirmed_at) || !isNullableString(value.processing_started_at) || !isNullableString(value.ready_at) || !isNullableString(value.completed_at) || !Array.isArray(value.files) || !Array.isArray(value.history) || !Array.isArray(value.cost_items) || !Array.isArray(value.page_analyses) || !Array.isArray(value.finishing_items)) return null
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.order_reference !== 'string' || typeof value.status !== 'string' || typeof value.service_code !== 'string' || typeof value.service_display_name !== 'string' || typeof value.branch_name !== 'string' || value.branch_name.trim() === '' || typeof value.quantity !== 'number' || !Number.isSafeInteger(value.quantity) || !isNullableString(value.paper_size) || !isNullableString(value.paper_stock_display_name) || !isNullablePageCount(value.total_pages) || !isNullablePageCount(value.printable_pages) || !isNullablePageCount(value.blank_pages) || (typeof value.total_amount !== 'number' && typeof value.total_amount !== 'string') || typeof value.created_at !== 'string' || !isNullableString(value.confirmed_at) || !isNullableString(value.processing_started_at) || !isNullableString(value.ready_at) || !isNullableString(value.completed_at) || !Array.isArray(value.files) || !Array.isArray(value.history) || !Array.isArray(value.cost_items) || !Array.isArray(value.page_analyses) || !Array.isArray(value.finishing_items)) return null
+
+  const isPhoto = value.service_code === 'photo_print'
+  if (isPhoto ? (value.paper_size !== null || value.total_pages !== null) : (typeof value.paper_size !== 'string' || typeof value.total_pages !== 'number')) return null
+  const rawPhotoConfiguration = value.photo_configuration ?? null
+  const photoConfiguration = parsePhotoOrderConfiguration(rawPhotoConfiguration)
+  if ((isPhoto && !photoConfiguration) || (!isPhoto && rawPhotoConfiguration !== null)) return null
 
   const estimate = parseOrderEstimate(value.estimate)
   if (estimate === undefined) return null
@@ -112,6 +131,7 @@ export function parseCustomerOrderDetail(value: unknown): CustomerOrderDetail | 
     cost_items: value.cost_items,
     page_analyses: pageAnalyses.filter((page): page is NonNullable<typeof page> => page !== null),
     finishing_items: value.finishing_items,
+    photo_configuration: photoConfiguration,
   }
 }
 
@@ -130,8 +150,13 @@ function parseOrderEstimate(value: unknown): CustomerOrderDetail['estimate'] | u
 }
 
 function parseOrderFile(value: unknown): CustomerOrderDetail['files'][number] | null {
-  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.original_file_name !== 'string' || typeof value.page_count !== 'number' || !Number.isSafeInteger(value.page_count) || value.page_count < 0 || typeof value.created_at !== 'string') return null
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.original_file_name !== 'string' || !isNullablePageCount(value.page_count) || typeof value.created_at !== 'string') return null
   return { id: value.id, original_file_name: value.original_file_name, page_count: value.page_count, created_at: value.created_at }
+}
+
+function parsePhotoOrderConfiguration(value: unknown): CustomerOrderDetail['photo_configuration'] {
+  if (!isRecord(value) || (value.mode !== 'package' && value.mode !== 'loose_print') || typeof value.option_name !== 'string' || typeof value.dimensions !== 'string' || !Number.isSafeInteger(value.sets_or_pieces) || (value.quantity_label !== 'Sets' && value.quantity_label !== 'Pieces') || !Array.isArray(value.components) || !Number.isSafeInteger(value.total_physical_pieces) || typeof value.material_display_name !== 'string' || typeof value.white_background_required !== 'boolean' || !Array.isArray(value.selected_add_ons) || !value.selected_add_ons.every((item) => item === 'with_name' || item === 'formal_attire' || item === 'toga') || !isNullableString(value.name_to_display)) return null
+  return value as unknown as NonNullable<CustomerOrderDetail['photo_configuration']>
 }
 
 function parseOrderHistory(value: unknown): CustomerOrderDetail['history'][number] | null {

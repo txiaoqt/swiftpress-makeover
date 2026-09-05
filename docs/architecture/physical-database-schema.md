@@ -1,22 +1,225 @@
 # SwiftPress Final Physical Database Schema Design v3.2
 
-> **Status:** Canonical Git-tracked Markdown source for the SwiftPress physical database schema.
+> **Status:** Canonical Git-tracked current implementation source for the SwiftPress physical database schema. The Version 3.2 PDF remains the historical clean baseline. Explicit approved post-v3.2 amendments recorded in this Markdown supersede conflicting Version 3.2 baseline statements for current implementation and verification.
 >
 > **Project path:** `docs/architecture/physical-database-schema.md`
 >
 > **Generated archival PDF:** `SwiftPress_Final_Physical_Database_Schema_Design_v3.2.pdf`
 >
-> **Version:** 3.2
+> **Version:** 3.2 baseline with approved post-v3.2 implementation amendments
 >
-> **Revision date:** August 4, 2026
+> **Revision date:** August 4, 2026 baseline; current amendments recorded separately in this Markdown
 >
 > **Supersedes:** Version 3.1 and all earlier physical-schema text.
 >
-> **Artifact authority:** The Markdown file is the canonical editable project source and is tracked in Git. The PDF is generated from this exact Version 3.2 source for local archival/reference use and is not intended for Git tracking. If the artifacts ever differ, the Markdown controls and the PDF must be regenerated.
+> **Artifact authority:** The Git-tracked Markdown controls the current SwiftPress physical database implementation contract. The PDF remains an archival rendering of the clean Version 3.2 baseline and may intentionally differ where this Markdown records an explicitly approved post-v3.2 amendment. The archival PDF is not regenerated for every implementation amendment unless the Human Technical Lead explicitly orders a new consolidated document revision.
 >
 > **Approved Version 3.2 changes:** Corrected the `inventory_usage_rules_active_selector_uidx` enum expressions so the index is PostgreSQL-executable and preserves null semantics; explicitly assigned service-selector compatibility and irrelevant-selector null enforcement to the later protected validation-function/trigger phase; updated verified structural progress through Migration 24.
 
 ---
+
+## Current Approved Post-v3.2 Implementation Amendments
+
+Version 3.2 remains the historical clean physical-schema baseline.
+
+Later applied migrations and approved implementation contracts in this section
+supersede conflicting Version 3.2 Photo Print seed or configuration statements.
+
+### Registered-Customer Photo Print Physical Contract — September 5, 2026
+
+Authoritative deployed migration:
+
+`20260903201251_complete_registered_customer_photo_print.sql`
+
+Migration state:
+
+deployed and immutable
+
+Public SwiftPress application tables after deployment:
+
+exactly `40`
+
+The Photo migration does not create an additional application table.
+
+#### `services` — `photo_print`
+
+Current `photo_print` service values include:
+
+- `maximum_files = 1`
+- allowed extensions:
+  `jpg`, `jpeg`, `png`
+- allowed MIME types:
+  `image/jpeg`, `image/png`
+- `requires_afa = false`
+- `queue_lane = 'standard'`
+- `estimate_mode = 'queue_based'`
+
+The Version 3.2 provisional Photo `maximum_files = 10` value is superseded.
+
+#### `photo_print_options`
+
+Current active Package options:
+
+- `package_1x1`
+- `package_2x2`
+- `package_passport`
+- `package_combination`
+
+Current active Loose options:
+
+- `loose_cute`
+- `loose_wallet`
+- `loose_3r`
+- `loose_4r`
+- `loose_5r`
+- `loose_8r`
+
+Photo Studio remains represented as display-only and non-orderable.
+
+Current Package default material:
+
+`matte`
+
+Current Package material display name:
+
+`Matte Photo Paper`
+
+The Version 3.2 provisional Glossy Package default is superseded.
+
+Package configuration requires White Background.
+
+Package definitions:
+
+- 1×1 — 7 × 1×1 pieces/set
+- 2×2 — 4 × 2×2 pieces/set
+- Passport — 5 passport pieces/set
+- Combination — 2 × 2×2 + 6 × 1×1 pieces/set
+
+Protected Package option configuration contains the authoritative add-on
+metadata:
+
+- With Name — PHP 10 — 240 ETC seconds
+- Formal Attire — PHP 20 — 240 ETC seconds
+- Toga — PHP 70 — 240 ETC seconds
+
+#### Package Selection Validation
+
+With Name is independent.
+
+Formal Attire and Toga are mutually exclusive.
+
+Protected validation rejects an add-on array that includes both Formal Attire
+and Toga.
+
+When With Name is selected:
+
+- Name to Display must exist
+- Name to Display must not be blank
+
+Name to Display is invalid when With Name is not selected.
+
+Loose Photo Print cannot contain Package add-ons or Name to Display.
+
+#### `photo_print_rates`
+
+Current active Package base rates:
+
+- 1×1 — PHP 30
+- 2×2 — PHP 50
+- Passport — PHP 50
+- Combination — PHP 60
+
+Package rate rows use `material IS NULL` because the Package's production
+material is fixed by its protected option configuration.
+
+Current active Loose rates:
+
+- Cute — PHP 4 Glossy / PHP 5 Matte
+- Wallet — PHP 5 Glossy / PHP 7 Matte
+- 3R — PHP 8 Glossy / PHP 10 Matte
+- 4R — PHP 10 Glossy / PHP 12 Matte
+- 5R — PHP 15 Glossy / PHP 18 Matte
+- 8R — PHP 50 Glossy / PHP 70 Matte
+
+#### Photo ETC
+
+Photo ETC baselines include:
+
+- Package preparation:
+  420 seconds per order
+- per physical piece:
+  45 seconds
+
+Each selected Package editing add-on contributes:
+
+240 seconds
+
+Package ETC is therefore:
+
+`420 + (240 × valid selected add-on count) + (45 × physical pieces)`
+
+Loose ETC is:
+
+`45 × physical pieces`
+
+#### Analysis Boundary
+
+Photo Print source images are validated but Photo Print does not produce:
+
+- `file_analyses`
+- `file_page_analyses`
+
+Photo Print does not use the canonical document/AFA processing pipeline.
+
+#### Photo Inventory
+
+The current provisional inventory implementation uses:
+
+- `a4_matte_photo_paper`
+- `a4_glossy_photo_paper`
+
+Current hidden deterministic A4-equivalent consumption coefficients:
+
+Loose:
+
+- Cute — 0.0834
+- Wallet — 0.1112
+- 3R — 0.2500
+- 4R — 0.5000
+- 5R — 0.5000
+- 8R — 1.0000
+
+Package:
+
+- 1×1 — 0.0796
+- 2×2 — 0.2000
+- Passport — 0.1389
+- Combination — 0.1682
+
+The Photo inventory rules are explicitly provisional.
+
+Their formula metadata records that confirmed shop stock usage is false.
+
+These coefficients therefore must not be treated as client-confirmed physical
+stock dimensions or cutting-layout truth.
+
+#### Verification State
+
+Permanent Test 075:
+
+`72 / 72 PASS`
+
+Hosted migration history:
+
+synchronized through `20260903201251`
+
+Hosted post-deployment dry-run:
+
+`Remote database is up to date.`
+
+Public application-table contract:
+
+exactly `40`
 
 ## Version 3.2 PDF Page 1
 

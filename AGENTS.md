@@ -23,38 +23,58 @@ Technical Lead.
 
 ## 2. Source-of-Truth Priority
 
-Use the following sources in this exact order:
+Use the following sources in this exact authority order:
 
-1. Final Consolidated System Specification:
-   `docs/architecture/system-specification.md`
-2. Final Physical Database Schema Design:
-   `docs/architecture/physical-database-schema.md`
-3. Current Development Progress Report:
+1. Newest explicit Human Technical Lead decision or currently approved task
+   instruction
+2. Applied database migrations, which are immutable implementation history;
+   corrections to deployed database behavior require a new additive migration
+3. Current committed repository source, permanent tests, and verified deployed
+   behavior
+4. `AGENTS.md`
+5. Current Development Progress Report:
    `docs/development-progress.md`
-4. Current Vertical Implementation Plan:
+6. Current Vertical Implementation Plan:
    `docs/vertical-implementation-plan.md`
-5. Existing committed migrations, permanent tests, and repository code
-6. Current explicitly approved task instructions
+7. Current architecture documents:
+   - `docs/architecture/system-specification.md`
+   - `docs/architecture/physical-database-schema.md`
+8. Archival PDFs and older historical project artifacts, only when the current
+   Git-tracked sources are incomplete or historical comparison is required
+
+A newer explicit Human Technical Lead decision supersedes an older
+specification, plan, progress statement, or repository convention when the
+Human Technical Lead explicitly approved the change.
+
+Applied migrations are immutable.
+
+Never edit an already-applied migration merely to make historical
+implementation match a later requirement or documentation decision.
+
+A correction to deployed database behavior must use a new additive migration.
 
 Use the tracked Markdown documents for normal repository analysis.
 
 The original PDFs under `project-reference/` remain archival source copies.
-Consult them only when the Markdown content is incomplete, unclear, or
-inconsistent.
+Consult them only when the Git-tracked Markdown content is incomplete, unclear,
+or historical comparison is required.
 
 Do not launch Microsoft Word, install PDF-reading libraries, or convert PDFs
 during normal Codex tasks unless explicitly approved.
 
-When sources appear inconsistent:
+When sources appear inconsistent and there is no newer explicit Human Technical
+Lead decision or approved amendment resolving the conflict:
 
 1. Stop.
 2. Identify the conflict.
-3. Reference the exact files and sections involved.
-4. Do not silently select an interpretation.
-5. Do not implement until the conflict is resolved.
+3. Reference the exact affected files and sections.
+4. Preserve current repository and Human changes.
+5. Escalate the conflict to the Human Technical Lead.
+6. Do not silently select an interpretation.
+7. Do not implement until the conflict is resolved.
 
-Always inspect current repository evidence before relying only on this progress
-summary.
+Always inspect current repository and verified deployment evidence before
+relying only on a historical specification, plan, or progress summary.
 
 ### Architecture Artifact Handling
 
@@ -69,7 +89,7 @@ Current physical-schema version:
 The Git-tracked Markdown document is the canonical editable source for the
 current physical database design.
 
-The corresponding generated PDF is stored locally at:
+The corresponding Version 3.2 archival PDF is stored locally at:
 
 `project-reference/SwiftPress_Final_Physical_Database_Schema_Design_v3.2.pdf`
 
@@ -77,20 +97,36 @@ Files under `project-reference/` are local archival and visual references.
 They are not tracked in Git and must not override newer Git-tracked Markdown
 architecture documents.
 
-If the Markdown and PDF differ:
+The Version 3.2 PDF represents the historical clean Version 3.2 baseline.
+
+The current Git-tracked Markdown may intentionally differ from that archival
+PDF when the difference is explicitly recorded under:
+
+`## Current Approved Post-v3.2 Implementation Amendments`
+
+An explicitly recorded approved post-v3.2 amendment is not an architecture
+conflict and does not require automatic PDF regeneration.
+
+If the Markdown and archival PDF differ for a reason that is not covered by an
+explicit approved amendment:
 
 1. Stop.
-2. Treat the Git-tracked Markdown as the current canonical project artifact.
-3. Report the difference.
-4. Regenerate or replace the PDF from the canonical Markdown.
-5. Do not implement against conflicting documents.
+2. Treat the Git-tracked Markdown and current verified repository evidence as
+   the current project sources.
+3. Report the unexplained difference.
+4. Escalate it to the Human Technical Lead.
+5. Do not silently regenerate, overwrite, or replace the archival PDF.
+6. Do not implement against an unresolved unexplained conflict.
+
+A new consolidated PDF revision is generated only when explicitly approved by
+the Human Technical Lead.
 
 The Final Consolidated System Specification remains Version 3.1.
 The Final Physical Database Schema Design is Version 3.2.
 
 ## Current Verified Project Checkpoint
 
-As of September 3, 2026:
+As of September 5, 2026:
 
 - Current phase:
   Phase 3 — Post-Table Database Implementation
@@ -98,33 +134,87 @@ As of September 3, 2026:
   Vertical Implementation
 - Current functional-module focus:
   Registered Customer
-- Current completed Registered-Customer service package:
-  Book Binding + B&W Print + Colored Print
-- Current three-service closure status:
-  `CLOSED FOR APPROVED REGISTERED-CUSTOMER THREE-SERVICE SCOPE`
-- Final service-package development branch:
-  `module-colored-print`
-- Current integrated/production branch:
+- Completed Registered-Customer service verticals:
+  Book Binding + B&W Print + Colored Print + Photo Print
+- Remaining Registered-Customer orderable service:
+  Tarpaulin Printing
+- Most recently completed dedicated service branch:
+  `module-photo-print`
+- Photo Print functional implementation checkpoint:
+  `df9ace33e10e91c0204e586c3f714ac25977b016`
+- Photo Print implementation commit:
+  `feat: complete photo print vertical`
+- Current integration/deployment branch:
   `database-architecture`
-- Current synchronized implementation SHA:
-  `7281b70470ee41608275ae846f1fd0fb3b62bfca`
-- Current implementation commit:
-  `fix: close B&W post-cost lifecycle hot paths`
-- `module-colored-print` and `database-architecture`:
-  synchronized at the implementation checkpoint
+- Photo Print integration:
+  fast-forwarded into `database-architecture`
 - Hosted Supabase migration state:
   synchronized through
-  `20260903180000_close_bw_post_cost_lifecycle.sql`
+  `20260903201251_complete_registered_customer_photo_print.sql`
 - Hosted Supabase post-deployment dry-run:
-  remote database is up to date
-- Vercel production branch:
-  `database-architecture`
-- Vercel production implementation SHA:
-  `7281b70470ee41608275ae846f1fd0fb3b62bfca`
-- Vercel production deployment:
-  READY
+  `Remote database is up to date.`
 - SwiftPress public application-table contract:
   exactly `40`
+- Permanent Photo Test 075:
+  `72 / 72 PASS`
+- Test 030:
+  `36 / 36 PASS`
+- Test 031:
+  `41 / 41 PASS`
+- Photo-focused application/parser verification:
+  PASS
+- TypeScript:
+  PASS
+- focused ESLint:
+  PASS
+- production build:
+  PASS
+- Human local Photo Print browser QA:
+  PASS
+- Vercel staging project:
+  `swiftpress-staging`
+- Vercel deployment target:
+  production target of the staging project
+- Photo Print functional deployment:
+  `dpl_e4vFqJh9UHxs4EkKiPjcwUP6PKSV`
+- Photo Print deployment source branch:
+  `database-architecture`
+- Photo Print deployment source SHA:
+  `df9ace33e10e91c0204e586c3f714ac25977b016`
+- Photo Print deployment state:
+  READY
+- Stable staging application:
+  `https://swiftpress-staging.vercel.app`
+- Human deployed Photo Print QA:
+  PASS
+- Registered-Customer Book Binding:
+  complete and frozen for its approved service scope
+- Registered-Customer B&W Print:
+  complete and frozen for its approved service scope
+- Registered-Customer Colored Print:
+  complete and frozen for its approved service scope
+- Registered-Customer Photo Print:
+  complete and frozen for its approved service scope
+- Known separate cross-cutting security follow-up:
+  Test 044 service-role direct-table-privilege verification gap
+- Test 044 classification:
+  P4 cross-cutting security verification gap;
+  it is not a Photo Print source defect and does not reopen Photo Print
+- Guest/Walk-in:
+  incomplete
+- Complete Branch Admin module:
+  incomplete system-wide
+- Super Admin:
+  deferred/incomplete
+- Final consolidated reporting and whole-system
+  security/accessibility/acceptance:
+  future work
+
+`df9ace33e10e91c0204e586c3f714ac25977b016` is the verified Photo Print
+functional implementation checkpoint.
+
+A later documentation-only commit on `database-architecture` does not change
+the identity of that functional implementation checkpoint.
 
 ### Registered-Customer Service-Vertical Closure
 
@@ -172,6 +262,63 @@ Registered-Customer B&W Print:
 - this deferred Branch Admin browser acceptance does not reopen the completed
   B&W service architecture
 
+Registered-Customer Photo Print:
+
+- complete for its approved end-to-end Registered-Customer service scope
+- dedicated functional-module branch:
+  `module-photo-print`
+- functional implementation checkpoint:
+  `df9ace33e10e91c0204e586c3f714ac25977b016`
+- implementation commit:
+  `feat: complete photo print vertical`
+- integration branch:
+  `database-architecture`
+- integration type:
+  fast-forward
+- hosted migration:
+  `20260903201251_complete_registered_customer_photo_print.sql`
+- hosted migration deployment:
+  PASS
+- hosted post-deployment synchronization:
+  PASS
+- hosted post-deployment dry-run:
+  `Remote database is up to date.`
+- public application-table count:
+  exactly `40`
+- Permanent Test 075:
+  `72 / 72 PASS`
+- local Human browser QA:
+  PASS
+- Vercel staging deployment:
+  READY
+- deployed Human browser QA:
+  PASS
+- two internal modes:
+  Package and Loose Photo Print
+- exactly one JPG/JPEG/PNG customer source image per submission
+- validation-only:
+  Photo Print does not enter AFA
+- Package material:
+  Matte Photo Paper
+- White Background:
+  required and included with no surcharge and no customer toggle
+- With Name:
+  independent add-on
+- Formal Attire and Toga:
+  mutually exclusive
+- Photo-specific Review:
+  verified
+- PayMongo finalization:
+  retains signed-webhook payment authority
+- queue:
+  Standard Queue
+- Branch Admin production instructions:
+  verified
+- original-photo access:
+  private and authorization-controlled
+- completion:
+  does not itself schedule or delete the original customer source photo
+
 ### Frozen Service Contracts
 
 B&W analyzer:
@@ -186,9 +333,15 @@ Colored analyzer:
 
 `colored-printable-color-v5`
 
-Book Binding, B&W Print, and Colored Print accepted analyzer, pricing, and
-service contracts are frozen unless a later concrete defect explicitly reopens
-the affected bounded contract.
+Book Binding, B&W Print, Colored Print, and Photo Print accepted pricing,
+configuration, workflow, payment, queue, release, inventory, and service
+contracts are frozen unless a later concrete verified regression explicitly
+reopens the affected bounded contract.
+
+B&W Print and Colored Print analyzer contracts remain frozen.
+
+Photo Print has no analyzer contract because it is validation-only and does
+not enter AFA.
 
 Do not spend implementation or verification budget on analyzer
 micro-optimization merely because later modules are being developed.
@@ -288,11 +441,11 @@ No replacement payment and no duplicate order were required.
 - hosted post-push migration synchronization:
   PASS
 
-### Current Deferred Work Outside This Closure
+### Current Deferred Work Outside the Completed Service Verticals
 
-This three-service closure does not complete:
+The completed Registered-Customer Book Binding, B&W Print, Colored Print, and
+Photo Print service verticals do not complete:
 
-- Registered-Customer Photo Print
 - Registered-Customer Tarpaulin Printing
 - Guest/Walk-in Customer
 - complete Branch Admin module
@@ -311,6 +464,13 @@ Known tooling follow-up:
 
 - repository Supabase CLI package baseline requires separate exact-version
   hardening
+
+Known cross-cutting security follow-up:
+
+- Test 044 service-role direct-table-privilege verification gap
+- this is a separate P4 cross-cutting security verification gap
+- it does not reopen Photo Print without concrete Photo-caused regression
+  evidence
 
 Required infrastructure follow-up:
 
@@ -610,27 +770,46 @@ The August 10 Authentication-only hosted database baseline recorded:
 That August 10 database count is a historical Authentication deployment
 checkpoint and must not be treated as the current repository migration count.
 
-The human Technical Lead confirms that the completed Registered-Customer Book
-Binding vertical is now deployed in the Vercel staging environment.
+The Authentication-specific deployment information above is a historical
+staging baseline.
 
-The exact current Vercel deployment SHA and exact current hosted Supabase
-migration count were not independently re-verified during this documentation
-update and must not be fabricated.
+For current project deployment state, use:
 
-Current Git evidence establishes:
+`## Current Verified Project Checkpoint`
 
-- `database-architecture`:
-  `3074f5c7e4f1939f066792090bfcaae2ac1863f0`
-- `module-bw-print`:
-  `caa68dfb8cfb1b8187fec7a2fadbcb225ab2bc20`
+and current verified repository/deployment evidence.
 
-B&W remains isolated from staging until a separately controlled
-`module-bw-print -> database-architecture` integration and deployment operation
-is explicitly authorized.
+As of the September 5, 2026 Photo Print closure:
 
-A Git push remains distinct from remote Supabase database deployment.
+- `database-architecture` contains the completed Registered-Customer
+  Book Binding, B&W Print, Colored Print, and Photo Print service verticals
+- the verified Photo Print functional implementation checkpoint is:
+  `df9ace33e10e91c0204e586c3f714ac25977b016`
+- hosted Supabase is synchronized through:
+  `20260903201251_complete_registered_customer_photo_print.sql`
+- the public application-table count remains exactly:
+  `40`
+- the Vercel `swiftpress-staging` project deployment sourced from
+  `database-architecture` at the Photo implementation checkpoint is:
+  READY
+- deployed Human Photo Print QA is:
+  PASS
 
-### Database Baseline
+A Git push remains distinct from a remote Supabase database deployment.
+
+Older Authentication, Book Binding, B&W, and Colored deployment checkpoints in
+historical package sections do not override the current verified checkpoint.
+
+### Historical B&W Database Baseline
+
+This subsection records an earlier B&W-era repository checkpoint and is
+retained only as historical package context.
+
+Its migration counts, test counts, branch SHAs, deployment statements, and
+"not performed" statements are not the current SwiftPress state.
+
+For current state, use `## Current Verified Project Checkpoint` and current
+verified repository/deployment evidence.
 
 - Application tables:
   exactly `40 of 40`
@@ -9293,6 +9472,106 @@ verification.
 ## 15. Git Restrictions
 
 The human developer controls Git write operations.
+
+
+### Functional-Module Branch Isolation
+
+Every functional module must have its own dedicated development branch.
+
+Do not develop or commit one functional module under another functional
+module's branch merely because that branch is currently checked out.
+
+Uncommitted working-tree changes are not part of Git branch history until
+committed.
+
+If work begins while the wrong module branch is checked out and remains
+uncommitted, create or switch to the correct dedicated module branch before
+staging or committing.
+
+Required functional-module workflow:
+
+`verified integration checkpoint`
+→ `dedicated functional-module branch`
+→ `implementation`
+→ `verification`
+→ `exact-path staging`
+→ `module implementation commit`
+→ `module branch push`
+→ `controlled integration into database-architecture`
+
+`database-architecture` is the integration/deployment branch.
+
+It is not the normal implementation branch for an ordinary functional module.
+
+Do not develop two functional modules in the same branch.
+
+Do not assign the same active functional module to multiple developers unless
+the Human Technical Lead explicitly approves coordinated work.
+
+Established module branches include:
+
+- Photo Print:
+  `module-photo-print`
+- Guest/Walk-in:
+  `module-guest-walkin`
+- Branch Admin:
+  `module-branch-admin`
+
+A future Tarpaulin implementation must receive its own dedicated module branch
+before its first implementation commit.
+
+Do not invent that branch name without Human Technical Lead approval.
+
+### Manual Documentation Update Rule
+
+SwiftPress project documentation is maintained through the Human-controlled
+manual documentation workflow unless the Human Technical Lead explicitly
+orders another method.
+
+The architecture assistant must issue documentation instructions in this exact
+format:
+
+For a replacement:
+
+- `FILE`
+- `ACTION: REPLACE`
+- `WHERE`
+- `FIND THIS EXACT BLOCK`
+- the complete exact current block to be replaced
+- `REPLACE IT WITH`
+- the complete replacement text
+- `WHY`
+
+For an addition:
+
+- `FILE`
+- `ACTION: ADD`
+- `WHERE`
+- `ADD BEFORE THIS EXACT BLOCK` or `ADD AFTER THIS EXACT BLOCK`
+- the exact current anchor block
+- `ADD THIS`
+- the complete addition
+- `WHY`
+
+Vague replacement boundaries such as "replace from this heading until that
+heading" are prohibited.
+
+If an exact current block or anchor cannot be verified, stop and inspect the
+current repository before issuing the documentation instruction.
+
+Ordinary project documentation maintenance must not be routed to Codex SOL.
+
+After manual editing:
+
+1. inspect the documentation-only diff;
+2. run documentation verification;
+3. stop for Human review;
+4. exact-path stage only approved documentation files;
+5. create a separate documentation commit;
+6. push only after Human approval.
+
+Module Git closure and deployment occur before the corresponding documentation
+update unless the Human Technical Lead explicitly changes that order.
 
 Codex must not:
 

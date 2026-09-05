@@ -7,7 +7,7 @@
 > Current Verified Project Checkpoint and newer committed repository evidence
 > for the present project state.
 
-## Current Verified Project Checkpoint — September 3, 2026
+## Current Verified Project Checkpoint — September 5, 2026
 
 - Current phase:
   Phase 3 — Post-Table Database Implementation
@@ -15,45 +15,69 @@
   Vertical Implementation
 - Current functional-module focus:
   Registered Customer
-- Current completed service-vertical package:
-  Book Binding + B&W Print + Colored Print
-- Current three-service closure status:
-  `CLOSED FOR APPROVED REGISTERED-CUSTOMER THREE-SERVICE SCOPE`
-- Final service-package development branch:
-  `module-colored-print`
-- Integrated/production branch:
+- Completed Registered-Customer service verticals:
+  Book Binding + B&W Print + Colored Print + Photo Print
+- Remaining Registered-Customer orderable service:
+  Tarpaulin Printing
+- Most recently completed service branch:
+  `module-photo-print`
+- Photo Print functional implementation checkpoint:
+  `df9ace33e10e91c0204e586c3f714ac25977b016`
+- Photo Print implementation commit:
+  `feat: complete photo print vertical`
+- Integrated/deployment branch:
   `database-architecture`
-- Current synchronized implementation SHA:
-  `7281b70470ee41608275ae846f1fd0fb3b62bfca`
-- Current implementation commit:
-  `fix: close B&W post-cost lifecycle hot paths`
+- Photo Print integration:
+  PASS — fast-forward
 - Hosted Supabase:
   synchronized through
-  `20260903180000_close_bw_post_cost_lifecycle.sql`
+  `20260903201251_complete_registered_customer_photo_print.sql`
+- Hosted Photo migration deployment:
+  PASS
 - Hosted Supabase post-deployment dry-run:
-  remote database is up to date
-- Vercel production:
-  READY on `database-architecture`
-- Vercel production implementation SHA:
-  `7281b70470ee41608275ae846f1fd0fb3b62bfca`
+  `Remote database is up to date.`
 - Public SwiftPress application tables:
   exactly `40`
+- Vercel staging project:
+  `swiftpress-staging`
+- Vercel Photo functional deployment:
+  `dpl_e4vFqJh9UHxs4EkKiPjcwUP6PKSV`
+- Vercel deployment source branch:
+  `database-architecture`
+- Vercel deployment source functional SHA:
+  `df9ace33e10e91c0204e586c3f714ac25977b016`
+- Vercel deployment state:
+  READY
+- Stable staging application:
+  `https://swiftpress-staging.vercel.app`
+- Human local Photo Print QA:
+  PASS
+- Human deployed Photo Print QA:
+  PASS
+- Permanent Photo Test 075:
+  `72 / 72 PASS`
+- Test 030:
+  `36 / 36 PASS`
+- Test 031:
+  `41 / 41 PASS`
+- Photo-focused application/parser tests:
+  PASS
+- TypeScript:
+  PASS
+- focused ESLint:
+  PASS
+- production build:
+  PASS
+- `git diff --check`:
+  PASS
 - Registered-Customer Book Binding:
-  complete and human-accepted
+  complete and frozen
 - Registered-Customer Colored Print:
-  complete and human-accepted
+  complete and frozen
 - Registered-Customer B&W Print:
-  complete for its approved service architecture and customer/payment workflow
-- B&W production customer/payment verification:
-  Upload → Analysis → Configuration → Cost → Review → Proceed
-  → PayMongo TEST Checkout → signed paid webhook
-  → successful payment → authoritative order
-  → Confirmed → Standard queue → available ETC
-- B&W staff backend lifecycle:
-  Processing → Ready for Claiming → Release → inventory → Completed
-  permanently verified by Test 074
-- B&W fresh staff-side production-browser verification:
-  deferred until Branch Admin application/account availability
+  complete and frozen
+- Registered-Customer Photo Print:
+  complete and frozen
 - B&W analyzer:
   `bw-printable-visual-v8`
 - B&W pricing snapshot:
@@ -62,54 +86,17 @@
   `colored-printable-color-v5`
 - Canonical DOCX/PDF production-artifact contract:
   active across Book Binding, B&W Print, and Colored Print
-- Final B&W closure migration:
-  `20260903180000_close_bw_post_cost_lifecycle.sql`
-- Final B&W closure permanent test:
-  `074_bw_post_cost_lifecycle_closure.test.sql`
-- Test 069:
-  `6 / 6 PASS`
-- Test 070:
-  `30 / 30 PASS`
-- Test 073:
-  `48 / 48 PASS`
-- Test 074:
-  `50 / 50 PASS`
-- focused registered-order diagnostic tests:
-  `6 / 6 PASS`
-- TypeScript:
-  PASS
-- focused ESLint:
-  PASS
-- `git diff --check`:
-  PASS
-- local migration reconstruction through Migration 1800:
-  PASS
-- Migration 1800 hosted safety audit:
-  `9 / 9 PASS`
-- Migration 1800 hosted deployment:
-  PASS
-- exact previously failing B&W PayMongo paid event:
-  successfully retried once against the corrected production deployment
-- resulting SwiftPress webhook:
-  HTTP `200`
-- resulting payment:
-  `successful`
-- resulting submission:
-  `converted`
-- resulting order:
-  `confirmed`
-- resulting Standard queue:
-  entry created
-- resulting ETC:
-  `available`
 - Known cross-cutting application follow-up:
   explicit target-timezone formatting for customer ETC timestamps
 - Known tooling follow-up:
   exact Supabase CLI package-baseline hardening
+- Known P4 cross-cutting security follow-up:
+  Test 044 service-role direct-table-privilege verification gap
+- Test 044:
+  not introduced by Photo Print and does not reopen the Photo vertical
 - Required infrastructure follow-up:
   independent analyzer-worker `0 → N → 0` autoscaling
-- Explicitly outside this closure:
-  Photo Print;
+- Explicitly outside the completed service verticals:
   Tarpaulin Printing;
   Guest/Walk-in;
   complete Branch Admin module;
@@ -117,6 +104,443 @@
   consolidated reporting;
   final system-wide QA/security/accessibility/acceptance
 
+The Photo functional implementation checkpoint remains
+`df9ace33e10e91c0204e586c3f714ac25977b016` after a later documentation-only
+commit advances `database-architecture`.
+
+## Registered-Customer Photo Print Vertical Closure — September 5, 2026
+
+### Status
+
+`COMPLETE — FROZEN — INTEGRATED — HOSTED — DEPLOYED — HUMAN QA PASS`
+
+### Functional Scope
+
+Registered-Customer Photo Print is closed for its approved service scope.
+
+Photo Print remains one top-level service:
+
+`photo_print`
+
+It contains two mutually exclusive internal modes:
+
+1. Package
+2. Loose Photo Print
+
+Exactly one customer source image is accepted per submission.
+
+Accepted source formats:
+
+- JPG
+- JPEG
+- PNG
+
+Photo Print is validation-only.
+
+It does not enter AFA and does not create Photo file-analysis or
+page-analysis rows.
+
+### Module Git Closure
+
+Dedicated development branch:
+
+`module-photo-print`
+
+Functional implementation checkpoint:
+
+`df9ace33e10e91c0204e586c3f714ac25977b016`
+
+Implementation commit:
+
+`feat: complete photo print vertical`
+
+Module implementation Git closure:
+
+PASS
+
+Remote `module-photo-print`:
+
+synchronized to the implementation checkpoint
+
+`module-colored-print`:
+
+remained at its previous closure checkpoint and was not moved by the Photo
+implementation commit.
+
+### Hosted Database Closure
+
+Migration:
+
+`20260903201251_complete_registered_customer_photo_print.sql`
+
+Hosted deployment:
+
+PASS
+
+Post-deployment local/remote migration synchronization:
+
+PASS
+
+Post-deployment dry-run:
+
+`Remote database is up to date.`
+
+Public application tables:
+
+exactly `40`
+
+The migration does not introduce a 41st application table.
+
+### Automated Verification
+
+Permanent Photo Test 075:
+
+`72 / 72 PASS`
+
+Test 030:
+
+`36 / 36 PASS`
+
+Test 031:
+
+`41 / 41 PASS`
+
+Photo-focused application/parser tests:
+
+PASS
+
+TypeScript:
+
+PASS
+
+Focused ESLint:
+
+PASS
+
+Production build:
+
+PASS
+
+`git diff --check`:
+
+PASS
+
+### Package Contract
+
+1×1:
+
+- 7 × 1×1 pieces per set
+- PHP 30 per complete set
+
+2×2:
+
+- 4 × 2×2 pieces per set
+- PHP 50 per complete set
+
+Passport:
+
+- 5 passport pieces per set
+- PHP 50 per complete set
+
+Combination:
+
+- 2 × 2×2 pieces
+- 6 × 1×1 pieces
+- 8 physical pieces per complete set
+- PHP 60 per complete set
+
+Package quantity means complete sets.
+
+All Package orders use:
+
+`Matte Photo Paper`
+
+White Background is:
+
+- required
+- included
+- no surcharge
+- not customer-selectable
+
+Package editing add-ons:
+
+- With Name — PHP 10
+- Formal Attire — PHP 20
+- Toga — PHP 70
+
+Each selected add-on is charged once per order/photo, not once per set.
+
+With Name is independent.
+
+Formal Attire and Toga are mutually exclusive.
+
+Valid combinations include:
+
+- With Name
+- Formal Attire
+- Toga
+- With Name + Formal Attire
+- With Name + Toga
+
+Invalid combinations include:
+
+- Formal Attire + Toga
+- With Name + Formal Attire + Toga
+
+With Name requires a nonblank exact Name to Display.
+
+The customer's entered Name to Display is preserved rather than automatically
+uppercased or normalized.
+
+### Loose Photo Print Contract
+
+Cute — 2 × 3 in:
+
+- Glossy — PHP 4
+- Matte — PHP 5
+
+Wallet — 2.5 × 3.5 in:
+
+- Glossy — PHP 5
+- Matte — PHP 7
+
+3R — 3.5 × 5 in:
+
+- Glossy — PHP 8
+- Matte — PHP 10
+
+4R — 4 × 6 in:
+
+- Glossy — PHP 10
+- Matte — PHP 12
+
+5R — 5 × 7 in:
+
+- Glossy — PHP 15
+- Matte — PHP 18
+
+8R — 8 × 10 in:
+
+- Glossy — PHP 50
+- Matte — PHP 70
+
+Loose quantity means physical identical copies/pieces.
+
+### ETC
+
+Package ETC:
+
+`420 + (240 × valid selected add-on count) + (45 × physical produced pieces)`
+
+Loose ETC:
+
+`45 × physical pieces`
+
+Photo Print does not use generic document finishing controls.
+
+### Customer Workflow
+
+Photo setup uses one Photo-specific page containing:
+
+- Package/Loose selector
+- source-photo upload
+- Photo configuration
+
+Photo Print does not use:
+
+`Upload → Analysis → Configuration`
+
+as a document-style workflow.
+
+When Package ↔ Loose is changed after upload:
+
+- the uploaded source photo remains
+- incompatible configuration is cleared
+- the new mode's required fields must be completed
+
+Photo Print uses a Photo-specific Review.
+
+It does not display:
+
+- AFA
+- page coverage
+- document page-count analysis
+- document-analysis terminology
+
+Proceed locks:
+
+- Photo mode
+- source-file identity
+- authoritative Photo configuration
+- quantity
+- authoritative price
+
+### Payment and Finalization
+
+Photo Print reuses the Registered-Customer PayMongo TEST architecture in the
+staging environment.
+
+Browser return is not payment authority.
+
+Signed PayMongo webhook/finalization remains authoritative.
+
+Authoritative costing remains server/database controlled.
+
+### Queue and Staff Production
+
+Photo Print uses the Standard Queue.
+
+Branch Admin Package production instructions expose:
+
+- package
+- sets
+- package components
+- total physical output
+- Matte Photo Paper
+- required White Background
+- selected add-ons
+- exact Name to Display where applicable
+
+Branch Admin Loose production instructions expose:
+
+- selected size
+- physical dimensions
+- material
+- physical copies/pieces
+
+Branch Admin can securely retrieve the original customer image through the
+authorization-controlled Photo original-file route.
+
+The original source photo remains private.
+
+No permanent/public original-photo URL is used.
+
+Photo completion does not itself schedule or delete the original source photo.
+
+### Inventory
+
+The current implementation uses provisional hidden deterministic
+A4-equivalent Photo inventory consumption.
+
+Provisional inventory items:
+
+- A4 Matte Photo Paper
+- A4 Glossy Photo Paper
+
+Loose coefficients:
+
+- Cute — 0.0834
+- Wallet — 0.1112
+- 3R — 0.2500
+- 4R — 0.5000
+- 5R — 0.5000
+- 8R — 1.0000
+
+Package coefficients:
+
+- 1×1 — 0.0796
+- 2×2 — 0.2000
+- Passport — 0.1389
+- Combination — 0.1682
+
+These are provisional implementation coefficients.
+
+They are not client-confirmed physical stock dimensions.
+
+### Human Acceptance
+
+Local Human browser QA:
+
+PASS
+
+Deployed Human browser QA:
+
+PASS
+
+The accepted Photo workflow includes:
+
+- Package setup
+- Loose Photo Print setup
+- one-photo upload constraint
+- Package/Loose mode switching
+- Photo-specific Review
+- authoritative Package add-on pricing
+- Formal/Toga mutual exclusion
+- With Name validation
+- corrected section-heading layout
+- PayMongo/order finalization
+- Standard Queue
+- Branch Admin production instructions
+- secure original-photo retrieval
+- Processing
+- Ready for Claiming
+- release
+- Completed
+
+### Integration and Deployment
+
+Integration branch:
+
+`database-architecture`
+
+Integration type:
+
+fast-forward
+
+Functional implementation checkpoint:
+
+`df9ace33e10e91c0204e586c3f714ac25977b016`
+
+Vercel staging project:
+
+`swiftpress-staging`
+
+Verified Photo functional deployment:
+
+`dpl_e4vFqJh9UHxs4EkKiPjcwUP6PKSV`
+
+Deployment source branch:
+
+`database-architecture`
+
+Deployment source SHA:
+
+`df9ace33e10e91c0204e586c3f714ac25977b016`
+
+Deployment target:
+
+production target of the staging project
+
+Deployment state:
+
+READY
+
+Stable staging URL:
+
+`https://swiftpress-staging.vercel.app`
+
+Deployed Human QA:
+
+PASS
+
+### Separate Cross-Cutting Follow-Up
+
+Test 044 exposes a pre-existing service-role direct-table-privilege
+verification gap.
+
+Classification:
+
+P4 cross-cutting security verification gap.
+
+It was not introduced by the Photo implementation and does not reopen the
+completed Photo Print vertical.
+
+### Closure Decision
+
+Registered-Customer Photo Print is frozen for its approved scope.
+
+Do not reopen its pricing, configuration, payment, queue, staff, inventory, or
+file-handling architecture without a concrete verified regression.
 
 ## Registered-Customer Book Binding + B&W Print + Colored Print Vertical Closure — September 3, 2026
 

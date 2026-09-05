@@ -12,8 +12,9 @@
 3. Branch Admin
 
 **Deferred Primary Module:** Super Admin
-**Current Service-Package Development Branch:** `module-colored-print`
+**Last Completed Service-Package Development Branch:** `module-photo-print`
 **Current Integrated/Production Branch:** `database-architecture`
+**Remaining Registered-Customer Service Vertical:** Tarpaulin Printing
 
 ---
 
@@ -88,24 +89,38 @@ Vertical implementation is a delivery and prioritization strategy.
 
 It does not modify, replace, or override the approved SwiftPress system.
 
-The source order used with this plan is:
+The current authority order used with this plan is:
 
-1. Final Consolidated System Specification:
-   `docs/architecture/system-specification.md`
-2. Final Physical Database Schema Design:
-   `docs/architecture/physical-database-schema.md`
-3. Current Development Progress Report:
+1. Newest explicit Human Technical Lead decision or currently approved task
+   instruction
+2. Applied migrations and immutable database implementation history
+3. Current committed repository source, permanent tests, and verified deployed
+   behavior
+4. `AGENTS.md`
+5. Current Development Progress Report:
    `docs/development-progress.md`
-4. Current Vertical Implementation Plan:
+6. Current Vertical Implementation Plan:
    `docs/vertical-implementation-plan.md`
-5. Existing committed migrations, permanent tests, and repository code
-6. Current explicitly approved implementation instructions
+7. Current architecture documents:
+   - `docs/architecture/system-specification.md`
+   - `docs/architecture/physical-database-schema.md`
+8. Archival source documents when current Git-tracked sources are incomplete
+   or historical comparison is required
 
-`AGENTS.md` governs supervised execution, conflict handling, Codex
-restrictions, Git boundaries, and the mandatory implementation-package format.
+A newer explicit Human Technical Lead decision supersedes a conflicting older
+planning or specification statement when the change has been explicitly
+approved.
 
-`AGENTS.md` does not override the approved functional or physical database
-contracts.
+Applied migrations remain immutable and require additive correction when
+deployed database behavior must change.
+
+`AGENTS.md` governs supervised execution, conflict handling, Git boundaries,
+functional-module branch isolation, the manual documentation workflow, and the
+mandatory implementation-package format.
+
+Current approved post-version amendments in the Git-tracked architecture
+documents supersede conflicting historical PDF-baseline text for active
+implementation.
 
 This document controls implementation order and delivery grouping only.
 
@@ -154,66 +169,100 @@ post-Migration 35 project state.
 Current repository evidence has since advanced beyond that baseline.
 
 
-### Current Verified Delivery Checkpoint — September 3, 2026
+### Current Verified Delivery Checkpoint — September 5, 2026
 
 Current functional-module focus:
 
 `Registered Customer`
 
-Current completed Registered-Customer service package:
+Completed Registered-Customer service verticals:
 
 1. Book Binding
 2. B&W Print
 3. Colored Print
+4. Photo Print
 
-Three-service closure status:
+Remaining Registered-Customer service vertical:
 
-`CLOSED FOR APPROVED REGISTERED-CUSTOMER THREE-SERVICE SCOPE`
+`Tarpaulin Printing`
 
-Final service-package development branch:
+Most recently completed dedicated service branch:
 
-`module-colored-print`
+`module-photo-print`
 
-Current integrated/production branch:
+Photo Print functional implementation checkpoint:
+
+`df9ace33e10e91c0204e586c3f714ac25977b016`
+
+Photo Print implementation commit:
+
+`feat: complete photo print vertical`
+
+Current integration/deployment branch:
 
 `database-architecture`
 
-Current synchronized implementation SHA:
+Photo Print integration:
 
-`7281b70470ee41608275ae846f1fd0fb3b62bfca`
+fast-forward PASS
 
 Current hosted database migration:
 
-`20260903180000_close_bw_post_cost_lifecycle.sql`
-
-Latest permanent lifecycle-closure test:
-
-`074_bw_post_cost_lifecycle_closure.test.sql`
+`20260903201251_complete_registered_customer_photo_print.sql`
 
 Public application-table count:
 
 `40`
 
-Hosted Supabase is synchronized through Migration 1800.
+Hosted Supabase is synchronized through Migration 20260903201251.
 
-Vercel production is READY on `database-architecture` at the synchronized
-implementation SHA.
+Hosted post-deployment dry-run:
 
-The completed Registered-Customer Book Binding, B&W Print, and Colored Print
-service package includes:
+`Remote database is up to date.`
+
+Vercel staging project:
+
+`swiftpress-staging`
+
+Verified Photo functional deployment:
+
+`dpl_e4vFqJh9UHxs4EkKiPjcwUP6PKSV`
+
+Deployment source:
+
+`database-architecture`
+at
+`df9ace33e10e91c0204e586c3f714ac25977b016`
+
+Deployment state:
+
+READY
+
+Stable staging application:
+
+`https://swiftpress-staging.vercel.app`
+
+Local Human Photo Print QA:
+
+PASS
+
+Deployed Human Photo Print QA:
+
+PASS
+
+The completed Registered-Customer Book Binding, B&W Print, Colored Print, and
+Photo Print service verticals include the applicable:
 
 - protected order setup
 - branch selection and locking
-- private file upload
+- private file handling
 - trusted validation
-- canonical DOCX/PDF production-artifact handling
-- trusted AFA where applicable
-- protected configuration
+- service-specific protected configuration
 - authoritative costing
 - immutable Proceed locking
 - signed-webhook PayMongo finalization
 - authoritative order creation
-- Standard queue placement
+- Standard Queue placement
 - ETC
 - customer Orders and Order Details
 - customer tracking
@@ -222,38 +271,47 @@ service package includes:
 - transactional inventory behavior
 - release audit behavior
 
-Book Binding and Colored Print are human-accepted as completed service
-workflows.
+Book Binding, B&W Print, Colored Print, and Photo Print are frozen for their
+approved service-specific scopes unless a concrete verified regression
+explicitly reopens a bounded contract.
 
-B&W production customer/payment verification is complete through:
+Document-service canonical DOCX/PDF and AFA contracts remain applicable only
+where required.
 
-PayMongo paid webhook
-→ successful payment
-→ authoritative order creation
-→ Confirmed
-→ Standard queue
-→ available ETC
-
-The B&W Processing → Ready for Claiming → Release → Completed backend lifecycle
-is permanently covered by Test 074.
-
-Fresh B&W staff-side production-browser execution remains deferred until
-legitimate Branch Admin application/account availability.
-
-The completed Book Binding, B&W Print, and Colored Print contracts must not be
-reopened merely because later modules are being implemented.
+Photo Print remains validation-only and does not enter AFA.
 
 ### Current Explicitly Incomplete Scope
 
-The three-service closure does not complete:
+Current remaining major scope includes:
 
-- Registered-Customer Photo Print
 - Registered-Customer Tarpaulin Printing
 - Guest/Walk-in Customer
 - complete Branch Admin application/module
 - Super Admin
 - consolidated reporting
 - final system-wide QA/security/accessibility/acceptance
+
+Functional-module branch governance:
+
+- every functional module must have its own dedicated development branch
+- `database-architecture` remains the integration/deployment branch
+- Guest/Walk-in uses `module-guest-walkin`
+- Branch Admin uses `module-branch-admin`
+- Guest/Walk-in and Branch Admin must not be implemented in the same module
+  branch
+- Tarpaulin must receive its own dedicated branch before its first
+  implementation commit
+
+Current separate junior-developer sequence:
+
+`Guest/Walk-in`
+→ verification/integration checkpoint
+→ `Branch Admin`
+
+Current Registered-Customer workstream:
+
+Tarpaulin Printing remains the outstanding Registered-Customer service vertical
+unless the Human Technical Lead explicitly changes ownership.
 
 Cross-cutting application follow-up:
 
@@ -262,6 +320,14 @@ Cross-cutting application follow-up:
 Tooling follow-up:
 
 - exact Supabase CLI package-baseline hardening
+
+Cross-cutting security follow-up:
+
+- Test 044 service-role direct-table-privilege verification gap
+- classification:
+  P4 cross-cutting security verification gap
+- Test 044 does not reopen Photo Print without a concrete Photo-caused
+  regression
 
 Infrastructure follow-up:
 

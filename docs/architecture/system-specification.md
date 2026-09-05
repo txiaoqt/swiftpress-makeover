@@ -1,6 +1,6 @@
 # SwiftPress Final Consolidated System Specification v3.1
 
-> **Status:** Searchable Markdown companion to the authoritative PDF. The source PDF remains authoritative.
+> **Status:** Git-tracked implementation companion to the Version 3.1 source PDF. The PDF remains authoritative for the historical Version 3.1 baseline. Explicit approved post-v3.1 amendments recorded in this Markdown supersede conflicting Version 3.1 statements for current SwiftPress implementation and verification.
 >
 > **Source PDF filename:** `SwiftPress_Final_Consolidated_System_Specification_v3.1.pdf`
 >
@@ -12,11 +12,246 @@
 
 ---
 
+## Current Approved Post-v3.1 Implementation Amendments
+
+The Version 3.1 source PDF remains the historical consolidated baseline.
+
+Later explicit Human Technical Lead decisions recorded in this section
+supersede conflicting Version 3.1 text for current SwiftPress implementation
+and verification.
+
+### Registered-Customer Photo Print Amendment — September 5, 2026
+
+#### Service Model
+
+Photo Print remains one top-level orderable service:
+
+`photo_print`
+
+It contains two non-mixable internal modes:
+
+1. Package
+2. Loose Photo Print
+
+Photo Studio remains display-only and is never orderable.
+
+#### Source File Contract
+
+Each Photo submission accepts exactly one customer source image.
+
+Accepted formats:
+
+- JPG
+- JPEG
+- PNG
+
+Maximum files:
+
+`1`
+
+Photo Print is validation-only.
+
+Photo Print does not use:
+
+- AFA
+- DOCX conversion
+- canonical document PDF processing
+- document page-count analysis
+- B&W/Colored coverage analysis
+
+#### Setup Workflow
+
+Photo selection, Package/Loose selection, upload, and configuration are handled
+within the Photo-specific setup flow.
+
+Photo Print does not use the document-service:
+
+`Upload → Analysis → Configuration`
+
+sequence.
+
+When a customer switches Package ↔ Loose after upload:
+
+- retain the uploaded source photo
+- clear incompatible configuration
+- require the new mode's required configuration
+
+#### Package Definitions and Pricing
+
+1×1:
+
+- 7 × 1×1 pieces per complete set
+- PHP 30 per set
+
+2×2:
+
+- 4 × 2×2 pieces per complete set
+- PHP 50 per set
+
+Passport:
+
+- 5 passport pieces per complete set
+- PHP 50 per set
+
+Combination:
+
+- 2 × 2×2 pieces
+- 6 × 1×1 pieces
+- 8 total pieces per complete set
+- PHP 60 per set
+
+Package quantity means complete sets.
+
+All Package orders use:
+
+`Matte Photo Paper`
+
+White Background is:
+
+- required
+- included
+- not customer-selectable
+- no surcharge
+
+#### Package Add-Ons
+
+With Name:
+
+`+PHP 10`
+
+Formal Attire:
+
+`+PHP 20`
+
+Toga:
+
+`+PHP 70`
+
+Each selected add-on is charged once per order/photo, not once per set.
+
+With Name is independent.
+
+Formal Attire and Toga are mutually exclusive.
+
+Valid:
+
+- With Name
+- Formal Attire
+- Toga
+- With Name + Formal Attire
+- With Name + Toga
+
+Invalid:
+
+- Formal Attire + Toga
+- With Name + Formal Attire + Toga
+
+When With Name is selected, a nonblank exact Name to Display is required.
+
+The customer-entered Name to Display is preserved as entered.
+
+#### Approved Photo Dimensions
+
+- Cute — 2 × 3 in
+- Wallet — 2.5 × 3.5 in
+- Passport — approximately 1.4 × 1.8 in / 35 × 45 mm / 3.5 × 4.5 cm
+- 1×1 — 1 × 1 in
+- 2×2 — 2 × 2 in
+- 3R — 3.5 × 5 in
+- 4R — 4 × 6 in
+- 5R — 5 × 7 in
+- 8R — 8 × 10 in
+
+#### Loose Photo Print Rates
+
+| Size | Glossy | Matte |
+|---|---:|---:|
+| Cute | PHP 4 | PHP 5 |
+| Wallet | PHP 5 | PHP 7 |
+| 3R | PHP 8 | PHP 10 |
+| 4R | PHP 10 | PHP 12 |
+| 5R | PHP 15 | PHP 18 |
+| 8R | PHP 50 | PHP 70 |
+
+Exactly one Photo material is selected for Loose Photo Print.
+
+Loose quantity represents identical physical copies/pieces.
+
+#### ETC
+
+Package ETC:
+
+`420 seconds + (240 seconds × valid selected add-on count) + (45 seconds × physical produced pieces)`
+
+Loose ETC:
+
+`45 seconds × physical pieces`
+
+Generic document finishing controls do not apply to Photo Print.
+
+#### Review and Proceed
+
+Photo Print uses a Photo-specific read-only Review.
+
+Photo Review does not display:
+
+- AFA
+- document coverage
+- canonical document page-count semantics
+
+Proceed locks:
+
+- selected Photo mode
+- source-file identity
+- authoritative configuration
+- quantity
+- authoritative pricing
+
+#### Payment
+
+Photo Print reuses the established Registered-Customer PayMongo architecture.
+
+Browser return is not proof of payment.
+
+Signed PayMongo webhook/finalization remains payment authority.
+
+#### Queue and Production
+
+Photo Print uses the Standard Queue.
+
+Branch Admin production instructions identify the exact locked Photo
+configuration.
+
+Branch Admin may securely retrieve the private original customer photo.
+
+Permanent/public original-photo URLs are prohibited.
+
+Photo completion does not itself schedule deletion of the original source
+photo.
+
+### Superseded Version 3.1 Photo Statements
+
+For current implementation, the September 5, 2026 amendment supersedes
+conflicting Version 3.1 Photo statements including:
+
+- provisional Package material = Glossy
+- old Package variant pricing that combines Name, White Background, Formal
+  Attire, or Toga into alternative final Package prices
+- any interpretation allowing Formal Attire and Toga simultaneously
+- any Photo maximum-files value greater than one
+- generic document finishing applied to Photo Print
+- any workflow that sends Photo Print through AFA
+- any interpretation that the generic Registered-Customer file-retention
+  baseline authorizes Photo completion itself to schedule or delete the
+  original customer photo; Photo completion does not itself schedule or delete
+  that original, and broader Photo original-file retention remains separate
+  later retention work
+
+
 ## Source PDF Page 1
 
 ~~~text
 SwiftPress Final Consolidated System Specification v3.1
-
 
 
 

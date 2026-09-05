@@ -48,8 +48,20 @@
   `df9ace33e10e91c0204e586c3f714ac25977b016`
 - Vercel deployment state:
   READY
-- Stable staging application:
-  `https://swiftpress-staging.vercel.app`
+- Approved web-application host:
+  Vercel
+- Approved authentication/database/private-Storage platform:
+  Supabase
+- Approved external Python validator/AFA compute platform:
+  Microsoft Azure
+- Current platform boundary:
+  Azure extends Python compute only and does not replace Vercel or Supabase
+- Supabase durable AFA work-state authority:
+  retained
+- Deprecated/rejected current compute alternatives:
+  OCI / Render / Hostinger are not the approved current Python compute target
+  unless a later Human Technical Lead decision explicitly changes the
+  architecture 
 - Human local Photo Print QA:
   PASS
 - Human deployed Photo Print QA:

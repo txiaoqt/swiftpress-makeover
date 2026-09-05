@@ -14,11 +14,698 @@
 
 ## Current Approved Post-v3.1 Implementation Amendments
 
-The Version 3.1 source PDF remains the historical consolidated baseline.
+The Version 3.1 source PDF and the reproduced Version 3.1 page body below remain
+the historical clean functional baseline.
 
-Later explicit Human Technical Lead decisions recorded in this section
-supersede conflicting Version 3.1 text for current SwiftPress implementation
-and verification.
+This Git-tracked amendment section records explicit Human Technical Lead
+decisions and completed implementation contracts approved after the Version 3.1
+baseline.
+
+For current SwiftPress implementation, verification, onboarding, maintenance,
+and future module development:
+
+1. An explicit amendment in this section supersedes any conflicting Version 3.1
+   baseline statement.
+2. The historical Version 3.1 body must not be interpreted as a second current
+   authority when an amendment explicitly replaces its behavior.
+3. Historical words such as "current", "next", "not implemented", "provisional",
+   migration counts, test counts, deployment states, and handoff checkpoints
+   inside the reproduced Version 3.1 body refer to the August 3, 2026 baseline
+   unless a current amendment says otherwise.
+4. Current module-completion state, exact Git checkpoints, migration state,
+   deployment state, and verification totals must be read from
+   `docs/development-progress.md` and current repository evidence.
+5. Applied migrations remain immutable implementation history.
+6. A later implementation must reuse completed shared architecture rather than
+   recreating or redesigning it merely because the historical Version 3.1 body
+   predates that architecture.
+7. When an actual unexplained conflict remains after applying this amendment
+   layer and current repository evidence, implementation must stop and the
+   conflict must be escalated to the Human Technical Lead.
+
+The amendments below therefore form the current functional overlay on top of
+the historical Version 3.1 baseline.
+
+### Current Technology and Deployment Architecture Amendment — September 5, 2026
+
+The historical Version 3.1 Technology Stack remains useful as the original
+functional baseline, but the current implemented/deployment architecture is
+more specific.
+
+Current approved application baseline:
+
+- Next.js App Router:
+  version `16.2.10`
+- React:
+  version `19.2.4`
+- TypeScript:
+  strict mode
+- Tailwind CSS:
+  version `4`
+- Authentication:
+  Supabase Authentication
+- Database:
+  Supabase PostgreSQL
+- File Storage:
+  Supabase private Storage
+- Live application status:
+  Supabase Realtime where applicable
+- Automated File Analysis / validation services:
+  Python and FastAPI
+- Web application deployment:
+  Vercel
+- External Python compute:
+  Microsoft Azure
+
+The authoritative deployment split is:
+
+#### Vercel
+
+Vercel hosts the SwiftPress Next.js web application.
+
+Vercel remains responsible for the web/application deployment boundary.
+
+#### Supabase
+
+Supabase remains authoritative for:
+
+- Authentication;
+- PostgreSQL application data;
+- private Storage;
+- durable AFA work-state persistence; and
+- approved Realtime behavior.
+
+Supabase must not be replaced by the external compute platform.
+
+#### Microsoft Azure
+
+Microsoft Azure is the approved external compute platform for SwiftPress
+Python/FastAPI validator and analyzer workloads.
+
+Azure is a compute extension to the SwiftPress architecture.
+
+It is not a replacement for:
+
+- Vercel;
+- Supabase Authentication;
+- Supabase PostgreSQL; or
+- Supabase private Storage.
+
+Oracle Cloud Infrastructure, Render, Hostinger, or another compute platform
+must not replace the approved Azure architecture without an explicit later
+Human Technical Lead decision.
+
+External analyzer workers consume durable Supabase/PostgreSQL AFA work state.
+
+They must not become the authoritative source for:
+
+- customer identity;
+- payment state;
+- final totals;
+- order status;
+- queue state;
+- claim validity;
+- release evidence;
+- inventory state; or
+- durable job ownership outside the approved database worker contract.
+
+Current server-only application configuration includes protected endpoint and
+shared-secret environment variables for validator/analyzer communication.
+
+Secret values must never appear in source code, browser code, documentation,
+logs, or customer-visible responses.
+
+The approved analyzer workload lanes remain:
+
+- `interactive`
+- `general`
+
+Independent worker `0 → N → 0` autoscaling remains a separate infrastructure
+follow-up.
+
+That infrastructure work must not redesign the frozen B&W V8 or Colored V5
+analysis contracts.
+
+### Cross-Service and Closed-Service Functional Amendments — September 5, 2026
+
+The following approved contracts supersede conflicting historical Version 3.1
+statements for current implementation.
+
+#### Current Registered-Customer Service Completion Boundary
+
+The completed and frozen Registered-Customer service verticals are:
+
+1. Book Binding
+2. B&W Print
+3. Colored Print
+4. Photo Print
+
+Their accepted service-specific pricing, analysis where applicable,
+configuration, production-artifact behavior, authoritative costing, Proceed
+locking, payment finalization, queue integration, ETC, customer order
+visibility, production lifecycle, claim/release behavior, inventory behavior,
+and accepted security boundaries must be reused rather than independently
+redesigned.
+
+A completed service contract may be reopened only for a concrete verified
+regression or an explicitly approved bounded architecture change.
+
+The remaining Registered-Customer orderable service vertical is:
+
+`tarpaulin_printing`
+
+The following remain separate incomplete or deferred system scope:
+
+- Guest/Walk-in Customer
+- complete Branch Admin application/module
+- Super Admin
+- consolidated reporting
+- final system-wide QA
+- final security acceptance
+- final accessibility acceptance
+- final production/acceptance closure
+
+Completion of four Registered-Customer service verticals does not mean the
+entire SwiftPress system is complete.
+
+---
+
+#### Shared Canonical Production-Artifact Contract
+
+The August 26, 2026 canonical-production-artifact correction supersedes any
+Version 3.1 interpretation that treats a generated DOCX PDF as preview-only or
+keeps the original DOCX as the production/printing source after successful
+conversion.
+
+The shared canonical document pipeline applies to:
+
+- Book Binding
+- B&W Print
+- Colored Print
+
+For DOCX:
+
+`original DOCX`
+→ private source/provenance
+
+`validated LibreOffice-generated PDF`
+→ canonical production artifact
+
+For direct PDF:
+
+`uploaded PDF`
+→ canonical production artifact
+
+The permanent production invariant is:
+
+`customer preview`
+=
+`AFA input where applicable`
+=
+`canonical page count`
+=
+`applicable pricing / ETC / inventory production basis`
+=
+`Proceed-locked production artifact`
+=
+`Customer Order Details artifact`
+=
+`Branch Admin Secure File Viewer artifact`
+=
+`printed production artifact`
+
+The original DOCX remains privately retained only as source/provenance according
+to the applicable retention policy.
+
+After successful canonical conversion, the original DOCX is not the production
+or printing file.
+
+Proceed locks the canonical artifact identity/fingerprint.
+
+Historical locked, paid, or Completed records must not be silently regenerated
+or rewritten when the canonical implementation changes.
+
+Post-lock artifact substitution must fail closed.
+
+Future Tarpaulin DOCX handling must reuse the same canonical conversion and
+production-artifact architecture where applicable, while Tarpaulin remains
+outside AFA.
+
+Photo Print remains outside the DOCX/PDF canonical-document pipeline because
+its approved source formats are JPG/JPEG/PNG and its validated original image
+is its production artifact.
+
+For DOCX customer uploads, the exact warning remains:
+
+`DOCX layout may change during conversion. Review the PDF preview before proceeding. For exact layout, upload a PDF.`
+
+The warning is not shown for a direct PDF.
+
+---
+
+#### Secure Canonical PDF Viewer Contract
+
+Canonical production PDFs remain in private Storage and are resolved through an
+authenticated and authorized server-side boundary.
+
+Registered Customer:
+
+- may view only authorized own canonical files;
+- may view the canonical PDF during mutable Analysis/Review before Proceed;
+- may view the same retained canonical PDF from Order Details;
+- may use the expanded viewer; and
+- may download that customer's own canonical production PDF.
+
+Branch Admin:
+
+- may view only canonical files for authorized orders in the assigned branch;
+- may use the embedded viewer;
+- may use the expanded viewer;
+- may print the canonical production PDF;
+- is not provided a SwiftPress Download control; and
+- is not provided SwiftPress Save or Save As controls.
+
+The operating system or browser print dialog may independently expose a
+"Save to PDF" printer destination. That is outside the SwiftPress application
+Download-control requirement.
+
+The viewer must not require:
+
+- a public customer-file URL;
+- a permanent signed customer-file URL;
+- browser authority over private Storage bucket/object paths; or
+- browser exposure of a Supabase service-role credential.
+
+For a DOCX-origin production file, the customer/staff display filename uses the
+original safe filename with `.pdf` as the production extension.
+
+Internal architecture terminology such as `canonical` must not be used as the
+customer- or staff-facing filename.
+
+---
+
+### B&W Print V8 Amendment
+
+The current approved B&W analyzer is:
+
+`bw-printable-visual-v8`
+
+The locked B&W pricing/production snapshot is:
+
+version `4`
+
+This contract supersedes the historical Version 3.1 B&W model that treated
+"With logo or graphic" as one ordinary page-price category.
+
+#### B&W Blank Rule
+
+A genuine blank source page:
+
+- remains represented in source page numbering;
+- remains represented in AFA results;
+- is labeled exactly `BLANK`;
+- has customer price PHP 0.00;
+- receives no ordinary visual surcharge;
+- receives no logo surcharge;
+- consumes no production paper;
+- consumes no toner;
+- consumes no page-attributable finishing;
+- contributes no per-page production ETC; and
+- is skipped from printable physical production.
+
+Source page count and printable production page count are therefore distinct.
+
+An all-blank B&W submission contains no printable production content and cannot
+Proceed.
+
+#### B&W Nonblank Base Rates
+
+For a nonblank page, customer base pricing is determined from the approved
+commercial-coverage value:
+
+| Commercial coverage | Base price per page |
+|---|---:|
+| 0.00–25.00% | PHP 1.50 |
+| 25.01–50.00% | PHP 3.00 |
+| 50.01–75.00% | PHP 4.00 |
+| 75.01–100.00% | PHP 5.00 |
+
+A nonblank page whose displayed percentage rounds to 0.00% remains a nonblank
+Minimum/base page.
+
+#### Ordinary Visual Surcharge
+
+For an eligible mixed text-and-ordinary-visual page:
+
+| Ordinary non-logo visual union | Additional surcharge |
+|---|---:|
+| 0.00–8.57% | PHP 0.00 |
+| 8.58–13.29% | PHP 1.00 |
+| 13.30–19.95% | PHP 2.00 |
+| 19.96–100.00% | PHP 3.00 |
+
+The ordinary visual amount is a surcharge only.
+
+It is not a replacement page price.
+
+#### B&W Composition Rules
+
+- Text-only page:
+  normal commercial-coverage base price.
+
+- Mixed text + ordinary visual:
+  text/base price + applicable ordinary visual surcharge.
+
+- Visual-only page or page without qualifying text:
+  visual union determines the normal base tier;
+  no separate ordinary visual surcharge is added.
+
+- Mixed text + confirmed logo:
+  text/base price + PHP 2.00 confirmed-logo surcharge once for the page.
+
+- Confirmed logo region:
+  excluded from ordinary visual union before ordinary visual-surcharge
+  evaluation.
+
+- Mixed text + confirmed logo + other ordinary visual:
+  text/base price
+  + PHP 2.00 confirmed-logo surcharge
+  + applicable ordinary non-logo visual surcharge.
+
+- Visual-only confirmed logo:
+  the logo participates in the visual-only base union;
+  there is no separate PHP 2.00 logo surcharge and no separate ordinary visual
+  surcharge.
+
+Bold text contributes naturally to coverage and does not receive a separate
+surcharge or multiplier.
+
+The approved vector-visual contract preserves the V8 clipped/spatial-union
+behavior, minimum treatment for qualifying hairlines, and exclusion of
+invisible/white/nonprinting malformed artifacts according to the frozen
+analyzer contract.
+
+#### B&W Pricing Versus Physical Inventory Coverage
+
+SwiftPress preserves separate purposes for B&W coverage:
+
+- commercial coverage:
+  customer pricing;
+- `black_coverage_pct`:
+  physical black-toner/ink inventory consumption.
+
+Physical inventory must not derive toner consumption from a customer pricing
+tier alone.
+
+#### B&W Post-Cost Authority
+
+After the immutable B&W V8 pricing/production snapshot is locked, downstream
+behavior uses the trusted snapshot for already-snapshotted production facts.
+
+This applies to the accepted B&W paths for:
+
+- payment output guards;
+- PayMongo finalization;
+- authoritative order creation;
+- ETC;
+- Standard Queue production counts;
+- release production counts;
+- paper consumption;
+- toner consumption; and
+- applicable lamination consumption.
+
+Later downstream B&W operations must not reconstruct those already-locked
+production facts from mutable/raw AFA data.
+
+---
+
+### Colored Print V5 Amendment
+
+The current approved Colored analyzer is:
+
+`colored-printable-color-v5`
+
+This contract supersedes the historical Version 3.1 two-tier
+Minimum-versus-Whole model and the historical provisional 50% boundary.
+
+#### Colored Page Classification
+
+A source page is treated as one of the approved production/pricing families:
+
+- `BLANK`
+- `MONOCHROME`
+- actual color
+
+BLANK:
+
+- customer price PHP 0.00;
+- skipped from printable production;
+- consumes no page-attributable paper/ink;
+- contributes no per-page production ETC.
+
+An all-blank Colored submission cannot Proceed.
+
+MONOCHROME:
+
+- represents a black/grayscale-only printable page inside a Colored order;
+- customer-facing pricing family is:
+  `Monochrome — B&W Pricing`;
+- the page follows the compatible B&W commercial pricing path rather than an
+  actual-color tier.
+
+Actual-color pages use the approved Colored V5 customer coverage tiers:
+
+| Colored pricing coverage | Price per page |
+|---|---:|
+| >0.00–17.29% | PHP 5.00 |
+| 17.30–26.73% | PHP 8.00 |
+| 26.74–40.97% | PHP 10.00 |
+| 40.98–100.00% | PHP 15.00 |
+
+Customer tier classification uses two-decimal coverage.
+
+There is no independent logo, graphic, image, or scanned-content customer
+surcharge in Colored Print.
+
+Such content is represented through the approved V5 printable-color coverage
+contract.
+
+#### Colored Coverage Rules
+
+The frozen Colored V5 analysis contract includes:
+
+- whole-page denominator;
+- exclusion of `#FFFFFF`;
+- the approved near-black text exclusion;
+- gray/chromatic text handling under the V5 contract;
+- raster black content contributing to physical black coverage;
+- no exclusion of otherwise printable raster content merely because OCR text
+  is invisible; and
+- two-decimal customer pricing coverage.
+
+#### Colored Paper and Stock Contract
+
+Approved Standard Bond selections:
+
+- Short
+- A4
+- Long
+
+Approved C2S sizes:
+
+- A4
+- A5
+
+Approved C2S stock variants:
+
+- C2S Glossy 120 gsm
+- C2S Glossy 150 gsm
+- C2S Matte 150 gsm
+
+The current approved Colored page rate is coverage-based.
+
+C2S selection does not add an independent customer premium surcharge under the
+current frozen pricing contract.
+
+#### Colored ETC
+
+The accepted Colored ETC contract includes:
+
+- Standard setup:
+  60 seconds per order;
+- printable page/copy:
+  6 seconds;
+- true blank:
+  0 page-production seconds;
+- Staple:
+  30 seconds per applicable order;
+- Folder:
+  30 seconds per applicable order; and
+- Lamination:
+  180 seconds per selected printable piece.
+
+#### Colored Pricing Versus Physical Inventory Coverage
+
+SwiftPress distinguishes:
+
+- `colored_pricing_coverage_pct`:
+  customer Colored pricing classification;
+- `colored_coverage_pct`:
+  physical colored-ink consumption evidence; and
+- `black_coverage_pct`:
+  physical black-ink/toner consumption evidence.
+
+Inventory consumption must use the physical coverage fields.
+
+`colored_pricing_coverage_pct` must not be treated as a physical ink-consumption
+measurement.
+
+---
+
+### Historical Registered-Order Branch Amendment
+
+A Registered Customer's currently selected branch is a preference/context for
+new ordering work.
+
+Once an order is finalized:
+
+- the order's persisted `branch_id` is the permanent historical branch of that
+  order;
+- changing the customer's currently selected branch does not rewrite the
+  historical order branch;
+- changing the current selected branch does not hide an otherwise authorized
+  historical customer order;
+- customer historical-order visibility remains ownership-based; and
+- Branch Admin authorization remains restricted by the order's persisted branch
+  and the administrator's assigned branch.
+
+Historical order branch identity must not be rewritten merely because a
+customer changes branch for a later order.
+
+---
+
+### Narrow Registered-Customer Pre-Proceed Cancellation Amendment
+
+The historical Version 3.1 blanket statement that customer cancellation is not
+supported is superseded only by the following narrow Registered-Customer
+pre-Proceed lifecycle.
+
+The approved cancellation applies to active Registered-Customer draft
+submissions for the implemented document-service family where the protected
+cancellation contract is available.
+
+The current bounded contract covers:
+
+- B&W Print
+- Colored Print
+- Book Binding
+
+The narrow cancellation:
+
+- is allowed only before Proceed;
+- requires the configuration to remain unlocked;
+- occurs before successful payment/final order creation;
+- retires the active pre-order workflow through protected operations;
+- reuses the existing submission lifecycle value `expired`;
+- does not introduce an `order_status = cancelled`;
+- does not cancel a successful payment;
+- does not cancel a finalized order;
+- does not authorize Branch Admin administrative cancellation; and
+- does not authorize Super Admin administrative cancellation.
+
+The narrow pre-Proceed cancellation contract must not automatically be extended
+to Photo Print, Tarpaulin Printing, Guest/Walk-in, or a finalized order without
+a separately approved contract.
+
+After Proceed/payment/finalized order creation, customer cancellation remains
+outside the currently approved lifecycle.
+
+Administrative order cancellation also remains outside the approved lifecycle.
+
+---
+
+### Durable Automated File Analysis Work Amendment
+
+AFA continues to apply only to:
+
+- B&W Print
+- Colored Print
+- Book Binding
+
+AFA does not apply to:
+
+- Photo Print
+- Tarpaulin Printing
+
+The current AFA lifecycle remains:
+
+- queued
+- processing
+- completed
+- failed
+
+No fabricated `not_required` analysis state is used.
+
+`file_analyses` also serves as the durable persisted work-state authority for
+AFA.
+
+The current worker architecture supports:
+
+- durable queued work;
+- worker ownership;
+- processing leases;
+- lease expiration;
+- lease renewal;
+- bounded attempt/retry state;
+- stale-work recovery;
+- protected success/failure completion;
+- idempotent recovery after ambiguous execution outcomes; and
+- workload separation between `interactive` and `general` analyzer lanes.
+
+The application must not treat an in-memory HTTP request queue as the
+authoritative durable analysis queue.
+
+Supabase/PostgreSQL remains the durable AFA work-state authority.
+
+External analyzer workers execute the analysis work through protected backend
+boundaries.
+
+The analyzer worker lanes still have a separate infrastructure follow-up for
+independent:
+
+`0 → N → 0`
+
+autoscaling.
+
+That infrastructure follow-up does not reopen the frozen B&W or Colored
+analysis algorithms.
+
+---
+
+### Current Handoff Interpretation of the Historical Version 3.1 Body
+
+For current onboarding and implementation, the following historical Version 3.1
+statements are explicitly superseded where they conflict with the amendments
+above:
+
+- the old B&W "With logo or graphic" pricing model;
+- the old B&W page-category interpretation superseded by V8;
+- the old Colored Short/Long/A4 Minimum-versus-Whole pricing model;
+- the old provisional Colored 50% boundary;
+- the statement that Colored Print is a future consumer of the shared canonical
+  DOCX/PDF architecture;
+- any statement treating generated DOCX PDF as preview-only;
+- any statement treating the original DOCX as the production/printing source
+  after successful canonical conversion;
+- the blanket statement that all customer cancellation is unsupported;
+- any old handoff state reporting fewer than 40 implemented application tables;
+- the historical Migration 19 / 33-of-40 handoff checkpoint;
+- any old statement that Book Binding, B&W Print, Colored Print, or Photo Print
+  remains an unfinished Registered-Customer vertical.
+
+The historical Version 3.1 body remains useful for original functional scope and
+historical comparison, but current implementation must apply this amendment
+layer first.
 
 ### Registered-Customer Photo Print Amendment — September 5, 2026
 

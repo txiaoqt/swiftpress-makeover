@@ -20,10 +20,580 @@
 
 ## Current Approved Post-v3.2 Implementation Amendments
 
-Version 3.2 remains the historical clean physical-schema baseline.
+Version 3.2 and the reproduced Version 3.2 PDF page body below remain the
+historical clean physical-schema baseline.
 
-Later applied migrations and approved implementation contracts in this section
-supersede conflicting Version 3.2 Photo Print seed or configuration statements.
+Later applied migrations and explicitly approved implementation contracts in
+this section form the current Git-tracked physical-schema overlay.
+
+For current SwiftPress implementation, verification, onboarding, and future
+module development:
+
+1. An amendment in this section supersedes any conflicting Version 3.2
+   baseline statement.
+2. The historical Version 3.2 body must not be interpreted as a second current
+   physical authority where an amendment explicitly replaces it.
+3. Historical migration counts, table-completion counts, "next table" statements,
+   RLS checkpoints, deferred-function statements, and implementation-status
+   language inside the reproduced Version 3.2 body are point-in-time baseline
+   records unless a current amendment confirms them.
+4. Committed migrations remain the exact immutable physical implementation
+   history for already-created database objects.
+5. Current implementation/module status is tracked in
+   `docs/development-progress.md`.
+6. Exactly 40 SwiftPress public application tables remain the approved table
+   architecture. A 41st application table requires explicit Human Technical
+   Lead architecture approval.
+7. Later module development must extend the current protected architecture and
+   must not recreate parallel tables or authority paths merely because the
+   historical Version 3.2 body predates later migrations.
+8. An unexplained conflict between the amendment layer and current committed
+   migration/repository evidence must stop implementation for Human Technical
+   Lead resolution.
+
+The amendments below therefore supersede conflicting Version 3.2 statements
+for all affected implemented contracts, not only Photo Print.
+
+### Cross-Service Current Physical Contract — September 5, 2026
+
+The following implemented physical contracts supersede conflicting historical
+Version 3.2 statements for current SwiftPress development.
+
+---
+
+#### Current 40-Table Architecture Boundary
+
+SwiftPress contains exactly:
+
+`40`
+
+public application tables, excluding Supabase-managed:
+
+`auth.users`
+
+All 40 approved application tables have been created through committed migration
+history.
+
+The final two application tables are:
+
+39. `public.inventory_usage_rules`
+40. `public.inventory_transactions`
+
+No currently approved completed service vertical creates another application
+table.
+
+Photo Print also reuses the existing 40-table architecture.
+
+A new application Table 41 must not be created without explicit architecture
+approval from the Human Technical Lead.
+
+The historical Version 3.2 sections that report:
+
+- Migration 24 as the latest completed migration;
+- 38 of 40 application tables;
+- `inventory_usage_rules` as the next dependency-safe table; or
+- `inventory_transactions` as not yet implemented
+
+are retained only as Version 3.2 baseline history.
+
+They are not the current implementation state.
+
+The exact current migration count, current Git SHA, deployment state, permanent
+test totals, and active package are maintained in the current repository and
+`docs/development-progress.md` rather than duplicated as a permanent schema
+constant here.
+
+Every committed migration remains immutable.
+
+Corrections require a new additive timestamped migration.
+
+---
+
+#### Canonical Production-Artifact Physical Contract
+
+`public.order_files` contains:
+
+`canonical_sha256_hex`
+
+as the trusted SHA-256 fingerprint of the canonical production artifact.
+
+Direct PDF:
+
+- uploaded original PDF is canonical;
+- `canonical_sha256_hex = sha256_hex`.
+
+Converted DOCX:
+
+- original DOCX remains private source/provenance;
+- validated LibreOffice-generated PDF becomes canonical;
+- `canonical_sha256_hex` stores the generated PDF SHA-256;
+- canonical readiness requires the trusted generated-PDF metadata required by
+  the implemented pipeline.
+
+The shared canonical artifact path applies to:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+
+AFA for those services resolves the eligible canonical production artifact
+through the protected canonical-analysis boundary.
+
+Proceed locks canonical artifact identity/fingerprint.
+
+Historical locked, paid, or Completed rows are not silently regenerated or
+rewritten.
+
+Post-lock artifact substitution must fail closed.
+
+Tarpaulin remains outside AFA but must reuse the canonical DOCX conversion path
+where its future DOCX production flow requires conversion.
+
+Photo Print does not use this document-canonicalization path.
+
+Its validated original JPG/JPEG/PNG image is its Photo production artifact.
+
+---
+
+#### Secure Canonical Viewer Physical Boundary
+
+Canonical production-file access remains behind protected authenticated
+server-side resolution.
+
+Private Storage remains authoritative.
+
+Do not introduce:
+
+- public customer-file URLs;
+- permanent signed customer-file URLs;
+- browser service-role credentials;
+- browser-authoritative private bucket/object paths; or
+- a second independent staff production-file path.
+
+Customer and Branch Admin capability is derived through trusted
+ownership/branch authorization.
+
+Branch Admin staff printing uses the same canonical PDF that the protected
+viewer resolves.
+
+---
+
+### B&W Print V8 Physical Amendment
+
+Current analyzer identity:
+
+`bw-printable-visual-v8`
+
+Current locked B&W pricing/production snapshot:
+
+version `4`
+
+The Version 3.2 coverage/rate interpretation that treats ordinary
+`graphic_presence` as one general "With logo or graphic" page price is
+superseded by the implemented V8 pricing/snapshot contract.
+
+Current B&W base commercial pricing:
+
+| Commercial coverage | Base amount |
+|---|---:|
+| BLANK | PHP 0.00 |
+| 0.00–25.00% nonblank | PHP 1.50 |
+| 25.01–50.00% | PHP 3.00 |
+| 50.01–75.00% | PHP 4.00 |
+| 75.01–100.00% | PHP 5.00 |
+
+Current eligible ordinary-visual surcharge:
+
+| Ordinary non-logo visual union | Additional amount |
+|---|---:|
+| 0.00–8.57% | PHP 0.00 |
+| 8.58–13.29% | PHP 1.00 |
+| 13.30–19.95% | PHP 2.00 |
+| 19.96–100.00% | PHP 3.00 |
+
+The confirmed-logo mixed-text surcharge is:
+
+`PHP 2.00`
+
+once per eligible page.
+
+The protected V8 pricing/snapshot implementation preserves these composition
+families:
+
+- text-only;
+- mixed text + ordinary visual;
+- visual-only/no qualifying text;
+- mixed text + confirmed logo;
+- mixed text + confirmed logo + other ordinary visual; and
+- visual-only confirmed logo.
+
+The confirmed-logo region is excluded from the ordinary visual union before
+ordinary visual-surcharge calculation.
+
+Visual-only logo content participates in visual-only base-union pricing and
+does not receive a separate logo surcharge.
+
+A genuine blank page remains represented in source/AFA state but:
+
+- costs PHP 0.00;
+- produces no physical printed page;
+- consumes no paper;
+- consumes no toner;
+- consumes no page-attributable finishing; and
+- contributes no page-production ETC.
+
+An all-blank B&W submission cannot Proceed.
+
+Physical toner consumption continues to use:
+
+`black_coverage_pct`
+
+Customer pricing uses the approved commercial-coverage/V8 snapshot contract.
+
+After the Version 4 snapshot is locked, downstream protected payment,
+finalization, ETC, queue, release, paper, toner, and applicable lamination
+operations use already-snapshotted production facts rather than reconstructing
+those facts from mutable raw AFA rows.
+
+No new application table is required by B&W V8.
+
+---
+
+### Colored Print V5 Physical Amendment
+
+Current analyzer identity:
+
+`colored-printable-color-v5`
+
+The Version 3.2 two-tier Colored pricing model and provisional 50% boundary are
+superseded.
+
+#### Colored Pricing Coverage Column
+
+`public.file_page_analyses` includes the customer-pricing coverage field:
+
+`colored_pricing_coverage_pct`
+
+This field is distinct from:
+
+`colored_coverage_pct`
+
+and:
+
+`black_coverage_pct`
+
+Current meanings:
+
+- `colored_pricing_coverage_pct`:
+  customer Colored tier classification;
+- `colored_coverage_pct`:
+  physical colored-ink consumption evidence;
+- `black_coverage_pct`:
+  physical black-ink/toner consumption evidence.
+
+Inventory consumption must not substitute
+`colored_pricing_coverage_pct` for physical ink coverage.
+
+#### Colored Page Families
+
+The protected V5 contract distinguishes:
+
+- BLANK;
+- MONOCHROME; and
+- actual-color pages.
+
+BLANK:
+
+- PHP 0.00;
+- no physical printed page;
+- no page-attributable paper/ink consumption.
+
+MONOCHROME:
+
+- follows the compatible B&W pricing family.
+
+Actual-color pricing tiers:
+
+| `colored_pricing_coverage_pct` | Amount |
+|---|---:|
+| >0.00–17.29% | PHP 5.00 |
+| 17.30–26.73% | PHP 8.00 |
+| 26.74–40.97% | PHP 10.00 |
+| 40.98–100.00% | PHP 15.00 |
+
+No separate logo/image/graphic surcharge is added to the current Colored
+customer price.
+
+#### A5 and Colored Paper-Stock Extension
+
+The implemented paper-size contract includes:
+
+`a5`
+
+for the approved service-gated Colored C2S path.
+
+A5 must not be interpreted as automatically valid for every document service.
+
+The implemented Colored paper-stock family distinguishes Standard Bond from the
+approved C2S stock selections.
+
+Approved Standard Bond sizes:
+
+- Short
+- A4
+- Long
+
+Approved C2S sizes:
+
+- A4
+- A5
+
+The approved C2S stock values are:
+
+- `c2s_glossy_120`
+- `c2s_glossy_150`
+- `c2s_matte_150`
+
+The implemented Colored-specific submission selector is:
+
+`colored_paper_stock`
+
+on:
+
+`public.order_submissions`
+
+This selector belongs to the Colored workflow and records the approved
+Colored-paper-stock selection required by the protected implementation.
+
+It must not be treated as a generic paper selector for another service.
+
+Standard Bond continues to use the approved document paper-size path.
+
+A service must not fabricate a C2S stock value merely to represent Standard
+Bond.
+
+For non-Colored service families:
+
+`colored_paper_stock`
+
+must not be used as an authoritative configuration selector.
+
+Guest/Walk-in Colored Print must reuse the same persisted Colored stock
+contract rather than introducing a Guest-specific paper-stock column or
+parallel configuration model.
+
+The current Colored pricing contract does not create an independent customer
+C2S premium surcharge.
+
+Physical inventory behavior remains separate from customer pricing.
+
+The physical stock selection and physical coverage fields must continue to feed
+the approved inventory path.
+
+No additional application table is required by the A5/C2S extension.
+
+---
+
+### Durable AFA Work and Worker-Lease Physical Amendment
+
+`public.file_analyses` remains both:
+
+- the persisted AFA lifecycle record; and
+- the durable database-backed AFA work-state authority.
+
+The durable worker implementation extends the AFA row with worker/lease/retry
+state, including:
+
+- worker ownership;
+- lease expiration; and
+- attempt count.
+
+The implemented physical worker state includes the fields:
+
+- `worker_id`
+- `lease_expires_at`
+- `attempt_count`
+
+The protected worker-function family supports the required current behavior for:
+
+- claiming queued work;
+- lane-aware claiming;
+- lease renewal;
+- stale-lease recovery;
+- bounded retries;
+- successful attempt completion; and
+- failed attempt completion.
+
+The current workload classes are:
+
+- `interactive`
+- `general`
+
+The durable AFA queue continues to use:
+
+`public.file_analyses`
+
+No separate `analyzer_jobs`, `analysis_jobs`, or other new application table is
+authorized.
+
+AFA remains limited to:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+
+No AFA row is created for:
+
+- `photo_print`
+- `tarpaulin_printing`
+
+The current analyzer status enum remains:
+
+- `queued`
+- `processing`
+- `completed`
+- `failed`
+
+No `not_required` value is introduced.
+
+Independent external worker autoscaling remains a separate infrastructure
+follow-up and does not alter this persisted database contract.
+
+---
+
+### Narrow Registered-Customer Pre-Proceed Cancellation Physical Amendment
+
+The protected Registered-Customer cancellation implementation does not add:
+
+- an application table;
+- an `order_status = cancelled`; or
+- a generic administrative cancellation lifecycle.
+
+The bounded cancellation path reuses:
+
+`submission_status = expired`
+
+for the eligible active pre-Proceed submission lifecycle.
+
+Current eligible document-service scope:
+
+- `bw_print`
+- `colored_print`
+- `book_binding`
+
+Protected cancellation requires the submission to remain before Proceed and
+before successful payment/final order creation.
+
+`configuration_locked_at`
+
+must not represent an already-Proceeded configuration for the cancellable
+pre-order path.
+
+The protected cancellation family coordinates unfinished submission/file/AFA
+state and retires the eligible pre-order workflow without fabricating a
+successful payment, finalized order, queue entry, claim record, release record,
+or inventory transaction.
+
+The existence of this narrow submission cancellation does not authorize:
+
+- cancellation of a successful payment;
+- cancellation of a finalized order;
+- Branch Admin order cancellation;
+- Super Admin order cancellation;
+- a new `cancelled` enum value; or
+- automatic extension to other services.
+
+Applied cancellation migrations remain immutable.
+
+---
+
+### Historical Order Branch Physical Amendment
+
+`public.orders.branch_id`
+
+is the historical branch identity of a finalized order.
+
+A Registered Customer's later current branch selection does not update
+historical:
+
+`orders.branch_id`
+
+Customer history queries must preserve authorized ownership visibility even when
+the customer's current branch-selection context differs from the historical
+order branch.
+
+Branch Admin authorization continues to compare the persisted order branch with
+the administrator's assigned branch.
+
+Historical order branch identity must not be rewritten as a consequence of
+future branch-selection changes.
+
+---
+
+### Inventory Usage Selector Validation — Current State
+
+The Version 3.2 historical text describes service-selector validation as a
+later implementation phase.
+
+That description is superseded for current implementation.
+
+The protected inventory selector-validation phase has been implemented through:
+
+`public.validate_inventory_usage_rule()`
+
+The current protected validator enforces the approved selector-family and
+persisted-parent boundaries, including the applicable rules for:
+
+- B&W Print;
+- Colored Print;
+- Book Binding;
+- Photo Print;
+- Tarpaulin Printing;
+- coverage-tier ownership;
+- Photo option eligibility;
+- finishing selection;
+- Tarpaulin material;
+- Tarpaulin add-ons;
+- active-parent validation; and
+- rejection of service-incompatible selectors.
+
+Photo Studio remains excluded from inventory-usage rules.
+
+Folder remains excluded from stock consumption because Folder is not an
+inventory-tracked item under the current scope.
+
+Future inventory changes must extend this protected validation architecture
+rather than bypassing it.
+
+---
+
+### Current Handoff Interpretation of the Historical Version 3.2 Body
+
+For current onboarding and implementation, the following historical Version 3.2
+statements are explicitly point-in-time baseline material where they conflict
+with committed later implementation:
+
+- the 24-migration implementation count;
+- the 38-of-40 application-table checkpoint;
+- `inventory_usage_rules` as a future next table;
+- `inventory_transactions` as not yet implemented;
+- inventory selector validation described as future work;
+- the paper-size enum ending at A4;
+- the absence of Colored-specific C2S/A5 state;
+- the absence of `colored_pricing_coverage_pct`;
+- the pre-V8 B&W coverage/rate interpretation;
+- the pre-V5 Colored pricing interpretation;
+- `file_analyses` without current durable worker lease/retry state;
+- the absence of the current canonical production fingerprint/path;
+- the absence of the narrow pre-Proceed Registered cancellation contract; and
+- old implementation/deployment/test counts presented as "current".
+
+The historical Version 3.2 body remains the clean original physical-design
+baseline.
+
+The current physical implementation must apply this amendment section and the
+committed immutable migration history before relying on a conflicting historical
+baseline statement.
 
 ### Registered-Customer Photo Print Physical Contract — September 5, 2026
 

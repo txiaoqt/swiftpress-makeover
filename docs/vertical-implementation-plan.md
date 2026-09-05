@@ -13,7 +13,8 @@
 
 **Deferred Primary Module:** Super Admin
 **Last Completed Service-Package Development Branch:** `module-photo-print`
-**Current Integrated/Production Branch:** `database-architecture`
+**Current Integration/Deployment Branch:** `database-architecture`
+**Current Hosted Environment Classification:** STAGING / PRE-PRODUCTION
 **Remaining Registered-Customer Service Vertical:** Tarpaulin Printing
 
 ---
@@ -145,7 +146,8 @@ It must not be used to:
 - Change reporting requirements
 - Change security requirements
 - Modify committed migrations
-- Modify committed permanent tests
+- Modify committed permanent tests without an explicit narrowly scoped
+  Human Technical Lead / Architecture-approved permanent-test correction
 - Skip dependency ordering
 - Skip architecture review
 - Skip required verification
@@ -653,7 +655,9 @@ Applicable database work must have:
 - Correct RLS state
 - Correct policies
 - No modification of committed migrations
-- No modification of committed permanent tests
+- No unapproved modification of committed permanent tests; any permanent-test
+  change must be an explicit narrowly scoped Human Technical Lead /
+  Architecture-approved correction under the permanent-test governance rule
 
 ### 6.3 Application Readiness
 
@@ -795,6 +799,46 @@ The first QA target for the Guest/Walk-in module includes:
 - Guest-session cleanup
 - Guest file-retention behavior
 
+Current documented walk-in service eligibility is:
+
+- B&W Print
+- Colored Print
+- Book Binding
+- Photo Print
+
+Final runtime eligibility remains database-controlled through the current
+persisted service contract.
+
+The Guest/Walk-in implementation must therefore inspect the current committed
+service configuration and must not replace database-controlled eligibility with
+a frontend-only hardcoded authority.
+
+For eligible services, the Guest module reuses the completed service-specific
+Registered-Customer engines and shared production infrastructure where the
+service contract is independent of customer identity.
+
+This includes, where applicable:
+
+- existing file validation;
+- canonical DOCX/PDF conversion;
+- existing B&W V8 analysis and pricing;
+- existing Colored V5 analysis and pricing;
+- existing Book Binding document processing;
+- existing Photo validation/configuration/pricing;
+- authoritative cost computation;
+- Standard Queue behavior;
+- ETC calculation;
+- production configuration;
+- claim/release infrastructure; and
+- inventory consumption.
+
+Guest-specific work must be limited to the Guest/Walk-in lifecycle and the
+authorization/payment differences required by that lifecycle.
+
+A separate Guest analyzer, Guest pricing model, Guest queue, or Guest inventory
+model must not be created merely because Guest customers use temporary
+sessions.
+
 Walk-in customers must not be allowed to order Tarpaulin Printing.
 
 Guest customers must not be represented through fabricated permanent customer
@@ -855,7 +899,58 @@ A Branch Admin must not:
 The exact package boundaries and implementation order remain subject to
 independent architecture review.
 
-The following slices define the current delivery direction.
+The workflow descriptions in Sections 8.1 through 8.6 are delivery blueprints.
+
+They must not be interpreted as statements that every listed dependency or
+capability remains unimplemented.
+
+For present implementation status, use:
+
+1. `## 3. Current Verified Starting Point`;
+2. `## 18. Workflow Slice Progress Tracker`;
+3. `docs/development-progress.md`;
+4. current committed repository evidence; and
+5. the approved current architecture amendment layers.
+
+When a blueprint lists functionality that is already implemented and verified,
+the later module must reuse that implementation rather than recreate it.
+
+In particular, Guest/Walk-in and Branch Admin development must not reopen,
+replace, or independently rebuild completed Registered-Customer shared
+infrastructure merely because an earlier Slice A-E description originally
+listed that infrastructure as possible work.
+
+Examples of already-established shared dependencies that must be inspected for
+reuse include, where applicable:
+
+- Supabase browser/server client architecture;
+- authentication/session infrastructure;
+- public-safe branch and service discovery;
+- protected file validation;
+- private Storage handling;
+- canonical document conversion;
+- B&W V8 analysis and pricing;
+- Colored V5 analysis and pricing;
+- Book Binding processing;
+- Photo Print processing;
+- authoritative cost computation;
+- Registered PayMongo finalization;
+- Standard Queue infrastructure;
+- ETC calculation;
+- customer/staff production-file authorization;
+- claim/release lifecycle; and
+- inventory deduction and transaction infrastructure.
+
+"Possible Scope" in an original workflow blueprint means:
+
+`inspect and use if still required`
+
+not:
+
+`reimplement regardless of current repository state`.
+
+The following slices therefore define the target workflow relationships while
+the current repository determines which underlying dependencies already exist.
 
 ---
 
@@ -1410,7 +1505,25 @@ The scope must describe exact behavior.
 
 Vertical implementation does not change migration immutability.
 
-Every committed migration and permanent database test remains immutable.
+Every committed migration is absolutely immutable.
+
+A correction to deployed database behavior must use a new additive
+Supabase CLI-generated timestamped migration.
+
+Permanent database tests are immutable by default.
+
+They must not be modified merely to make a new implementation pass.
+
+A committed permanent test may be corrected only through a separate explicit,
+narrowly scoped Human Technical Lead / Architecture-approved permanent-test
+maintenance exception when repository and current-contract evidence proves
+that the test itself contains a stale fixture, stale expectation, obsolete
+temporary-state assumption, or another verified test defect.
+
+An approved permanent-test correction must preserve or strengthen the
+legitimate permanent contract and must never weaken a real security,
+authorization, lifecycle, data-integrity, pricing, payment, queue, release, or
+inventory requirement.
 
 When a workflow slice requires a database change:
 
@@ -1418,15 +1531,24 @@ When a workflow slice requires a database change:
 2. The migration must use a new Supabase CLI-generated timestamp.
 3. The timestamp must not be manually invented.
 4. Existing migrations must remain unchanged.
-5. Existing permanent tests must remain unchanged.
-6. The migration must follow repository conventions.
-7. New database behavior must receive permanent pgTAP coverage.
-8. Local database reset must pass.
-9. Database lint must pass.
-10. The targeted permanent test must pass.
-11. The complete permanent database suite must pass.
-12. Relevant catalog inspection must pass.
-13. Remote Supabase must not be targeted without explicit approval.
+5. Existing permanent tests must remain unchanged unless the current package
+   separately contains an explicit approved narrow permanent-test correction.
+6. Any approved permanent-test correction must identify the exact stale
+   fixture or expectation and why the correction does not weaken the system
+   contract.
+7. The migration must follow repository conventions.
+8. New database behavior must receive permanent pgTAP coverage.
+9. Local database reset must pass.
+10. Database lint must pass.
+11. The targeted new or affected permanent test must pass.
+12. Required surrounding regression tests must pass.
+13. The complete permanent database suite must pass when required by the
+    approved package.
+14. Relevant catalog inspection must pass.
+15. Remote Supabase must not be targeted without explicit approval.
+
+A test failure must not be solved by deleting assertions, weakening expected
+security behavior, or rewriting the test to match incorrect implementation.
 
 When no database object or database behavior changes, migration instructions
 must not be included.
@@ -1720,33 +1842,73 @@ Use one of these status values:
 
 | Slice | Primary Modules | Status | Architecture Approval | Implementation Commit | QA Status |
 |---|---|---|---|---|---|
-| Registered-Customer Book Binding + B&W + Colored service verticals | Registered Customer | QA PASSED | Approved through completed bounded service packages | `7281b70470ee41608275ae846f1fd0fb3b62bfca` cumulative closure checkpoint | Closed for approved three-service scope |
-| Shared application and authorization foundation | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered foundation implemented; remaining module scope requires separate approval | Multiple completed checkpoints | Registered subset verified; Guest/Branch Admin scope remains |
-| Registered and walk-in order intake | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered three-service intake implemented; remaining services and Guest scope require separate approval | Multiple completed checkpoints | Book Binding/B&W/Colored Registered subset passed |
-| Payment and order finalization | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered three-service PayMongo finalization implemented | `7281b70470ee41608275ae846f1fd0fb3b62bfca` latest closure checkpoint | Registered Book Binding/B&W/Colored passed |
-| Queue, production, tracking, and notifications | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered three-service contracts implemented; broader Branch Admin/Guest scope pending | Multiple completed checkpoints | Registered service subset verified |
-| Claim, release, completion, inventory, and cleanup | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Three-service backend contracts implemented; remaining module scope requires separate approval | Multiple completed checkpoints | Book Binding/Colored human-accepted; B&W backend permanently verified |
-| Three-module integration and QA handoff | Registered, Guest, Branch Admin | PLANNED | Pending remaining Registered/Guest/Branch Admin completion | — | Not ready |
+| Registered-Customer Book Binding + B&W + Colored + Photo Print service verticals | Registered Customer | QA PASSED | Approved through completed bounded service packages and final Photo closure | Book Binding/B&W/Colored closure checkpoint `7281b70470ee41608275ae846f1fd0fb3b62bfca`; Photo functional closure checkpoint `df9ace33e10e91c0204e586c3f714ac25977b016` | Closed and frozen for approved four-service scope |
+| Shared application and authorization foundation | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered foundation and completed Registered service dependencies implemented; Guest and complete Branch Admin scope require separate approval | Multiple completed checkpoints | Registered foundation verified; Guest/Branch Admin scope remains |
+| Registered and walk-in order intake | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered Book Binding/B&W/Colored/Photo intake implemented; Registered Tarpaulin and Guest intake remain separately scoped | Multiple completed checkpoints | Four completed Registered service verticals passed; Guest and Tarpaulin remain |
+| Payment and order finalization | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Registered PayMongo finalization implemented for the completed Book Binding/B&W/Colored/Photo service scope; Guest Cash/counter-GCash confirmation remains | Multiple completed checkpoints through Photo closure | Completed four-service Registered payment/finalization scope verified |
+| Queue, production, tracking, and notifications | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Standard-Queue and production lifecycle contracts exist for the completed Registered services; broader Guest and complete Branch Admin application scope remains | Multiple completed checkpoints | Completed Registered service contracts verified; Guest/Branch Admin module completion pending |
+| Claim, release, completion, inventory, and cleanup | Registered, Guest, Branch Admin | IN IMPLEMENTATION | Protected backend lifecycle exists across completed Registered service verticals; remaining Guest cleanup and complete Branch Admin application scope require separate approval | Multiple completed checkpoints | Book Binding, Colored, and Photo human-accepted; B&W backend permanently verified; Guest/Branch Admin scope pending |
+| Registered-Customer Tarpaulin Printing vertical | Registered Customer | PLANNED | Requires fresh dependency-safe Architecture review before implementation | — | Not ready |
+| Guest/Walk-in Customer module | Guest/Walk-in, Branch Admin dependency | PLANNED | Dedicated module branch `module-guest-walkin`; exact implementation packages require fresh Architecture approval | — | Not ready |
+| Complete Branch Admin module | Branch Admin | PLANNED | Begins only through its separately approved module sequence on `module-branch-admin`; existing shared staff infrastructure must be reused | — | Not ready |
+| Three-module integration and QA handoff | Registered, Guest, Branch Admin | PLANNED | Pending remaining Registered Tarpaulin, Guest/Walk-in, and complete Branch Admin scope as required by the approved QA milestone | — | Not ready |
 | Super Admin branch and staff management | Super Admin | DEFERRED | Pending | — | Not ready |
 | Global configuration management | Super Admin | DEFERRED | Pending | — | Not ready |
 | Consolidated inventory and reporting | Super Admin | DEFERRED | Pending | — | Not ready |
 | Full-system security and acceptance closure | All modules | DEFERRED | Pending | — | Not ready |
 
-This tracker records the current delivery state.
+This tracker records the current delivery state as of the September 5, 2026
+verified checkpoint.
 
-Completion of the Registered-Customer Book Binding, B&W Print, and Colored
-Print subset does not authorize unfinished:
+The following Registered-Customer service verticals are complete and frozen for
+their approved scopes:
 
-- Photo Print
-- Tarpaulin Printing
-- Guest/Walk-in
-- Branch Admin
+1. Book Binding
+2. B&W Print
+3. Colored Print
+4. Photo Print
+
+Completion of those four service verticals does not authorize or imply
+completion of:
+
+- Registered-Customer Tarpaulin Printing
+- Guest/Walk-in Customer
+- complete Branch Admin module
 - Super Admin
-- reporting
-- final-system work
+- consolidated reporting
+- final system-wide QA
+- final security acceptance
+- final accessibility acceptance
+- final production/acceptance closure
 
-Every remaining implementation package still requires a fresh architecture
-review and explicit bounded approval before repository files may be changed.
+Existing shared infrastructure implemented through the completed Registered
+service verticals must be reused by later Guest/Walk-in and Branch Admin work
+where applicable.
+
+Guest/Walk-in development must use:
+
+`module-guest-walkin`
+
+Complete Branch Admin module development must use:
+
+`module-branch-admin`
+
+Guest/Walk-in and Branch Admin must not be developed together on one functional
+module branch.
+
+The approved separate developer sequence remains:
+
+`Guest/Walk-in`
+→ verification/integration checkpoint
+→ `Branch Admin`
+
+Tarpaulin remains the only incomplete Registered-Customer orderable service
+vertical unless the Human Technical Lead explicitly changes its ownership or
+priority.
+
+Every remaining implementation package still requires a fresh repository scan,
+dependency-safe Architecture review, and explicit bounded approval before
+repository files may be changed.
 
 ---
 

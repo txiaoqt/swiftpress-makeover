@@ -29,6 +29,28 @@ class ValidateResponse(BaseModel):
     message: str | None = None
 
 
+class ValidateTarpaulinRevisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: UUID
+    uploaded_by: UUID
+    expected_version: int = Field(ge=0)
+    file_name: str = Field(min_length=1, max_length=255)
+    object_path: str = Field(min_length=1, max_length=1024)
+    mime_type: Literal["application/pdf", "image/png", "image/jpeg"]
+    size_bytes: int = Field(gt=0, le=104_857_600)
+
+
+class ValidateTarpaulinRevisionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: UUID
+    status: Literal["valid", "invalid", "pending"]
+    retryable: bool = False
+    message: str | None = None
+    version: int | None = Field(default=None, ge=1)
+
+
 class ValidationContext(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

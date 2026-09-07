@@ -99,8 +99,14 @@ export async function GET(
     return new Response('Canonical artifact unavailable', { status: 409 })
   }
   const content = Buffer.from(await stored.arrayBuffer())
+  const mimeType = artifact.mimeType ?? 'application/pdf'
+  const matchesSignature = mimeType === 'application/pdf'
+    ? content.subarray(0, 5).equals(Buffer.from('%PDF-'))
+    : mimeType === 'image/png'
+      ? content.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      : content.subarray(0, 3).equals(Buffer.from([255, 216, 255]))
   if (
-    !content.subarray(0, 5).equals(Buffer.from('%PDF-')) ||
+    !matchesSignature ||
     createHash('sha256').update(content).digest('hex') !== artifact.sha256Hex
   ) {
     logCanonicalRouteFailure('integrity_failure')
@@ -110,9 +116,9 @@ export async function GET(
   return new Response(content, {
     headers: {
       'Cache-Control': 'private, no-store, max-age=0',
-      'Content-Disposition': `inline; filename="swiftpress-print-ready-${fileId}.pdf"`,
+      'Content-Disposition': `inline; filename="swiftpress-print-ready-${fileId}.${mimeType === 'application/pdf' ? 'pdf' : mimeType === 'image/png' ? 'png' : 'jpg'}"`,
       'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'",
-      'Content-Type': 'application/pdf',
+      'Content-Type': mimeType,
       'X-Content-Type-Options': 'nosniff',
     },
   })

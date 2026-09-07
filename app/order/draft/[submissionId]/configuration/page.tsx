@@ -1,3 +1,4 @@
+import { TarpaulinConfiguration } from './tarpaulin-configuration'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { CustomerHeader } from '../../../../../components/layout/customer-header'
@@ -36,6 +37,8 @@ export default async function OrderConfigurationPage({
   if (!submissionId) notFound()
 
   const { supabase } = await requireRegisteredCustomer()
+  const service = await supabase.rpc('get_registered_customer_review_service', { p_submission_id: submissionId })
+  if (!service.error && service.data === 'tarpaulin_printing') return <TarpaulinConfiguration submissionId={submissionId} />
   const { data: analysisData, error: analysisError } = await supabase.rpc(
     'get_registered_customer_file_analysis_results',
     { p_submission_id: submissionId },

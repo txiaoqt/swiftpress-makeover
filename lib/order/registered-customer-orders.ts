@@ -88,16 +88,21 @@ export type CustomerOrderDetail = {
     selected_add_ons: Array<'with_name' | 'formal_attire' | 'toga'>
     name_to_display: string | null
   }
+  tarpaulin_configuration: null | import('./registered-customer-tarpaulin').TarpaulinInstructions
 }
 
 export function parseCustomerOrderDetail(value: unknown): CustomerOrderDetail | null {
   if (!isRecord(value) || typeof value.id !== 'string' || typeof value.order_reference !== 'string' || typeof value.status !== 'string' || typeof value.service_code !== 'string' || typeof value.service_display_name !== 'string' || typeof value.branch_name !== 'string' || value.branch_name.trim() === '' || typeof value.quantity !== 'number' || !Number.isSafeInteger(value.quantity) || !isNullableString(value.paper_size) || !isNullableString(value.paper_stock_display_name) || !isNullablePageCount(value.total_pages) || !isNullablePageCount(value.printable_pages) || !isNullablePageCount(value.blank_pages) || (typeof value.total_amount !== 'number' && typeof value.total_amount !== 'string') || typeof value.created_at !== 'string' || !isNullableString(value.confirmed_at) || !isNullableString(value.processing_started_at) || !isNullableString(value.ready_at) || !isNullableString(value.completed_at) || !Array.isArray(value.files) || !Array.isArray(value.history) || !Array.isArray(value.cost_items) || !Array.isArray(value.page_analyses) || !Array.isArray(value.finishing_items)) return null
 
   const isPhoto = value.service_code === 'photo_print'
-  if (isPhoto ? (value.paper_size !== null || value.total_pages !== null) : (typeof value.paper_size !== 'string' || typeof value.total_pages !== 'number')) return null
+  const isTarpaulin = value.service_code === 'tarpaulin_printing'
+  if (isPhoto ? (value.paper_size !== null || value.total_pages !== null) : isTarpaulin ? (value.paper_size !== null || value.total_pages !== 1) : (typeof value.paper_size !== 'string' || typeof value.total_pages !== 'number')) return null
   const rawPhotoConfiguration = value.photo_configuration ?? null
   const photoConfiguration = parsePhotoOrderConfiguration(rawPhotoConfiguration)
   if ((isPhoto && !photoConfiguration) || (!isPhoto && rawPhotoConfiguration !== null)) return null
+  const rawTarpaulinConfiguration = value.tarpaulin_configuration ?? null
+  const tarpaulinConfiguration = isTarpaulin ? parseTarpaulinOrderConfiguration(rawTarpaulinConfiguration) : null
+  if ((isTarpaulin && !tarpaulinConfiguration) || (!isTarpaulin && rawTarpaulinConfiguration !== null)) return null
 
   const estimate = parseOrderEstimate(value.estimate)
   if (estimate === undefined) return null
@@ -132,7 +137,18 @@ export function parseCustomerOrderDetail(value: unknown): CustomerOrderDetail | 
     page_analyses: pageAnalyses.filter((page): page is NonNullable<typeof page> => page !== null),
     finishing_items: value.finishing_items,
     photo_configuration: photoConfiguration,
+    tarpaulin_configuration: tarpaulinConfiguration,
   }
+}
+
+function parseTarpaulinOrderConfiguration(value: unknown): CustomerOrderDetail['tarpaulin_configuration'] {
+  if (!isRecord(value) || typeof value.requested_width_ft !== 'number' || typeof value.requested_height_ft !== 'number' ||
+    typeof value.area_sq_ft !== 'number' || typeof value.perimeter_ft !== 'number' || typeof value.material_name_snapshot !== 'string' ||
+    typeof value.quantity !== 'number' || typeof value.orientation !== 'string' || typeof value.eyelets !== 'string' ||
+    typeof value.eyelet_installed_units !== 'number' || typeof value.eyelet_chargeable_units !== 'number' ||
+    typeof value.hemming_units !== 'number' || typeof value.layout_design !== 'boolean' || typeof value.recommended_resolution_dpi !== 'number' ||
+    !Array.isArray(value.selected_add_ons) || !value.selected_add_ons.every((item) => typeof item === 'string')) return null
+  return value as unknown as NonNullable<CustomerOrderDetail['tarpaulin_configuration']>
 }
 
 function isNullableString(value: unknown): value is string | null {

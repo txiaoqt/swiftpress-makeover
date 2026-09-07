@@ -77,7 +77,7 @@ export const getSecurePdfViewerContext = cache(async (
   const artifact = resolveCanonicalArtifact(artifactData as CanonicalArtifactRow)
   const capabilities = capabilitiesForViewerRole(role)
   if (
-    !artifact ||
+    !artifact || artifact.source === 'original_image' ||
     !capabilities ||
     typeof resolvedSourceFileName !== 'string' ||
     resolvedSourceFileName.trim().length === 0

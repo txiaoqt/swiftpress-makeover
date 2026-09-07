@@ -79,7 +79,10 @@ class Client:
 
     def rpc(self, name: str, parameters: dict[str, object]) -> Query:
         self.rpc_calls.append((name, parameters))
-        data = self.context_data if name.startswith("get_") else str(FILE_ID)
+        if name == "record_tarpaulin_layout_revision":
+            data: object = {"version": 2, "superseded_object_path": None}
+        else:
+            data = self.context_data if name.startswith("get_") else str(FILE_ID)
         return Query(data, self.rpc_error)
 
 
@@ -140,6 +143,32 @@ def test_canonical_state_and_completion_use_server_only_rpcs() -> None:
             "p_canonical_sha256_hex": "d" * 64,
         }),
     ]
+
+
+def test_revision_completion_uses_trusted_rpc_and_exact_identity() -> None:
+    subject, client = gateway()
+    order_id = UUID("00000000-0000-0000-0000-000000000403")
+    uploaded_by = UUID("00000000-0000-0000-0000-000000000404")
+    assert subject.record_tarpaulin_layout_revision(
+        order_id=order_id,
+        uploaded_by=uploaded_by,
+        expected_version=1,
+        file_name="revision.png",
+        object_path=f"tarpaulin-revisions/{order_id}/revision.png",
+        mime_type="image/png",
+        size_bytes=4096,
+        sha256_hex="d" * 64,
+    ) == 2
+    assert client.rpc_calls == [("record_tarpaulin_layout_revision", {
+        "p_order_id": str(order_id),
+        "p_uploaded_by": str(uploaded_by),
+        "p_expected_version": 1,
+        "p_file_name": "revision.png",
+        "p_object_path": f"tarpaulin-revisions/{order_id}/revision.png",
+        "p_mime_type": "image/png",
+        "p_size_bytes": 4096,
+        "p_sha256_hex": "d" * 64,
+    })]
 
 
 def test_invalid_context_fails_closed() -> None:

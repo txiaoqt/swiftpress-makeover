@@ -24,6 +24,8 @@ export default async function AnalysisPage({ params }: AnalysisPageProps) {
   const submissionId = normalizeRegisteredCustomerSubmissionId(routeSubmissionId)
   if (!submissionId) notFound()
   const { supabase } = await requireRegisteredCustomer()
+  const service = await supabase.rpc('get_registered_customer_review_service', { p_submission_id: submissionId })
+  if (!service.error && service.data === 'tarpaulin_printing') redirect(registeredCustomerConfigurationPath(submissionId))
   const { data, error } = await supabase.rpc('get_registered_customer_file_analysis_results', { p_submission_id: submissionId })
   const results = error ? null : parseRegisteredCustomerAnalysisResults(data)
   if (!results || results.submission_id !== submissionId) notFound()

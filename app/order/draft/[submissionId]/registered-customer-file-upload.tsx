@@ -24,6 +24,8 @@ import {
 import { parseRegisteredCustomerAnalysisResults } from '../../../../lib/order/registered-customer-analysis-results'
 import {
   formatBytes,
+  canContinueToTarpaulinConfiguration,
+  isTarpaulinDirectImageFile,
   parseRegisteredCustomerUploadContext,
   preflightRegisteredCustomerFile,
   uploadInputAccept,
@@ -128,6 +130,8 @@ export function RegisteredCustomerFileUpload({
     useState<RegisteredCustomerAnalysisObservationState>('idle')
   const [analysisObservationCycle, setAnalysisObservationCycle] =
     useState(0)
+  const [reconciledTarpaulinImageIds, setReconciledTarpaulinImageIds] =
+    useState<Set<string>>(() => new Set())
 
   const isBusy =
     operationState !== 'idle' &&
@@ -147,6 +151,18 @@ export function RegisteredCustomerFileUpload({
     context.can_upload_more &&
     operationState === 'idle' &&
     !isProceeding
+  const tarpaulinImageAwaitingReconciliation =
+    context.files.find(
+      (file) =>
+        file.validation_status === 'valid' &&
+        isTarpaulinDirectImageFile(context, file) &&
+        !reconciledTarpaulinImageIds.has(file.id),
+    )
+  const canContinueToConfiguration =
+    canContinueToTarpaulinConfiguration(
+      context,
+      reconciledTarpaulinImageIds,
+    )
 
   const clearInput = useCallback(() => {
     if (inputRef.current) {
@@ -172,16 +188,43 @@ export function RegisteredCustomerFileUpload({
 
         clearInput()
         setErrorMessage('')
-        setStatusMessage(
-          'SwiftPress is validating your file automatically.',
+        const file = context.files.find(
+          (candidate) => candidate.id === fileId,
         )
-        setOperationState('validating')
+        const isTarpaulinDirectImage =
+          file !== undefined &&
+          isTarpaulinDirectImageFile(context, file)
+        const isCanonicalReconciliation =
+          file?.validation_status === 'valid' &&
+          isTarpaulinDirectImage
+        setStatusMessage(
+          isCanonicalReconciliation
+            ? 'SwiftPress is reconciling the validated Tarpaulin artwork.'
+            : 'SwiftPress is validating your file automatically.',
+        )
+        setOperationState(
+          isCanonicalReconciliation ? 'recovering' : 'validating',
+        )
 
         try {
-          await requestRegisteredCustomerFileValidation(
+          const result = await requestRegisteredCustomerFileValidation(
             context.submission_id,
             fileId,
           )
+          if (
+            result.status === 'valid' &&
+            isTarpaulinDirectImage
+          ) {
+            setReconciledTarpaulinImageIds((current) => {
+              const next = new Set(current)
+              next.add(fileId)
+              return next
+            })
+          } else if (isTarpaulinDirectImage) {
+            showError(
+              'SwiftPress could not reconcile the validated Tarpaulin artwork. Refresh to retry.',
+            )
+          }
         } finally {
           operationInFlightRef.current =
             false
@@ -191,8 +234,9 @@ export function RegisteredCustomerFileUpload({
       },
       [
         clearInput,
-        context.submission_id,
+        context,
         router,
+        showError,
       ],
     )
 
@@ -619,17 +663,27 @@ export function RegisteredCustomerFileUpload({
           ),
       )
 
-    if (!pendingFile) {
+    const fileToValidate =
+      pendingFile ??
+      (tarpaulinImageAwaitingReconciliation &&
+      !validationAttemptsRef.current.has(
+        tarpaulinImageAwaitingReconciliation.id,
+      )
+        ? tarpaulinImageAwaitingReconciliation
+        : undefined)
+
+    if (!fileToValidate) {
       return
     }
 
     operationInFlightRef.current = true
 
     void validateRegisteredFile(
-      pendingFile.id,
+      fileToValidate.id,
     )
   }, [
     context.files,
+    tarpaulinImageAwaitingReconciliation,
     validateRegisteredFile,
   ])
 
@@ -1050,6 +1104,12 @@ export function RegisteredCustomerFileUpload({
         )}
       </section>
 
+      {context.service_code === 'tarpaulin_printing' ? <button type="button"
+        disabled={isBusy || !canContinueToConfiguration}
+        onClick={() => router.push(`/order/draft/${context.submission_id}/configuration`)}
+        className="mt-8 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white disabled:opacity-50">
+        Continue to Configuration
+      </button> : null}
       {context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print' ? (
         <button
           type="button"

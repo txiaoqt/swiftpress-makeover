@@ -3,6 +3,7 @@
 import { requireRegisteredCustomer } from '../../../../lib/auth/registered-customer'
 import {
   parseRegisteredCustomerUploadContext,
+  shouldRequestRegisteredCustomerFileValidation,
   type RegisteredCustomerFileValidationStatus,
 } from '../../../../lib/order/registered-customer-upload-context'
 import { normalizeRegisteredCustomerSubmissionId } from '../../../../lib/order/registered-customer-submission'
@@ -53,18 +54,20 @@ export async function requestRegisteredCustomerFileValidation(
     (file) => file.id === canonicalFileId,
   )
 
-  if (!requestedFile) {
+  if (!context || !requestedFile) {
     return { status: 'unavailable' }
   }
 
-  if (
-    requestedFile.validation_status === 'valid' ||
-    requestedFile.validation_status === 'invalid'
-  ) {
+  if (!shouldRequestRegisteredCustomerFileValidation(context, requestedFile)) {
     return { status: requestedFile.validation_status }
   }
 
-  await validateRegisteredCustomerFile(canonicalFileId)
+  const validatorResult =
+    await validateRegisteredCustomerFile(canonicalFileId)
+
+  if (!validatorResult.available) {
+    return { status: 'unavailable' }
+  }
 
   const { data: refreshedData, error: refreshedError } =
     await supabase.rpc(
@@ -84,7 +87,15 @@ export async function requestRegisteredCustomerFileValidation(
     (file) => file.id === canonicalFileId,
   )
 
-  return refreshedFile
-    ? { status: refreshedFile.validation_status }
+  if (!refreshedFile) {
+    return { status: 'unavailable' }
+  }
+
+  if (validatorResult.status === 'pending') {
+    return { status: 'pending' }
+  }
+
+  return refreshedFile.validation_status === validatorResult.status
+    ? { status: validatorResult.status }
     : { status: 'unavailable' }
 }

@@ -49,6 +49,48 @@ export type RegisteredCustomerUploadContext = {
   files: RegisteredCustomerUploadFile[]
 }
 
+export function isTarpaulinDirectImageFile(
+  context: Pick<RegisteredCustomerUploadContext, 'service_code'>,
+  file: Pick<RegisteredCustomerUploadFile, 'extension' | 'mime_type'>,
+) {
+  const extension = file.extension.trim().toLowerCase().replace(/^\./, '')
+  const mimeType = file.mime_type.trim().toLowerCase()
+
+  return (
+    context.service_code === 'tarpaulin_printing' &&
+    ((extension === 'png' && mimeType === 'image/png') ||
+      ((extension === 'jpg' || extension === 'jpeg') &&
+        mimeType === 'image/jpeg'))
+  )
+}
+
+export function shouldRequestRegisteredCustomerFileValidation(
+  context: Pick<RegisteredCustomerUploadContext, 'service_code'>,
+  file: RegisteredCustomerUploadFile,
+) {
+  return (
+    file.validation_status === 'pending' ||
+    (file.validation_status === 'valid' &&
+      isTarpaulinDirectImageFile(context, file))
+  )
+}
+
+export function canContinueToTarpaulinConfiguration(
+  context: Pick<RegisteredCustomerUploadContext, 'service_code' | 'files'>,
+  reconciledTarpaulinImageIds: ReadonlySet<string>,
+) {
+  return (
+    context.service_code === 'tarpaulin_printing' &&
+    context.files.length === 1 &&
+    context.files.every(
+      (file) =>
+        file.validation_status === 'valid' &&
+        (!isTarpaulinDirectImageFile(context, file) ||
+          reconciledTarpaulinImageIds.has(file.id)),
+    )
+  )
+}
+
 type CandidateFile = {
   name: string
   size: number

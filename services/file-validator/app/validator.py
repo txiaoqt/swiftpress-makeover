@@ -24,6 +24,8 @@ from .models import (
     ValidateResponse,
     ValidationContext,
     ValidationStatus,
+    ValidateTarpaulinRevisionRequest,
+    ValidateTarpaulinRevisionResponse,
 )
 from .settings import Settings
 from .supabase_gateway import (
@@ -219,7 +221,7 @@ class FileValidator:
         if context.file_id != file_id:
             return self._pending(file_id)
         if context.validation_status is ValidationStatus.VALID:
-            if context.extension not in {"pdf", "docx"}:
+            if not self._requires_canonical_artifact(context):
                 return ValidateResponse(file_id=file_id, status=ValidationStatus.VALID)
             try:
                 canonical_state = self._gateway.get_canonical_artifact_state(file_id)
@@ -287,11 +289,18 @@ class FileValidator:
         except GatewayUnavailable:
             return self._resolve_completion_race(file_id)
 
-        if (
-            result.status is ValidationStatus.VALID
-            and result.detected_format in {DetectedFormat.PDF, DetectedFormat.DOCX}
-        ):
-            if result.canonical_sha256_hex is None:
+        if result.status is ValidationStatus.VALID and self._requires_canonical_artifact(context):
+            if (
+                result.canonical_sha256_hex is None
+                or (
+                    result.detected_format in {DetectedFormat.PNG, DetectedFormat.JPEG}
+                    and (
+                        context.service_code != "tarpaulin_printing"
+                        or result.page_count != 1
+                        or result.canonical_sha256_hex != result.sha256_hex
+                    )
+                )
+            ):
                 return self._pending(file_id)
             try:
                 self._gateway.record_canonical_artifact(
@@ -306,6 +315,62 @@ class FileValidator:
             file_id=file_id,
             status=result.status,
             message=result.message,
+        )
+
+    @staticmethod
+    def _requires_canonical_artifact(context: ValidationContext) -> bool:
+        extension = context.extension.strip().lower().removeprefix(".")
+        return extension in {"pdf", "docx"} or (
+            context.service_code == "tarpaulin_printing"
+            and extension in {"png", "jpg", "jpeg"}
+        )
+
+    def validate_tarpaulin_revision(
+        self, request: ValidateTarpaulinRevisionRequest
+    ) -> ValidateTarpaulinRevisionResponse:
+        try:
+            content = self._gateway.download_original("order-files", request.object_path)
+        except GatewayUnavailable:
+            return ValidateTarpaulinRevisionResponse(
+                order_id=request.order_id, status="pending", retryable=True,
+                message=PENDING_MESSAGE,
+            )
+        if len(content) != request.size_bytes:
+            return ValidateTarpaulinRevisionResponse(
+                order_id=request.order_id, status="pending", retryable=True,
+                message=PENDING_MESSAGE,
+            )
+        detected = detect_format(content)
+        expected = {
+            "application/pdf": DetectedFormat.PDF,
+            "image/png": DetectedFormat.PNG,
+            "image/jpeg": DetectedFormat.JPEG,
+        }[request.mime_type]
+        if detected is not expected:
+            return ValidateTarpaulinRevisionResponse(
+                order_id=request.order_id, status="invalid", message=FORMAT_MESSAGE,
+            )
+        result = validate_pdf(content) if detected is DetectedFormat.PDF else validate_image(content, detected)
+        if result.status is not ValidationStatus.VALID or result.page_count != 1:
+            return ValidateTarpaulinRevisionResponse(
+                order_id=request.order_id, status="invalid",
+                message=result.message or TARPAULIN_MESSAGE,
+            )
+        sha256_hex = hashlib.sha256(content).hexdigest()
+        try:
+            version = self._gateway.record_tarpaulin_layout_revision(
+                order_id=request.order_id, uploaded_by=request.uploaded_by,
+                expected_version=request.expected_version, file_name=request.file_name,
+                object_path=request.object_path, mime_type=request.mime_type,
+                size_bytes=request.size_bytes, sha256_hex=sha256_hex,
+            )
+        except GatewayUnavailable:
+            return ValidateTarpaulinRevisionResponse(
+                order_id=request.order_id, status="pending", retryable=True,
+                message=PENDING_MESSAGE,
+            )
+        return ValidateTarpaulinRevisionResponse(
+            order_id=request.order_id, status="valid", version=version,
         )
 
     def _inspect_original(
@@ -468,7 +533,7 @@ class FileValidator:
         if context.file_id != file_id:
             return self._pending(file_id)
         if context.validation_status is ValidationStatus.VALID:
-            if context.extension not in {"pdf", "docx"}:
+            if not self._requires_canonical_artifact(context):
                 return ValidateResponse(file_id=file_id, status=ValidationStatus.VALID)
             try:
                 canonical_state = self._gateway.get_canonical_artifact_state(file_id)

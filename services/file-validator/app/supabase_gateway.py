@@ -148,3 +148,36 @@ class SupabaseGateway:
             ).execute()
         except Exception as error:
             raise GatewayUnavailable("canonical artifact completion is unavailable") from error
+
+    def record_tarpaulin_layout_revision(
+        self,
+        *,
+        order_id: UUID,
+        uploaded_by: UUID,
+        expected_version: int,
+        file_name: str,
+        object_path: str,
+        mime_type: str,
+        size_bytes: int,
+        sha256_hex: str,
+    ) -> int:
+        try:
+            response = self._client.rpc(
+                "record_tarpaulin_layout_revision",
+                {
+                    "p_order_id": str(order_id),
+                    "p_uploaded_by": str(uploaded_by),
+                    "p_expected_version": expected_version,
+                    "p_file_name": file_name,
+                    "p_object_path": object_path,
+                    "p_mime_type": mime_type,
+                    "p_size_bytes": size_bytes,
+                    "p_sha256_hex": sha256_hex,
+                },
+            ).execute()
+            version = response.data.get("version") if isinstance(response.data, dict) else None
+            if not isinstance(version, int) or version < 1:
+                raise ValueError("revision response is invalid")
+            return version
+        except Exception as error:
+            raise GatewayUnavailable("revision completion is unavailable") from error

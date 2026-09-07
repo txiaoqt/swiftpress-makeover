@@ -1,3 +1,4 @@
+import { TarpaulinReview } from './tarpaulin-review'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -29,6 +30,7 @@ export default async function OrderReviewPage({
   const { supabase } = await requireRegisteredCustomer()
   const serviceResponse = await supabase.rpc('get_registered_customer_review_service', { p_submission_id: submissionId })
   if (serviceResponse.error?.code === 'P0002') notFound()
+  if (!serviceResponse.error && serviceResponse.data === 'tarpaulin_printing') return <TarpaulinReview submissionId={submissionId} />
   if (serviceResponse.error || !['bw_print', 'colored_print', 'book_binding', 'photo_print'].includes(String(serviceResponse.data))) throw new Error('SwiftPress could not resolve the reviewed order service')
   const serviceCode = serviceResponse.data as 'bw_print' | 'colored_print' | 'book_binding' | 'photo_print'
   const previewResponse = serviceCode === 'bw_print'

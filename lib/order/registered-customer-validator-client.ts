@@ -11,7 +11,10 @@ type ValidatorResponse = {
 }
 
 export type RegisteredCustomerValidatorResult =
-  | { available: true }
+  | {
+      available: true
+      status: ValidatorResponse['status']
+    }
   | { available: false }
 
 function isRecord(
@@ -139,7 +142,7 @@ export async function validateRegisteredCustomerFile(
       (body.status === 'valid' || body.status === 'invalid') &&
       !body.retryable
     ) {
-      return { available: true }
+      return { available: true, status: body.status }
     }
 
     if (
@@ -147,7 +150,7 @@ export async function validateRegisteredCustomerFile(
       body.status === 'pending' &&
       body.retryable
     ) {
-      return { available: true }
+      return { available: true, status: body.status }
     }
 
     return { available: false }

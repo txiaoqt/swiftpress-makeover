@@ -9,6 +9,7 @@ import {
 import { parseBwCostPreview } from '../../../../../lib/order/registered-customer-bw-print'
 import { parseColoredCostPreview } from '../../../../../lib/order/registered-customer-colored-print'
 import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
+import { parseTarpaulinCost } from '../../../../../lib/order/registered-customer-tarpaulin'
 import { parsePhotoCostPreview } from '../../../../../lib/order/registered-customer-photo-print'
 
 export type ProceedResult =
@@ -20,9 +21,14 @@ export async function proceedBookBindingSubmission(
   serviceCode: unknown,
 ): Promise<ProceedResult> {
   const normalized = normalizeRegisteredCustomerSubmissionId(submissionId)
-  if (!normalized || !['bw_print', 'colored_print', 'book_binding', 'photo_print'].includes(String(serviceCode))) return { status: 'error', message: 'This order is unavailable.' }
+  if (!normalized || !['bw_print', 'colored_print', 'book_binding', 'photo_print', 'tarpaulin_printing'].includes(String(serviceCode))) return { status: 'error', message: 'This order is unavailable.' }
 
   const { supabase } = await requireRegisteredCustomer()
+  if (serviceCode === 'tarpaulin_printing') {
+    const result = await supabase.rpc('proceed_registered_customer_tarpaulin_submission', { p_submission_id: normalized })
+    if (result.error || !parseTarpaulinCost(result.data)) return { status: 'error', message: 'Your order could not be locked. Check your artwork and current configuration, then refresh the review.' }
+    return { status: 'success', paymentPath: registeredCustomerPaymentPath(normalized) }
+  }
   const diagnosticRpc = serviceCode === 'bw_print'
     ? 'proceed_registered_customer_bw_print_submission'
     : 'proceed_registered_customer_colored_print_submission'

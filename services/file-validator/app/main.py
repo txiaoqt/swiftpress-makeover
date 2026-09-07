@@ -6,7 +6,10 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.responses import JSONResponse
 
-from .models import ValidateRequest, ValidateResponse, ValidationStatus
+from .models import (
+    ValidateRequest, ValidateResponse, ValidationStatus,
+    ValidateTarpaulinRevisionRequest, ValidateTarpaulinRevisionResponse,
+)
 from .settings import Settings
 from .supabase_gateway import SupabaseGateway
 from .validator import FileValidator
@@ -62,6 +65,21 @@ def create_app(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 content=response.model_dump(mode="json"),
             )
+        return response
+
+    @application.post(
+        "/v1/validate-tarpaulin-revision",
+        response_model=ValidateTarpaulinRevisionResponse,
+        dependencies=[Depends(require_internal_auth)],
+        include_in_schema=False,
+    )
+    def validate_tarpaulin_revision(
+        request: ValidateTarpaulinRevisionRequest,
+    ) -> ValidateTarpaulinRevisionResponse | JSONResponse:
+        response = validator.validate_tarpaulin_revision(request)
+        if response.status == "pending" and response.retryable:
+            return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                content=response.model_dump(mode="json"))
         return response
 
     return application

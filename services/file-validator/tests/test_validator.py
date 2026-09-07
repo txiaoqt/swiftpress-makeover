@@ -24,6 +24,7 @@ from app.models import (
     CanonicalArtifactState,
     Completion,
     DetectedFormat,
+    ValidateTarpaulinRevisionRequest,
     ValidationContext,
     ValidationStatus,
 )
@@ -138,6 +139,7 @@ class FakeGateway:
         self.uploads: list[tuple[str, str, bytes]] = []
         self.completions: list[Completion] = []
         self.canonical_completions: list[tuple[UUID, str, str]] = []
+        self.revision_completions: list[dict[str, object]] = []
         self.canonical_sha256_hex = (
             hashlib.sha256(content).hexdigest()
             if context.validation_status is ValidationStatus.VALID
@@ -148,6 +150,7 @@ class FakeGateway:
         self.download_error = False
         self.upload_error = False
         self.completion_error = False
+        self.canonical_completion_error = False
 
     def get_validation_context(self, file_id: UUID) -> ValidationContext:
         if self.context_error:
@@ -183,12 +186,88 @@ class FakeGateway:
     def record_canonical_artifact(
         self, file_id: UUID, path: str, sha256_hex: str
     ) -> None:
+        if self.canonical_completion_error:
+            raise GatewayUnavailable("unavailable")
         self.canonical_sha256_hex = sha256_hex
         self.canonical_completions.append((file_id, path, sha256_hex))
+
+    def record_tarpaulin_layout_revision(self, **values: object) -> int:
+        if self.completion_error:
+            raise GatewayUnavailable("unavailable")
+        self.revision_completions.append(values)
+        return int(values["expected_version"]) + 1
 
 
 def run_validator(gateway: FakeGateway):
     return FileValidator(gateway, settings()).validate(FILE_ID)
+
+
+def revision_request(content: bytes, **updates: object) -> ValidateTarpaulinRevisionRequest:
+    values: dict[str, object] = {
+        "order_id": UUID("00000000-0000-0000-0000-000000000301"),
+        "uploaded_by": UUID("00000000-0000-0000-0000-000000000302"),
+        "expected_version": 1,
+        "file_name": "staff-revision.pdf",
+        "object_path": "tarpaulin-revisions/order/revision.pdf",
+        "mime_type": "application/pdf",
+        "size_bytes": len(content),
+    }
+    values.update(updates)
+    return ValidateTarpaulinRevisionRequest.model_validate(values)
+
+
+def test_tarpaulin_revision_records_only_valid_single_design_with_hash() -> None:
+    content = pdf_bytes()
+    gateway = FakeGateway(context_for(content), content)
+    response = FileValidator(gateway, settings()).validate_tarpaulin_revision(
+        revision_request(content)
+    )
+    assert response.status == "valid"
+    assert response.version == 2
+    assert gateway.revision_completions == [{
+        "order_id": UUID("00000000-0000-0000-0000-000000000301"),
+        "uploaded_by": UUID("00000000-0000-0000-0000-000000000302"),
+        "expected_version": 1,
+        "file_name": "staff-revision.pdf",
+        "object_path": "tarpaulin-revisions/order/revision.pdf",
+        "mime_type": "application/pdf",
+        "size_bytes": len(content),
+        "sha256_hex": hashlib.sha256(content).hexdigest(),
+    }]
+
+
+@pytest.mark.parametrize(
+    ("content", "updates"),
+    [
+        (pdf_bytes(2), {}),
+        (image_bytes("PNG"), {"mime_type": "application/pdf"}),
+    ],
+)
+def test_tarpaulin_revision_rejects_multiple_pages_or_mismatched_format(
+    content: bytes, updates: dict[str, object]
+) -> None:
+    gateway = FakeGateway(context_for(content), content)
+    response = FileValidator(gateway, settings()).validate_tarpaulin_revision(
+        revision_request(content, **updates)
+    )
+    assert response.status == "invalid"
+    assert gateway.revision_completions == []
+
+
+def test_tarpaulin_revision_size_race_remains_retryable() -> None:
+    content = image_bytes("PNG")
+    gateway = FakeGateway(context_for(content), content)
+    response = FileValidator(gateway, settings()).validate_tarpaulin_revision(
+        revision_request(
+            content,
+            mime_type="image/png",
+            file_name="revision.png",
+            size_bytes=len(content) + 1,
+        )
+    )
+    assert response.status == "pending"
+    assert response.retryable is True
+    assert gateway.revision_completions == []
 
 
 def test_already_valid_short_circuits_without_download() -> None:
@@ -243,6 +322,9 @@ def test_valid_pdf_records_hash_pages_and_original_identity() -> None:
     assert completion.page_count == 2
     assert completion.expected_original_object_path == gateway.context.original_object_path
     assert completion.preview_object_path is None
+    assert gateway.canonical_completions == [
+        (FILE_ID, gateway.context.original_object_path, completion.sha256_hex)
+    ]
 
 
 @pytest.mark.parametrize(
@@ -287,6 +369,148 @@ def test_valid_images_decode_as_one_page(
     assert run_validator(gateway).status is ValidationStatus.VALID
     assert gateway.completions[0].page_count == 1
     assert gateway.uploads == []
+    assert gateway.canonical_completions == []
+
+
+def test_already_valid_non_tarpaulin_image_does_not_require_canonicalization() -> None:
+    content = image_bytes("JPEG")
+    gateway = FakeGateway(
+        context_for(
+            content,
+            service_code="photo_print",
+            extension="jpg",
+            mime_type="image/jpeg",
+            status=ValidationStatus.VALID,
+        ),
+        content,
+    )
+    gateway.canonical_sha256_hex = None
+
+    response = run_validator(gateway)
+
+    assert response.status is ValidationStatus.VALID
+    assert gateway.downloads == []
+    assert gateway.canonical_completions == []
+
+
+@pytest.mark.parametrize(
+    ("format_name", "extension", "mime_type"),
+    [
+        ("PNG", "png", "image/png"),
+        ("JPEG", "jpg", "image/jpeg"),
+        ("JPEG", "jpeg", "image/jpeg"),
+    ],
+)
+def test_fresh_tarpaulin_images_record_validated_original_as_canonical(
+    format_name: str,
+    extension: str,
+    mime_type: str,
+) -> None:
+    content = image_bytes(format_name)
+    gateway = FakeGateway(
+        context_for(
+            content,
+            service_code="tarpaulin_printing",
+            extension=extension,
+            mime_type=mime_type,
+        ),
+        content,
+    )
+
+    response = run_validator(gateway)
+    expected_sha256 = hashlib.sha256(content).hexdigest()
+
+    assert response.status is ValidationStatus.VALID
+    assert gateway.completions[0].page_count == 1
+    assert gateway.completions[0].sha256_hex == expected_sha256
+    assert gateway.canonical_completions == [
+        (FILE_ID, gateway.context.original_object_path, expected_sha256)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("format_name", "extension", "mime_type"),
+    [
+        ("PNG", "png", "image/png"),
+        ("JPEG", "jpg", "image/jpeg"),
+        ("JPEG", "jpeg", "image/jpeg"),
+    ],
+)
+def test_valid_tarpaulin_images_backfill_missing_canonical_identity(
+    format_name: str,
+    extension: str,
+    mime_type: str,
+) -> None:
+    content = image_bytes(format_name)
+    expected_sha256 = hashlib.sha256(content).hexdigest()
+    context = context_for(
+        content,
+        service_code="tarpaulin_printing",
+        extension=extension,
+        mime_type=mime_type,
+        status=ValidationStatus.VALID,
+    ).model_copy(
+        update={"sha256_hex": expected_sha256, "page_count": 1}
+    )
+    gateway = FakeGateway(context, content)
+    gateway.canonical_sha256_hex = None
+
+    response = run_validator(gateway)
+
+    assert response.status is ValidationStatus.VALID
+    assert gateway.downloads == [
+        (context.original_bucket, context.original_object_path)
+    ]
+    assert gateway.completions == []
+    assert gateway.canonical_completions == [
+        (FILE_ID, context.original_object_path, expected_sha256)
+    ]
+
+
+def test_tarpaulin_image_canonical_completion_failure_remains_pending() -> None:
+    content = image_bytes("JPEG")
+    gateway = FakeGateway(
+        context_for(
+            content,
+            service_code="tarpaulin_printing",
+            extension="jpg",
+            mime_type="image/jpeg",
+        ),
+        content,
+    )
+    gateway.canonical_completion_error = True
+
+    response = run_validator(gateway)
+
+    assert response.status is ValidationStatus.PENDING
+    assert response.retryable is True
+    assert gateway.canonical_completions == []
+
+
+def test_tarpaulin_image_backfill_rejects_changed_storage_bytes() -> None:
+    original = image_bytes("JPEG")
+    changed = image_bytes("PNG")
+    context = context_for(
+        original,
+        service_code="tarpaulin_printing",
+        extension="jpg",
+        mime_type="image/jpeg",
+        status=ValidationStatus.VALID,
+    ).model_copy(
+        update={
+            "sha256_hex": hashlib.sha256(original).hexdigest(),
+            "page_count": 1,
+            "size_bytes": len(changed),
+        }
+    )
+    gateway = FakeGateway(context, changed)
+    gateway.canonical_sha256_hex = None
+
+    response = run_validator(gateway)
+
+    assert response.status is ValidationStatus.PENDING
+    assert response.retryable is True
+    assert gateway.canonical_completions == []
 
 
 def test_corrupt_image_is_invalid() -> None:

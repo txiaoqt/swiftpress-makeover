@@ -11,7 +11,7 @@ os.environ.setdefault("SWIFTPRESS_VALIDATOR_SHARED_SECRET", "internal-test-secre
 os.environ.setdefault("LIBREOFFICE_BINARY", "/usr/bin/libreoffice")
 
 from app.main import create_app  # noqa: E402
-from app.models import ValidationContext, ValidationStatus  # noqa: E402
+from app.models import CanonicalArtifactState, ValidationContext, ValidationStatus  # noqa: E402
 from app.settings import Settings  # noqa: E402
 from app.supabase_gateway import GatewayUnavailable  # noqa: E402
 
@@ -55,6 +55,9 @@ class ApiGateway:
         if self.context_error:
             raise GatewayUnavailable("unavailable")
         return self.context
+
+    def get_canonical_artifact_state(self, file_id: UUID) -> CanonicalArtifactState:
+        return CanonicalArtifactState(file_id=file_id, canonical_sha256_hex="a" * 64)
 
 
 def client(gateway: ApiGateway | None = None) -> TestClient:

@@ -20,10 +20,10 @@ export type CanonicalArtifactIdentity = {
   fileId: string
   bucket: string
   objectPath: string
-  mimeType: 'application/pdf'
+  mimeType: 'application/pdf' | 'image/png' | 'image/jpeg'
   sha256Hex: string
   pageCount: number
-  source: 'original_pdf' | 'generated_pdf'
+  source: 'original_pdf' | 'generated_pdf' | 'original_image'
 }
 
 export function isDocxFileName(fileName: string) {
@@ -81,6 +81,15 @@ export function resolveCanonicalArtifact(
       sha256Hex: canonicalHash,
       pageCount: Number(row.page_count),
       source: 'generated_pdf',
+    }
+  }
+  if (row.page_count === 1 && row.sha256_hex === canonicalHash && row.original_bucket && row.original_object_path &&
+    ((row.extension === 'png' && row.mime_type === 'image/png') ||
+      (['jpg', 'jpeg'].includes(row.extension) && row.mime_type === 'image/jpeg'))) {
+    return {
+      fileId: row.id, bucket: row.original_bucket, objectPath: row.original_object_path,
+      mimeType: row.mime_type as 'image/png' | 'image/jpeg', sha256Hex: canonicalHash,
+      pageCount: 1, source: 'original_image',
     }
   }
   return null

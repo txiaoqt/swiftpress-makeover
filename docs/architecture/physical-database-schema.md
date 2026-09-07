@@ -791,6 +791,576 @@ Public application-table contract:
 
 exactly `40`
 
+### Registered-Customer Tarpaulin Physical Contract — September 7, 2026
+
+Authoritative completion migration:
+
+`20260906160442_complete_registered_customer_tarpaulin_print.sql`
+
+Hosted state:
+
+applied and verified exactly once.
+
+The migration is committed and immutable.
+
+Public SwiftPress application tables after Tarpaulin completion:
+
+exactly `40`.
+
+No 41st application table was created.
+
+---
+
+#### `services` — `tarpaulin_printing`
+
+Current configured service contract:
+
+- `is_active = true`
+- `allows_registered_orders = true`
+- `allows_walk_in_orders = false`
+- `requires_afa = false`
+- `maximum_files = 1`
+- `maximum_file_size_bytes = 104857600`
+- `queue_lane = 'tarpaulin'`
+- `estimate_mode = 'production_window'`
+
+Allowed extensions:
+
+- `pdf`
+- `docx`
+- `png`
+- `jpg`
+- `jpeg`
+
+Allowed MIME types:
+
+- `application/pdf`
+- `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
+- `image/png`
+- `image/jpeg`
+
+---
+
+#### `tarpaulin_settings`
+
+Current singleton configuration values:
+
+- `measurement_unit = 'ft'`
+- `minimum_short_side_ft = 1`
+- `minimum_long_side_ft = 1`
+- `maximum_short_side_ft = 10`
+- `maximum_long_side_ft = 25`
+- `dimension_increment_ft = 1`
+- `minimum_billable_area_sq_ft = 1`
+- `maximum_quantity = 10`
+- `recommended_resolution_dpi = 150`
+- `production_day_basis = 'calendar_days'`
+
+These are current persisted configuration values.
+
+They do not rewrite the historical Version 3.2 structural defaults.
+
+---
+
+#### `tarpaulin_sizes`
+
+Current active normalized size rows:
+
+`21`
+
+Active sizes:
+
+- 1×1
+- 2×3
+- 2×4
+- 2×5
+- 3×4
+- 3×5
+- 3×6
+- 4×6
+- 4×8
+- 5×8
+- 5×10
+- 6×10
+- 6×12
+- 6×15
+- 6×20
+- 6×25
+- 8×10
+- 8×20
+- 10×10
+- 10×20
+- 10×25
+
+---
+
+#### `tarpaulin_materials`
+
+Current active material rows:
+
+- `vinyl_10oz`
+  → 10 oz Economy Vinyl
+- `vinyl_13oz`
+  → 13 oz Standard Scrim Vinyl
+- `vinyl_15oz`
+  → 15 oz Heavy-Duty Vinyl
+
+Current default:
+
+`vinyl_13oz`
+
+Only one active material is default.
+
+---
+
+#### `tarpaulin_rates`
+
+Current active fixed rate rows:
+
+`63`
+
+The rows represent:
+
+`21 sizes × 3 active materials`
+
+Every active customer-offered size/material combination has an explicit stored
+rate.
+
+Runtime interpolation is not authoritative.
+
+Runtime percentage material multiplication is not authoritative.
+
+---
+
+#### `tarpaulin_addon_options` and `tarpaulin_addon_rates`
+
+Current active add-on codes:
+
+- `four_corner_eyelets`
+- `perimeter_eyelets`
+- `hemming_all_sides`
+- `layout_design`
+
+Current rate contract:
+
+`four_corner_eyelets`
+
+- charging basis:
+  `included_in_base`
+- amount:
+  `0`
+
+`perimeter_eyelets`
+
+- charging basis:
+  `per_eyelet`
+- amount:
+  `5`
+
+`hemming_all_sides`
+
+- charging basis:
+  `per_linear_foot`
+- amount:
+  `10`
+
+`layout_design`
+
+- charging basis:
+  `per_submission`
+- amount:
+  `300`
+- minimum extra production seconds:
+  `0`
+- maximum extra production seconds:
+  `86400`
+
+---
+
+#### Tarpaulin Production Baseline
+
+Current ETC/production baseline code:
+
+`tarpaulin_production_window`
+
+Configuration:
+
+- baseline type:
+  `production_window`
+- service:
+  `tarpaulin_printing`
+- queue lane:
+  `tarpaulin`
+- calculation mode:
+  `production_window`
+- calculation basis:
+  `production_window`
+- minimum duration:
+  `86400`
+- maximum duration:
+  `86400`
+
+For print-ready work:
+
+minimum and maximum are both one calendar day.
+
+For Layout / Design:
+
+the approved pricing snapshot adds the configured Layout / Design extra maximum
+of 86400 seconds.
+
+Result after customer approval:
+
+- earliest:
+  +86400 seconds
+- latest:
+  +172800 seconds
+
+Before approval:
+
+the estimate is unavailable.
+
+---
+
+#### Tarpaulin Inventory Items
+
+Current physical inventory item codes:
+
+`tarpaulin_vinyl_10oz`
+
+- display:
+  10 oz Economy Vinyl
+- base unit:
+  `square_foot`
+
+`tarpaulin_vinyl_13oz`
+
+- display:
+  13 oz Standard Scrim Vinyl
+- base unit:
+  `square_foot`
+
+`tarpaulin_vinyl_15oz`
+
+- display:
+  15 oz Heavy-Duty Vinyl
+- base unit:
+  `square_foot`
+
+`tarpaulin_eyelets`
+
+- display:
+  Tarpaulin Eyelets / Grommets
+- base unit:
+  `piece`
+
+`tarpaulin_hem_tape`
+
+- display:
+  Banner Hem Tape
+- base unit:
+  `linear_foot`
+
+`tarpaulin_ink_allowance`
+
+- display:
+  Large-Format Eco-Solvent Ink Allowance
+- base unit:
+  `milliliter`
+
+Current Tarpaulin inventory rows use:
+
+- `reporting_unit = NULL`
+- `units_per_reporting_unit = 1`
+
+until a later approved physical-stock conversion contract exists.
+
+---
+
+#### Tarpaulin Inventory Usage Rules
+
+Vinyl material rules use:
+
+`per_square_foot`
+
+with policy:
+
+`printed_area`
+
+Eyelet rules use:
+
+`per_eyelet`
+
+with policy:
+
+`installed_eyelets`
+
+Hem-tape rule uses:
+
+`per_linear_foot`
+
+with policy:
+
+`hemmed_perimeter`
+
+Ink allowance uses:
+
+`per_square_foot`
+
+with policy:
+
+`estimated_provisional_ink_allowance`
+
+Current ink quantity per printed square foot:
+
+`1`
+
+milliliter.
+
+---
+
+#### `order_files` Tarpaulin Layout-Revision Extension
+
+The existing:
+
+`public.order_files`
+
+table is extended rather than creating a new revision table.
+
+Implemented columns:
+
+1. `tarpaulin_layout_revision_version`
+2. `tarpaulin_layout_revision_file_name`
+3. `tarpaulin_layout_revision_bucket`
+4. `tarpaulin_layout_revision_object_path`
+5. `tarpaulin_layout_revision_mime_type`
+6. `tarpaulin_layout_revision_size_bytes`
+7. `tarpaulin_layout_revision_sha256_hex`
+8. `tarpaulin_layout_revision_uploaded_at`
+9. `tarpaulin_layout_revision_uploaded_by`
+10. `tarpaulin_layout_revision_approved_at`
+11. `tarpaulin_layout_revision_approved_by`
+
+`tarpaulin_layout_revision_version`:
+
+- integer
+- NOT NULL
+- default `0`
+
+Version `0` means no staff revision exists.
+
+Version greater than zero requires complete revision metadata.
+
+Revision bucket:
+
+`order-files`
+
+Revision object namespace:
+
+`tarpaulin-revisions/%`
+
+Allowed revision MIME types:
+
+- `application/pdf`
+- `image/png`
+- `image/jpeg`
+
+Revision size:
+
+between 1 byte and 100 MiB.
+
+Revision SHA:
+
+lowercase 64-character hexadecimal SHA-256.
+
+Upload actor:
+
+`tarpaulin_layout_revision_uploaded_by`
+→ `public.profiles(id)`
+→ `ON DELETE RESTRICT`
+
+Approval actor:
+
+`tarpaulin_layout_revision_approved_by`
+→ `public.profiles(id)`
+→ `ON DELETE RESTRICT`
+
+Approval metadata must exist as an approved-at / approved-by pair.
+
+Approval timestamp cannot precede the revision upload timestamp.
+
+Implemented metadata constraint:
+
+`tarpaulin_revision_metadata_check`
+
+---
+
+#### Tarpaulin Revision Object Index
+
+Implemented partial unique index:
+
+`tarpaulin_revision_object_uidx`
+
+Columns:
+
+`(tarpaulin_layout_revision_bucket, tarpaulin_layout_revision_object_path)`
+
+Predicate:
+
+revision object path is non-null.
+
+This prevents one protected revision object identity from being reused by
+multiple `order_files` rows.
+
+---
+
+#### Canonical Artifact Physical Rule
+
+Tarpaulin does not create AFA rows.
+
+Direct PDF:
+
+`canonical_sha256_hex = trusted validated PDF SHA`
+
+Direct PNG/JPG/JPEG:
+
+`canonical_sha256_hex = trusted validated image SHA`
+
+DOCX:
+
+the validated LibreOffice-generated PDF is the canonical production artifact
+and its SHA is stored through the existing canonical artifact architecture.
+
+Proceed locks canonical identity even though:
+
+`requires_afa = false`.
+
+---
+
+#### Layout / Design Revision Physical Rule
+
+Original customer artwork remains immutable provenance.
+
+Authorized staff revisions are stored through the existing private
+`order-files` Storage bucket under the protected Tarpaulin revision namespace.
+
+A new pending staff revision increments:
+
+`tarpaulin_layout_revision_version`
+
+Customer approval requires exact:
+
+- order
+- expected version
+- expected SHA
+
+Once approved:
+
+- approval timestamp is written
+- approving customer profile is written
+- the exact approved revision becomes production-ready
+- the Tarpaulin estimate is refreshed
+
+Approved revision identity must not silently change.
+
+---
+
+#### Protected Function and Policy Extension
+
+The Tarpaulin completion migration creates and extends the protected function
+family required for:
+
+- canonical Tarpaulin source resolution
+- customer Tarpaulin configuration
+- authoritative cost calculation
+- Proceed locking
+- production-readiness evaluation
+- production estimate refresh
+- inventory preflight/deduction
+- protected staff revision upload
+- exact customer revision approval
+- customer/staff artwork resolution
+- secure revision viewer resolution
+- registered PayMongo payment integration
+- registered order detail/history
+- Tarpaulin staff queue/lifecycle integration
+- Ready/release lifecycle integration
+
+Hosted postdeployment verification expected:
+
+`27`
+
+Tarpaulin/shared target functions.
+
+Observed missing functions:
+
+`0`
+
+Observed wrong target function owners:
+
+`0`
+
+Tarpaulin completion migration-specific policy count:
+
+`13`
+
+---
+
+#### Temporary Migration Privilege Cleanup
+
+The migration temporarily requires bounded owner-role schema/membership
+authority while creating protected database objects.
+
+After successful migration completion:
+
+- `swiftpress_registered_order_owner`
+  does not retain schema `public` CREATE
+- `swiftpress_file_validation_owner`
+  does not retain schema `public` CREATE
+- `postgres` does not retain SET-capable membership in
+  `swiftpress_registered_order_owner`
+- `postgres` does not retain SET-capable membership in
+  `swiftpress_file_validation_owner`
+
+Hosted postdeployment verification confirmed the temporary authority was
+removed.
+
+---
+
+#### Internal Provisional Metadata
+
+Current Tarpaulin configuration/catalog rows retain internal:
+
+`is_provisional = true`
+
+metadata where defined by the deployed migration.
+
+This is an internal configuration state.
+
+It does not authorize customer-facing display of development, provisional, or
+defense terminology.
+
+The customer UI must continue to present the configured service normally.
+
+---
+
+#### Current Physical Closure
+
+Registered-Customer Tarpaulin completion preserves:
+
+- exactly 40 application tables
+- private Storage
+- existing registered-payment authority
+- existing release and inventory ledgers
+- append-only audit behavior
+- existing protected role model
+- no Tarpaulin AFA rows
+- no parallel Tarpaulin revision table
+
+Applied Tarpaulin migration remains immutable.
+
+Any future structural correction requires a new timestamped migration.
+
 ## Version 3.2 PDF Page 1
 
 ~~~text

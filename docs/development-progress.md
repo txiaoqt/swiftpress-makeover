@@ -7,7 +7,703 @@
 > Current Verified Project Checkpoint and newer committed repository evidence
 > for the present project state.
 
-## Current Verified Project Checkpoint — September 5, 2026
+## Current Verified Project Checkpoint — September 7, 2026
+
+- Current phase:
+  Phase 3 — Post-Table Database Implementation
+- Current delivery approach:
+  Vertical Implementation
+- Current functional-module focus:
+  Registered Customer customer-side service closure
+- Registered-Customer customer-side orderable-service development:
+  complete across all five approved services
+- Most recently completed service branch:
+  `module-tarpaulin-print`
+- Tarpaulin functional implementation checkpoint:
+  `c31850fe0347b77979258c9c3655441d6e952ecc`
+- Tarpaulin implementation commit:
+  `feat: complete registered customer tarpaulin print vertical`
+- Current integration/deployment branch:
+  `database-architecture`
+- Tarpaulin integration:
+  PASS — fast-forward
+- Current integration HEAD:
+  `c31850fe0347b77979258c9c3655441d6e952ecc`
+- Public SwiftPress application tables:
+  exactly `40`
+- Tarpaulin completion migration:
+  `20260906160442_complete_registered_customer_tarpaulin_print.sql`
+- Hosted Tarpaulin migration deployment:
+  PASS
+- Hosted migration occurrence:
+  exactly once
+- Tarpaulin permanent database test:
+  `076_registered_customer_tarpaulin_vertical.test.sql`
+- Tarpaulin layout-revision columns on `order_files`:
+  `11`
+- Tarpaulin revision index:
+  `tarpaulin_revision_object_uidx`
+- Active Tarpaulin sizes:
+  `21`
+- Active Tarpaulin materials:
+  `3`
+- Active Tarpaulin fixed rates:
+  `63`
+- Active Tarpaulin add-ons:
+  `4`
+- Default Tarpaulin material:
+  `13 oz Standard Scrim Vinyl`
+- Hosted expected Tarpaulin/shared target functions:
+  `27`
+- Hosted missing expected functions:
+  `0`
+- Hosted wrong target function owners:
+  `0`
+- Tarpaulin migration-specific RLS policies:
+  `13`
+- Hosted temporary owner-role schema CREATE privileges:
+  revoked
+- Hosted temporary postgres SET-role memberships:
+  revoked
+- Successful hosted Supabase CLI:
+  `2.116.0`
+- Hosted Tarpaulin deployment authentication:
+  database-password path
+- Repository Supabase CLI baseline hardening:
+  still pending as a separate controlled tooling task
+- Azure validator image:
+  `swiftpressstgspkntz.azurecr.io/swiftpress-file-validator:c31850f`
+- Azure validator digest:
+  `sha256:25c705413638fae2165c8213d2bc1beeef3f18e34a69bb990f7f632d1aab3fa0`
+- Azure validator ready revision:
+  `ca-swiftpress-validator-stg--0000001`
+- Azure validator `/healthz`:
+  PASS
+- Vercel staging project:
+  `swiftpress-staging`
+- Current Vercel source branch:
+  `database-architecture`
+- Current Vercel source SHA:
+  `c31850fe0347b77979258c9c3655441d6e952ecc`
+- Current Vercel deployment state:
+  READY
+- Human local Tarpaulin customer-side browser QA:
+  PASS
+- Human hosted Tarpaulin customer-side browser QA:
+  PASS
+- Hosted direct JPG canonical-completion regression:
+  PASS
+- Hosted one-page/design validation:
+  PASS
+- Hosted multi-page PDF rejection:
+  PASS
+- Hosted secure canonical viewer:
+  PASS
+- Hosted PayMongo TEST / GCash payment:
+  PASS
+- Hosted signed PayMongo webhook:
+  HTTP `200`
+- Hosted customer Order Details:
+  PASS
+- Hosted Layout / Design customer pre-staff workflow:
+  PASS
+- Fresh hosted runtime error group during accepted QA:
+  none
+- Tarpaulin Branch Admin Human Browser QA:
+  DEFERRED to collective Branch Admin module QA
+- Registered-Customer Book Binding:
+  complete and frozen for its accepted scope
+- Registered-Customer B&W Print:
+  complete and frozen for its accepted scope
+- Registered-Customer Colored Print:
+  complete and frozen for its accepted scope
+- Registered-Customer Photo Print:
+  complete and frozen for its accepted scope
+- Registered-Customer Tarpaulin Printing:
+  functionally implemented, hosted, and customer-QA accepted;
+  not yet fully frozen because Branch Admin Human QA remains deferred
+- Guest/Walk-in:
+  incomplete
+- Complete Branch Admin module:
+  incomplete
+- Collective Branch Admin Human QA:
+  future work
+- Super Admin:
+  incomplete
+- Consolidated reporting:
+  incomplete
+- Final complete-system security/accessibility/acceptance:
+  future work
+
+Current Tarpaulin closure wording:
+
+`FUNCTIONALLY IMPLEMENTED, HOSTED, AND CUSTOMER-QA ACCEPTED — BRANCH ADMIN HUMAN QA DEFERRED TO COLLECTIVE BRANCH ADMIN MODULE QA`
+
+The September 5, 2026 checkpoint below is retained as historical Photo Print
+closure context.
+
+## Registered-Customer Tarpaulin Printing Vertical Closure — September 7, 2026
+
+### Status
+
+`FUNCTIONALLY IMPLEMENTED — INTEGRATED — HOSTED — CUSTOMER-QA ACCEPTED — BRANCH ADMIN HUMAN QA DEFERRED`
+
+Registered-Customer Tarpaulin Printing is closed for its approved customer-side
+scope.
+
+It must not yet be described as fully frozen or fully production-accepted
+because Branch Admin Human Browser QA remains intentionally deferred.
+
+### Service Contract
+
+Service code:
+
+`tarpaulin_printing`
+
+Eligibility:
+
+- Registered Customers only
+- Guest/Walk-in forbidden
+
+Processing model:
+
+- validation-only
+- no AFA
+- separate Tarpaulin queue lane
+- production-window estimate model
+
+File contract:
+
+- exactly one uploaded file/design
+- exactly one printable page/design
+- PDF
+- DOCX
+- PNG
+- JPG
+- JPEG
+- maximum 100 MiB
+
+Multi-page PDF or DOCX is rejected.
+
+Pure-text content is not itself invalid.
+
+### Canonical Production Artifact
+
+Original customer bytes remain private immutable provenance.
+
+Direct PDF:
+
+validated original PDF
+→ canonical production artifact.
+
+PNG/JPG/JPEG:
+
+validated original image
+→ canonical production artifact.
+
+For direct PDF/images:
+
+canonical SHA equals the trusted validated file SHA.
+
+DOCX:
+
+private immutable original
+→ LibreOffice conversion
+→ generated PDF
+→ customer review
+→ canonical production artifact.
+
+Proceed locks the canonical production artifact.
+
+Tarpaulin remains outside AFA.
+
+### Current Dimensions and Sizes
+
+Measurement unit:
+
+`ft`
+
+Minimum dimensions:
+
+`1 × 1 ft`
+
+Maximum normalized dimensions:
+
+`10 × 25 ft`
+
+Dimension increment:
+
+`1 ft`
+
+Minimum billable area:
+
+`1 sq ft`
+
+Maximum quantity:
+
+`10`
+
+Recommended resolution:
+
+`150 DPI`
+
+Production-day basis:
+
+`calendar_days`
+
+Current active size count:
+
+`21`
+
+Supported normalized sizes:
+
+- 1×1
+- 2×3
+- 2×4
+- 2×5
+- 3×4
+- 3×5
+- 3×6
+- 4×6
+- 4×8
+- 5×8
+- 5×10
+- 6×10
+- 6×12
+- 6×15
+- 6×20
+- 6×25
+- 8×10
+- 8×20
+- 10×10
+- 10×20
+- 10×25
+
+Only active configured sizes may be selected.
+
+The normalized short-side × long-side pair is the pricing identity.
+
+The customer's selected width × height orientation remains preserved
+separately.
+
+### Materials and Pricing
+
+Active materials:
+
+- 10 oz Economy Vinyl
+- 13 oz Standard Scrim Vinyl
+- 15 oz Heavy-Duty Vinyl
+
+Default material:
+
+`13 oz Standard Scrim Vinyl`
+
+Current active fixed rate records:
+
+`63`
+
+Tarpaulin checkout uses explicit stored size/material rates.
+
+Runtime material percentage multiplication is forbidden.
+
+Rate interpolation is forbidden.
+
+### Quantity
+
+Minimum:
+
+`1`
+
+Maximum:
+
+`10`
+
+Quantity represents identical copies of the same:
+
+- design
+- dimensions
+- material
+- finishing configuration
+
+Different designs, sizes, or materials require separate orders.
+
+### Eyelets
+
+Four Corner Eyelets:
+
+- default
+- PHP 0 customer charge
+- four physically installed per Tarpaulin
+
+Perimeter Eyelets:
+
+- optional
+- approximately every 2 linear feet
+
+Perimeter:
+
+`2 × (width + height)`
+
+Installed eyelets per Tarpaulin:
+
+`max(4, ceil(perimeter / 2))`
+
+Only installed eyelets beyond the included four are charged.
+
+Charge:
+
+`additional eyelets × quantity × PHP 5`
+
+All physically installed eyelets consume inventory.
+
+Custom placement is not supported.
+
+### Hemming
+
+Default:
+
+No Hemming.
+
+Optional:
+
+All-Side Hemming.
+
+Rate:
+
+`PHP 10 per linear foot`
+
+Charge basis:
+
+`perimeter × quantity × PHP 10`
+
+Pole pockets are not supported.
+
+Custom folding is not supported.
+
+### Layout / Design
+
+Rate:
+
+`PHP 300`
+
+Charging basis:
+
+once per submission.
+
+The Layout / Design fee does not multiply by quantity.
+
+Workflow:
+
+1. Customer configures the Tarpaulin order.
+2. Customer pays first.
+3. Order becomes Confirmed.
+4. Authorized Branch Admin creates or uploads the protected revised artwork.
+5. Customer reviews the exact revision.
+6. Customer approves the exact revision version and SHA.
+7. The approved revision becomes the production canonical artifact.
+8. Production may begin.
+
+Before exact customer approval:
+
+Start Processing remains blocked.
+
+Staff revision formats are limited to:
+
+- PDF
+- PNG
+- JPEG
+
+DOCX is not a staff revision format.
+
+### Production Window
+
+Print-ready:
+
+1 calendar day from successful payment / Confirmed baseline.
+
+Layout / Design before customer approval:
+
+estimate unavailable.
+
+Customer-facing reason:
+
+`Awaiting customer approval of revised artwork`
+
+Layout / Design after exact approval:
+
+- earliest:
+  approval + 1 calendar day
+- latest:
+  approval + 2 calendar days
+
+Tarpaulin production never contributes to Standard Queue ETC.
+
+Rush service is not implemented.
+
+### Inventory
+
+Current Tarpaulin physical inventory items:
+
+- 10 oz Economy Vinyl — square foot
+- 13 oz Standard Scrim Vinyl — square foot
+- 15 oz Heavy-Duty Vinyl — square foot
+- Tarpaulin Eyelets / Grommets — piece
+- Banner Hem Tape — linear foot
+- Large-Format Eco-Solvent Ink Allowance — milliliter
+
+Vinyl usage:
+
+printed square-foot area.
+
+Eyelet usage:
+
+all physically installed eyelets.
+
+Hem-tape usage:
+
+hemmed perimeter.
+
+Current ink allowance:
+
+`1.0 mL per printed square foot`
+
+Layout / Design consumes no physical inventory.
+
+Roll conversion remains excluded until actual roll dimensions are approved.
+
+### Initial Browser Defect and Bounded Repair
+
+Initial Human Browser QA exposed one bounded direct-image canonical-completion
+defect.
+
+A fresh Tarpaulin PNG/JPG/JPEG could reach validation-valid state while
+canonical SHA identity remained absent.
+
+The bounded repair preserved the approved trust boundary:
+
+- direct Tarpaulin images became canonical-required
+- validator revalidated the private source
+- trusted validator/backend recorded canonical completion
+- canonical SHA equals trusted validated direct-image SHA
+- historical valid/canonical-null state can reconcile
+- customer browser has no canonical-write authority
+- Continue remains disabled until canonical completion is verified
+
+Focused repair verification passed.
+
+Human local customer-side Tarpaulin QA then passed.
+
+### Git Closure
+
+Development branch:
+
+`module-tarpaulin-print`
+
+Integrated commit:
+
+`c31850fe0347b77979258c9c3655441d6e952ecc`
+
+Commit:
+
+`feat: complete registered customer tarpaulin print vertical`
+
+Integration branch:
+
+`database-architecture`
+
+Integration:
+
+fast-forward PASS
+
+### Hosted Database Closure
+
+Migration:
+
+`20260906160442_complete_registered_customer_tarpaulin_print.sql`
+
+Permanent Test:
+
+`076_registered_customer_tarpaulin_vertical.test.sql`
+
+Public application tables:
+
+exactly `40`
+
+No 41st application table was introduced.
+
+Hosted postdeployment verification confirmed:
+
+- migration applied exactly once
+- 40 application tables
+- 11 Tarpaulin revision columns
+- `tarpaulin_revision_object_uidx` present
+- 21 active sizes
+- 3 active materials
+- 63 active rates
+- 4 active add-ons
+- 13 oz Standard Scrim Vinyl default
+- 27 expected target functions
+- no missing target functions
+- no wrong target function owners
+- 13 migration-specific RLS policies
+- temporary owner-role CREATE privileges revoked
+- temporary postgres SET-role memberships revoked
+
+### Hosted Supabase CLI Resolution
+
+The project-local Supabase CLI 2.109.1 exposed an affected passwordless
+temporary-login-role / RESET ROLE interaction during the Tarpaulin migration.
+
+Failed deployment attempts remained transactional.
+
+Rollback verification confirmed no hosted Tarpaulin residue after those failed
+attempts.
+
+The migration was not modified.
+
+No compensating migration was created.
+
+The successful hosted deployment used:
+
+`Supabase CLI 2.116.0`
+
+through the database-password authentication path.
+
+The repository Supabase CLI baseline still requires a separate controlled
+exact-version tooling update.
+
+### Azure Validator Deployment
+
+Validator image:
+
+`swiftpressstgspkntz.azurecr.io/swiftpress-file-validator:c31850f`
+
+Digest:
+
+`sha256:25c705413638fae2165c8213d2bc1beeef3f18e34a69bb990f7f632d1aab3fa0`
+
+Container App:
+
+`ca-swiftpress-validator-stg`
+
+Ready revision:
+
+`ca-swiftpress-validator-stg--0000001`
+
+Health:
+
+`/healthz`
+→ `status=ok`
+→ PASS
+
+Existing CPU, memory, scaling, ingress, target port, managed identity,
+environment-variable names, and secret names were preserved.
+
+### Vercel Hosted State
+
+Project:
+
+`swiftpress-staging`
+
+Deployment source branch:
+
+`database-architecture`
+
+Deployment source SHA:
+
+`c31850fe0347b77979258c9c3655441d6e952ecc`
+
+Deployment state:
+
+READY
+
+The project remains:
+
+`STAGING / PRE-PRODUCTION`
+
+### Hosted Customer Acceptance
+
+Hosted Registered-Customer Tarpaulin customer QA:
+
+PASS
+
+Verified:
+
+- service selection
+- fresh direct JPG upload
+- trusted direct-image canonical completion
+- configuration
+- authoritative fixed pricing
+- Review
+- Proceed
+- secure canonical viewer
+- PayMongo TEST / GCash payment
+- signed PayMongo webhook HTTP 200
+- Confirmed order
+- customer Order Details
+- print-ready production estimate
+
+Multi-page validation:
+
+PASS
+
+A three-page PDF was correctly rejected because Tarpaulin accepts exactly one
+printable page/design.
+
+The rejection was not caused by text-only content.
+
+Layout / Design customer flow:
+
+PASS
+
+Verified:
+
+- PHP 300 charged once
+- payment completed
+- order became Confirmed
+- revised-artwork approval wait state displayed
+- production remained blocked pending approval
+
+Fresh accepted hosted QA runtime window:
+
+no runtime-error group.
+
+### Branch Admin Human QA
+
+Branch Admin Human Browser QA:
+
+`DEFERRED`
+
+This is an explicit Human Technical Lead decision.
+
+It must not be rewritten as PASS.
+
+The future collective Branch Admin QA will cover all five services and must
+include:
+
+- branch isolation
+- queue visibility
+- inventory
+- Start Processing
+- Ready for Claiming
+- QR/PIN release
+- Completed lifecycle
+- service-specific staff actions
+- Tarpaulin print-ready lifecycle
+- Tarpaulin staff revision upload
+- exact customer revision approval
+- production unlock after approval
+
+### Closure Decision
+
+Registered-Customer Tarpaulin Printing is:
+
+`FUNCTIONALLY IMPLEMENTED, HOSTED, AND CUSTOMER-QA ACCEPTED — BRANCH ADMIN HUMAN QA DEFERRED TO COLLECTIVE BRANCH ADMIN MODULE QA`
+
+Do not reopen the completed customer-side Tarpaulin contract without a concrete
+verified regression.
+
+## Historical Verified Project Checkpoint — September 5, 2026
 
 - Current phase:
   Phase 3 — Post-Table Database Implementation

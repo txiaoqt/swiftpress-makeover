@@ -4,18 +4,18 @@
 **Document Type:** Development Delivery and Implementation-Order Plan
 **Status:** Approved governance plan; technical tasks still require separate architecture approval
 **Current Delivery Approach:** Vertical Implementation
-**Current Primary Goal:** Prepare three connected modules for formal QA testing
+**Current Primary Goal:** Prepare the connected Registered Customer, Guest/Walk-in Customer, and Branch Admin workflows for formal QA testing
 **Target Modules:**
 
-1. Registered Customer
-2. Guest/Walk-in Customer
-3. Branch Admin
+1. Registered Customer — customer-side service development complete
+2. Guest/Walk-in Customer — remaining
+3. Branch Admin — remaining
 
 **Deferred Primary Module:** Super Admin
-**Last Completed Service-Package Development Branch:** `module-photo-print`
+**Last Completed Service-Package Development Branch:** `module-tarpaulin-print`
 **Current Integration/Deployment Branch:** `database-architecture`
 **Current Hosted Environment Classification:** STAGING / PRE-PRODUCTION
-**Remaining Registered-Customer Service Vertical:** Tarpaulin Printing
+**Remaining Registered-Customer Service Vertical:** None — all five customer-side service verticals are implemented; Tarpaulin Branch Admin Human QA remains deferred to collective Branch Admin module QA
 
 ---
 
@@ -170,8 +170,152 @@ post-Migration 35 project state.
 
 Current repository evidence has since advanced beyond that baseline.
 
+### Current Verified Delivery Checkpoint — September 7, 2026
 
-### Current Verified Delivery Checkpoint — September 5, 2026
+Current Registered-Customer customer-side service state:
+
+`COMPLETE ACROSS ALL FIVE APPROVED ORDERABLE SERVICES`
+
+Completed Registered-Customer customer-side service verticals:
+
+1. Book Binding
+2. B&W Print
+3. Colored Print
+4. Photo Print
+5. Tarpaulin Printing
+
+Most recently completed dedicated service branch:
+
+`module-tarpaulin-print`
+
+Tarpaulin implementation checkpoint:
+
+`c31850fe0347b77979258c9c3655441d6e952ecc`
+
+Integration/deployment branch:
+
+`database-architecture`
+
+Current integration HEAD:
+
+`c31850fe0347b77979258c9c3655441d6e952ecc`
+
+Tarpaulin integration:
+
+fast-forward PASS.
+
+Public application-table count:
+
+exactly `40`.
+
+Hosted Tarpaulin migration:
+
+`20260906160442_complete_registered_customer_tarpaulin_print.sql`
+
+Hosted Tarpaulin database deployment:
+
+PASS.
+
+Azure validator:
+
+`swiftpressstgspkntz.azurecr.io/swiftpress-file-validator:c31850f`
+
+Azure validator health:
+
+PASS.
+
+Vercel staging project:
+
+`swiftpress-staging`
+
+Current Vercel source SHA:
+
+`c31850fe0347b77979258c9c3655441d6e952ecc`
+
+Vercel state:
+
+READY.
+
+Human local Tarpaulin customer QA:
+
+PASS.
+
+Human hosted Tarpaulin customer QA:
+
+PASS.
+
+Tarpaulin Branch Admin Human Browser QA:
+
+`DEFERRED`
+
+The Branch Admin deferral is intentional.
+
+It will be completed through one collective Branch Admin Human Browser QA after
+the complete Branch Admin module is developed.
+
+The later collective Branch Admin QA must cover:
+
+- Book Binding
+- B&W Print
+- Colored Print
+- Photo Print
+- Tarpaulin Printing
+- branch isolation
+- queue behavior
+- inventory
+- Start Processing
+- Ready for Claiming
+- QR/PIN release
+- Completed lifecycle
+- service-specific staff actions
+- Tarpaulin print-ready lifecycle
+- Tarpaulin staff revision workflow
+- exact customer revision approval
+- production unlock
+
+Current remaining functional-module development:
+
+- Guest/Walk-in Customer
+- complete Branch Admin
+- Super Admin
+
+Current functional-module branch governance remains:
+
+- Guest/Walk-in:
+  `module-guest-walkin`
+- Branch Admin:
+  `module-branch-admin`
+- Guest/Walk-in and Branch Admin remain separate functional-module branches
+- `database-architecture` remains the integration/deployment branch
+
+Current separate junior-developer sequence remains:
+
+`Guest/Walk-in`
+→ verification/integration checkpoint
+→ `Branch Admin`
+
+Registered-Customer Tarpaulin no longer remains an outstanding customer-side
+service vertical.
+
+Current Tarpaulin closure wording:
+
+`FUNCTIONALLY IMPLEMENTED, HOSTED, AND CUSTOMER-QA ACCEPTED — BRANCH ADMIN HUMAN QA DEFERRED TO COLLECTIVE BRANCH ADMIN MODULE QA`
+
+Super Admin remains approved but outside the first three-module QA milestone
+until a later explicit Human Technical Lead implementation decision selects it.
+
+Cross-cutting follow-up remains separate for:
+
+- explicit target-timezone customer ETC rendering
+- exact Supabase CLI package-baseline hardening
+- Test 044 P4 cross-cutting service-role verification gap
+- analyzer worker independent `0 → N → 0` autoscaling
+- final complete-system security/accessibility/acceptance
+
+No next implementation package is automatically authorized by this
+documentation checkpoint.
+
+### Historical Verified Delivery Checkpoint — September 5, 2026
 
 Current functional-module focus:
 

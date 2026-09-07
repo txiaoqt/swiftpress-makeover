@@ -934,6 +934,555 @@ conflicting Version 3.1 Photo statements including:
   that original, and broader Photo original-file retention remains separate
   later retention work
 
+### Registered-Customer Tarpaulin Printing Amendment — September 7, 2026
+
+This amendment supersedes conflicting historical Version 3.1 Tarpaulin
+statements for current SwiftPress implementation.
+
+#### Current Registered-Customer Completion Boundary
+
+Registered-Customer customer-side service development is complete across all
+five approved orderable services:
+
+1. Book Binding
+2. B&W Print
+3. Colored Print
+4. Photo Print
+5. Tarpaulin Printing
+
+Book Binding, B&W Print, Colored Print, and Photo Print remain frozen for their
+accepted Registered-Customer scopes.
+
+Tarpaulin Printing is:
+
+`FUNCTIONALLY IMPLEMENTED, HOSTED, AND CUSTOMER-QA ACCEPTED — BRANCH ADMIN HUMAN QA DEFERRED TO COLLECTIVE BRANCH ADMIN MODULE QA`
+
+Tarpaulin must not yet be described as fully frozen or fully
+production-accepted until its deferred Branch Admin Human Browser QA passes.
+
+The remaining incomplete functional modules include:
+
+- Guest/Walk-in
+- complete Branch Admin
+- Super Admin
+
+Completion of Registered-Customer customer-side service development does not
+mean the complete SwiftPress system is finished.
+
+---
+
+#### Tarpaulin Eligibility and Processing Model
+
+Service code:
+
+`tarpaulin_printing`
+
+Tarpaulin Printing is:
+
+- orderable
+- globally configurable
+- Registered-Customer-only
+- unavailable to Guest/Walk-in
+- validation-only
+- outside AFA
+- assigned to the Tarpaulin queue lane
+- estimated using `production_window`
+
+No `file_analyses` row is created for Tarpaulin.
+
+---
+
+#### Tarpaulin File Contract
+
+Accepted formats:
+
+- PDF
+- DOCX
+- PNG
+- JPG
+- JPEG
+
+Maximum files:
+
+`1`
+
+Maximum file size:
+
+`100 MiB`
+
+Printable-content requirement:
+
+exactly one printable design/page.
+
+Multi-page PDF:
+
+rejected.
+
+DOCX whose generated canonical PDF contains more than one page:
+
+rejected.
+
+Text-only content is allowed.
+
+A file is not invalid merely because it contains only text.
+
+---
+
+#### Tarpaulin Canonical Production Artifact
+
+Tarpaulin extends the shared canonical production-artifact architecture while
+remaining outside AFA.
+
+Original customer bytes remain private immutable provenance.
+
+Direct PDF:
+
+validated uploaded PDF
+→ canonical production artifact.
+
+PNG/JPG/JPEG:
+
+validated uploaded image
+→ canonical production artifact.
+
+For direct PDF/images:
+
+canonical SHA equals the trusted validated file SHA.
+
+DOCX:
+
+private immutable original DOCX
+→ LibreOffice conversion
+→ generated PDF
+→ customer reviews generated PDF
+→ generated PDF becomes canonical production artifact.
+
+Proceed locks the exact canonical production artifact.
+
+The browser must not receive canonical-write authority.
+
+The customer-facing DOCX warning remains:
+
+`DOCX layout may change during conversion. Review the PDF preview before proceeding. For exact layout, upload a PDF.`
+
+---
+
+#### Tarpaulin Dimensions
+
+Measurement unit:
+
+`ft`
+
+Minimum dimensions:
+
+`1 × 1 ft`
+
+Maximum normalized supported dimensions:
+
+`10 × 25 ft`
+
+Dimension increment:
+
+`1 ft`
+
+Minimum billable area:
+
+`1 square foot`
+
+Maximum quantity:
+
+`10`
+
+Recommended resolution:
+
+`150 DPI`
+
+Production-day basis:
+
+`calendar_days`
+
+The normalized short-side × long-side pair is used as the pricing identity.
+
+The customer's selected width × height orientation is preserved separately.
+
+Only active configured sizes may be ordered.
+
+---
+
+#### Supported Fixed Sizes
+
+Current active size set:
+
+1. 1×1
+2. 2×3
+3. 2×4
+4. 2×5
+5. 3×4
+6. 3×5
+7. 3×6
+8. 4×6
+9. 4×8
+10. 5×8
+11. 5×10
+12. 6×10
+13. 6×12
+14. 6×15
+15. 6×20
+16. 6×25
+17. 8×10
+18. 8×20
+19. 10×10
+20. 10×20
+21. 10×25
+
+Current active size count:
+
+`21`
+
+No missing size may be produced through price interpolation.
+
+---
+
+#### Materials
+
+Current active materials:
+
+- 10 oz Economy Vinyl
+- 13 oz Standard Scrim Vinyl
+- 15 oz Heavy-Duty Vinyl
+
+Current default:
+
+`13 oz Standard Scrim Vinyl`
+
+18 oz material is not part of the current approved scope.
+
+---
+
+#### Fixed Size-and-Material Pricing
+
+Tarpaulin pricing uses explicit stored fixed size/material rate records.
+
+Current active rate count:
+
+`63`
+
+No runtime material-percentage multiplier is authoritative.
+
+No missing size/material rate may be interpolated.
+
+Current fixed rates:
+
+| Size | 10 oz | 13 oz | 15 oz |
+|---|---:|---:|---:|
+| 1×1 | PHP 150 | PHP 170 | PHP 190 |
+| 2×3 | PHP 150 | PHP 170 | PHP 190 |
+| 2×4 | PHP 180 | PHP 210 | PHP 230 |
+| 2×5 | PHP 210 | PHP 240 | PHP 270 |
+| 3×4 | PHP 250 | PHP 290 | PHP 320 |
+| 3×5 | PHP 290 | PHP 330 | PHP 370 |
+| 3×6 | PHP 340 | PHP 390 | PHP 430 |
+| 4×6 | PHP 440 | PHP 510 | PHP 560 |
+| 4×8 | PHP 570 | PHP 660 | PHP 720 |
+| 5×8 | PHP 690 | PHP 790 | PHP 880 |
+| 5×10 | PHP 850 | PHP 980 | PHP 1,080 |
+| 6×10 | PHP 1,010 | PHP 1,160 | PHP 1,280 |
+| 6×12 | PHP 1,210 | PHP 1,390 | PHP 1,540 |
+| 6×15 | PHP 1,490 | PHP 1,710 | PHP 1,890 |
+| 6×20 | PHP 1,970 | PHP 2,270 | PHP 2,500 |
+| 6×25 | PHP 2,450 | PHP 2,820 | PHP 3,110 |
+| 8×10 | PHP 1,330 | PHP 1,530 | PHP 1,690 |
+| 8×20 | PHP 2,610 | PHP 3,000 | PHP 3,310 |
+| 10×10 | PHP 1,650 | PHP 1,900 | PHP 2,100 |
+| 10×20 | PHP 3,250 | PHP 3,740 | PHP 4,130 |
+| 10×25 | PHP 4,050 | PHP 4,660 | PHP 5,140 |
+
+---
+
+#### Quantity
+
+Quantity must be a positive whole number.
+
+Minimum:
+
+`1`
+
+Maximum:
+
+`10`
+
+Every quantity represents an identical physical copy of the same:
+
+- design
+- dimensions
+- orientation
+- material
+- add-ons
+
+Different designs, sizes, or materials require separate orders.
+
+No automatic bulk discount is applied.
+
+---
+
+#### Eyelets
+
+Four Corner Eyelets:
+
+- active
+- default
+- included in base
+- PHP 0 customer charge
+- four physically installed per Tarpaulin
+
+Perimeter Eyelets:
+
+- optional
+- approximately every 2 linear feet
+
+Perimeter:
+
+`2 × (width + height)`
+
+Installed eyelets per Tarpaulin:
+
+`max(4, ceil(perimeter / 2))`
+
+Chargeable eyelets per Tarpaulin:
+
+`max(installed eyelets - 4, 0)`
+
+Customer charge:
+
+`chargeable eyelets × quantity × PHP 5`
+
+All physically installed eyelets consume inventory.
+
+Custom eyelet placement is not supported.
+
+---
+
+#### Hemming
+
+Default:
+
+No Hemming.
+
+Optional:
+
+All-Side Hemming.
+
+Customer charge:
+
+`PHP 10 per linear foot`
+
+Charge basis:
+
+`2 × (width + height) × quantity × PHP 10`
+
+Pole pockets are not supported.
+
+Custom folding is not supported.
+
+---
+
+#### Layout / Design
+
+Layout / Design charge:
+
+`PHP 300`
+
+Charging basis:
+
+once per submission.
+
+The charge does not multiply by quantity.
+
+Approved workflow:
+
+1. Registered Customer completes configuration.
+2. Customer pays first.
+3. Order becomes Confirmed.
+4. Authorized Branch Admin prepares a protected revised artwork.
+5. Customer reviews the exact revision.
+6. Customer explicitly approves the exact revision version and SHA.
+7. Approved revision becomes the production canonical artifact.
+8. Production may begin.
+
+Start Processing remains blocked until exact customer approval exists.
+
+Staff revision formats:
+
+- PDF
+- PNG
+- JPEG
+
+DOCX is not an approved staff revision format.
+
+The original customer artifact remains immutable provenance.
+
+---
+
+#### Production Window
+
+Print-ready:
+
+expected completion is 1 calendar day from successful payment / Confirmed
+baseline.
+
+Layout / Design before customer approval:
+
+estimate is unavailable.
+
+Customer-facing reason:
+
+`Awaiting customer approval of revised artwork`
+
+After exact Layout / Design approval:
+
+earliest readiness:
+
+approval + 1 calendar day.
+
+latest readiness:
+
+approval + 2 calendar days.
+
+Tarpaulin production windows are isolated from Standard Queue ETC.
+
+Tarpaulin orders do not delay Standard ETC.
+
+Tarpaulin jobs are not automatically treated as sequential multi-day blocks.
+
+Queue Pause may make a Tarpaulin estimate unavailable without merging the
+Tarpaulin lane into the Standard lane.
+
+Rush service is not implemented.
+
+---
+
+#### Inventory
+
+Current Tarpaulin inventory tracks:
+
+- 10 oz Economy Vinyl — square foot
+- 13 oz Standard Scrim Vinyl — square foot
+- 15 oz Heavy-Duty Vinyl — square foot
+- Tarpaulin Eyelets / Grommets — piece
+- Banner Hem Tape — linear foot
+- Large-Format Eco-Solvent Ink Allowance — milliliter
+
+Vinyl:
+
+printed square-foot area.
+
+Eyelets:
+
+all physically installed eyelets.
+
+Hem tape:
+
+hemmed perimeter.
+
+Current ink allowance:
+
+`1.0 milliliter per printed square foot`
+
+Layout / Design:
+
+no physical inventory consumption.
+
+Current implementation does not create separate Cyan, Magenta, Yellow, and
+Black Tarpaulin ink inventory items.
+
+Current implementation does not track Tarpaulin washers or packaging materials.
+
+Roll conversion remains excluded until actual roll dimensions and an approved
+conversion contract are available.
+
+---
+
+#### Payment and Order Finalization
+
+Registered-Customer Tarpaulin reuses the existing trusted PayMongo online GCash
+architecture.
+
+Browser return is not payment authority.
+
+Signed PayMongo webhook/finalization remains authoritative.
+
+Successful finalization creates the authoritative Registered-Customer order and
+Tarpaulin queue/estimate state through protected backend/database operations.
+
+Tarpaulin cannot use the Guest/Walk-in Cash or counter-GCash payment path.
+
+---
+
+#### Customer and Staff Artwork Access
+
+Customer Order Details may securely display the authorized Tarpaulin production
+artwork.
+
+Private Storage remains authoritative.
+
+No permanent public customer artwork URL is permitted.
+
+Layout / Design staff revision viewing remains protected by exact order,
+branch, version, and SHA authority.
+
+---
+
+#### Customer-Facing Internal Configuration Language
+
+Database rows may retain internal provisional/configuration metadata required
+by the implementation.
+
+Customer UI must not expose internal phrases such as:
+
+- provisional for development
+- provisional for defense
+- development / defense fixed price
+
+Customer-facing UI presents the configured service, selections, rates, and
+production expectations without exposing internal project-development labels.
+
+---
+
+#### Existing Artwork-Modification Exclusions
+
+The existing Version 3.1 Tarpaulin exclusions remain applicable:
+
+SwiftPress does not automatically:
+
+- redesign customer artwork
+- remove backgrounds
+- intelligently resize content
+- create customer artwork
+- correct spelling
+- modify customer content
+
+---
+
+#### Superseded Version 3.1 Tarpaulin Statements
+
+For current implementation, this September 7, 2026 amendment supersedes
+conflicting historical Version 3.1 statements including:
+
+- maximum Tarpaulin dimensions of only 6×25 ft
+- an initial active size set containing only 1×1 and 6×25
+- `10 oz Standard` as the default material
+- `13 oz Heavy-Duty`
+- `15 oz Blackout`
+- runtime or seed-derived 15% / 30% material-premium interpretation
+- DOCX conversion treated as preview-only
+- print-ready production of 2–5 days
+- Layout / Design production of 3–7 days
+- Tarpaulin ETC examples based on the old 2–5 / 3–7 day windows
+- sequential five-day-block wording
+- old broad CMYK/washers/packaging inventory suggestions where they conflict
+  with the implemented six-item inventory contract
+- any current-state statement that Tarpaulin Printing remains an unfinished
+  Registered-Customer service vertical
 
 ## Source PDF Page 1
 

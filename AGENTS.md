@@ -403,16 +403,23 @@ Current integration branch:
 
 Current integration HEAD:
 
-`c31850fe0347b77979258c9c3655441d6e952ecc`
+`faa3f185f44e855d517acb8f3c4656a22c73b605`
 
 Current integration commit:
 
-`feat: complete registered customer tarpaulin print vertical`
+`chore: pin supabase cli to 2.116.0`
+
+Registered-Customer Tarpaulin functional implementation checkpoint:
+
+`c31850fe0347b77979258c9c3655441d6e952ecc`
 
 The Tarpaulin feature branch was committed, pushed, and fast-forward integrated
 into `database-architecture`.
 
-Local and remote integration SHAs were verified synchronized.
+Later documentation and tooling-only commits advanced the integration branch
+without changing the accepted Tarpaulin functional implementation checkpoint.
+
+Local and remote `database-architecture` were verified synchronized.
 
 Expected unrelated local-only state:
 
@@ -709,9 +716,20 @@ through the database-password authentication path.
 
 Do not modify an applied migration to compensate for a Supabase CLI client bug.
 
-A separate controlled tooling task must pin the repository Supabase CLI to the
-approved fixed version before ordinary project-local hosted deployment commands
-resume.
+Repository tooling hardening is complete.
+
+Tooling commit:
+
+`faa3f185f44e855d517acb8f3c4656a22c73b605`
+
+The repository now pins the Supabase CLI dependency exactly to:
+
+`2.116.0`
+
+in both `package.json` and `package-lock.json`.
+
+Project-local Supabase CLI commands must resolve to exact `2.116.0` unless a
+later explicitly approved tooling change replaces that baseline.
 
 ### Azure Validator Deployment
 
@@ -773,7 +791,17 @@ Tracked integration branch:
 
 `database-architecture`
 
-The dedicated staging project's Vercel Production target is READY at:
+The dedicated staging project's latest Vercel Production target is READY at:
+
+`faa3f185f44e855d517acb8f3c4656a22c73b605`
+
+Deployment:
+
+`dpl_DgGwExdkTCjz3nAPoM4M7sZjZnge`
+
+This deployment contains the later Supabase CLI tooling-only commit.
+
+The accepted Tarpaulin functional implementation checkpoint remains:
 
 `c31850fe0347b77979258c9c3655441d6e952ecc`
 

@@ -28,6 +28,10 @@
 - Tarpaulin integration:
   PASS — fast-forward
 - Current integration HEAD:
+  `faa3f185f44e855d517acb8f3c4656a22c73b605`
+- Current integration HEAD commit:
+  `chore: pin supabase cli to 2.116.0`
+- Tarpaulin functional implementation checkpoint remains:
   `c31850fe0347b77979258c9c3655441d6e952ecc`
 - Public SwiftPress application tables:
   exactly `40`
@@ -70,7 +74,11 @@
 - Hosted Tarpaulin deployment authentication:
   database-password path
 - Repository Supabase CLI baseline hardening:
-  still pending as a separate controlled tooling task
+  COMPLETE
+- Repository Supabase CLI exact pin:
+  `2.116.0`
+- Supabase CLI tooling commit:
+  `faa3f185f44e855d517acb8f3c4656a22c73b605`
 - Azure validator image:
   `swiftpressstgspkntz.azurecr.io/swiftpress-file-validator:c31850f`
 - Azure validator digest:
@@ -84,9 +92,13 @@
 - Current Vercel source branch:
   `database-architecture`
 - Current Vercel source SHA:
-  `c31850fe0347b77979258c9c3655441d6e952ecc`
+  `faa3f185f44e855d517acb8f3c4656a22c73b605`
+- Current Vercel deployment:
+  `dpl_DgGwExdkTCjz3nAPoM4M7sZjZnge`
 - Current Vercel deployment state:
   READY
+- Tarpaulin functional implementation SHA:
+  `c31850fe0347b77979258c9c3655441d6e952ecc`
 - Human local Tarpaulin customer-side browser QA:
   PASS
 - Human hosted Tarpaulin customer-side browser QA:
@@ -569,8 +581,17 @@ The successful hosted deployment used:
 
 through the database-password authentication path.
 
-The repository Supabase CLI baseline still requires a separate controlled
-exact-version tooling update.
+Repository Supabase CLI tooling hardening was subsequently completed.
+
+Tooling commit:
+
+`faa3f185f44e855d517acb8f3c4656a22c73b605`
+
+The repository now pins exact:
+
+`Supabase CLI 2.116.0`
+
+through both `package.json` and `package-lock.json`.
 
 ### Azure Validator Deployment
 

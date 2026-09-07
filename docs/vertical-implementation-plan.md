@@ -198,6 +198,10 @@ Integration/deployment branch:
 
 Current integration HEAD:
 
+`faa3f185f44e855d517acb8f3c4656a22c73b605`
+
+Tarpaulin functional implementation checkpoint remains:
+
 `c31850fe0347b77979258c9c3655441d6e952ecc`
 
 Tarpaulin integration:
@@ -230,11 +234,19 @@ Vercel staging project:
 
 Current Vercel source SHA:
 
-`c31850fe0347b77979258c9c3655441d6e952ecc`
+`faa3f185f44e855d517acb8f3c4656a22c73b605`
+
+Current Vercel deployment:
+
+`dpl_DgGwExdkTCjz3nAPoM4M7sZjZnge`
 
 Vercel state:
 
 READY.
+
+Tarpaulin functional implementation checkpoint remains:
+
+`c31850fe0347b77979258c9c3655441d6e952ecc`.
 
 Human local Tarpaulin customer QA:
 
@@ -304,10 +316,16 @@ Current Tarpaulin closure wording:
 Super Admin remains approved but outside the first three-module QA milestone
 until a later explicit Human Technical Lead implementation decision selects it.
 
+Completed tooling hardening:
+
+- exact Supabase CLI repository baseline:
+  `2.116.0`
+- tooling commit:
+  `faa3f185f44e855d517acb8f3c4656a22c73b605`
+
 Cross-cutting follow-up remains separate for:
 
 - explicit target-timezone customer ETC rendering
-- exact Supabase CLI package-baseline hardening
 - Test 044 P4 cross-cutting service-role verification gap
 - analyzer worker independent `0 → N → 0` autoscaling
 - final complete-system security/accessibility/acceptance

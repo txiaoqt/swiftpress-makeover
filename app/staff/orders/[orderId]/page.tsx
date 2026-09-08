@@ -1,0 +1,58 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+
+import { CanonicalPdfPreview } from '../../../../components/order/canonical-pdf-preview'
+import { StatusBadge, TypeBadge } from '../../../../components/staff/branch-order-table'
+import { formatMoney, formatStaffDate, getBranchOrderDetail, humanize, serviceOperationRoutes } from '../../../../lib/staff/branch-admin-workspace'
+
+type JsonRecord = Record<string, unknown>
+
+function text(record: JsonRecord, key: string) {
+  const value = record[key]
+  return typeof value === 'string' && value.trim() ? value : null
+}
+function numeric(record: JsonRecord, key: string) {
+  const value = record[key]
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN
+  return Number.isFinite(parsed) ? parsed : null
+}
+function displayValue(value: unknown): string | null {
+  if (typeof value === 'string' && value.trim()) return humanize(value)
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  return null
+}
+
+function InfoItem({ label, value }: { label: string; value: React.ReactNode }) {
+  return <div><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 font-semibold text-slate-900">{value ?? 'Not available'}</dd></div>
+}
+
+function Panel({ title, children, className = '' }: { title: string; children: React.ReactNode; className?: string }) {
+  return <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}><h2 className="text-lg font-extrabold text-[#123f5b]">{title}</h2>{children}</section>
+}
+
+export default async function BranchOrderDetailsPage({ params }: { params: Promise<{ orderId: string }> }) {
+  const { orderId } = await params
+  const order = await getBranchOrderDetail(orderId)
+  if (!order) notFound()
+  const fileAccessAvailable = order.status !== 'pending'
+  const config = order.serviceCode === 'photo_print' ? order.photoConfiguration : order.serviceCode === 'tarpaulin_printing' ? order.tarpaulinConfiguration : null
+  const configEntries = config ? Object.entries(config).filter(([key, value]) => !['selected_add_ons', 'components'].includes(key) && displayValue(value) !== null) : []
+  return <main className="px-4 py-7 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto max-w-7xl">
+    <Link href="/staff/orders" className="inline-flex min-h-10 items-center rounded-lg px-2 font-bold text-blue-600 hover:bg-blue-50"><span aria-hidden="true" className="mr-2">←</span>Return to Orders</Link>
+    <header className="mt-3 rounded-2xl border border-slate-300 bg-white p-5 shadow-sm sm:p-6"><div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between"><div><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-extrabold text-[#19285f] sm:text-3xl">{order.orderReference}</h1><TypeBadge type={order.orderType}/></div><p className="mt-2 text-sm text-slate-600">{order.customerDisplayName} · {order.serviceDisplayName} · Submitted {formatStaffDate(order.createdAt)}</p></div><div className="flex flex-wrap items-center gap-4"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Current status</p><div className="mt-2"><StatusBadge status={order.status}/></div></div><Link href={serviceOperationRoutes[order.serviceCode]} className="inline-flex min-h-11 items-center rounded-lg bg-[#315fdc] px-5 font-bold text-white hover:bg-[#2449b5]">Open Service Operations <span aria-hidden="true" className="ml-2">→</span></Link></div></div></header>
+
+    <div className="mt-6 grid gap-5 xl:grid-cols-[1.35fr_.85fr]">
+      <div className="space-y-5"><Panel title="Order Summary"><dl className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><InfoItem label="Service" value={order.serviceDisplayName}/><InfoItem label="Customer" value={order.customerDisplayName}/><InfoItem label="Quantity" value={order.quantity}/><InfoItem label="Source pages" value={order.totalPages}/><InfoItem label="Printable pages" value={order.printablePages}/><InfoItem label="Blank pages" value={order.blankPages}/><InfoItem label="Paper size" value={order.paperSize ? order.paperSize.toUpperCase() : null}/><InfoItem label="Paper stock" value={order.paperStockDisplayName}/><InfoItem label="Assigned branch" value={order.branchName}/></dl>
+        {configEntries.length ? <div className="mt-6 border-t border-slate-200 pt-5"><h3 className="font-bold text-[#19285f]">Production configuration</h3><dl className="mt-3 grid gap-4 sm:grid-cols-2">{configEntries.map(([key, value]) => <InfoItem key={key} label={humanize(key)} value={displayValue(value)}/>)}</dl>{Array.isArray(config?.selected_add_ons) ? <p className="mt-4 text-sm"><strong>Add-ons:</strong> {config.selected_add_ons.length ? config.selected_add_ons.map((item) => displayValue(item)).filter(Boolean).join(', ') : 'None'}</p> : null}</div> : null}
+      </Panel>
+      <Panel title="Cost Summary"><p className="mt-2 text-sm text-slate-600">Persisted, authoritative pricing snapshot. No prices are recalculated here.</p>{order.costItems.length ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="border-b border-slate-300 text-xs uppercase text-slate-500"><tr><th className="py-2 pr-4">Item</th><th className="px-4 py-2 text-right">Quantity</th><th className="px-4 py-2 text-right">Unit</th><th className="py-2 pl-4 text-right">Amount</th></tr></thead><tbody className="divide-y divide-slate-100">{order.costItems.map((item, index) => { const quantity = numeric(item, 'quantity'); const unit = numeric(item, 'unit_amount'); const line = numeric(item, 'line_amount'); return <tr key={`${text(item, 'description') ?? 'item'}-${index}`}><td className="py-3 pr-4">{text(item, 'description') ?? 'Cost item'}</td><td className="px-4 py-3 text-right">{quantity ?? '—'}</td><td className="px-4 py-3 text-right">{unit === null ? '—' : formatMoney(unit)}</td><td className="py-3 pl-4 text-right font-semibold">{line === null ? '—' : formatMoney(line)}</td></tr>})}</tbody></table></div> : <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Itemized cost lines are not available in this order snapshot.</p>}<div className="mt-5 flex items-center justify-between border-t-2 border-slate-300 pt-4"><span className="font-bold">Authoritative total</span><strong className="text-2xl text-[#1f3177]">{formatMoney(order.totalAmount)}</strong></div></Panel>
+      {order.pageAnalyses.length ? <Panel title="Trusted Per-page Analysis"><p className="mt-2 text-sm text-slate-600">Accepted production analysis from the locked order snapshot.</p><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="bg-[#dce5ff] text-xs uppercase text-[#19285f]"><tr><th className="px-3 py-2">Page</th><th className="px-3 py-2">Classification</th><th className="px-3 py-2">Tier</th><th className="px-3 py-2">Coverage</th></tr></thead><tbody className="divide-y">{order.pageAnalyses.map((page, index) => { const payload = typeof page.analysis_payload === 'object' && page.analysis_payload && !Array.isArray(page.analysis_payload) ? page.analysis_payload as JsonRecord : {}; const coverage = numeric(payload, 'colored_pricing_coverage_pct') ?? numeric(payload, 'commercial_coverage_pct') ?? numeric(page, 'black_coverage_pct'); return <tr key={index}><td className="px-3 py-3">{numeric(page, 'page_number') ?? index + 1}</td><td className="px-3 py-3">{displayValue(payload.page_classification) ?? (payload.is_blank === true ? 'Blank' : 'Printable')}</td><td className="px-3 py-3">{text(page, 'tier_name') ?? displayValue(payload.pricing_family) ?? '—'}</td><td className="px-3 py-3">{coverage === null ? '—' : `${coverage.toFixed(2)}%`}</td></tr>})}</tbody></table></div></Panel> : null}
+      <Panel title="Production Files"><p className="mt-2 text-sm text-slate-600">Only existing authorized production-file boundaries are used.</p>{!fileAccessAvailable ? <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Production files are not available while this order is Pending. File access permissions have not been expanded.</p> : order.files.length === 0 ? <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No production file is available.</p> : order.serviceCode === 'photo_print' ? order.files.map((file) => <div key={file.id} className="mt-4 rounded-xl border border-slate-200 p-4"><p className="break-all font-semibold">{file.originalFileName}</p><a href={`/api/photo-original/${file.id}?orderId=${order.id}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-blue-500 px-4 font-bold text-blue-600 hover:bg-blue-50">Open protected original photo</a></div>) : order.serviceCode === 'tarpaulin_printing' ? <div className="mt-4 rounded-lg border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950">Tarpaulin artwork and any approved revision remain available through the dedicated service workspace. <Link href="/staff/tarpaulin" className="font-bold text-blue-700 underline">Open Tarpaulin Operations</Link>.</div> : order.files.map((file) => <CanonicalPdfPreview key={file.id} fileId={file.id} fileName={file.originalFileName} orderId={order.id} variant="staff" />)}</Panel></div>
+
+      <aside className="space-y-5"><Panel title={order.serviceCode === 'tarpaulin_printing' ? 'Production Window' : 'Estimated Completion'}>{order.estimate?.status === 'available' ? <dl className="mt-4 space-y-4"><InfoItem label="Earliest ready" value={formatStaffDate(order.estimate.earliestReadyAt)}/><InfoItem label="Latest ready" value={formatStaffDate(order.estimate.latestReadyAt)}/>{order.serviceCode !== 'tarpaulin_printing' ? <><InfoItem label="Queue wait" value={`${Math.round(order.estimate.queueWaitSeconds / 60)} minutes`}/><InfoItem label="Job duration" value={`${Math.round(order.estimate.jobDurationSeconds / 60)} minutes`}/></> : null}</dl> : <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">{order.estimate?.unavailableReason ? humanize(order.estimate.unavailableReason) : 'No current estimate is available.'}</p>}</Panel>
+      <Panel title="Payment Information"><p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Read only</p>{order.payment ? <dl className="mt-4 space-y-4"><InfoItem label="Method" value={humanize(order.payment.method)}/><InfoItem label="Status" value={humanize(order.payment.status)}/><InfoItem label="Amount" value={formatMoney(order.payment.amount)}/><InfoItem label="Paid" value={order.payment.paidAt ? formatStaffDate(order.payment.paidAt) : 'Not paid'}/></dl> : <p className="mt-4 text-sm text-slate-600">No persisted payment summary is available.</p>}</Panel>
+      <Panel title="Status Timeline">{order.history.length ? <ol className="mt-5 space-y-5 border-l-2 border-slate-200 pl-5">{order.history.map((entry, index) => <li key={`${entry.changedAt}-${index}`} className="relative"><span aria-hidden="true" className="absolute -left-[1.65rem] top-1 size-3 rounded-full border-2 border-white bg-[#315fdc] ring-2 ring-blue-100"/><p className="font-bold text-[#19285f]">{humanize(entry.toStatus)}</p><time className="mt-1 block text-xs text-slate-500">{formatStaffDate(entry.changedAt)}</time>{entry.reason ? <p className="mt-1 text-sm text-slate-600">{entry.reason}</p> : null}</li>)}</ol> : <p className="mt-4 text-sm text-slate-600">No status history is available.</p>}</Panel></aside>
+    </div>
+  </div></main>
+}

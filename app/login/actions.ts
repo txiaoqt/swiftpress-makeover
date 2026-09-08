@@ -119,7 +119,7 @@ export async function loginAction(
       )
     }
 
-    redirect('/staff/book-binding')
+    redirect('/staff')
   }
 
   if (profileRole === 'super_admin') {

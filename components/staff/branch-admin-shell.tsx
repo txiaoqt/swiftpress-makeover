@@ -31,7 +31,7 @@ function Brand() {
 
 const navigation = [
   { section: 'Main', links: [{ label: 'Dashboard', href: '/staff', icon: 'dashboard' as const }, { label: 'Orders', href: '/staff/orders', icon: 'orders' as const }] },
-  { section: 'Operations', links: [{ label: 'Standard Operations', href: '/staff/bw-print', icon: 'standard' as const }, { label: 'Tarpaulin Operations', href: '/staff/tarpaulin', icon: 'tarpaulin' as const }] },
+  { section: 'Operations', links: [{ label: 'Standard Operations', href: '/staff/standard-operations', icon: 'standard' as const }, { label: 'Job Batches', href: '/staff/job-batches', icon: 'standard' as const }, { label: 'Tarpaulin Operations', href: '/staff/tarpaulin', icon: 'tarpaulin' as const }] },
   { section: 'Inventory', links: [{ label: 'Inventory', href: '/staff/inventory', icon: 'inventory' as const }] },
 ]
 

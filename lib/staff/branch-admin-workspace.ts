@@ -25,10 +25,10 @@ export const serviceLabels: Record<StaffService, string> = {
 }
 
 export const serviceOperationRoutes: Record<StaffService, string> = {
-  bw_print: '/staff/bw-print',
-  colored_print: '/staff/colored-print',
-  book_binding: '/staff/book-binding',
-  photo_print: '/staff/photo-print',
+  bw_print: '/staff/standard-operations',
+  colored_print: '/staff/standard-operations',
+  book_binding: '/staff/standard-operations',
+  photo_print: '/staff/standard-operations',
   tarpaulin_printing: '/staff/tarpaulin',
 }
 

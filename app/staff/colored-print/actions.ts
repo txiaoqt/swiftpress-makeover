@@ -25,7 +25,7 @@ function claimCredential(formData: FormData, expectedOrderId: string) {
 
 export async function startColoredPrintOrderAction(formData: FormData) {
   const { supabase } = await requireBranchAdmin()
-  const { error } = await supabase.rpc('start_next_colored_print_order', { p_order_id: orderId(formData) })
+  const { error } = await supabase.rpc('start_next_standard_colored_print_order', { p_order_id: orderId(formData) })
   if (error) throw new Error('The order could not be started. Verify it is next in the Standard queue.')
   revalidatePath('/staff/colored-print')
 }

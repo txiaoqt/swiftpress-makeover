@@ -11,18 +11,6 @@ function orderId(formData: FormData) {
   if (typeof value !== 'string' || !tarpaulinUuid.test(value)) throw new Error('Invalid order.')
   return value
 }
-function claimCredential(formData: FormData, expectedOrderId: string) {
-  const raw = formData.get('claim_token')
-  if (typeof raw !== 'string') throw new Error('Scan the claim QR or enter the PIN.')
-  const value = raw.trim()
-  if (/^[0-9]{6,8}$/.test(value)) return { token: value, method: 'pin_entry' as const }
-  try {
-    const payload: unknown = JSON.parse(value)
-    if (typeof payload === 'object' && payload && 'order_id' in payload && payload.order_id === expectedOrderId &&
-      'token' in payload && typeof payload.token === 'string' && /^[0-9]{6,8}$/.test(payload.token)) return { token: payload.token, method: 'qr_scan' as const }
-  } catch { /* Fail closed below. */ }
-  throw new Error('The claim QR or PIN is invalid for this order.')
-}
 export async function uploadTarpaulinRevisionAction(formData: FormData) {
   const id = orderId(formData)
   const expectedVersion = Number(formData.get('expected_version'))
@@ -75,12 +63,5 @@ export async function markTarpaulinReadyAction(formData: FormData) {
   const { supabase } = await requireBranchAdmin()
   const { error } = await supabase.rpc('mark_tarpaulin_order_ready', { p_order_id: orderId(formData) })
   if (error) throw new Error('The order could not be marked Ready for Claiming.')
-  revalidatePath('/staff/tarpaulin')
-}
-export async function releaseTarpaulinOrderAction(formData: FormData) {
-  const id = orderId(formData); const credential = claimCredential(formData, id)
-  const { supabase } = await requireBranchAdmin()
-  const { error } = await supabase.rpc('release_tarpaulin_order', { p_order_id: id, p_token: credential.token, p_verification_method: credential.method })
-  if (error) throw new Error('Release failed. Check the PIN, branch, payment, artwork, status, and inventory.')
   revalidatePath('/staff/tarpaulin')
 }

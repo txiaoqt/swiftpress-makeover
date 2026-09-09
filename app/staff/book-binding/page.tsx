@@ -1,7 +1,7 @@
 import { ServiceStandardQueue, type StandardQueueOrder } from '../../../components/staff/service-standard-queue'
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { isRecord } from '../../../lib/order/registered-customer-orders'
-import { markBookBindingReadyAction, releaseBookBindingOrderAction, startBookBindingOrderAction } from './actions'
+import { markBookBindingReadyAction, startBookBindingOrderAction } from './actions'
 
 function parseQueue(value: unknown): StandardQueueOrder[] {
   return Array.isArray(value)
@@ -24,6 +24,5 @@ export default async function BookBindingOperationsPage() {
     orders={hydrated}
     startAction={startBookBindingOrderAction}
     readyAction={markBookBindingReadyAction}
-    releaseAction={releaseBookBindingOrderAction}
   />
 }

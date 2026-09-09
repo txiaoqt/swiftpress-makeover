@@ -6,7 +6,7 @@ import { useRef, useState } from 'react'
 
 import type { BranchAdminContext } from '../../lib/staff/branch-admin-workspace'
 
-type IconName = 'dashboard' | 'orders' | 'standard' | 'tarpaulin' | 'inventory' | 'menu' | 'close' | 'logout'
+type IconName = 'dashboard' | 'orders' | 'standard' | 'tarpaulin' | 'inventory' | 'records' | 'verify' | 'menu' | 'close' | 'logout'
 
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, React.ReactNode> = {
@@ -15,6 +15,8 @@ function Icon({ name }: { name: IconName }) {
     standard: <><path d="M14.7 6.3a4 4 0 0 0-5-5L12 3.6 3.6 12 2 10.4l-1 1L5.6 16l1-1L5 13.4 13.4 5l2.3 2.3a4 4 0 0 0-1 4.2l5.2 5.2 2.8-2.8-5.2-5.2a4 4 0 0 0-2.8-2.4Z"/></>,
     tarpaulin: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></>,
     inventory: <><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="m3 7 9 4 9-4v10l-9 4-9-4V7Z"/><path d="M12 11v10"/></>,
+    records: <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></>,
+    verify: <><path d="M4 4h5M15 4h5M4 20h5M15 20h5M4 4v5M20 4v5M4 15v5M20 15v5"/><path d="m9 12 2 2 4-5"/></>,
     menu: <path d="M4 7h16M4 12h16M4 17h16"/>,
     close: <path d="m6 6 12 12M18 6 6 18"/>,
     logout: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/></>,
@@ -32,6 +34,7 @@ function Brand() {
 const navigation = [
   { section: 'Main', links: [{ label: 'Dashboard', href: '/staff', icon: 'dashboard' as const }, { label: 'Orders', href: '/staff/orders', icon: 'orders' as const }] },
   { section: 'Operations', links: [{ label: 'Standard Operations', href: '/staff/standard-operations', icon: 'standard' as const }, { label: 'Job Batches', href: '/staff/job-batches', icon: 'standard' as const }, { label: 'Tarpaulin Operations', href: '/staff/tarpaulin', icon: 'tarpaulin' as const }] },
+  { section: 'Records', links: [{ label: 'Order Verification', href: '/staff/order-verification', icon: 'verify' as const }, { label: 'Release Records', href: '/staff/release-records', icon: 'records' as const }] },
   { section: 'Inventory', links: [{ label: 'Inventory', href: '/staff/inventory', icon: 'inventory' as const }] },
 ]
 

@@ -1,7 +1,7 @@
 import { ServiceStandardQueue, type StandardQueueOrder } from '../../../components/staff/service-standard-queue'
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { isRecord } from '../../../lib/order/registered-customer-orders'
-import { markColoredPrintReadyAction, releaseColoredPrintOrderAction, startColoredPrintOrderAction } from './actions'
+import { markColoredPrintReadyAction, startColoredPrintOrderAction } from './actions'
 
 function parseQueue(value: unknown): StandardQueueOrder[] {
   return Array.isArray(value)
@@ -25,6 +25,5 @@ export default async function ColoredPrintOperationsPage() {
     orders={hydrated}
     startAction={startColoredPrintOrderAction}
     readyAction={markColoredPrintReadyAction}
-    releaseAction={releaseColoredPrintOrderAction}
   />
 }

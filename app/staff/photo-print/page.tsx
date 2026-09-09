@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { photoAddOnLabel, type PhotoAddOnCode } from '../../../lib/order/registered-customer-photo-print'
 import { isRecord, readableOrderStatus } from '../../../lib/order/registered-customer-orders'
-import { markPhotoPrintReadyAction, releasePhotoPrintOrderAction, startPhotoPrintOrderAction } from './actions'
+import { markPhotoPrintReadyAction, startPhotoPrintOrderAction } from './actions'
 
 type PhotoQueueOrder = {
   id: string; order_reference: string; customer_name: string; status: string; quantity: number
@@ -37,7 +37,7 @@ export default async function PhotoPrintOperationsPage() {
           {photo.components.length ? <ul className="mt-4 space-y-1 text-sm">{photo.components.map((component) => <li key={component.size_code}><strong>{component.display_name}:</strong> {component.total_quantity} pieces total ({component.quantity} per set)</li>)}<li><strong>Total physical output:</strong> {photo.total_physical_pieces} pieces</li></ul> : null}
           {photo.mode === 'package' ? <div className="mt-4 text-sm"><p><strong>Add-ons:</strong> {photo.selected_add_ons.length ? photo.selected_add_ons.map(photoAddOnLabel).join(', ') : 'None'}</p>{photo.name_to_display !== null ? <p className="mt-1"><strong>Name to Display:</strong> {photo.name_to_display}</p> : null}</div> : null}
           <a href={`/api/photo-original/${order.file.id}?orderId=${order.id}`} className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-white px-4 py-2 font-semibold text-[#315fdc] shadow-sm hover:bg-blue-50">Download Original Photo</a></section>
-          <div className="mt-5 border-t border-slate-200 pt-5">{order.status === 'confirmed' ? <form action={startPhotoPrintOrderAction}><input type="hidden" name="order_id" value={order.id} /><button className="min-h-11 rounded-lg bg-[#315fdc] px-5 font-semibold text-white">Start Processing</button></form> : order.status === 'processing' ? <form action={markPhotoPrintReadyAction}><input type="hidden" name="order_id" value={order.id} /><button className="min-h-11 rounded-lg bg-teal-700 px-5 font-semibold text-white">Mark Ready for Claiming</button></form> : order.status === 'ready_for_claiming' ? <form action={releasePhotoPrintOrderAction} className="flex flex-col gap-3 sm:flex-row sm:items-end"><input type="hidden" name="order_id" value={order.id} /><label className="flex-1 text-sm font-semibold">Scan claim QR or enter PIN<input name="claim_token" autoComplete="off" required className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-4 font-mono" /></label><button className="min-h-11 rounded-lg bg-emerald-700 px-5 font-semibold text-white">Verify and Release</button></form> : null}</div>
+          <div className="mt-5 border-t border-slate-200 pt-5">{order.status === 'confirmed' ? <form action={startPhotoPrintOrderAction}><input type="hidden" name="order_id" value={order.id} /><button className="min-h-11 rounded-lg bg-[#315fdc] px-5 font-semibold text-white">Start Processing</button></form> : order.status === 'processing' ? <form action={markPhotoPrintReadyAction}><input type="hidden" name="order_id" value={order.id} /><button className="min-h-11 rounded-lg bg-teal-700 px-5 font-semibold text-white">Mark Ready for Claiming</button></form> : null}</div>
         </article>
       })}
     </section>

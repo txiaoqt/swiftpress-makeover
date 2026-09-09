@@ -1,7 +1,7 @@
 import { ServiceStandardQueue, type StandardQueueOrder } from '../../../components/staff/service-standard-queue'
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { isRecord } from '../../../lib/order/registered-customer-orders'
-import { markBwPrintReadyAction, releaseBwPrintOrderAction, startBwPrintOrderAction } from './actions'
+import { markBwPrintReadyAction, startBwPrintOrderAction } from './actions'
 
 function parseQueue(value: unknown): StandardQueueOrder[] {
   return Array.isArray(value)
@@ -24,6 +24,5 @@ export default async function BwPrintOperationsPage() {
     orders={hydrated}
     startAction={startBwPrintOrderAction}
     readyAction={markBwPrintReadyAction}
-    releaseAction={releaseBwPrintOrderAction}
   />
 }

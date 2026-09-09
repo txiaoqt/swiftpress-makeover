@@ -51,7 +51,8 @@ function parseInventory(value: unknown): BranchInventoryItem[] {
       unitsPerReportingUnit,
       quantityOnHand,
       minimumThreshold,
-      idempotencyKey: randomUUID(),
+      restockIdempotencyKey: randomUUID(),
+      adjustmentIdempotencyKey: randomUUID(),
     }]
   })
 }
@@ -77,15 +78,23 @@ export default async function BranchInventoryPage() {
               </p>
               <h1 className="mt-2 text-3xl font-bold">Inventory</h1>
               <p className="mt-2 max-w-3xl text-blue-100">
-                Record newly purchased paper, toner, and consumables as positive restocks.
+                Review current stock, record arrivals, and audit controlled balance corrections.
               </p>
             </div>
-            <Link
-              href="/staff/colored-print"
-              className="rounded-lg border border-blue-200 px-4 py-3 text-sm font-semibold hover:bg-white/10"
-            >
-              Back to Orders
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/staff/inventory-transactions"
+                className="rounded-lg border border-blue-200 px-4 py-3 text-sm font-semibold hover:bg-white/10"
+              >
+                Inventory Transactions
+              </Link>
+              <Link
+                href="/staff/colored-print"
+                className="rounded-lg border border-blue-200 px-4 py-3 text-sm font-semibold hover:bg-white/10"
+              >
+                Back to Orders
+              </Link>
+            </div>
           </div>
         </header>
 
@@ -95,7 +104,7 @@ export default async function BranchInventoryPage() {
               Branch inventory items
             </h2>
             <p className="mt-1 text-slate-600">
-              Each successful restock adds to the current balance and creates an audit transaction.
+              Restocks and corrections update the balance through protected operations and append an audit transaction.
             </p>
           </div>
 

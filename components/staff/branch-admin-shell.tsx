@@ -35,7 +35,7 @@ const navigation = [
   { section: 'Main', links: [{ label: 'Dashboard', href: '/staff', icon: 'dashboard' as const }, { label: 'Orders', href: '/staff/orders', icon: 'orders' as const }] },
   { section: 'Operations', links: [{ label: 'Standard Operations', href: '/staff/standard-operations', icon: 'standard' as const }, { label: 'Job Batches', href: '/staff/job-batches', icon: 'standard' as const }, { label: 'Tarpaulin Operations', href: '/staff/tarpaulin', icon: 'tarpaulin' as const }] },
   { section: 'Records', links: [{ label: 'Order Verification', href: '/staff/order-verification', icon: 'verify' as const }, { label: 'Release Records', href: '/staff/release-records', icon: 'records' as const }] },
-  { section: 'Inventory', links: [{ label: 'Inventory', href: '/staff/inventory', icon: 'inventory' as const }] },
+  { section: 'Inventory', links: [{ label: 'Inventory', href: '/staff/inventory', icon: 'inventory' as const }, { label: 'Inventory Transactions', href: '/staff/inventory-transactions', icon: 'inventory' as const }] },
 ]
 
 function Sidebar({ context, close, openLogout }: { context: BranchAdminContext; close?: () => void; openLogout: () => void }) {

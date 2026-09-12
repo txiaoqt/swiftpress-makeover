@@ -35,6 +35,14 @@ export default function RegisterPage() {
       className={`${inter.className} min-h-screen bg-slate-100 px-4 py-8 sm:px-6`}
     >
       <div className="mx-auto w-full max-w-sm">
+        <Link
+          href="/"
+          className="mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-slate-700 outline-none transition-colors hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2"
+        >
+          <span aria-hidden="true">←</span>
+          Back to Home
+        </Link>
+
         <section
           aria-labelledby="register-heading"
           className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
@@ -100,19 +108,7 @@ export default function RegisterPage() {
                 </p>
               ) : null}
 
-              <div className="mt-5">
-                <GoogleAuthButton />
-              </div>
-
-              <div className="my-5 flex items-center gap-3" aria-hidden="true">
-                <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                  or
-                </span>
-                <div className="h-px flex-1 bg-slate-200" />
-              </div>
-
-              <form action={formAction} className="space-y-4">
+              <form action={formAction} className="mt-5 space-y-4">
                 <div>
                   <label
                     htmlFor="fullName"
@@ -203,6 +199,16 @@ export default function RegisterPage() {
                   {pending ? 'Creating account…' : 'Create account'}
                 </button>
               </form>
+
+              <div className="my-5 flex items-center gap-3" aria-hidden="true">
+                <div className="h-px flex-1 bg-slate-200" />
+                <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  or
+                </span>
+                <div className="h-px flex-1 bg-slate-200" />
+              </div>
+
+              <GoogleAuthButton />
 
               <p className="mt-5 text-center text-sm text-slate-600">
                 Already have an account?{' '}

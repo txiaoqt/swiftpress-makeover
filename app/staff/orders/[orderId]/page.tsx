@@ -4,7 +4,12 @@ import { notFound } from 'next/navigation'
 import { CanonicalPdfPreview } from '../../../../components/order/canonical-pdf-preview'
 import { StatusBadge, TypeBadge } from '../../../../components/staff/branch-order-table'
 import { WalkInPaymentConfirmation } from '../../../../components/staff/walk-in-payment-confirmation'
+import { StandardOrderAction } from '../../../../components/staff/standard-order-action'
+import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
+import { parseTarpaulinArtwork } from '../../../../lib/order/registered-customer-tarpaulin'
 import { formatMoney, formatStaffDate, getBranchOrderDetail, humanize, serviceOperationRoutes } from '../../../../lib/staff/branch-admin-workspace'
+import { markStandardOrderReadyAction, startStandardOrderAction } from '../../standard-operations/actions'
+import { markTarpaulinReadyAction, startTarpaulinOrderAction } from '../../tarpaulin/actions'
 
 type JsonRecord = Record<string, unknown>
 
@@ -25,27 +30,35 @@ function displayValue(value: unknown): string | null {
 }
 
 function InfoItem({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 font-semibold text-slate-900">{value ?? 'Not available'}</dd></div>
+  return <div className="min-w-0"><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 break-words font-semibold text-slate-900">{value ?? 'Not available'}</dd></div>
 }
 
 function Panel({ title, children, className = '' }: { title: string; children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}><h2 className="text-lg font-extrabold text-[#123f5b]">{title}</h2>{children}</section>
+  return <section className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}><h2 className="break-words text-lg font-extrabold text-[#123f5b]">{title}</h2>{children}</section>
 }
 
 export default async function BranchOrderDetailsPage({ params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params
   const order = await getBranchOrderDetail(orderId)
   if (!order) notFound()
+  const tarpaulinArtwork = order.serviceCode === 'tarpaulin_printing'
+    ? await (async () => {
+        const { supabase } = await requireBranchAdmin()
+        const result = await supabase.rpc('get_tarpaulin_order_artwork', { p_order_id: order.id })
+        return result.error ? null : parseTarpaulinArtwork(result.data)
+      })()
+    : null
   const fileAccessAvailable = order.status !== 'pending'
   const config = order.serviceCode === 'photo_print' ? order.photoConfiguration : order.serviceCode === 'tarpaulin_printing' ? order.tarpaulinConfiguration : null
   const configEntries = config ? Object.entries(config).filter(([key, value]) => !['selected_add_ons', 'components'].includes(key) && displayValue(value) !== null) : []
   const canConfirmPayment = order.orderType === 'walk_in' && order.status === 'pending' && order.payment?.status === 'pending' &&
     (order.payment.method === 'cash' || order.payment.method === 'gcash_counter') && order.payment.amount === order.totalAmount
-  return <main className="px-4 py-7 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto max-w-7xl">
+  const standard = order.serviceCode !== 'tarpaulin_printing'
+  return <main className="min-w-0 px-4 py-7 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto min-w-0 max-w-7xl">
     <Link href="/staff/orders" className="inline-flex min-h-10 items-center rounded-lg px-2 font-bold text-blue-600 hover:bg-blue-50"><span aria-hidden="true" className="mr-2">←</span>Return to Orders</Link>
-    <header className="mt-3 rounded-2xl border border-slate-300 bg-white p-5 shadow-sm sm:p-6"><div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between"><div><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-extrabold text-[#19285f] sm:text-3xl">{order.orderReference}</h1><TypeBadge type={order.orderType}/></div><p className="mt-2 text-sm text-slate-600">{order.customerDisplayName} · {order.serviceDisplayName} · Submitted {formatStaffDate(order.createdAt)}</p></div><div className="flex flex-wrap items-center gap-4"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Current status</p><div className="mt-2"><StatusBadge status={order.status}/></div></div><Link href={serviceOperationRoutes[order.serviceCode]} className="inline-flex min-h-11 items-center rounded-lg bg-[#315fdc] px-5 font-bold text-white hover:bg-[#2449b5]">Open Service Operations <span aria-hidden="true" className="ml-2">→</span></Link></div></div></header>
+    <header className="mt-3 min-w-0 rounded-2xl border border-slate-300 bg-white p-5 shadow-sm sm:p-6"><div className="flex min-w-0 flex-col gap-5 xl:flex-row xl:items-center xl:justify-between"><div className="min-w-0"><div className="flex min-w-0 flex-wrap items-center gap-3"><h1 className="break-all text-2xl font-extrabold text-[#19285f] sm:text-3xl">{order.orderReference}</h1><TypeBadge type={order.orderType}/></div><p className="mt-2 break-words text-sm text-slate-600">{order.customerDisplayName} · {order.serviceDisplayName} · Submitted {formatStaffDate(order.createdAt)}</p></div><div className="flex min-w-0 flex-wrap items-end gap-4"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Current status</p><div className="mt-2"><StatusBadge status={order.status}/></div></div>{order.status === 'confirmed' && standard ? <StandardOrderAction action={startStandardOrderAction} orderId={order.id} serviceCode={order.serviceCode} label="Start Processing" /> : order.status === 'processing' && standard ? <StandardOrderAction action={markStandardOrderReadyAction} orderId={order.id} serviceCode={order.serviceCode} label="Mark Ready for Claiming" tone="teal" /> : order.status === 'confirmed' && tarpaulinArtwork?.production_ready ? <StandardOrderAction action={startTarpaulinOrderAction} orderId={order.id} serviceCode="tarpaulin_printing" label="Start Processing" /> : order.status === 'processing' && order.serviceCode === 'tarpaulin_printing' ? <StandardOrderAction action={markTarpaulinReadyAction} orderId={order.id} serviceCode="tarpaulin_printing" label="Mark Ready for Claiming" tone="teal" /> : order.status === 'ready_for_claiming' ? <Link href="/staff/order-verification" className="inline-flex min-h-11 items-center rounded-lg bg-[#315fdc] px-4 text-sm font-bold text-white">Verify &amp; Release</Link> : order.status === 'confirmed' && order.serviceCode === 'tarpaulin_printing' ? <Link href={`/staff/tarpaulin/${order.id}`} className="inline-flex min-h-11 items-center rounded-lg bg-amber-100 px-4 text-sm font-bold text-amber-950">Continue Tarpaulin Preparation</Link> : null}<Link href={order.serviceCode === 'tarpaulin_printing' ? `/staff/tarpaulin/${order.id}` : serviceOperationRoutes[order.serviceCode]} className="inline-flex min-h-10 items-center self-center rounded-lg border border-blue-400 px-3 text-sm font-bold text-blue-700 hover:bg-blue-50">Service Workspace <span aria-hidden="true" className="ml-2">→</span></Link></div></div></header>
 
-    <div className="mt-6 grid gap-5 xl:grid-cols-[1.35fr_.85fr]">
+    <div className="mt-6 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,.85fr)]">
       <div className="space-y-5"><Panel title="Order Summary"><dl className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><InfoItem label="Service" value={order.serviceDisplayName}/><InfoItem label="Customer" value={order.customerDisplayName}/><InfoItem label="Quantity" value={order.quantity}/><InfoItem label="Source pages" value={order.totalPages}/><InfoItem label="Printable pages" value={order.printablePages}/><InfoItem label="Blank pages" value={order.blankPages}/><InfoItem label="Paper size" value={order.paperSize ? order.paperSize.toUpperCase() : null}/><InfoItem label="Paper stock" value={order.paperStockDisplayName}/><InfoItem label="Assigned branch" value={order.branchName}/></dl>
         {configEntries.length ? <div className="mt-6 border-t border-slate-200 pt-5"><h3 className="font-bold text-[#19285f]">Production configuration</h3><dl className="mt-3 grid gap-4 sm:grid-cols-2">{configEntries.map(([key, value]) => <InfoItem key={key} label={humanize(key)} value={displayValue(value)}/>)}</dl>{Array.isArray(config?.selected_add_ons) ? <p className="mt-4 text-sm"><strong>Add-ons:</strong> {config.selected_add_ons.length ? config.selected_add_ons.map((item) => displayValue(item)).filter(Boolean).join(', ') : 'None'}</p> : null}</div> : null}
       </Panel>

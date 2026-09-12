@@ -50,6 +50,8 @@ export type BranchOrderSummary = {
   paperSize: string | null
   createdAt: string
   status: StaffStatus
+  queueLane: 'standard' | 'tarpaulin' | null
+  queuePosition: number | null
 }
 
 export type BranchDashboard = {
@@ -116,12 +118,17 @@ function parseSummary(value: unknown): BranchOrderSummary | null {
       !isOneOf(value.service_code, staffServices) || !string(value.service_display_name) ||
       !string(value.created_at) || !isOneOf(value.status, staffStatuses)) return null
   const totalAmount = money(value.total_amount)
-  if (totalAmount === null || !integer(value.quantity) || !nullableInteger(value.total_pages) || !nullableString(value.paper_size)) return null
+  const queueLane = value.queue_lane === undefined ? null : value.queue_lane
+  const queuePosition = value.queue_position === undefined ? null : value.queue_position
+  if (totalAmount === null || !integer(value.quantity) || !nullableInteger(value.total_pages) || !nullableString(value.paper_size) ||
+      !nullableInteger(queuePosition) ||
+      !(queueLane === null || queueLane === 'standard' || queueLane === 'tarpaulin')) return null
   return {
     id: value.id, orderReference: value.order_reference, customerDisplayName: value.customer_display_name,
     orderType: value.order_type, serviceCode: value.service_code, serviceDisplayName: value.service_display_name,
     totalAmount, quantity: value.quantity, totalPages: value.total_pages, paperSize: value.paper_size,
     createdAt: value.created_at, status: value.status,
+    queueLane, queuePosition,
   }
 }
 

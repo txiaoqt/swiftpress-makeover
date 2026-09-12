@@ -42,6 +42,11 @@ function readableUnit(value: string) {
   return value.replaceAll('_', ' ')
 }
 
+function unitLabel(value: string) {
+  const readable = readableUnit(value)
+  return readable.charAt(0).toUpperCase() + readable.slice(1)
+}
+
 function OperationStatus({ state, baseUnit }: {
   state: RestockActionState | AdjustmentActionState
   baseUnit: string
@@ -87,12 +92,21 @@ function RestockForm({
   )
   const formRef = useRef<HTMLFormElement>(null)
   const wasPendingRef = useRef(false)
+  const [quantityText, setQuantityText] = useState('')
+  const [stockUnit, setStockUnit] = useState(item.reportingUnit ?? item.baseUnit)
+
+  const enteredQuantity = Number(quantityText)
+  const previewQuantity = Number.isFinite(enteredQuantity) && enteredQuantity > 0
+    ? enteredQuantity * (stockUnit === item.reportingUnit ? item.unitsPerReportingUnit : 1)
+    : null
 
   useEffect(() => {
     if (state.status !== 'success' || state.quantityOnHand === null) return
     onSuccessfulBalance(state.quantityOnHand)
     formRef.current?.reset()
-  }, [onSuccessfulBalance, state])
+    setQuantityText('')
+    setStockUnit(item.reportingUnit ?? item.baseUnit)
+  }, [item.baseUnit, item.reportingUnit, onSuccessfulBalance, state])
 
   useEffect(() => {
     if (pending) {
@@ -128,9 +142,9 @@ function RestockForm({
           Adds newly received or purchased stock. This does not overwrite the balance.
         </p>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] lg:items-end">
           <label className="text-sm font-semibold text-slate-800">
-            Quantity to add
+            Quantity
             <input
               name="quantity"
               type="number"
@@ -140,8 +154,24 @@ function RestockForm({
               step="0.0001"
               inputMode="decimal"
               placeholder="0.0000"
+              value={quantityText}
+              onChange={(event) => setQuantityText(event.target.value)}
               className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-4 font-mono focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
             />
+          </label>
+
+          <label className="text-sm font-semibold text-slate-800">
+            Stock unit
+            <select
+              name="stock_unit"
+              required
+              value={stockUnit}
+              onChange={(event) => setStockUnit(event.target.value)}
+              className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+            >
+              {item.reportingUnit ? <option value={item.reportingUnit}>{unitLabel(item.reportingUnit)}</option> : null}
+              <option value={item.baseUnit}>{unitLabel(item.baseUnit)}</option>
+            </select>
           </label>
 
           <label className="text-sm font-semibold text-slate-800">
@@ -162,6 +192,14 @@ function RestockForm({
             {mutationActive ? 'Recording…' : 'Record Restock'}
           </button>
         </div>
+        {item.reportingUnit ? <p className="mt-3 text-sm text-slate-600">
+          1 {readableUnit(item.reportingUnit)} = {formatQuantity(item.unitsPerReportingUnit)} {readableUnit(item.baseUnit)}{item.unitsPerReportingUnit === 1 ? '' : 's'}
+        </p> : null}
+        <p className="mt-2 text-sm font-semibold text-[#19285f]" aria-live="polite">
+          Preview: {previewQuantity === null
+            ? `Enter a quantity to see the ${readableUnit(item.baseUnit)} total.`
+            : `This will add ${formatQuantity(previewQuantity)} ${readableUnit(item.baseUnit)}${previewQuantity === 1 ? '' : 's'}.`}
+        </p>
       </fieldset>
 
       <OperationStatus state={state} baseUnit={item.baseUnit} />
@@ -361,14 +399,22 @@ export function InventoryRestockCard({ item }: { item: BranchInventoryItem }) {
           onMutationStart={() => startMutation('restock')}
           onSuccessfulBalance={setDisplayedBalance}
         />
-        <AdjustmentForm
-          item={item}
-          mutationActive={activeMutation === 'adjustment'}
-          mutationLocked={mutationLocked}
-          onMutationSettled={() => settleMutation('adjustment')}
-          onMutationStart={() => startMutation('adjustment')}
-          onSuccessfulBalance={setDisplayedBalance}
-        />
+        <details className="group rounded-xl border border-amber-200 bg-amber-50/60">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:px-5">
+            <span><span className="block font-bold text-[#19285f]">Manual Adjustment</span><span className="mt-0.5 block text-sm text-slate-700">Use only to correct a recorded stock balance.</span></span>
+            <span aria-hidden="true" className="text-xl text-amber-800 transition group-open:rotate-180">⌄</span>
+          </summary>
+          <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+            <AdjustmentForm
+              item={item}
+              mutationActive={activeMutation === 'adjustment'}
+              mutationLocked={mutationLocked}
+              onMutationSettled={() => settleMutation('adjustment')}
+              onMutationStart={() => startMutation('adjustment')}
+              onSuccessfulBalance={setDisplayedBalance}
+            />
+          </div>
+        </details>
       </div>
     </article>
   )

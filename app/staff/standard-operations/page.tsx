@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 import { StandardOrderAction } from '../../../components/staff/standard-order-action'
 import { formatStaffDate } from '../../../lib/staff/branch-admin-workspace'
-import { getStandardOperations, type StandardOperationOrder } from '../../../lib/staff/standard-operations'
+import { getStandardCapacity, getStandardOperations, type StandardOperationOrder } from '../../../lib/staff/standard-operations'
 import { markStandardOrderReadyAction, startStandardOrderAction } from './actions'
 
 function WorkSummary({ order }: { order: StandardOperationOrder }) {
@@ -38,15 +38,19 @@ function Section({ title, description, orders, empty }: { title: string; descrip
 }
 
 export default async function StandardOperationsPage() {
-  const orders = await getStandardOperations()
+  const [orders, capacity] = await Promise.all([getStandardOperations(), getStandardCapacity()])
   const current = orders.filter((order) => order.status === 'processing')
   const queue = orders.filter((order) => order.status === 'confirmed').sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER))
   const ready = orders.filter((order) => order.status === 'ready_for_claiming')
   return <main className="min-h-screen px-5 py-8 sm:px-8"><div className="mx-auto max-w-6xl">
     <header><p className="text-sm font-bold uppercase tracking-[0.18em] text-teal-700">Assigned branch operations</p><h1 className="mt-2 text-3xl font-bold text-[#19285f]">Standard Operations</h1><p className="mt-2 max-w-3xl text-slate-600">One operational workspace for B&amp;W Print, Colored Print, Book Binding, and Photo Print.</p></header>
-    <aside className="mt-6 rounded-lg border border-teal-300 bg-teal-50 px-4 py-3 text-sm text-teal-950"><strong>Database-controlled queue.</strong> Walk-in priority is non-preemptive. After five consecutive Walk-in starts, the database gives a waiting Registered order its anti-starvation turn.</aside>
+    <p className="mt-4 max-w-3xl text-xs text-slate-500">Orders are processed in queue order. Walk-in orders are prioritized, while registered orders are still given a fair turn.</p>
+    <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
+      <p className="font-bold">{capacity.inUse} of {capacity.capacity} production slots in use</p>
+      {capacity.inUse >= capacity.capacity ? <p className="mt-1">All Standard production slots are currently in use.</p> : <p className="mt-1">{capacity.capacity - capacity.inUse} {capacity.capacity - capacity.inUse === 1 ? 'slot is' : 'slots are'} available for the next eligible orders.</p>}
+    </div>
     <div className="mt-8 grid gap-10">
-      <Section title="Current Production" description="The Standard order currently being produced." orders={current} empty="No Standard order is currently Processing." />
+      <Section title="Current Production" description="Standard orders currently being produced across the shared capacity slots." orders={current} empty="No Standard order is currently Processing." />
       <Section title="Standard Queue" description="Confirmed orders shown in their persisted shared-lane positions." orders={queue} empty="No Confirmed Standard orders are waiting." />
       <Section title="Ready for Claiming" description="Completed production awaiting the separate claim and release workflow." orders={ready} empty="No Standard orders are Ready for Claiming." />
     </div>

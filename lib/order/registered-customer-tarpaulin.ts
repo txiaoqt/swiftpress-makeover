@@ -29,7 +29,8 @@ export type TarpaulinArtwork = {
   order_id: string; file_id: string; original_file_name: string; configuration: TarpaulinInstructions
   source_mime_type: 'application/pdf' | 'image/png' | 'image/jpeg'
   version: number; revision_file_name: string | null; revision_mime_type: string | null
-  revision_sha256_hex: string | null; uploaded_at: string | null; approved_at: string | null; production_ready: boolean
+  revision_sha256_hex: string | null; uploaded_at: string | null; approved_at: string | null
+  changes_requested_at: string | null; change_request: string | null; production_ready: boolean
 }
 export type TarpaulinQueueRow = {
   id: string; order_reference: string; customer_name: string; status: string; position: number | null
@@ -75,6 +76,9 @@ export function parseTarpaulinArtwork(value: unknown): TarpaulinArtwork | null {
     typeof value.original_file_name !== 'string' || !['application/pdf', 'image/png', 'image/jpeg'].includes(String(value.source_mime_type)) || !instructions(value.configuration) || !Number.isSafeInteger(value.version) || Number(value.version) < 0 || typeof value.production_ready !== 'boolean') return null
   if (Number(value.version) > 0 && (typeof value.revision_sha256_hex !== 'string' || !tarpaulinSha.test(value.revision_sha256_hex) || typeof value.revision_file_name !== 'string' ||
     !['application/pdf', 'image/png', 'image/jpeg'].includes(String(value.revision_mime_type)))) return null
+  if ((value.approved_at !== null && typeof value.approved_at !== 'string') ||
+    (value.changes_requested_at !== null && typeof value.changes_requested_at !== 'string') ||
+    (value.change_request !== null && typeof value.change_request !== 'string')) return null
   return value as unknown as TarpaulinArtwork
 }
 export function parseTarpaulinQueue(value: unknown): TarpaulinQueueRow[] | null {

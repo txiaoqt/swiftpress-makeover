@@ -59,3 +59,237 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+.staff-formal-report {
+  background: white;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  font-family: Georgia, "Times New Roman", serif;
+  padding: 3rem;
+}
+
+.staff-formal-cover {
+  border-bottom: 3px double #17365d;
+  padding: 1rem 0 2rem;
+  text-align: center;
+}
+
+.staff-formal-brand {
+  color: #0f766e;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.staff-formal-cover h1 {
+  color: #172554;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  margin-top: 0.65rem;
+  text-transform: uppercase;
+}
+
+.staff-formal-classification {
+  color: #475569;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin-top: 0.8rem;
+  text-transform: uppercase;
+}
+
+.staff-formal-metadata {
+  display: grid;
+  font-family: Arial, Helvetica, sans-serif;
+  gap: 0.8rem 2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 2rem;
+  text-align: left;
+}
+
+.staff-formal-metadata div {
+  border-top: 1px solid #cbd5e1;
+  padding-top: 0.55rem;
+}
+
+.staff-formal-metadata dt {
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.staff-formal-metadata dd {
+  color: #0f172a;
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin-top: 0.2rem;
+}
+
+.staff-formal-summary,
+.staff-formal-section,
+.staff-formal-appendix,
+.staff-formal-notes {
+  margin-top: 2rem;
+}
+
+.staff-formal-summary {
+  background: #f1f5f9;
+  border-left: 4px solid #0f766e;
+  padding: 1.25rem 1.4rem;
+}
+
+.staff-formal-report h2 {
+  color: #172554;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  margin-bottom: 0.8rem;
+  text-transform: uppercase;
+}
+
+.staff-formal-report h3 {
+  color: #334155;
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin: 1.2rem 0 0.55rem;
+}
+
+.staff-formal-report p,
+.staff-formal-report li {
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.staff-formal-findings {
+  list-style: decimal;
+  padding-left: 1.35rem;
+}
+
+.staff-formal-findings li + li {
+  margin-top: 0.45rem;
+}
+
+.staff-formal-table-wrap {
+  border: 1px solid #94a3b8;
+  margin: 0.8rem 0 1rem;
+  overflow-x: auto;
+}
+
+.staff-formal-table-wrap table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.staff-formal-table-wrap th,
+.staff-formal-table-wrap td {
+  border-bottom: 1px solid #cbd5e1;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+  padding: 0.55rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.staff-formal-table-wrap th {
+  background: #e2e8f0;
+  color: #172554;
+  font-weight: 700;
+}
+
+.staff-formal-table-wrap tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.staff-formal-table-wrap small {
+  color: #64748b;
+  display: block;
+  margin-top: 0.15rem;
+}
+
+.staff-formal-notes {
+  border-top: 2px solid #475569;
+  color: #475569;
+  padding-top: 1.2rem;
+}
+
+.staff-formal-notes ul {
+  list-style: disc;
+  padding-left: 1.2rem;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body:has(.staff-report-print) {
+    background: white !important;
+    color: black !important;
+    font-size: 10pt;
+  }
+
+  body:has(.staff-report-print) .fixed.inset-y-0.left-0,
+  body:has(.staff-report-print) header.sticky,
+  body:has(.staff-report-print) .staff-print-control {
+    display: none !important;
+  }
+
+  body:has(.staff-report-print) .lg\:pl-72 {
+    padding-left: 0 !important;
+  }
+
+  .staff-report-print {
+    padding: 0 !important;
+  }
+
+  .staff-formal-report {
+    border: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+    background: white !important;
+    color: black !important;
+  }
+
+  .staff-formal-cover,
+  .staff-formal-summary,
+  .staff-formal-section {
+    break-inside: avoid;
+  }
+
+  .staff-formal-appendix {
+    break-before: page;
+  }
+
+  .staff-formal-table-wrap {
+    overflow: visible !important;
+  }
+
+  .staff-formal-table-wrap table {
+    min-width: 0 !important;
+    table-layout: fixed !important;
+    width: 100% !important;
+    font-size: 8pt;
+  }
+
+  .staff-formal-table-wrap thead {
+    display: table-header-group;
+  }
+
+  .staff-formal-table-wrap tr {
+    break-inside: avoid;
+  }
+
+  .staff-formal-table-wrap thead,
+  .staff-formal-table-wrap tfoot {
+    background: #eee !important;
+    color: black !important;
+  }
+}

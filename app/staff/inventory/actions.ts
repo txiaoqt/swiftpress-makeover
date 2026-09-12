@@ -27,6 +27,56 @@ function errorState(message: string, idempotencyKey: string | null): RestockActi
   return { status: 'error', message, quantityOnHand: null, idempotencyKey }
 }
 
+const numericScaleDigits = 4
+const oneScaled = '10000'
+const maximumCanonicalQuantity = '99999999999999'
+
+function fixedFour(value: unknown): string | null {
+  const text = typeof value === 'string'
+    ? value
+    : typeof value === 'number' && Number.isFinite(value)
+      ? value.toString()
+      : ''
+  const match = /^(\d+)(?:\.(\d{1,4}))?$/.exec(text)
+  if (!match) return null
+  return `${match[1]}${(match[2] ?? '').padEnd(numericScaleDigits, '0')}`.replace(/^0+(?=\d)/, '')
+}
+
+function fixedFourText(value: string) {
+  const padded = value.padStart(numericScaleDigits + 1, '0')
+  const whole = padded.slice(0, -numericScaleDigits).replace(/^0+(?=\d)/, '')
+  const fraction = padded.slice(-numericScaleDigits).replace(/0+$/, '')
+  return fraction ? `${whole}.${fraction}` : whole
+}
+
+function decimalIntegerGreaterThan(value: string, maximum: string) {
+  return value.length > maximum.length || (value.length === maximum.length && value > maximum)
+}
+
+function multiplyDecimalIntegers(left: string, right: string) {
+  const result = Array<number>(left.length + right.length).fill(0)
+  for (let leftIndex = left.length - 1; leftIndex >= 0; leftIndex -= 1) {
+    for (let rightIndex = right.length - 1; rightIndex >= 0; rightIndex -= 1) {
+      const resultIndex = leftIndex + rightIndex + 1
+      const product = Number(left[leftIndex]) * Number(right[rightIndex]) + result[resultIndex]
+      result[resultIndex] = product % 10
+      result[resultIndex - 1] += Math.floor(product / 10)
+    }
+  }
+  return result.join('').replace(/^0+(?=\d)/, '')
+}
+
+function readableUnit(value: string, quantity: string) {
+  const label = value.replaceAll('_', ' ')
+  return quantity === oneScaled ? label : `${label}s`
+}
+
+function formattedQuantity(value: string) {
+  const [wholeText, fraction = ''] = fixedFourText(value).split('.')
+  const whole = new Intl.NumberFormat('en-PH').format(Number(wholeText))
+  return fraction ? `${whole}.${fraction}` : whole
+}
+
 export async function restockBranchInventoryAction(
   previousState: RestockActionState,
   formData: FormData,
@@ -34,6 +84,7 @@ export async function restockBranchInventoryAction(
   const inventoryItemId = readText(formData, 'inventory_item_id')
   const idempotencyKey = readText(formData, 'idempotency_key')
   const quantityText = readText(formData, 'quantity')
+  const selectedUnit = readText(formData, 'stock_unit')
   const reason = readText(formData, 'reason')
 
   if (!uuidPattern.test(inventoryItemId) || !uuidPattern.test(idempotencyKey)) {
@@ -50,8 +101,9 @@ export async function restockBranchInventoryAction(
     )
   }
 
-  const quantity = Number(quantityText)
-  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 9_999_999_999.9999) {
+  const enteredQuantity = fixedFour(quantityText)
+  if (enteredQuantity === null || !/[1-9]/.test(enteredQuantity)
+      || decimalIntegerGreaterThan(enteredQuantity, maximumCanonicalQuantity)) {
     return errorState('Enter a positive restock quantity within the supported range.', idempotencyKey)
   }
 
@@ -60,9 +112,52 @@ export async function restockBranchInventoryAction(
   }
 
   const { supabase } = await requireBranchAdmin()
+  const { data: inventoryData, error: inventoryError } = await supabase.rpc('get_branch_inventory')
+  const trustedItem = !inventoryError && Array.isArray(inventoryData)
+    ? inventoryData.find((entry) => (
+      typeof entry === 'object'
+      && entry !== null
+      && (entry as Record<string, unknown>).inventory_item_id === inventoryItemId
+    )) as Record<string, unknown> | undefined
+    : undefined
+
+  if (!trustedItem || typeof trustedItem.base_unit !== 'string'
+      || (trustedItem.reporting_unit !== null && typeof trustedItem.reporting_unit !== 'string')) {
+    return errorState('This inventory item is no longer available for your branch.', idempotencyKey)
+  }
+
+  const baseUnit = trustedItem.base_unit
+  const reportingUnit = trustedItem.reporting_unit
+  const conversion = fixedFour(trustedItem.units_per_reporting_unit)
+  if (selectedUnit !== baseUnit && (reportingUnit === null || selectedUnit !== reportingUnit)) {
+    return errorState('Choose an available stock unit for this item.', idempotencyKey)
+  }
+
+  let baseQuantity = enteredQuantity
+  if (selectedUnit === reportingUnit) {
+    if (conversion === null || !/[1-9]/.test(conversion)) {
+      return errorState('The configured reporting-unit conversion is unavailable.', idempotencyKey)
+    }
+    const product = multiplyDecimalIntegers(enteredQuantity, conversion)
+    const paddedProduct = product.padStart(numericScaleDigits + 1, '0')
+    if (!paddedProduct.endsWith('0'.repeat(numericScaleDigits))) {
+      return errorState(
+        'This quantity cannot be represented safely in the inventory base unit.',
+        idempotencyKey,
+      )
+    }
+    baseQuantity = paddedProduct.slice(0, -numericScaleDigits).replace(/^0+(?=\d)/, '')
+  }
+
+  if (!/[1-9]/.test(baseQuantity)
+      || decimalIntegerGreaterThan(baseQuantity, maximumCanonicalQuantity)) {
+    return errorState('The converted restock quantity is outside the supported range.', idempotencyKey)
+  }
+
+  const baseQuantityText = fixedFourText(baseQuantity)
   const { data, error } = await supabase.rpc('restock_branch_inventory', {
     p_inventory_item_id: inventoryItemId,
-    p_quantity: quantityText,
+    p_quantity: baseQuantityText,
     p_idempotency_key: idempotencyKey,
     p_reason: reason || null,
   })
@@ -105,7 +200,7 @@ export async function restockBranchInventoryAction(
     status: 'success',
     message: result?.already_applied === true
       ? 'This restock was already recorded. The balance was not increased again.'
-      : 'Restock recorded successfully.',
+      : `Restock recorded: ${formattedQuantity(enteredQuantity)} ${readableUnit(selectedUnit, enteredQuantity)} = ${formattedQuantity(baseQuantity)} ${readableUnit(baseUnit, baseQuantity)} added.`,
     quantityOnHand: updatedBalance,
     idempotencyKey: randomUUID(),
   }

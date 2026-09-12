@@ -35,6 +35,8 @@ export type SuggestedBatch = {
   workloadUnit: 'printed pages' | 'pages' | 'pieces' | null
 }
 
+export type StandardCapacity = { capacity: number; inUse: number }
+
 function record(value: unknown): value is JsonRecord { return typeof value === 'object' && value !== null && !Array.isArray(value) }
 function text(value: unknown): value is string { return typeof value === 'string' }
 function integer(value: unknown): value is number { return Number.isSafeInteger(value) }
@@ -116,6 +118,16 @@ export async function getStandardOperations(): Promise<StandardOperationOrder[]>
       finishingItems: data.finishing_items,
     }
   }))
+}
+
+export async function getStandardCapacity(): Promise<StandardCapacity> {
+  const { supabase } = await requireBranchAdmin()
+  const { data, error } = await supabase.rpc('get_branch_standard_processing_capacity')
+  if (error || !record(data) || !integer(data.capacity) || data.capacity < 1 ||
+      !integer(data.in_use) || data.in_use < 0) {
+    throw new Error('SwiftPress could not load Standard production capacity.')
+  }
+  return { capacity: data.capacity, inUse: data.in_use }
 }
 
 export function buildSuggestedBatches(orders: StandardOperationOrder[]): SuggestedBatch[] {

@@ -10,7 +10,7 @@ const supportedServices = ['bw_print', 'colored_print', 'book_binding', 'photo_p
 type ServiceCode = typeof supportedServices[number]
 
 export type ClaimMode = 'qr' | 'pin'
-export type ClaimInput = { mode: 'qr'; qrPayload: string } | { mode: 'pin'; orderReference: string; pin: string }
+export type ClaimInput = { mode: 'qr'; qrPayload: string } | { mode: 'pin'; pin: string }
 export type MatchedClaimOrder = {
   id: string
   orderReference: string
@@ -27,7 +27,7 @@ export type ClaimActionResult =
   | { ok: false; error: string }
 export type ReleaseActionResult =
   | { ok: true; orderReference: string }
-  | { ok: false; error: string }
+  | { ok: false; error: string; inventoryHelp?: boolean }
 
 type JsonRecord = Record<string, unknown>
 function isRecord(value: unknown): value is JsonRecord {
@@ -47,31 +47,8 @@ function parseQrPayload(value: unknown) {
   }
 }
 
-function parsePinInput(input: ClaimInput) {
-  if (input.mode !== 'pin') return null
-  const orderReference = typeof input.orderReference === 'string' ? input.orderReference.normalize('NFKC').trim() : ''
-  const pin = typeof input.pin === 'string' ? input.pin.trim() : ''
-  if (!orderReference || orderReference.length > 100 || !pinPattern.test(pin)) return null
-  return { orderReference, pin }
-}
-
-async function resolveById(supabase: Awaited<ReturnType<typeof requireBranchAdmin>>['supabase'], orderId: string) {
-  const { data, error } = await supabase.rpc('get_branch_admin_order_detail', { p_order_id: orderId })
-  return error ? null : parseMatchedOrder(data)
-}
-
-async function resolveByReference(supabase: Awaited<ReturnType<typeof requireBranchAdmin>>['supabase'], orderReference: string) {
-  const result = await supabase.rpc('get_branch_admin_orders', {
-    p_status: 'ready_for_claiming', p_service: null, p_order_type: null, p_search: orderReference, p_page: 1,
-  })
-  if (result.error || !isRecord(result.data) || !Array.isArray(result.data.items)) return null
-  const exact = result.data.items.filter((item) => isRecord(item) && item.order_reference === orderReference)
-  if (exact.length !== 1 || typeof exact[0].id !== 'string' || !uuidPattern.test(exact[0].id)) return null
-  return resolveById(supabase, exact[0].id)
-}
-
 function parseMatchedOrder(value: unknown): MatchedClaimOrder | null {
-  if (!isRecord(value) || typeof value.id !== 'string' || !uuidPattern.test(value.id) ||
+  if (!isRecord(value) || value.matched !== true || typeof value.id !== 'string' || !uuidPattern.test(value.id) ||
       typeof value.order_reference !== 'string' || typeof value.customer_display_name !== 'string' ||
       (value.order_type !== 'registered' && value.order_type !== 'walk_in') ||
       typeof value.service_code !== 'string' || !supportedServices.includes(value.service_code as ServiceCode) ||
@@ -88,45 +65,71 @@ function parseMatchedOrder(value: unknown): MatchedClaimOrder | null {
   }
 }
 
-async function resolveInput(input: ClaimInput) {
-  const { supabase } = await requireBranchAdmin()
-  if (!isRecord(input) || (input.mode !== 'qr' && input.mode !== 'pin')) return { supabase, match: null, token: null, method: null }
+function credential(input: ClaimInput) {
+  if (!isRecord(input) || (input.mode !== 'qr' && input.mode !== 'pin')) return null
   if (input.mode === 'qr') {
-    const qr = parseQrPayload(input.qrPayload)
-    return qr ? { supabase, match: await resolveById(supabase, qr.orderId), token: qr.token, method: 'qr_scan' as const } : { supabase, match: null, token: null, method: null }
+    const parsed = parseQrPayload(input.qrPayload)
+    return parsed ? { token: parsed.token, orderId: parsed.orderId, method: 'qr_scan' as const } : null
   }
-  const pin = parsePinInput(input)
-  return pin ? { supabase, match: await resolveByReference(supabase, pin.orderReference), token: pin.pin, method: 'pin_entry' as const } : { supabase, match: null, token: null, method: null }
+  const pin = typeof input.pin === 'string' ? input.pin.trim() : ''
+  return pinPattern.test(pin) ? { token: pin, orderId: null, method: 'pin_entry' as const } : null
+}
+
+async function verifyCredential(input: ClaimInput, expectedOrderId?: string) {
+  const parsed = credential(input)
+  if (!parsed || (expectedOrderId !== undefined && !uuidPattern.test(expectedOrderId))) return null
+  if (expectedOrderId !== undefined && parsed.orderId !== null && parsed.orderId !== expectedOrderId) return null
+  const { supabase } = await requireBranchAdmin()
+  const result = await supabase.rpc('match_branch_admin_claim_credential', {
+    p_token: parsed.token,
+    p_order_id: expectedOrderId ?? parsed.orderId,
+  })
+  if (result.error) return { supabase, parsed, match: null, reason: 'unavailable' as const }
+  const match = parseMatchedOrder(result.data)
+  const reason = isRecord(result.data) && result.data.reason === 'ambiguous' ? 'ambiguous' as const : null
+  return { supabase, parsed, match, reason }
 }
 
 export async function matchClaimOrderAction(input: ClaimInput): Promise<ClaimActionResult> {
-  const { match } = await resolveInput(input)
-  return match
-    ? { ok: true, order: match }
-    : { ok: false, error: 'No eligible Ready for Claiming order matched the supplied information.' }
+  const verified = await verifyCredential(input)
+  if (verified?.match) return { ok: true, order: verified.match }
+  return {
+    ok: false,
+    error: verified?.reason === 'ambiguous'
+      ? 'More than one Ready order uses this PIN. Scan the customer QR code instead.'
+      : 'Claim verification failed. Check the customer’s claim credential.',
+  }
 }
 
-export async function verifyAndReleaseOrderAction(input: ClaimInput): Promise<ReleaseActionResult> {
-  const { supabase, match, token, method } = await resolveInput(input)
-  if (!match || !token || !method) return { ok: false, error: 'Verification failed. Check the claim information and try again.' }
-
-  const throttle = await supabase.rpc('throttle_branch_admin_claim_verification')
-  if (throttle.error) return { ok: false, error: 'Verification is temporarily unavailable. Please wait and try again.' }
+export async function verifyAndReleaseOrderAction(input: ClaimInput, expectedOrderId: string): Promise<ReleaseActionResult> {
+  const verified = await verifyCredential(input, expectedOrderId)
+  if (!verified?.match) return { ok: false, error: 'Claim verification failed. Check the customer’s claim credential.' }
 
   const rpcNames: Record<ServiceCode, string> = {
     bw_print: 'release_bw_print_order', colored_print: 'release_colored_print_order',
     book_binding: 'release_book_binding_order', photo_print: 'release_photo_print_order',
     tarpaulin_printing: 'release_tarpaulin_order',
   }
-  const release = await supabase.rpc(rpcNames[match.serviceCode], {
-    p_order_id: match.id, p_token: token, p_verification_method: method,
+  const release = await verified.supabase.rpc(rpcNames[verified.match.serviceCode], {
+    p_order_id: verified.match.id,
+    p_token: verified.parsed.token,
+    p_verification_method: verified.parsed.method,
   })
-  if (release.error) return { ok: false, error: 'Verification failed. Check the claim information and try again.' }
+  if (release.error?.code === '28000' || release.error?.code === '22023') {
+    return { ok: false, error: 'Claim verification failed. Check the customer’s claim credential.' }
+  }
+  if (release.error?.code === '23514') {
+    return { ok: false, error: 'This order cannot be released because required stock is insufficient.', inventoryHelp: true }
+  }
+  if (release.error?.code === '55000') {
+    return { ok: false, error: 'This order is no longer Ready for Claiming. Refresh and check its current status.' }
+  }
+  if (release.error) return { ok: false, error: 'This order cannot be released right now.' }
 
   revalidatePath('/staff/order-verification')
   revalidatePath('/staff/release-records')
   revalidatePath('/staff/orders')
   revalidatePath('/staff/standard-operations')
   revalidatePath('/staff/tarpaulin')
-  return { ok: true, orderReference: match.orderReference }
+  return { ok: true, orderReference: verified.match.orderReference }
 }

@@ -32,9 +32,9 @@ export default function LoginPage() {
 
   return (
     <main
-      className={`${inter.className} flex min-h-screen items-center bg-slate-100 px-4 py-8 sm:px-6`}
+      className={`${inter.className} grid min-h-screen content-center bg-slate-100 px-4 py-8 sm:px-6 sm:py-10 lg:pb-24 lg:pt-12`}
     >
-      <div className="mx-auto w-full max-w-sm">
+      <div className="mx-auto w-full max-w-md">
         <Link
           href="/"
           className="mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-slate-700 outline-none transition-colors hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2"

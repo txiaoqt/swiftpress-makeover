@@ -4,7 +4,7 @@ import { ActionLink } from "@/components/ui/action-link";
 
 export function PublicHeader() {
   return (
-    <header className="border-b border-white/45 bg-white/40 shadow-[0_1px_0_rgba(255,255,255,0.30)] backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-white/45 bg-white/40 shadow-[0_1px_0_rgba(255,255,255,0.30)] backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
         <Link
           href="/"

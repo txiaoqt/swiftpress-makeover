@@ -62,7 +62,7 @@ export function HowItWorksSection() {
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
-      className="bg-[radial-gradient(circle_at_50%_18%,rgba(255,255,255,0.70),transparent_42%),linear-gradient(to_bottom,#ffffff_0%,#eff6ff_14%,#eaf3ff_55%,#f8fbff_100%)] py-14 sm:py-16"
+      className="scroll-mt-44 bg-[radial-gradient(circle_at_50%_18%,rgba(255,255,255,0.70),transparent_42%),linear-gradient(to_bottom,#ffffff_0%,#eff6ff_14%,#eaf3ff_55%,#f8fbff_100%)] py-14 sm:scroll-mt-24 sm:py-16"
     >
       <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-10">
         <div className="mx-auto max-w-3xl text-center">

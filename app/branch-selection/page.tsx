@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Inter } from 'next/font/google'
 import { notFound } from 'next/navigation'
 import { CustomerHeader } from '../../components/layout/customer-header'
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
@@ -20,6 +21,11 @@ type BranchSelectionPageProps = {
     submissionId?: string | string[]
   }>
 }
+
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+})
 
 export default async function BranchSelectionPage({
   searchParams,
@@ -57,37 +63,37 @@ export default async function BranchSelectionPage({
 
   if (error) {
     return (
-      <>
+      <div className={inter.className}>
         <CustomerHeader
           showBranchLink={false}
         />
 
-        <main className="min-h-screen bg-slate-50 px-5 py-12 sm:px-8">
+        <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-10">
           <div className="mx-auto w-full max-w-xl">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-700">
+            <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-700">
                 SwiftPress
               </p>
 
-              <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-950">
+              <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
                 Branches are temporarily unavailable
               </h1>
 
-              <p className="mt-4 text-sm leading-6 text-slate-600">
+              <p className="mt-3 text-sm leading-6 text-slate-600">
                 SwiftPress could not load the active
                 branch list. Please try again.
               </p>
 
               <Link
                 href="/"
-                className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-teal-800 px-5 py-3 font-semibold text-white outline-none transition hover:bg-teal-900 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-950 px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
               >
                 Return home
               </Link>
             </section>
           </div>
         </main>
-      </>
+      </div>
     )
   }
 
@@ -103,24 +109,30 @@ export default async function BranchSelectionPage({
       : null
 
   return (
-    <>
+    <div className={inter.className}>
       <CustomerHeader
         showBranchLink={false}
       />
 
-      <main className="min-h-screen bg-slate-50 px-5 py-12 sm:px-8">
+      <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-10">
         <div className="mx-auto w-full max-w-2xl">
+          {!submissionId ? (
+            <Link
+              href="/"
+              className="mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-slate-700 outline-none transition-colors hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2"
+            >
+              <span aria-hidden="true">←</span>
+              Back to Home
+            </Link>
+          ) : null}
+
           <section
             aria-labelledby="branch-selection-heading"
-            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+            className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
           >
-            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-700">
-              Registered Customer
-            </p>
-
             <h1
               id="branch-selection-heading"
-              className="mt-4 text-3xl font-bold tracking-tight text-slate-950"
+              className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl"
             >
               Select your SwiftPress branch
             </h1>
@@ -128,15 +140,15 @@ export default async function BranchSelectionPage({
             <p className="mt-3 text-sm leading-6 text-slate-600">
               {submissionId
                 ? 'Choose an active branch for this order setup. SwiftPress will perform the protected branch change before updating your current session branch.'
-                : 'Choose an active branch for your current ordering session. You may change this choice before your first file upload.'}
+                : 'Choose a branch for your order. You can change it before uploading your first file.'}
             </p>
 
             {selectedBranch ? (
               <div
                 role="status"
-                className="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4"
+                className="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4"
               >
-                <p className="text-sm font-semibold text-teal-950">
+                <p className="text-sm font-semibold text-blue-950">
                   {submissionId
                     ? 'Current session branch'
                     : 'Current branch'}
@@ -173,7 +185,7 @@ export default async function BranchSelectionPage({
                 submissionId={submissionId}
               />
             ) : (
-              <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5">
+              <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
                 <p className="font-semibold text-slate-950">
                   No active branches are available
                 </p>
@@ -184,25 +196,19 @@ export default async function BranchSelectionPage({
               </div>
             )}
 
-            <div className="mt-8 border-t border-slate-200 pt-6">
-              <Link
-                href={
-                  submissionId
-                    ? registeredCustomerDraftPath(
-                        submissionId,
-                      )
-                    : '/'
-                }
-                className="rounded-md text-sm font-semibold text-teal-700 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-              >
-                {submissionId
-                  ? 'Return to order setup'
-                  : 'Return to home'}
-              </Link>
-            </div>
+            {submissionId ? (
+              <div className="mt-6 border-t border-slate-200 pt-5">
+                <Link
+                  href={registeredCustomerDraftPath(submissionId)}
+                  className="rounded-md text-sm font-semibold text-blue-900 outline-none transition-colors hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                >
+                  Return to order setup
+                </Link>
+              </div>
+            ) : null}
           </section>
         </div>
       </main>
-    </>
+    </div>
   )
 }

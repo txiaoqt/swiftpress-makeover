@@ -37,7 +37,7 @@ export function ServicesSection() {
     <section
       id="services"
       aria-labelledby="services-heading"
-      className="bg-white py-14 sm:py-16"
+      className="scroll-mt-44 bg-white py-14 sm:scroll-mt-24 sm:py-16"
     >
       <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-10 xl:max-w-[86rem]">
         <div className="max-w-3xl">

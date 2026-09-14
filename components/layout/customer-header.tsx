@@ -1,75 +1,74 @@
+import Image from 'next/image'
 import Link from 'next/link'
-import { SwiftPressWordmark } from '../brand/swiftpress-wordmark'
 import { signOutRegisteredCustomerAction } from '../../lib/auth/customer-sign-out'
+import { CustomerAccountMenu } from './customer-account-menu'
 
 type CustomerHeaderProps = {
   showBranchLink?: boolean
   variant?: 'default' | 'dashboard'
+  activeItem?: 'home' | 'account'
   activeSubmissionId?: string
 }
 
 export function CustomerHeader({
   showBranchLink = true,
   variant = 'default',
+  activeItem = 'home',
   activeSubmissionId,
 }: CustomerHeaderProps) {
   if (variant === 'dashboard') {
     return (
-      <header className="border-b border-slate-800 bg-[#123f5b] text-white">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#123f5b]/95 text-white backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
-          <div className="[&_.text-slate-950]:text-white">
-            <SwiftPressWordmark />
-          </div>
+          <Link
+            href="/"
+            aria-label="SwiftPress home"
+            className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
+          >
+            <span className="grid size-10 place-items-center rounded-md bg-white p-0.5">
+              <Image
+                src="/branding/swiftpress-logo.png"
+                alt=""
+                width={32}
+                height={32}
+                priority
+              />
+            </span>
+            <span className="text-xl font-bold tracking-tight text-white">
+              SwiftPress
+            </span>
+          </Link>
 
           <nav
             aria-label="Customer navigation"
-            className="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:justify-end sm:gap-2"
+            className="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:justify-end"
           >
             <Link
               href="/order/new"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
             >
-              <span aria-hidden="true" className="text-lg">☁</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
               Upload
             </Link>
             <Link
               href="/dashboard"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
+              aria-current={activeItem === 'home' ? 'page' : undefined}
+              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${activeItem === 'home' ? 'bg-white/10' : ''}`}
             >
-              <span aria-hidden="true" className="text-base">▦</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m4 10 8-6 8 6"/><path d="M6 9.5V20h12V9.5M9.5 20v-6h5v6"/></svg>
               Home
             </Link>
             <Link
               href="/orders"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
             >
-              <span aria-hidden="true" className="text-lg">🛒</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 6h16l-2 8H7L5 3H2"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>
               Orders
             </Link>
-            <span
-              aria-disabled="true"
-              className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-300"
-            >
-              <span aria-hidden="true" className="text-lg">♟</span>
-              Notifications
-            </span>
-            {showBranchLink ? (
-              <Link
-                href="/branch-selection"
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/30 px-3 py-2 text-sm font-semibold text-white outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
-              >
-                Change Branch
-              </Link>
-            ) : null}
-            <form action={signOutRegisteredCustomerAction}>
-              {activeSubmissionId ? <input type="hidden" name="activeSubmissionId" value={activeSubmissionId} /> : null}
-              <button
-                type="submit"
-                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#123f5b] outline-none transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
-              >
-                Sign Out
-              </button>
-            </form>
+            <CustomerAccountMenu
+              active={activeItem === 'account'}
+              activeSubmissionId={activeSubmissionId}
+            />
           </nav>
         </div>
       </header>
@@ -78,8 +77,23 @@ export function CustomerHeader({
 
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
-        <SwiftPressWordmark />
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
+        <Link
+          href="/"
+          aria-label="SwiftPress home"
+          className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+        >
+          <Image
+            src="/branding/swiftpress-logo.png"
+            alt=""
+            width={40}
+            height={40}
+            priority
+          />
+          <span className="text-xl font-bold tracking-tight text-[#123f5a]">
+            SwiftPress
+          </span>
+        </Link>
 
         <nav
           aria-label="Customer navigation"
@@ -88,7 +102,7 @@ export function CustomerHeader({
           {showBranchLink ? (
             <Link
               href="/branch-selection"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 outline-none transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
             >
               Change branch
             </Link>
@@ -98,7 +112,7 @@ export function CustomerHeader({
             {activeSubmissionId ? <input type="hidden" name="activeSubmissionId" value={activeSubmissionId} /> : null}
             <button
               type="submit"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none transition hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-950 px-4 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
             >
               Sign out
             </button>

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Inter } from 'next/font/google'
 import { CustomerHeader } from '../../../components/layout/customer-header'
 import { requireRegisteredCustomerBranch } from '../../../lib/auth/registered-customer-branch'
 import { ServiceSelectionForm } from './service-selection-form'
@@ -9,6 +10,11 @@ type PublicService = {
   allows_registered_orders: boolean
   sort_order: number
 }
+
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+})
 
 function isPublicService(
   value: unknown,
@@ -59,12 +65,12 @@ export default async function NewOrderPage() {
 
   if (error || !servicesAreValid) {
     return (
-      <>
-        <CustomerHeader />
+      <div className={inter.className}>
+        <CustomerHeader variant="dashboard" />
 
-        <main className="min-h-screen bg-white px-5 py-16 sm:px-8 sm:py-24">
+        <main className="min-h-screen bg-[#edf1ff] px-5 py-8 sm:px-8 sm:py-10">
           <div className="mx-auto w-full max-w-xl">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
+            <section className="rounded-lg border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
               <h1 className="text-2xl font-bold tracking-tight text-[#19285f]">
                 Services are temporarily unavailable
               </h1>
@@ -76,14 +82,15 @@ export default async function NewOrderPage() {
 
               <Link
                 href="/dashboard"
-                className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-teal-800 px-5 py-3 font-semibold text-white outline-none transition hover:bg-teal-900 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-950 px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                style={{ color: '#ffffff' }}
               >
                 Return to dashboard
               </Link>
             </section>
           </div>
         </main>
-      </>
+      </div>
     )
   }
 
@@ -93,23 +100,31 @@ export default async function NewOrderPage() {
   }))
 
   return (
-    <>
-      <CustomerHeader />
+    <div className={inter.className}>
+      <CustomerHeader variant="dashboard" />
 
-      <main className="min-h-screen bg-white px-5 py-14 sm:px-8 sm:py-20 lg:py-24">
-        <div className="mx-auto w-full max-w-[42rem]">
+      <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-10">
+        <div className="mx-auto w-full max-w-3xl">
           <section
             aria-labelledby="service-selection-heading"
             className="w-full"
           >
+            <Link
+              href="/dashboard"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-slate-700 outline-none transition-colors hover:bg-white/60 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            >
+              <span aria-hidden="true">←</span>
+              Return to dashboard
+            </Link>
+
             <h1
               id="service-selection-heading"
-              className="text-center text-4xl font-bold tracking-tight text-[#19285f] sm:text-5xl"
+              className="mt-4 text-center text-3xl font-bold tracking-tight text-[#1f306f] sm:text-4xl"
             >
               Choose a Service
             </h1>
 
-            <p className="mt-4 text-center text-base leading-7 text-slate-700 sm:text-lg">
+            <p className="mt-2 text-center text-base leading-7 text-slate-700 sm:text-lg">
               Select a printing service to get started
             </p>
 
@@ -118,7 +133,7 @@ export default async function NewOrderPage() {
                 services={services}
               />
             ) : (
-              <div className="mt-10 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center">
+              <div className="mt-6 rounded-lg border border-slate-200 bg-white p-6 text-center shadow-sm">
                 <p className="font-semibold text-[#19285f]">
                   No services are currently available
                 </p>
@@ -129,17 +144,9 @@ export default async function NewOrderPage() {
               </div>
             )}
 
-            <div className="mt-10 text-center">
-              <Link
-                href="/dashboard"
-                className="inline-flex rounded-md text-sm font-semibold text-teal-700 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-              >
-                Return to dashboard
-              </Link>
-            </div>
           </section>
         </div>
       </main>
-    </>
+    </div>
   )
 }

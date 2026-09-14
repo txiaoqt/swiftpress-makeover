@@ -1,5 +1,8 @@
+'use client'
+
 import Image from 'next/image'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { signOutRegisteredCustomerAction } from '../../lib/auth/customer-sign-out'
 import { CustomerAccountMenu } from './customer-account-menu'
 
@@ -10,13 +13,30 @@ type CustomerHeaderProps = {
   activeSubmissionId?: string
 }
 
+type ActiveNavigationItem = 'upload' | 'home' | 'orders' | 'account'
+
+function getActiveNavigationItem(pathname: string): ActiveNavigationItem | undefined {
+  if (pathname === '/dashboard') return 'home'
+  if (pathname === '/order' || pathname.startsWith('/order/')) return 'upload'
+  if (pathname === '/orders' || pathname.startsWith('/orders/')) return 'orders'
+  if (pathname === '/account' || pathname.startsWith('/account/')) return 'account'
+
+  return undefined
+}
+
 export function CustomerHeader({
   showBranchLink = true,
   variant = 'default',
-  activeItem = 'home',
+  activeItem,
   activeSubmissionId,
 }: CustomerHeaderProps) {
-  if (variant === 'dashboard') {
+  const pathname = usePathname()
+  const routeActiveItem = getActiveNavigationItem(pathname)
+  const resolvedActiveItem = routeActiveItem ?? activeItem
+  const usesAuthenticatedNavigation =
+    variant === 'dashboard' || routeActiveItem === 'upload'
+
+  if (usesAuthenticatedNavigation) {
     return (
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#123f5b]/95 text-white backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
@@ -45,28 +65,30 @@ export function CustomerHeader({
           >
             <Link
               href="/order/new"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
+              aria-current={resolvedActiveItem === 'upload' ? 'page' : undefined}
+              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${resolvedActiveItem === 'upload' ? 'bg-white/10' : ''}`}
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
               Upload
             </Link>
             <Link
               href="/dashboard"
-              aria-current={activeItem === 'home' ? 'page' : undefined}
-              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${activeItem === 'home' ? 'bg-white/10' : ''}`}
+              aria-current={resolvedActiveItem === 'home' ? 'page' : undefined}
+              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${resolvedActiveItem === 'home' ? 'bg-white/10' : ''}`}
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m4 10 8-6 8 6"/><path d="M6 9.5V20h12V9.5M9.5 20v-6h5v6"/></svg>
               Home
             </Link>
             <Link
               href="/orders"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
+              aria-current={resolvedActiveItem === 'orders' ? 'page' : undefined}
+              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${resolvedActiveItem === 'orders' ? 'bg-white/10' : ''}`}
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 6h16l-2 8H7L5 3H2"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>
               Orders
             </Link>
             <CustomerAccountMenu
-              active={activeItem === 'account'}
+              active={resolvedActiveItem === 'account'}
               activeSubmissionId={activeSubmissionId}
             />
           </nav>

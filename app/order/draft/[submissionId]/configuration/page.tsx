@@ -156,10 +156,10 @@ export default async function OrderConfigurationPage({
             <p className="mt-3 text-lg text-slate-700">Set your {isBwPrint ? 'B&W Print' : isColoredPrint ? 'Colored Print' : 'Book Binding'} preferences</p>
           </section>
 
-          <section aria-labelledby="book-binding-options-heading" className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7">
-            <div className="rounded-xl border border-[#d8def1] bg-[#edf0ff] p-5 sm:p-7">
+          <section aria-labelledby="book-binding-options-heading" className="mt-8 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div>
               <h2 id="book-binding-options-heading" className="text-2xl font-bold text-[#19285f]">{isBwPrint || isColoredPrint ? 'Print Preferences' : 'Book Binding Options'}</h2>
-              <div className="mt-6">
+              <div className="mt-5">
                 {bwConfiguration ? <BwPrintConfigurationForm initialConfiguration={bwConfiguration} blankPageKeys={[...blankPageKeys]} /> : null}
                 {coloredConfiguration ? <BwPrintConfigurationForm initialConfiguration={coloredConfiguration} blankPageKeys={[...blankPageKeys]} /> : null}
                 {bookConfiguration ? <BookBindingConfigurationForm initialConfiguration={bookConfiguration} /> : null}

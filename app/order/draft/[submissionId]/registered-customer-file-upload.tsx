@@ -859,28 +859,14 @@ export function RegisteredCustomerFileUpload({
               id="file-upload-heading"
               className="text-xl font-bold text-[#19285f]"
             >
-              Add a file
+              Add files
             </h2>
-
-            <p className="mt-1 text-sm leading-6 text-slate-600">
-              Supported formats:{' '}
-              {context.allowed_extensions
-                .map((extension) =>
-                  extension.toUpperCase(),
-                )
-                .join(', ')}
-              . Maximum size:{' '}
-              {formatBytes(
-                context.maximum_file_size_bytes,
-              )}{' '}
-              per file.
-            </p>
           </div>
 
           <p className="text-sm font-semibold text-slate-700">
             {context.file_count} of{' '}
             {context.maximum_files}{' '}
-            active file
+            file
             {context.maximum_files === 1
               ? ''
               : 's'}
@@ -939,13 +925,13 @@ export function RegisteredCustomerFileUpload({
 
               <span className="min-w-0 text-left">
                 <span className="block text-base font-semibold text-[#19285f]">
-                  Choose a file or drag it here
+                  Choose files or drag them here
                 </span>
                 <span className="mt-1 block text-sm leading-5 text-slate-600">
                   {context.allowed_extensions
                     .map((extension) => extension.toUpperCase())
-                    .join(', ')}{' '}
-                  (max {formatBytes(context.maximum_file_size_bytes)})
+                    .join(' or ')}{' '}
+                  · Up to {formatBytes(context.maximum_file_size_bytes)} each
                 </span>
               </span>
             </label>
@@ -1027,15 +1013,9 @@ export function RegisteredCustomerFileUpload({
             </h2>
 
             <p className="mt-1 text-sm leading-6 text-slate-600">
-              SwiftPress validates uploaded
-              files automatically.
+              Files are validated automatically.
             </p>
           </div>
-
-          <p className="text-sm font-medium text-slate-600">
-            No manual validation step is
-            required
-          </p>
         </div>
 
         {context.files.length > 0 ? (
@@ -1094,8 +1074,7 @@ export function RegisteredCustomerFileUpload({
           </ol>
         ) : (
           <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
-            No files have been added to this
-            order setup yet.
+            No files added yet.
           </div>
         )}
       </section>

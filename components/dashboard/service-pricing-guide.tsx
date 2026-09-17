@@ -48,9 +48,9 @@ export function ServicePricingGuide() {
       <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-start">
         <div>
           <h2 id="service-pricing-heading" className="text-2xl font-bold tracking-tight text-[#1f306f]">Service Pricing Guide</h2>
-          <p className="mt-2 text-sm text-slate-600">A visual reference for common printing services and packages.</p>
+          <p className="mt-2 text-sm text-slate-600">View base rates for available printing services and packages.</p>
         </div>
-        <p className="max-w-md rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-950">Base rates are shown for guidance. Your authoritative itemized total is calculated from the uploaded file, selected configuration, and active shop rates.</p>
+        <p className="max-w-md rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-950">Prices shown are base rates for reference. Your final total will be calculated based on your uploaded files, selected options, and the active branch&apos;s rates.</p>
       </div>
 
       <div className="mt-6 grid w-full grid-cols-1 items-start justify-items-stretch gap-4 lg:grid-cols-2 xl:grid-cols-3">
@@ -67,7 +67,7 @@ export function ServicePricingGuide() {
         </article>
 
         <article className="min-w-0 rounded-lg border border-amber-100 bg-amber-50/60 p-4">
-            <h3 className="text-xl font-bold text-slate-900">Bookbind</h3>
+            <h3 className="text-xl font-bold text-slate-900">Book Binding</h3>
             <div className="mt-3 overflow-hidden rounded-md border border-slate-200 bg-white">
               <table className="w-full table-fixed text-sm"><thead className="bg-[#fff0bd]"><tr><TableHeading>Size</TableHeading><TableHeading>Page count</TableHeading><TableHeading>Price</TableHeading></tr></thead><tbody>{bookbindPackages.map(([size, pages, price]) => <tr key={size} className="border-b border-slate-200 last:border-0"><td className="break-words px-2 py-3 text-slate-700">{size}</td><td className="break-words px-2 py-3 text-slate-700">{pages}</td><td className="break-words px-2 py-3 font-bold text-[#75601c]">{price}</td></tr>)}</tbody></table>
             </div>

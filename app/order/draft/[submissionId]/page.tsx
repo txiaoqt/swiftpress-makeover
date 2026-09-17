@@ -278,9 +278,7 @@ export default async function DraftUploadPage({
                 Upload
               </h1>
               <p className="mt-2 text-base leading-6 text-slate-700">
-                {context.service_code === 'photo_print'
-                  ? 'Upload one photo and set Package or Loose Photo Print preferences'
-                  : 'Add your file securely to this order setup'}
+                Upload your files securely
               </p>
             </div>
 

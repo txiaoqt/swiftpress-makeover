@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!event) return Response.json({ received: true, ignored: true })
 
   const admin = createAdminClient()
-  const { data, error } = await admin.rpc('confirm_registered_customer_paymongo_payment', {
+  const { data, error } = await admin.rpc('confirm_paymongo_payment', {
     p_payment_id: event.paymentId,
     p_checkout_session_id: event.checkoutSessionId,
     p_provider_payment_id: event.providerPaymentId,
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
   if (error) {
     logRegisteredOrderRpcDiagnostic({
-      rpc: 'confirm_registered_customer_paymongo_payment',
+      rpc: 'confirm_paymongo_payment',
       stage: 'rpc_error',
       error,
       data,

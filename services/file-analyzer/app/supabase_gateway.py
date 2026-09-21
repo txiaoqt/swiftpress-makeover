@@ -52,6 +52,7 @@ class SupabaseGateway:
             str(settings.supabase_url),
             settings.supabase_service_role_key.get_secret_value(),
         )
+        self._guest_analysis_ids: set[UUID] = set()
 
     def _execute(self, name: str, parameters: dict[str, object]) -> Any:
         try:
@@ -62,20 +63,22 @@ class SupabaseGateway:
             raise GatewayUnavailable(f"{name} is unavailable") from error
 
     def queue_analysis(self, file_id: UUID) -> UUID:
-        data = self._execute(
-            "queue_registered_customer_file_analysis",
-            {"p_file_id": str(file_id)},
-        )
+        parameters = {"p_file_id": str(file_id)}
+        try:
+            data = self._execute("queue_registered_customer_file_analysis", parameters)
+        except AnalysisNotEligible:
+            data = self._execute("queue_guest_file_analysis", parameters)
         try:
             return _UUID_ADAPTER.validate_python(data)
         except ValidationError as error:
             raise GatewayUnavailable("analysis queue returned an invalid response") from error
 
     def get_analysis_state(self, analysis_id: UUID) -> AnalysisState:
-        data = self._execute(
-            "get_registered_customer_file_analysis_state",
-            {"p_analysis_id": str(analysis_id)},
-        )
+        parameters = {"p_analysis_id": str(analysis_id)}
+        try:
+            data = self._execute("get_registered_customer_file_analysis_state", parameters)
+        except AnalysisNotEligible:
+            data = self._execute("get_guest_file_analysis_state", parameters)
         try:
             return AnalysisState.model_validate(data)
         except ValidationError as error:
@@ -109,7 +112,14 @@ class SupabaseGateway:
                 "claim_next_registered_customer_file_analysis_lane",
                 parameters,
             )
+            guest_claim = data is None
+            if guest_claim:
+                data = self._execute(
+                    "claim_next_guest_file_analysis_lane",
+                    parameters,
+                )
         else:
+            guest_claim = False
             data = self._execute(
                 "claim_next_registered_customer_file_analysis",
                 parameters,
@@ -117,9 +127,12 @@ class SupabaseGateway:
         if data is None:
             return None
         try:
-            return ClaimContext.model_validate(data)
+            context = ClaimContext.model_validate(data)
         except ValidationError as error:
             raise GatewayUnavailable("analysis claim returned an invalid response") from error
+        if guest_claim:
+            self._guest_analysis_ids.add(context.analysis_id)
+        return context
 
     def renew_analysis_lease(
         self, analysis_id: UUID, worker_id: str, lease_seconds: int
@@ -147,10 +160,13 @@ class SupabaseGateway:
             raise GatewayUnavailable("analysis recovery returned an invalid response") from error
 
     def download_analysis_artifact(self, context: ClaimContext) -> AnalysisArtifact:
-        data = self._execute(
-            "get_registered_customer_canonical_analysis_artifact",
-            {"p_analysis_id": str(context.analysis_id)},
-        )
+        parameters = {"p_analysis_id": str(context.analysis_id)}
+        try:
+            data = self._execute(
+                "get_registered_customer_canonical_analysis_artifact", parameters
+            )
+        except AnalysisNotEligible:
+            data = self._execute("get_guest_canonical_analysis_artifact", parameters)
         try:
             canonical = CanonicalArtifactContext.model_validate(data)
         except ValidationError as error:
@@ -174,16 +190,19 @@ class SupabaseGateway:
     def complete_analysis(
         self, analysis_id: UUID, worker_id: str, result: ProcessorResult
     ) -> UUID:
-        data = self._execute(
-            "complete_registered_customer_file_analysis_attempt",
-            {
-                "p_analysis_id": str(analysis_id),
-                "p_worker_id": worker_id,
-                "p_total_pages": result.total_pages,
-                "p_summary": result.summary,
-                "p_page_results": result.page_results,
-            },
-        )
+        parameters = {
+            "p_analysis_id": str(analysis_id),
+            "p_worker_id": worker_id,
+            "p_total_pages": result.total_pages,
+            "p_summary": result.summary,
+            "p_page_results": result.page_results,
+        }
+        try:
+            data = self._execute(
+                "complete_registered_customer_file_analysis_attempt", parameters
+            )
+        except AnalysisNotEligible:
+            data = self._execute("complete_guest_file_analysis_attempt", parameters)
         try:
             completed_id = _UUID_ADAPTER.validate_python(data)
         except ValidationError as error:
@@ -192,6 +211,7 @@ class SupabaseGateway:
             ) from error
         if completed_id != analysis_id:
             raise GatewayUnavailable("analysis completion identity does not match")
+        self._guest_analysis_ids.discard(analysis_id)
         return completed_id
 
     def fail_analysis(
@@ -212,17 +232,25 @@ class SupabaseGateway:
             raise GatewayUnavailable("analysis failure returned an invalid response") from error
         if failed_id != analysis_id:
             raise GatewayUnavailable("analysis failure identity does not match")
+        self._guest_analysis_ids.discard(analysis_id)
         return failed_id
 
     def release_analysis(self, analysis_id: UUID, worker_id: str) -> ReleaseResult:
+        rpc = (
+            "release_guest_file_analysis_attempt"
+            if analysis_id in self._guest_analysis_ids
+            else "release_registered_customer_file_analysis_attempt"
+        )
         data = self._execute(
-            "release_registered_customer_file_analysis_attempt",
+            rpc,
             {"p_analysis_id": str(analysis_id), "p_worker_id": worker_id},
         )
         try:
-            return ReleaseResult.model_validate(data)
+            result = ReleaseResult.model_validate(data)
         except ValidationError as error:
             raise GatewayUnavailable("analysis release returned an invalid response") from error
+        self._guest_analysis_ids.discard(analysis_id)
+        return result
 
     def is_cancellation_requested(self, analysis_id: UUID) -> bool:
         data = self._execute(

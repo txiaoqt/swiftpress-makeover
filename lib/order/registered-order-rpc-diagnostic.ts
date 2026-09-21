@@ -19,6 +19,7 @@ type RpcName =
   | 'proceed_registered_customer_colored_print_submission'
   | 'get_or_create_registered_customer_paymongo_payment'
   | 'confirm_registered_customer_paymongo_payment'
+  | 'confirm_paymongo_payment'
 
 type DiagnosticStage = 'rpc_error' | 'parser_rejection'
 type ServiceCode = 'bw_print' | 'colored_print'

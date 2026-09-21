@@ -49,6 +49,20 @@ def _is_not_found(error: Exception) -> bool:
     return any(str(value) in {"404", "NoSuchKey", "not_found"} for value in candidates)
 
 
+def _error_code(error: Exception) -> str | None:
+    candidates: list[Any] = [getattr(error, "code", None)]
+    possible_dicts = [getattr(error, "error", None)]
+    if error.args:
+        possible_dicts.append(error.args[0])
+    for value in possible_dicts:
+        if isinstance(value, dict):
+            candidates.append(value.get("code"))
+    return next(
+        (str(candidate) for candidate in candidates if candidate is not None),
+        None,
+    )
+
+
 class SupabaseGateway:
     """The sole service-role boundary for database RPCs and private Storage."""
 
@@ -58,13 +72,30 @@ class SupabaseGateway:
             settings.supabase_service_role_key.get_secret_value(),
         )
 
+    def _execute_actor_fallback(
+        self,
+        registered_rpc: str,
+        guest_rpc: str,
+        parameters: dict[str, object],
+    ) -> Any:
+        try:
+            return self._client.rpc(registered_rpc, parameters).execute().data
+        except Exception as error:
+            if _error_code(error) != "P0002":
+                raise GatewayUnavailable(f"{registered_rpc} is unavailable") from error
+        try:
+            return self._client.rpc(guest_rpc, parameters).execute().data
+        except Exception as error:
+            raise GatewayUnavailable(f"{guest_rpc} is unavailable") from error
+
     def get_validation_context(self, file_id: UUID) -> ValidationContext:
         try:
-            response = self._client.rpc(
+            data = self._execute_actor_fallback(
                 "get_registered_customer_file_validation_context",
+                "get_guest_file_validation_context",
                 {"p_file_id": str(file_id)},
-            ).execute()
-            return ValidationContext.model_validate(response.data)
+            )
+            return ValidationContext.model_validate(data)
         except Exception as error:
             raise GatewayUnavailable("validation context is unavailable") from error
 
@@ -79,11 +110,12 @@ class SupabaseGateway:
 
     def get_canonical_artifact_state(self, file_id: UUID) -> CanonicalArtifactState:
         try:
-            response = self._client.rpc(
+            data = self._execute_actor_fallback(
                 "get_registered_customer_canonical_artifact_state",
+                "get_guest_canonical_artifact_state",
                 {"p_file_id": str(file_id)},
-            ).execute()
-            return CanonicalArtifactState.model_validate(response.data)
+            )
+            return CanonicalArtifactState.model_validate(data)
         except Exception as error:
             raise GatewayUnavailable("canonical artifact state is unavailable") from error
 
@@ -125,9 +157,11 @@ class SupabaseGateway:
             "p_preview_generated_at": generated_at.isoformat() if generated_at else None,
         }
         try:
-            self._client.rpc(
-                "complete_registered_customer_file_validation", parameters
-            ).execute()
+            self._execute_actor_fallback(
+                "complete_registered_customer_file_validation",
+                "complete_guest_file_validation",
+                parameters,
+            )
         except Exception as error:
             raise GatewayUnavailable("validation completion is unavailable") from error
 
@@ -137,15 +171,17 @@ class SupabaseGateway:
         expected_original_object_path: str,
         canonical_sha256_hex: str,
     ) -> None:
+        parameters = {
+            "p_file_id": str(file_id),
+            "p_expected_original_object_path": expected_original_object_path,
+            "p_canonical_sha256_hex": canonical_sha256_hex,
+        }
         try:
-            self._client.rpc(
+            self._execute_actor_fallback(
                 "record_registered_customer_canonical_artifact",
-                {
-                    "p_file_id": str(file_id),
-                    "p_expected_original_object_path": expected_original_object_path,
-                    "p_canonical_sha256_hex": canonical_sha256_hex,
-                },
-            ).execute()
+                "record_guest_canonical_artifact",
+                parameters,
+            )
         except Exception as error:
             raise GatewayUnavailable("canonical artifact completion is unavailable") from error
 

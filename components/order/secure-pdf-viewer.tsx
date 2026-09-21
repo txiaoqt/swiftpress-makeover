@@ -64,12 +64,13 @@ function PageCanvas({ pdf, pageNumber, scale, thumbnail = false }: {
   return <canvas ref={canvasRef} aria-label={`${thumbnail ? 'Thumbnail for p' : 'P'}age ${pageNumber}`} className="block bg-white shadow-sm" />
 }
 
-export function SecurePdfViewer({ capabilities, displayFileName, expanded = false, fileId, finalizedOrderId }: {
+export function SecurePdfViewer({ capabilities, displayFileName, expanded = false, fileId, finalizedOrderId, sourceUrl }: {
   capabilities: PdfViewerCapabilities
   displayFileName: string
   expanded?: boolean
   fileId: string
   finalizedOrderId?: string
+  sourceUrl?: string
 }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
   const [loadError, setLoadError] = useState(false)
@@ -89,7 +90,7 @@ export function SecurePdfViewer({ capabilities, displayFileName, expanded = fals
         import.meta.url,
       ).toString()
       const task = pdfjs.getDocument({
-        url: `/api/files/${fileId}/canonical`,
+        url: sourceUrl ?? `/api/files/${fileId}/canonical`,
         withCredentials: true,
       })
       loadingTask = task
@@ -109,7 +110,7 @@ export function SecurePdfViewer({ capabilities, displayFileName, expanded = fals
       if (loadedDocument) void loadedDocument.destroy()
       else if (loadingTask) void loadingTask.destroy()
     }
-  }, [fileId])
+  }, [fileId, sourceUrl])
 
   const totalPages = pdf?.numPages ?? 0
   const goToPage = (requestedPage: number) => {

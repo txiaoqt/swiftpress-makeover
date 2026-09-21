@@ -1,0 +1,4 @@
+'use client'
+export default function GuestError({ reset }: { reset: () => void }) {
+  return <main className="bg-white px-5 py-16 sm:px-8"><section className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-8 text-center shadow-sm"><h1 className="text-2xl font-bold text-[#19285f]">This Guest request could not be completed</h1><p className="mt-4 text-slate-600">Please retry. If your session has ended, scan the branch QR code again.</p><button type="button" onClick={reset} className="mt-6 min-h-12 rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white outline-none hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-blue-600">Try again</button></section></main>
+}

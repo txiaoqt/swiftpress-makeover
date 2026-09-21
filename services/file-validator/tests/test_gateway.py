@@ -74,6 +74,7 @@ class Client:
         self.context_data = context_data
         self.rpc_calls: list[tuple[str, dict[str, object]]] = []
         self.rpc_error: Exception | None = None
+        self.rpc_errors: dict[str, Exception] = {}
         self.bucket = Bucket()
         self.storage = Storage(self.bucket)
 
@@ -83,7 +84,13 @@ class Client:
             data: object = {"version": 2, "superseded_object_path": None}
         else:
             data = self.context_data if name.startswith("get_") else str(FILE_ID)
-        return Query(data, self.rpc_error)
+        return Query(data, self.rpc_errors.get(name, self.rpc_error))
+
+
+def not_eligible() -> RuntimeError:
+    error = RuntimeError("actor boundary rejected")
+    error.code = "P0002"  # type: ignore[attr-defined]
+    return error
 
 
 def context_data() -> dict[str, object]:
@@ -127,6 +134,29 @@ def test_context_uses_only_approved_rpc_and_parameter() -> None:
     ]
 
 
+def test_context_falls_back_to_guest_only_on_not_eligible() -> None:
+    subject, client = gateway()
+    client.rpc_errors["get_registered_customer_file_validation_context"] = not_eligible()
+    context = subject.get_validation_context(FILE_ID)
+    assert context.file_id == FILE_ID
+    assert client.rpc_calls == [
+        ("get_registered_customer_file_validation_context", {"p_file_id": str(FILE_ID)}),
+        ("get_guest_file_validation_context", {"p_file_id": str(FILE_ID)}),
+    ]
+
+
+def test_context_does_not_fallback_on_infrastructure_error() -> None:
+    subject, client = gateway()
+    client.rpc_errors["get_registered_customer_file_validation_context"] = RuntimeError(
+        "transport unavailable"
+    )
+    with pytest.raises(GatewayUnavailable):
+        subject.get_validation_context(FILE_ID)
+    assert [name for name, _parameters in client.rpc_calls] == [
+        "get_registered_customer_file_validation_context"
+    ]
+
+
 def test_canonical_state_and_completion_use_server_only_rpcs() -> None:
     subject, client = gateway()
     client.context_data = {
@@ -142,6 +172,36 @@ def test_canonical_state_and_completion_use_server_only_rpcs() -> None:
             "p_expected_original_object_path": "registered/source/1",
             "p_canonical_sha256_hex": "d" * 64,
         }),
+    ]
+
+
+def test_canonical_operations_fall_back_to_guest_rpcs_on_not_eligible() -> None:
+    subject, client = gateway()
+    client.context_data = {
+        "file_id": str(FILE_ID),
+        "canonical_sha256_hex": "c" * 64,
+    }
+    client.rpc_errors["get_registered_customer_canonical_artifact_state"] = not_eligible()
+    client.rpc_errors["record_registered_customer_canonical_artifact"] = not_eligible()
+    assert subject.get_canonical_artifact_state(FILE_ID).canonical_sha256_hex == "c" * 64
+    subject.record_canonical_artifact(FILE_ID, "walk-in/source/1", "d" * 64)
+    assert [name for name, _parameters in client.rpc_calls] == [
+        "get_registered_customer_canonical_artifact_state",
+        "get_guest_canonical_artifact_state",
+        "record_registered_customer_canonical_artifact",
+        "record_guest_canonical_artifact",
+    ]
+
+
+def test_canonical_state_does_not_fallback_on_infrastructure_error() -> None:
+    subject, client = gateway()
+    client.rpc_errors["get_registered_customer_canonical_artifact_state"] = RuntimeError(
+        "database unavailable"
+    )
+    with pytest.raises(GatewayUnavailable):
+        subject.get_canonical_artifact_state(FILE_ID)
+    assert [name for name, _parameters in client.rpc_calls] == [
+        "get_registered_customer_canonical_artifact_state"
     ]
 
 
@@ -243,6 +303,42 @@ def test_completion_uses_exact_migration_47_rpc_parameters() -> None:
         "p_preview_generated_at",
     }
     assert parameters["p_expected_original_object_path"] == "registered/source/1"
+
+
+def test_completion_falls_back_to_guest_only_on_not_eligible() -> None:
+    subject, client = gateway()
+    client.rpc_errors["complete_registered_customer_file_validation"] = not_eligible()
+    completion = Completion(
+        file_id=FILE_ID,
+        expected_original_object_path="walk-in/session/submission/1",
+        validation_status=ValidationStatus.VALID,
+        sha256_hex="a" * 64,
+        page_count=1,
+    )
+    subject.complete_validation(completion)
+    assert [name for name, _parameters in client.rpc_calls] == [
+        "complete_registered_customer_file_validation",
+        "complete_guest_file_validation",
+    ]
+
+
+def test_completion_does_not_fallback_on_infrastructure_error() -> None:
+    subject, client = gateway()
+    client.rpc_errors["complete_registered_customer_file_validation"] = RuntimeError(
+        "timeout"
+    )
+    completion = Completion(
+        file_id=FILE_ID,
+        expected_original_object_path="registered/source/1",
+        validation_status=ValidationStatus.VALID,
+        sha256_hex="a" * 64,
+        page_count=1,
+    )
+    with pytest.raises(GatewayUnavailable):
+        subject.complete_validation(completion)
+    assert [name for name, _parameters in client.rpc_calls] == [
+        "complete_registered_customer_file_validation"
+    ]
 
 
 def test_gateway_has_no_application_table_api() -> None:

@@ -1,0 +1,64 @@
+import Link from 'next/link'
+import { notFound, redirect } from 'next/navigation'
+import { readGuestCredentials } from '../../../../../../lib/auth/guest-session'
+import { parseRegisteredCustomerBookBindingConfiguration } from '../../../../../../lib/order/registered-customer-book-binding-configuration'
+import { parseBwAnalysisResults, parseBwPrintConfiguration } from '../../../../../../lib/order/registered-customer-bw-print'
+import { parseColoredPrintConfiguration } from '../../../../../../lib/order/registered-customer-colored-print'
+import { parsePhotoConfiguration } from '../../../../../../lib/order/registered-customer-photo-print'
+import { createAdminClient } from '../../../../../../lib/supabase/admin'
+import { GuestWorkflowProgress } from '../../../../workflow-progress'
+import { GuestBookBindingForm } from './book-binding-form'
+import { GuestBwPrintForm } from './bw-print-form'
+import { GuestColoredPrintForm } from './colored-print-form'
+import { GuestPhotoPrintForm } from './photo-print-form'
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+export default async function GuestConfigurationPage({ params }: { params: Promise<{ submissionId: string }> }) {
+  const { submissionId } = await params
+  if (!uuid.test(submissionId)) notFound()
+  const credentials = await readGuestCredentials()
+  if (!credentials) redirect('/guest/session-ended')
+  const admin = createAdminClient()
+  const args = { p_session_id: credentials.sessionId, p_access_token: credentials.token, p_submission_id: submissionId }
+  const submission = await admin.rpc('get_guest_submission', args)
+  if (submission.error?.code === '28000') redirect('/guest/session-ended')
+  if (submission.error?.code === 'P0002' || !submission.data || typeof submission.data !== 'object') notFound()
+  const service = (submission.data as Record<string, unknown>).service_code
+  if (!['book_binding', 'bw_print', 'colored_print', 'photo_print'].includes(String(service))) notFound()
+  const rpc = service === 'bw_print' ? 'get_guest_bw_print_configuration' : service === 'colored_print' ? 'get_guest_colored_print_configuration' : service === 'photo_print' ? 'get_guest_photo_print_configuration' : 'get_guest_book_binding_configuration'
+  const response = await admin.rpc(rpc, args)
+  if (response.error?.code === '28000') redirect('/guest/session-ended')
+  if (response.error?.code === 'P0002') notFound()
+  const book = service === 'book_binding' ? parseRegisteredCustomerBookBindingConfiguration(response.data) : null
+  const bw = service === 'bw_print' ? parseBwPrintConfiguration(response.data) : null
+  const colored = service === 'colored_print' ? parseColoredPrintConfiguration(response.data) : null
+  const photo = service === 'photo_print' ? parsePhotoConfiguration(response.data) : null
+  if ((book && book.submission_id !== submissionId) || (bw && bw.submission_id !== submissionId) || (colored && colored.submission_id !== submissionId) || (photo && photo.submission_id !== submissionId) || (!book && !bw && !colored && !photo)) throw new Error('SwiftPress could not load the Guest configuration')
+  let blankPageKeys: string[] = []
+   if (bw) {
+    const analysisResponse = await admin.rpc('get_guest_bw_print_analysis_results', args)
+    if (analysisResponse.error?.code === '28000') redirect('/guest/session-ended')
+    const analysis = analysisResponse.error ? null : parseBwAnalysisResults(analysisResponse.data)
+    if (!analysis || analysis.submission_id !== submissionId) throw new Error('SwiftPress could not load trusted B&W analysis')
+    blankPageKeys = analysis.files.flatMap((file) => file.analysis?.pages.filter((page) => page.is_blank).map((page) => `${file.file_id}:${page.page_number}`) ?? [])
+  }
+  const title = bw ? 'B&W Print' : colored ? 'Colored Print' : photo ? 'Photo Print' : 'Book Binding'
+  return <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
+    <div className="mx-auto w-full max-w-5xl">
+      <GuestWorkflowProgress submissionId={submissionId} step="Configuration" photo={!!photo} />
+      <Link href={photo ? `/guest/order/draft/${submissionId}` : `/guest/order/draft/${submissionId}/analysis`} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[#315fdc] outline-none hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#315fdc]">{photo ? '← Back to files' : '← Back to analysis'}</Link>
+      <header className="mt-5 text-center">
+        <h1 className="text-4xl font-bold tracking-tight text-[#19285f]">Configuration</h1>
+        <p className="mt-3 text-lg text-slate-700">Set your {title} preferences. Your Guest branch remains fixed.</p>
+      </header>
+      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7">
+        <h2 className="text-2xl font-bold text-[#19285f]">{book ? 'Book Binding Options' : photo ? 'Photo Print Options' : 'Print Preferences'}</h2>
+        {book ? <GuestBookBindingForm configuration={book} /> : null}
+        {bw ? <GuestBwPrintForm configuration={bw} blankPageKeys={blankPageKeys} /> : null}
+        {colored ? <GuestColoredPrintForm configuration={colored} /> : null}
+        {photo ? <GuestPhotoPrintForm configuration={photo} /> : null}
+      </section>
+    </div>
+  </main>
+}

@@ -1,0 +1,78 @@
+import Link from 'next/link'
+import { notFound, redirect } from 'next/navigation'
+import { readGuestCredentials } from '../../../../../../lib/auth/guest-session'
+import { parseRegisteredCustomerAnalysisResults } from '../../../../../../lib/order/registered-customer-analysis-results'
+import { parseBwAnalysisResults } from '../../../../../../lib/order/registered-customer-bw-print'
+import { coloredPageBusinessLabel, parseColoredAnalysisResults } from '../../../../../../lib/order/registered-customer-colored-print'
+import { bwPageBaseAnalysisLabel } from '../../../../../order/draft/[submissionId]/analysis/bw-page-base-analysis-label'
+import { createAdminClient } from '../../../../../../lib/supabase/admin'
+import { guestServiceLabel } from '../../../../../../lib/guest/presentation'
+import { GuestCanonicalPreview } from '../../../../canonical-preview'
+import { GuestWorkflowProgress } from '../../../../workflow-progress'
+import { AnalysisRefresh } from './analysis-refresh'
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const labels = { queued: 'Queued for analysis', processing: 'Analysis in progress', completed: 'Analysis complete', failed: 'Analysis could not be completed' } as const
+
+export default async function GuestAnalysisPage({ params }: { params: Promise<{ submissionId: string }> }) {
+  const { submissionId } = await params
+  if (!uuidPattern.test(submissionId)) notFound()
+  const credentials = await readGuestCredentials()
+  if (!credentials) redirect('/guest/session-ended')
+  const admin = createAdminClient()
+  const args = { p_session_id: credentials.sessionId, p_access_token: credentials.token, p_submission_id: submissionId }
+  const { data, error } = await admin.rpc('get_guest_file_analysis_results', args)
+  if (error?.code === '28000') redirect('/guest/session-ended')
+  if (error || !data) notFound()
+  const results = parseRegisteredCustomerAnalysisResults(data)
+  if (!results || results.submission_id !== submissionId) notFound()
+  const isBwPrint = results.service_code === 'bw_print'
+  const isColoredPrint = results.service_code === 'colored_print'
+  const isBookBinding = results.service_code === 'book_binding'
+  if (!isBwPrint && !isColoredPrint && !isBookBinding) notFound()
+  const active = results.files.some((file) => file.analysis?.status === 'queued' || file.analysis?.status === 'processing')
+  const complete = results.files.length > 0 && results.files.every((file) => file.analysis?.status === 'completed')
+  let bw: ReturnType<typeof parseBwAnalysisResults> = null
+  let colored: ReturnType<typeof parseColoredAnalysisResults> = null
+  if (complete && isBwPrint) {
+    const response = await admin.rpc('get_guest_bw_print_analysis_results', args)
+    if (response.error?.code === '28000') redirect('/guest/session-ended')
+    if (response.error) throw new Error('SwiftPress could not load the B&W Print analysis')
+    bw = parseBwAnalysisResults(response.data)
+    if (!bw || bw.submission_id !== submissionId || bw.service_code !== 'bw_print') {
+      throw new Error('SwiftPress rejected an invalid B&W Print analysis response')
+    }
+  } else if (complete && isColoredPrint) {
+    const response = await admin.rpc('get_guest_colored_print_analysis_results', args)
+    if (response.error?.code === '28000') redirect('/guest/session-ended')
+    if (response.error) throw new Error('SwiftPress could not load the Colored Print analysis')
+    colored = parseColoredAnalysisResults(response.data)
+    if (!colored || colored.submission_id !== submissionId || colored.service_code !== 'colored_print') {
+      throw new Error('SwiftPress rejected an invalid Colored Print analysis response')
+    }
+  }
+  const pages = bw?.files.flatMap(file => file.analysis?.pages ?? []) ?? colored?.files.flatMap(file => file.analysis?.pages ?? []) ?? []
+  const printable = pages.filter(page => !page.is_blank).length
+  const hasPrintableContent = isBookBinding || printable > 0
+  const previewFiles = results.files.filter(file => file.analysis?.status === 'completed').map(file => ({ id: file.file_id, original_file_name: file.original_file_name, validation_status: 'valid' }))
+
+  return <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10"><div className="mx-auto w-full max-w-5xl">
+    <GuestWorkflowProgress submissionId={submissionId} step="Analysis" />
+    <header className="mt-10 text-center"><h1 className="text-4xl font-bold tracking-tight text-[#19285f]">Analysis</h1><p className="mt-3 text-lg text-slate-700">Automated document analysis for your {guestServiceLabel(results.service_code)} order</p></header>
+    <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+      <div className={`grid gap-5 rounded-xl bg-[#edf0ff] p-5 ${isBookBinding ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+        <div><p className="text-sm font-medium text-slate-700">Service</p><p className="mt-2 font-bold text-[#19285f]">{guestServiceLabel(results.service_code)}</p></div>
+        <div><p className="text-sm font-medium text-slate-700">Source Pages Detected</p><p className="mt-2 font-bold text-[#19285f]">{complete ? results.files.reduce((sum, file) => sum + (file.analysis?.total_pages ?? 0), 0) : 'Available once all documents are complete'}</p></div>
+        {!isBookBinding ? <div><p className="text-sm font-medium text-slate-700">Printable Pages</p><p className="mt-2 font-bold text-[#19285f]">{complete ? printable : 'Available once analysis is complete'}{complete && pages.length > printable ? ` (${pages.length - printable} blank skipped)` : ''}</p></div> : null}
+      </div>
+      <div className="mt-4 rounded-xl bg-[#edf0ff] p-5"><h2 className="text-xl font-bold text-[#19285f]">Uploaded Documents</h2><ol className="mt-4 space-y-3">{results.files.map(file => <li key={file.file_id} className="rounded-lg border border-slate-300 bg-white p-4"><p className="break-words font-semibold text-slate-950">{file.original_file_name}</p><p className="mt-2 text-sm text-slate-700">Status: {file.analysis ? labels[file.analysis.status] : 'Waiting to begin'}</p>{file.analysis?.status === 'completed' ? <p className="mt-1 text-sm text-slate-700">Pages detected: {file.analysis.total_pages}</p> : null}</li>)}</ol></div>
+      <GuestCanonicalPreview files={previewFiles} />
+      {bw ? <div className="mt-4 rounded-xl bg-[#edf0ff] p-4 sm:p-5"><h2 className="text-xl font-bold text-[#19285f]">Per-page Analysis</h2><p className="mt-2 text-sm text-slate-600">Analysis results are used with the shop&apos;s active rates to calculate your print cost.</p><div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-[#c7d4ff] text-xs uppercase text-[#19285f]"><tr><th className="px-4 py-3">File / Page</th><th className="px-4 py-3">Base Analysis</th><th className="px-4 py-3">Base Price Coverage</th><th className="px-4 py-3">Visual Content</th><th className="px-4 py-3">Logo</th></tr></thead><tbody className="divide-y">{bw.files.flatMap(file => file.analysis?.pages.map(page => <tr key={file.file_id + ':' + page.page_number}><td className="max-w-60 px-4 py-3"><span className="block truncate font-medium">{file.original_file_name}</span><span className="text-slate-500">Page {page.page_number}</span></td><td className="px-4 py-3">{bwPageBaseAnalysisLabel(page)}</td><td className="px-4 py-3">{page.commercial_coverage_pct.toFixed(2)}%</td><td className="px-4 py-3">{page.visual_content_state === 'DETECTED' ? `Visual surcharge applies (${page.visual_content_union_pct.toFixed(2)}%)` : 'No visual surcharge'}</td><td className="px-4 py-3">{page.logo_state === 'DETECTED' ? page.visual_only ? 'Logo included in base price' : 'Logo surcharge applies' : 'No logo surcharge'}</td></tr>) ?? [])}</tbody></table></div></div> : null}
+      {colored ? <div className="mt-4 rounded-xl bg-[#edf0ff] p-4 sm:p-5"><h2 className="text-xl font-bold text-[#19285f]">Per-page Analysis</h2><p className="mt-2 text-sm text-slate-600">Color Coverage counts every rendered non-white pixel except visible black or near-black native PDF text.</p><div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-[#c7d4ff] text-xs uppercase text-[#19285f]"><tr><th className="px-4 py-3">File / Page</th><th className="px-4 py-3">Analysis</th><th className="px-4 py-3">Color Coverage</th><th className="px-4 py-3">Pricing</th></tr></thead><tbody className="divide-y">{colored.files.flatMap(file => file.analysis?.pages.map(page => <tr key={file.file_id + ':' + page.page_number}><td className="max-w-60 px-4 py-3"><span className="block truncate font-medium">{file.original_file_name}</span><span className="text-slate-500">Page {page.page_number}</span></td><td className="px-4 py-3 font-semibold text-[#19285f]">{coloredPageBusinessLabel(page)}</td><td className="px-4 py-3">{page.page_classification === 'ACTUAL_COLOR' || page.page_classification === 'SCANNED' ? page.colored_pricing_coverage_pct.toFixed(2) + '%' : '—'}</td><td className="px-4 py-3">{page.is_blank ? 'No production charge' : page.page_classification === 'MONOCHROME' ? 'Applicable B&W rate and verified surcharges' : 'Colored base tier only'}</td></tr>) ?? [])}</tbody></table></div></div> : null}
+      <AnalysisRefresh active={active} />
+      {complete && !hasPrintableContent ? <p role="alert" className="mt-7 rounded-xl border border-amber-300 bg-amber-50 p-4 text-center font-semibold text-amber-950">No printable content was detected. Replace the file to continue.</p> : null}
+      {complete && hasPrintableContent ? <Link href={`/guest/order/draft/${submissionId}/configuration`} className="mt-7 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">Continue to Configuration</Link> : null}
+      <Link href={`/guest/order/draft/${submissionId}`} className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-800 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#315fdc]">Back to files</Link>
+    </section>
+  </div></main>
+}

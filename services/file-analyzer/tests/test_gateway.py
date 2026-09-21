@@ -37,11 +37,12 @@ class Client:
         self.calls: list[tuple[str, dict[str, object]]] = []
         self.responses: dict[str, object] = {}
         self.error: Exception | None = None
+        self.errors: dict[str, Exception] = {}
         self.storage = Storage()
 
     def rpc(self, name: str, parameters: dict[str, object]) -> Query:
         self.calls.append((name, parameters))
-        return Query(self.responses.get(name), self.error)
+        return Query(self.responses.get(name), self.errors.get(name, self.error))
 
 
 class Bucket:
@@ -121,6 +122,44 @@ def gateway(settings: Settings) -> tuple[SupabaseGateway, Client]:
     return SupabaseGateway(settings, client), client  # type: ignore[arg-type]
 
 
+def test_completion_falls_back_only_on_not_eligible(settings: Settings) -> None:
+    instance, client = gateway(settings)
+    error = RuntimeError("not eligible")
+    error.code = "P0002"  # type: ignore[attr-defined]
+    client.errors["complete_registered_customer_file_analysis_attempt"] = error
+    client.responses["complete_guest_file_analysis_attempt"] = str(ANALYSIS_ID)
+    result = ProcessorResult(total_pages=7, summary={}, page_results=[])
+    assert instance.complete_analysis(ANALYSIS_ID, "worker-test", result) == ANALYSIS_ID
+    assert [name for name, _ in client.calls] == [
+        "complete_registered_customer_file_analysis_attempt",
+        "complete_guest_file_analysis_attempt",
+    ]
+    assert client.calls[0][1] == client.calls[1][1]
+
+
+def test_completion_does_not_fallback_on_infrastructure_error(settings: Settings) -> None:
+    instance, client = gateway(settings)
+    client.errors["complete_registered_customer_file_analysis_attempt"] = RuntimeError("unavailable")
+    with pytest.raises(GatewayUnavailable):
+        instance.complete_analysis(
+            ANALYSIS_ID, "worker-test", ProcessorResult(total_pages=7, summary={}, page_results=[])
+        )
+    assert [name for name, _ in client.calls] == ["complete_registered_customer_file_analysis_attempt"]
+
+
+@pytest.mark.parametrize("response", [str(FILE_ID), None, {}, "not-a-uuid"])
+def test_guest_completion_response_fails_closed(settings: Settings, response: object) -> None:
+    instance, client = gateway(settings)
+    error = RuntimeError("not eligible")
+    error.code = "P0002"  # type: ignore[attr-defined]
+    client.errors["complete_registered_customer_file_analysis_attempt"] = error
+    client.responses["complete_guest_file_analysis_attempt"] = response
+    with pytest.raises(GatewayUnavailable):
+        instance.complete_analysis(
+            ANALYSIS_ID, "worker-test", ProcessorResult(total_pages=7, summary={}, page_results=[])
+        )
+
+
 def bw_context(**changes: object) -> ClaimContext:
     return ClaimContext.model_validate(
         claim_data(
@@ -152,6 +191,19 @@ def test_queue_uses_exact_approved_rpc(settings: Settings) -> None:
     ]
 
 
+def test_queue_falls_back_to_guest_boundary(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    rejected = RuntimeError("not eligible")
+    rejected.code = "P0002"  # type: ignore[attr-defined]
+    client.errors["queue_registered_customer_file_analysis"] = rejected
+    client.responses["queue_guest_file_analysis"] = str(ANALYSIS_ID)
+    assert subject.queue_analysis(FILE_ID) == ANALYSIS_ID
+    assert [name for name, _parameters in client.calls] == [
+        "queue_registered_customer_file_analysis",
+        "queue_guest_file_analysis",
+    ]
+
+
 def test_state_read_uses_exact_approved_rpc(settings: Settings) -> None:
     subject, client = gateway(settings)
     client.responses["get_registered_customer_file_analysis_state"] = state_data()
@@ -162,6 +214,15 @@ def test_state_read_uses_exact_approved_rpc(settings: Settings) -> None:
             {"p_analysis_id": str(ANALYSIS_ID)},
         )
     ]
+
+
+def test_state_read_falls_back_to_guest_boundary(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    rejected = RuntimeError("not eligible")
+    rejected.code = "P0002"  # type: ignore[attr-defined]
+    client.errors["get_registered_customer_file_analysis_state"] = rejected
+    client.responses["get_guest_file_analysis_state"] = state_data()
+    assert subject.get_analysis_state(ANALYSIS_ID).status.value == "queued"
 
 
 def test_claim_next_uses_worker_lease_and_workload_parameters(settings: Settings) -> None:
@@ -216,6 +277,45 @@ def test_lane_claim_uses_configurable_immutable_workload_thresholds(
                 "p_interactive_max_bytes": 10_485_760,
             },
         )
+    ]
+
+
+def test_idle_registered_lane_claims_guest_work(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["claim_next_registered_customer_file_analysis_lane"] = None
+    client.responses["claim_next_guest_file_analysis_lane"] = claim_data(
+        original_object_path="walk-in/session/submission/1"
+    )
+    context = subject.claim_next_analysis(
+        "worker-interactive", "afa-book-binding-test-v1", "interactive", 120, 3, 10, 10_485_760
+    )
+    assert context is not None
+    assert context.original_object_path == "walk-in/session/submission/1"
+    assert [name for name, _parameters in client.calls] == [
+        "claim_next_registered_customer_file_analysis_lane",
+        "claim_next_guest_file_analysis_lane",
+    ]
+
+
+def test_guest_claim_release_uses_guest_attempt_boundary(settings: Settings) -> None:
+    subject, client = gateway(settings)
+    client.responses["claim_next_registered_customer_file_analysis_lane"] = None
+    client.responses["claim_next_guest_file_analysis_lane"] = claim_data(
+        original_object_path="walk-in/session/submission/1"
+    )
+    client.responses["release_guest_file_analysis_attempt"] = {
+        "released": True,
+        "canceled_submission_id": None,
+    }
+    context = subject.claim_next_analysis(
+        "worker-interactive", "afa-book-binding-test-v1", "interactive", 120, 3, 10, 10_485_760
+    )
+    assert context is not None
+    assert subject.release_analysis(context.analysis_id, "worker-interactive").released is True
+    assert [name for name, _parameters in client.calls] == [
+        "claim_next_registered_customer_file_analysis_lane",
+        "claim_next_guest_file_analysis_lane",
+        "release_guest_file_analysis_attempt",
     ]
 
 
@@ -333,6 +433,53 @@ def test_docx_analysis_downloads_only_the_trusted_private_preview(
     assert client.storage.calls == [("order-previews", "registered/preview.pdf")]
 
 
+def test_canonical_artifact_falls_back_only_on_not_eligible(
+    settings: Settings,
+) -> None:
+    guest_path = "walk-in/session/submission/1"
+    subject, client = gateway(settings)
+    rejected = RuntimeError("not eligible")
+    rejected.code = "P0002"  # type: ignore[attr-defined]
+    client.errors["get_registered_customer_canonical_analysis_artifact"] = rejected
+    client.responses["get_guest_canonical_analysis_artifact"] = canonical_data(
+        path=guest_path
+    )
+
+    artifact = subject.download_analysis_artifact(
+        bw_context(original_object_path=guest_path)
+    )
+
+    expected_parameters = {"p_analysis_id": str(ANALYSIS_ID)}
+    assert artifact.source == "validated_original"
+    assert client.calls == [
+        (
+            "get_registered_customer_canonical_analysis_artifact",
+            expected_parameters,
+        ),
+        ("get_guest_canonical_analysis_artifact", expected_parameters),
+    ]
+    assert client.storage.calls == [("order-files", guest_path)]
+
+    unavailable_subject, unavailable_client = gateway(settings)
+    unavailable_client.errors[
+        "get_registered_customer_canonical_analysis_artifact"
+    ] = RuntimeError("database unavailable")
+    unavailable_client.responses[
+        "get_guest_canonical_analysis_artifact"
+    ] = canonical_data(path=guest_path)
+    with pytest.raises(GatewayUnavailable):
+        unavailable_subject.download_analysis_artifact(
+            bw_context(original_object_path=guest_path)
+        )
+    assert unavailable_client.calls == [
+        (
+            "get_registered_customer_canonical_analysis_artifact",
+            expected_parameters,
+        )
+    ]
+    assert unavailable_client.storage.calls == []
+
+
 def test_artifact_download_fails_closed_for_untrusted_shape(
     settings: Settings,
 ) -> None:
@@ -402,4 +549,3 @@ def test_gateway_exposes_no_public_table_or_storage_api(settings: Settings) -> N
     assert not hasattr(subject, "table")
     assert not hasattr(subject, "storage")
     assert hasattr(client, "storage")
-

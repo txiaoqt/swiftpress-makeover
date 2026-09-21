@@ -13,7 +13,12 @@ type OriginalPhoto = {
   bucket: 'order-files'
   object_path: string
   sha256_hex: string
+  storage_scope: 'registered' | 'walk_in_temporary'
 }
+
+const uuidPathSegment = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+const registeredObjectPath = new RegExp(`^registered/${uuidPathSegment}/${uuidPathSegment}/[1-9][0-9]*$`, 'i')
+const guestObjectPath = new RegExp(`^walk-in/${uuidPathSegment}/${uuidPathSegment}/[1-9][0-9]*$`, 'i')
 
 function parseOriginalPhoto(value: unknown): OriginalPhoto | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
@@ -22,7 +27,10 @@ function parseOriginalPhoto(value: unknown): OriginalPhoto | null {
       typeof row.order_id !== 'string' || !uuidPattern.test(row.order_id) ||
       typeof row.original_file_name !== 'string' || !row.original_file_name.trim() ||
       (row.mime_type !== 'image/jpeg' && row.mime_type !== 'image/png') || row.bucket !== 'order-files' ||
-      typeof row.object_path !== 'string' || !row.object_path.startsWith('registered/') ||
+      (row.storage_scope !== 'registered' && row.storage_scope !== 'walk_in_temporary') ||
+      typeof row.object_path !== 'string' ||
+      (row.storage_scope === 'registered' && !registeredObjectPath.test(row.object_path)) ||
+      (row.storage_scope === 'walk_in_temporary' && !guestObjectPath.test(row.object_path)) ||
       typeof row.sha256_hex !== 'string' || !/^[0-9a-f]{64}$/.test(row.sha256_hex)) return null
   return row as OriginalPhoto
 }
@@ -51,7 +59,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   const { data: stored, error: storageError } = await admin.storage.from(photo.bucket).download(photo.object_path)
   if (storageError || !stored) return new Response('Photo unavailable', { status: 409 })
   const content = Buffer.from(await stored.arrayBuffer())
-  if (createHash('sha256').update(content).digest('hex') !== photo.sha256_hex) return new Response('Photo integrity check failed', { status: 409 })
+  const matchesSignature = photo.mime_type === 'image/png'
+    ? content.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    : content.subarray(0, 3).equals(Buffer.from([255, 216, 255]))
+  if (!matchesSignature || createHash('sha256').update(content).digest('hex') !== photo.sha256_hex) return new Response('Photo integrity check failed', { status: 409 })
 
   return new Response(content, { headers: {
     'Cache-Control': 'private, no-store, max-age=0',

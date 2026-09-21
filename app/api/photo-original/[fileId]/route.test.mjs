@@ -8,11 +8,14 @@ import ts from 'typescript'
 const require = createRequire(import.meta.url)
 const validFileId = '00000000-0000-4000-8000-000000000075'
 const orderId = '00000000-0000-4000-8000-000000000076'
-const content = Buffer.from('synthetic private photo')
+const content = Buffer.from([255, 216, 255, ...Buffer.from('synthetic private photo')])
 const hash = createHash('sha256').update(content).digest('hex')
 
-function loadRoute({ claims = { data: { claims: { sub: validFileId } }, error: null }, authorized = true } = {}) {
+function loadRoute({ claims = { data: { claims: { sub: validFileId } }, error: null }, authorized = true, storageScope = 'registered' } = {}) {
   let privilegedCalls = 0
+  const objectPath = storageScope === 'registered'
+    ? 'registered/00000000-0000-4000-8000-000000000071/00000000-0000-4000-8000-000000000072/1'
+    : 'walk-in/00000000-0000-4000-8000-000000000073/00000000-0000-4000-8000-000000000072/1'
   const requestClient = { auth: { getClaims: async () => claims }, rpc: async (name, args) => {
     assert.equal(name, 'can_access_photo_original')
     assert.deepEqual(args, { p_order_id: orderId, p_file_id: validFileId })
@@ -22,10 +25,10 @@ function loadRoute({ claims = { data: { claims: { sub: validFileId } }, error: n
     privilegedCalls += 1
     assert.equal(name, 'get_photo_original_for_secure_download')
     assert.deepEqual(args, { p_order_id: orderId, p_file_id: validFileId })
-    return { data: { file_id: validFileId, order_id: orderId, original_file_name: 'Portrait.jpg', mime_type: 'image/jpeg', bucket: 'order-files', object_path: 'registered/customer/submission/1', sha256_hex: hash }, error: null }
+    return { data: { file_id: validFileId, order_id: orderId, original_file_name: 'Portrait.jpg', mime_type: 'image/jpeg', bucket: 'order-files', object_path: objectPath, sha256_hex: hash, storage_scope: storageScope }, error: null }
   }, storage: { from: (bucket) => ({ download: async (path) => {
     privilegedCalls += 1
-    assert.equal(bucket, 'order-files'); assert.equal(path, 'registered/customer/submission/1')
+    assert.equal(bucket, 'order-files'); assert.equal(path, objectPath)
     return { data: new Blob([content]), error: null }
   } }) } }
   const source = readFileSync(new URL('./route.ts', import.meta.url), 'utf8')
@@ -64,4 +67,12 @@ test('authorized Photo download streams only the resolved original with no-store
   assert.equal(response.headers.get('content-type'), 'image/jpeg')
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), content)
   assert.equal(route.privilegedCalls(), 2)
+})
+
+test('authorized Guest Photo download accepts only the trusted walk-in origin', async () => {
+  const route = loadRoute({ storageScope: 'walk_in_temporary' })
+  const response = await invoke(route.GET)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), content)
 })

@@ -165,9 +165,13 @@ SELECT ok(
       AND pg_catalog.pg_get_expr(
         policy_record.polqual,
         policy_record.polrelid
-      ) LIKE '%request.jwt.claims%service_role%canonical_sha256_hex IS NOT NULL%'
+      ) LIKE '%swiftpress_is_service_role_request()%canonical_sha256_hex IS NOT NULL%'
+      AND pg_catalog.pg_get_expr(
+        policy_record.polqual,
+        policy_record.polrelid
+      ) LIKE '%walk_in_temporary%pricing_snapshot%'
   ),
-  'resolver owner RLS is limited to service-role claims and trusted canonical rows'
+  'resolver owner RLS is limited to service-role trusted Registered or snapshot-bound Guest canonical rows'
 );
 SELECT is(
   (SELECT count(*)

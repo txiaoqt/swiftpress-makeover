@@ -1,0 +1,8 @@
+BEGIN;
+
+REVOKE swiftpress_guest_function_acl_replay_bridge FROM postgres;
+REVOKE swiftpress_file_analysis_owner
+FROM swiftpress_guest_function_acl_replay_bridge;
+DROP ROLE swiftpress_guest_function_acl_replay_bridge;
+
+COMMIT;

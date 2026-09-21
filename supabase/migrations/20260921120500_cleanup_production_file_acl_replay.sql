@@ -1,0 +1,8 @@
+BEGIN;
+
+REVOKE swiftpress_production_file_acl_replay_bridge FROM postgres;
+REVOKE swiftpress_secure_file_authorization_owner
+FROM swiftpress_production_file_acl_replay_bridge;
+DROP ROLE swiftpress_production_file_acl_replay_bridge;
+
+COMMIT;

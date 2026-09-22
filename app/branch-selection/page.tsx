@@ -114,12 +114,12 @@ export default async function BranchSelectionPage({
         showBranchLink={false}
       />
 
-      <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-10">
+      <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-12">
         <div className="mx-auto w-full max-w-2xl">
           {!submissionId ? (
             <Link
               href="/"
-              className="mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-slate-700 outline-none transition-colors hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2"
+              className="mb-4 inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-slate-700 outline-none transition-colors hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2"
             >
               <span aria-hidden="true">←</span>
               Back to Home
@@ -128,25 +128,27 @@ export default async function BranchSelectionPage({
 
           <section
             aria-labelledby="branch-selection-heading"
-            className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+            className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-8"
           >
             <h1
               id="branch-selection-heading"
               className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl"
             >
-              Select your SwiftPress branch
+              {submissionId
+                ? 'Select your SwiftPress branch'
+                : 'Select a branch'}
             </h1>
 
-            <p className="mt-3 text-sm leading-6 text-slate-600">
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
               {submissionId
                 ? 'Choose an active branch for this order setup. SwiftPress will perform the protected branch change before updating your current session branch.'
-                : 'Choose a branch for your order. You can change it before uploading your first file.'}
+                : 'Choose where your order will be processed. You can change branches before uploading your first file.'}
             </p>
 
             {selectedBranch ? (
               <div
                 role="status"
-                className="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4"
+                className="mt-6 rounded-lg border border-blue-200 bg-blue-50 p-4"
               >
                 <p className="text-sm font-semibold text-blue-950">
                   {submissionId

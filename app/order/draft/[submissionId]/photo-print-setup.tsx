@@ -35,7 +35,7 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
     setMaterial(null)
     setAddOns([])
     setNameToDisplay('')
-    setMessage('Your uploaded photo is kept. Choose the options for this mode.')
+    setMessage('')
   }
 
   function toggleAddOn(code: PhotoAddOnCode) {
@@ -82,67 +82,71 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
 
   return (
     <section aria-labelledby="photo-configuration-heading" className="mt-9 border-t border-slate-200 pt-8">
-      <h2 id="photo-configuration-heading" className="text-2xl font-bold text-[#19285f]">Photo Print configuration</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-600">Choose Package or Loose Photo Print. Your uploaded photo stays attached when you switch modes.</p>
+      <h2 id="photo-configuration-heading" className="text-2xl font-bold tracking-tight text-[#19285f]">Photo Print Configuration</h2>
+      <p className="mt-2 text-sm leading-6 text-slate-600">Choose a package or customize individual photo prints.</p>
 
-      <div role="tablist" aria-label="Photo Print mode" className="mt-5 grid grid-cols-2 border-b border-slate-300">
+      <div role="tablist" aria-label="Photo Print mode" className="mt-5 grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
         {([['package', 'Package'], ['loose_print', 'Loose Photo Print']] as const).map(([value, label]) => (
           <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => changeMode(value)}
-            className={`min-h-12 border-b-2 px-4 py-3 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc] ${mode === value ? 'border-[#19285f] text-[#19285f]' : 'border-transparent text-slate-500'}`}>
+            className={`min-h-11 rounded-md border px-3 py-2.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 ${mode === value ? 'border-slate-200 bg-white text-[#19285f] shadow-sm' : 'border-transparent text-slate-600 hover:bg-white/70 hover:text-[#19285f]'}`}>
             {label}
           </button>
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_0.8fr]">
-        <fieldset className="rounded-xl bg-[#edf0ff] p-5 sm:p-6">
-          <legend className="sr-only">{mode === 'package' ? 'Select a complete package' : 'Select a photo size'}</legend>
-          <h3 aria-hidden="true" className="text-lg font-bold text-[#19285f]">{mode === 'package' ? 'Select a complete package' : 'Select a photo size'}</h3>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_15rem]">
+        <fieldset className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:p-5">
+          <legend className="sr-only">{mode === 'package' ? 'Select a package' : 'Select a photo size'}</legend>
+          <h3 aria-hidden="true" className="text-lg font-bold text-[#19285f]">{mode === 'package' ? 'Select a package' : 'Select a photo size'}</h3>
+          <div className="mt-4 grid gap-3">
             {options.map((option) => {
               const rate = option.rates.find((item) => item.material === (mode === 'package' ? null : material))
-              return <label key={option.code} className={`flex min-h-24 cursor-pointer gap-3 rounded-xl border bg-white p-4 outline-none transition focus-within:ring-2 focus-within:ring-[#315fdc] ${optionCode === option.code ? 'border-[#315fdc] shadow-sm' : 'border-transparent'}`}>
-                <input type="radio" name="photo_option" value={option.code} checked={optionCode === option.code} onChange={() => setOptionCode(option.code)} className="mt-1 size-5" />
-                <span><span className="block font-bold text-[#19285f]">{option.display_name}</span><span className="mt-1 block text-sm text-slate-600">{option.description}</span><span className="mt-2 block text-sm font-semibold text-slate-900">{rate ? formatPhp(rate.amount) : mode === 'loose_print' ? 'Choose material for price' : ''}</span></span>
+              return <label key={option.code} className={`flex min-h-20 cursor-pointer items-start gap-3 rounded-lg border bg-white p-4 outline-none transition-colors focus-within:ring-2 focus-within:ring-[#315fdc] focus-within:ring-offset-2 ${optionCode === option.code ? 'border-[#315fdc] bg-blue-50/40' : 'border-slate-200 hover:border-blue-300'}`}>
+                <input type="radio" name="photo_option" value={option.code} checked={optionCode === option.code} onChange={() => setOptionCode(option.code)} className="mt-1 size-5 shrink-0 accent-[#315fdc]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold text-[#19285f]">{option.display_name}</span>
+                  <span className="mt-1 block text-sm leading-5 text-slate-600">{option.description}</span>
+                </span>
+                <span className="shrink-0 pl-2 text-right text-sm font-semibold text-slate-900">{rate ? formatPhp(rate.amount) : mode === 'loose_print' ? 'Choose material' : ''}</span>
               </label>
             })}
           </div>
         </fieldset>
 
-        <div className="space-y-5">
-          {mode === 'loose_print' ? <fieldset className="rounded-xl bg-[#edf0ff] p-5">
+        <div className="space-y-4">
+          {mode === 'loose_print' ? <fieldset className="rounded-lg border border-slate-200 bg-slate-50 p-4">
             <legend className="sr-only">Photo paper</legend>
             <h3 aria-hidden="true" className="text-lg font-bold text-[#19285f]">Photo paper</h3>
             <div className="mt-3 grid gap-3">
-              {([['glossy', 'Glossy Photo Paper'], ['matte', 'Matte Photo Paper']] as const).map(([value, label]) => <label key={value} className={`flex min-h-12 items-center gap-3 rounded-lg border bg-white px-4 ${material === value ? 'border-[#315fdc]' : 'border-transparent'}`}><input type="radio" name="photo_material" checked={material === value} onChange={() => setMaterial(value)} className="size-5" />{label}</label>)}
+              {([['glossy', 'Glossy Photo Paper'], ['matte', 'Matte Photo Paper']] as const).map(([value, label]) => <label key={value} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border bg-white px-4 py-2.5 text-sm font-medium outline-none transition-colors focus-within:ring-2 focus-within:ring-[#315fdc] focus-within:ring-offset-2 ${material === value ? 'border-[#315fdc] bg-blue-50/40 text-[#19285f]' : 'border-slate-200 hover:border-blue-300'}`}><input type="radio" name="photo_material" checked={material === value} onChange={() => setMaterial(value)} className="size-5 shrink-0 accent-[#315fdc]" />{label}</label>)}
             </div>
           </fieldset> : null}
 
-          <label className="block rounded-xl bg-[#edf0ff] p-5 font-semibold text-[#19285f]">
-            {mode === 'package' ? 'Complete sets' : 'Pieces'}
-            <input type="number" min={1} step={1} value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950" />
+          <label className="block rounded-lg border border-slate-200 bg-slate-50 p-4 font-semibold text-[#19285f]">
+            {mode === 'package' ? 'Number of sets' : 'Pieces'}
+            <input type="number" min={1} step={1} value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-950 outline-none focus:border-[#315fdc] focus:ring-2 focus:ring-[#315fdc]/20" />
           </label>
         </div>
       </div>
 
-      {mode === 'package' ? <fieldset className="mt-6 rounded-xl bg-[#edf0ff] p-5 sm:p-6">
-        <legend className="px-1 text-lg font-bold text-[#19285f]">Optional editing add-ons</legend>
-        <p className="mt-1 text-sm text-slate-600">Each selected add-on is charged once for this one uploaded photo, not per set. With Name can be combined with either Formal Attire or Toga; Formal Attire and Toga cannot be selected together.</p>
+      {mode === 'package' ? <fieldset className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:p-5">
+        <legend className="sr-only">Optional editing add-ons</legend>
+        <h3 aria-hidden="true" className="text-lg font-bold text-[#19285f]">Optional editing add-ons</h3>
+        <p className="mt-1 text-sm leading-6 text-slate-600">Add-ons apply once per uploaded photo. Formal Attire and Toga cannot be combined.</p>
         <div className="mt-4 grid gap-3">
-          {(['with_name', 'formal_attire', 'toga'] as const).map((code) => <label key={code} className="flex min-h-12 items-center justify-between gap-3 rounded-lg bg-white px-4 py-3"><span className="flex items-center gap-3"><input type="checkbox" checked={addOns.includes(code)} onChange={() => toggleAddOn(code)} className="size-5" />{photoAddOnLabel(code)}</span><span className="font-semibold">+{formatPhp(authoritativePackageAddOns[code]?.amount ?? 0)}</span></label>)}
+          {(['with_name', 'formal_attire', 'toga'] as const).map((code) => <label key={code} className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg border bg-white px-4 py-3 outline-none transition-colors focus-within:ring-2 focus-within:ring-[#315fdc] focus-within:ring-offset-2 ${addOns.includes(code) ? 'border-[#315fdc] bg-blue-50/40' : 'border-slate-200 hover:border-blue-300'}`}><span className="flex min-w-0 items-center gap-3"><input type="checkbox" checked={addOns.includes(code)} onChange={() => toggleAddOn(code)} className="size-5 shrink-0 accent-[#315fdc]" /><span className="font-medium text-slate-900">{photoAddOnLabel(code)}</span></span><span className="shrink-0 font-semibold text-[#19285f]">+{formatPhp(authoritativePackageAddOns[code]?.amount ?? 0)}</span></label>)}
         </div>
-        {addOns.includes('with_name') ? <label className="mt-4 block font-semibold text-[#19285f]">Name to Display<input value={nameToDisplay} maxLength={120} required onChange={(event) => setNameToDisplay(event.target.value)} className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950" /><span className="mt-1 block text-xs font-normal text-slate-600">Capitalization will be kept exactly as entered.</span></label> : null}
+        {addOns.includes('with_name') ? <label className="mt-4 block font-semibold text-[#19285f]">Name to Display<input value={nameToDisplay} maxLength={120} required onChange={(event) => setNameToDisplay(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-950 outline-none focus:border-[#315fdc] focus:ring-2 focus:ring-[#315fdc]/20" /><span className="mt-1 block text-xs font-normal text-slate-600">Capitalization will be kept exactly as entered.</span></label> : null}
       </fieldset> : null}
 
-      {selected ? <div className="mt-6 rounded-xl border border-slate-200 p-5">
+      {selected ? <div className="mt-6 rounded-lg border border-slate-200 bg-white px-4 py-3 sm:px-5">
         <h3 className="font-bold text-[#19285f]">Price preview</h3>
-        <p className="mt-2 text-sm text-slate-600">Display only. SwiftPress recalculates from protected database rates before Review.</p>
-        <div className="mt-3 flex items-center justify-between text-lg font-bold"><span>Estimated total</span><span>{formatPhp(displayTotal)}</span></div>
-        {mode === 'package' && selected.included_quantity ? <p className="mt-2 text-sm">Total physical output: <strong>{selected.included_quantity * quantity} pieces</strong></p> : null}
+        <div className="mt-2 flex items-center justify-between gap-4 text-lg font-bold"><span>Estimated total</span><span>{formatPhp(displayTotal)}</span></div>
+        {mode === 'package' && selected.included_quantity ? <p className="mt-1 text-sm font-semibold text-slate-700">{selected.included_quantity * quantity} pieces</p> : null}
       </div> : null}
 
-      <button type="button" onClick={review} disabled={pending || configuration.file?.validation_status !== 'valid'} className="mt-7 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white outline-none hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : 'Review Photo Print Order'}</button>
-      {configuration.file?.validation_status !== 'valid' ? <p className="mt-3 text-center text-sm text-slate-600">Upload one photo and wait for validation before reviewing.</p> : null}
+      <button type="button" onClick={review} disabled={pending || configuration.file?.validation_status !== 'valid'} className="mx-auto mt-6 flex min-h-11 w-full max-w-md items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : 'Review Photo Print Order'}</button>
+      {configuration.file?.validation_status !== 'valid' ? <p className="mt-3 text-center text-sm text-slate-600">Upload and validate a photo to continue.</p> : null}
       {message ? <p role="status" className="mt-3 rounded-lg bg-blue-50 p-3 text-center text-sm text-blue-950">{message}</p> : null}
     </section>
   )

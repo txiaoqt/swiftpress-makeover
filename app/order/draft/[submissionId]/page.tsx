@@ -324,7 +324,14 @@ export default async function DraftUploadPage({
                 context={context}
               />
               {parsedPhotoConfiguration ? <PhotoPrintSetup configuration={parsedPhotoConfiguration} /> : null}
-              <ActiveOrderExit submissionId={submissionId} kind="cancel" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50" />
+              <ActiveOrderExit
+                submissionId={submissionId}
+                kind="cancel"
+                label={parsedPhotoConfiguration ? 'Cancel' : undefined}
+                className={parsedPhotoConfiguration
+                  ? 'mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 outline-none transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2'
+                  : 'mt-4 inline-flex min-h-11 items-center justify-center rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50'}
+              />
             </div>
           </section>
         </div>

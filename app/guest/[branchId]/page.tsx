@@ -1,8 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
 
-import { createAdminClient } from '../../../lib/supabase/admin'
 import { getGuestSession } from '../../../lib/auth/guest-session'
 import { recoverAnchoredGuestOrder } from '../../../lib/guest/anchored-order-recovery'
+import { createClient } from '../../../lib/supabase/server'
 import { StartGuestForm } from './start-guest-form'
 
 const uuidPattern =
@@ -12,12 +12,16 @@ export default async function GuestBranchEntryPage({ params }: { params: Promise
   const { branchId } = await params
   if (!uuidPattern.test(branchId)) notFound()
 
-  const { data: branch } = await createAdminClient()
+  const supabase = await createClient()
+  const { data: branch, error: branchError } = await supabase
     .from('public_active_branches')
     .select('id, name, address')
     .eq('id', branchId)
     .maybeSingle()
 
+  if (branchError) {
+    throw new Error('SwiftPress could not load the Guest branch.')
+  }
   if (!branch) notFound()
 
   const session = await getGuestSession()

@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 
 import { getGuestSession } from '../../../../lib/auth/guest-session'
 import { recoverAnchoredGuestOrder } from '../../../../lib/guest/anchored-order-recovery'
-import { createAdminClient } from '../../../../lib/supabase/admin'
+import { createClient } from '../../../../lib/supabase/server'
 import { GuestServiceForm } from './guest-service-form'
 
 export default async function GuestServiceSelectionPage() {
@@ -14,12 +14,22 @@ export default async function GuestServiceSelectionPage() {
     redirect('/guest/session-ended')
   }
 
-  const [{ data: branch }, { data: services, error }] = await Promise.all([
-    createAdminClient().from('public_active_branches').select('id, name, address').eq('id', session.branchId).maybeSingle(),
-    createAdminClient().from('public_service_catalog').select('code, display_name, sort_order').eq('allows_walk_in_orders', true).order('sort_order'),
+  const supabase = await createClient()
+  const [
+    { data: branch, error: branchError },
+    { data: services, error: serviceError },
+  ] = await Promise.all([
+    supabase.from('public_active_branches').select('id, name, address').eq('id', session.branchId).maybeSingle(),
+    supabase.from('public_service_catalog').select('code, display_name, sort_order').eq('allows_walk_in_orders', true).order('sort_order'),
   ])
 
-  if (!branch || error) redirect('/guest/session-ended')
+  if (branchError) {
+    throw new Error('SwiftPress could not load the Guest branch.')
+  }
+  if (serviceError) {
+    throw new Error('SwiftPress could not load Guest services.')
+  }
+  if (!branch) redirect('/guest/session-ended')
   const options = (services ?? [])
     .filter((service) => ['bw_print', 'colored_print', 'book_binding', 'photo_print'].includes(service.code))
     .map((service) => ({ code: service.code, displayName: service.display_name }))

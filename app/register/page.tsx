@@ -91,7 +91,7 @@ export default function RegisterPage() {
 
               <Link
                 href="/login"
-                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-950 px-5 py-2.5 font-semibold text-white outline-none transition hover:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2"
+                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-950 px-5 py-2.5 font-semibold !text-white outline-none transition hover:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2"
               >
                 Continue to sign in
               </Link>

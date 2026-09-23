@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -16,7 +22,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className="h-full bg-slate-50">
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`${inter.className} h-full bg-slate-50`}
+    >
       <body className="min-h-full bg-slate-50 text-slate-950 antialiased">
         {children}
       </body>

@@ -75,8 +75,8 @@ export default async function OrderReviewPage({
 
           {isLocked ? <p role="status" className="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-center font-semibold text-blue-950">Configuration, files, analysis, cost items, and total were accepted when you proceeded and can no longer be changed.</p> : null}
 
-          <section className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
-            <div className="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+          <section className="mt-8 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+            <div className={`grid gap-px bg-slate-200 sm:grid-cols-2 ${isColoredPrint ? 'md:grid-cols-3 lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
               {[
                 ['Branch', preview.branch.name],
                 ['Service', preview.service.display_name],
@@ -84,7 +84,10 @@ export default async function OrderReviewPage({
                 ...(isColoredPrint ? [['Paper Stock', coloredPreview?.paper_stock_display_name ?? 'Standard Bond']] : []),
                 ['Copies', String(preview.quantity)],
               ].map(([label, value]) => (
-                <div key={label} className="bg-[#edf0ff] p-5">
+                <div
+                  key={label}
+                  className={`bg-[#edf0ff] p-5 ${isColoredPrint && label === 'Paper Stock' ? 'md:col-span-2 lg:col-span-1' : ''} ${isColoredPrint && label === 'Copies' ? 'sm:col-span-2 md:col-span-1' : ''}`}
+                >
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
                   <p className="mt-2 font-bold text-[#19285f]">{value}</p>
                 </div>
@@ -92,35 +95,38 @@ export default async function OrderReviewPage({
             </div>
 
             <div className="p-5 sm:p-7">
-              <h2 className="text-xl font-bold text-[#19285f]">Uploaded documents</h2>
+              <h2 className="text-xl font-bold text-[#19285f]">Uploaded Documents</h2>
               <div className="mt-4 space-y-3">
                 {preview.files.map((file) => (
-                  <div key={file.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <div className="flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-950">{file.original_file_name}</p>
-                      <p className="mt-1 text-sm text-slate-600">{file.page_count} pages</p>
+                  <div key={file.id} className="flex items-start gap-3 rounded-lg border border-slate-300 bg-white p-4">
+                    <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-[#315fdc]">
+                      <svg viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8">
+                        <path d="M6 3.5h8l4 4v13H6v-17Z" strokeLinejoin="round" />
+                        <path d="M14 3.5v4h4M9 12h6M9 15.5h6" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-semibold text-slate-950">{file.original_file_name}</p>
+                      <p className="mt-1 text-sm text-slate-600">{file.page_count} {file.page_count === 1 ? 'page' : 'pages'}</p>
                     </div>
-                    <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-900">Accepted</span>
-                    </div>
-                    <CanonicalPdfPreview fileId={file.id} fileName={file.original_file_name} isDocx={isDocxFileName(file.original_file_name)} />
                   </div>
                 ))}
               </div>
+              {preview.files.map((file) => <CanonicalPdfPreview key={file.id} fileId={file.id} fileName={file.original_file_name} isDocx={isDocxFileName(file.original_file_name)} showDisplayFileName={false} customerHelperText="Review the final document that will be used for printing." />)}
 
-              <h2 className="mt-8 text-xl font-bold text-[#19285f]">Itemized cost</h2>
-              <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full min-w-[620px] text-left">
+              <h2 className="mt-8 text-xl font-bold text-[#19285f]">Itemized Cost</h2>
+              <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[620px] text-left text-sm">
                   <thead className="bg-[#c7d4ff] text-xs uppercase tracking-wide text-[#19285f]">
                     <tr><th className="px-4 py-3">Description</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Unit</th><th className="px-4 py-3 text-right">Amount</th></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {preview.cost_items.map((item) => (
                       <tr key={item.id}>
-                        <td className="px-4 py-4 font-medium">{item.description}</td>
-                        <td className="px-4 py-4 text-right">{item.quantity}</td>
-                        <td className="px-4 py-4 text-right">{formatPhp(item.unit_amount)}</td>
-                        <td className="px-4 py-4 text-right font-bold text-[#19285f]">{formatPhp(item.line_amount)}</td>
+                        <td className="px-4 py-3 font-medium text-slate-900">{item.description}</td>
+                        <td className="px-4 py-3 text-right text-slate-700">{item.quantity}</td>
+                        <td className="px-4 py-3 text-right text-slate-700">{formatPhp(item.unit_amount)}</td>
+                        <td className="px-4 py-3 text-right font-bold text-[#19285f]">{formatPhp(item.line_amount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -131,14 +137,14 @@ export default async function OrderReviewPage({
                 <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This order uses approved provisional {isBwPrint ? 'B&W Print' : isColoredPrint ? 'Colored Print' : 'Book Binding'} configuration. The accepted amount will be preserved when you proceed.</p>
               ) : null}
 
-              <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]">
+              <div className="mt-6 flex items-center justify-between border-t border-slate-200 px-4 pt-5 text-xl font-bold text-[#19285f]">
                 <span>Total Amount</span><span>{formatPhp(preview.total_amount)}</span>
               </div>
             </div>
           </section>
 
-          <div className="mx-auto mt-7 max-w-xl">
-            {isLocked ? <Link href={registeredCustomerPaymentPath(submissionId)} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc]">Return to Payment</Link> : <ProceedButton submissionId={submissionId} serviceCode={serviceCode} />}
+          <div className="mx-auto mt-4 w-full max-w-xl">
+            {isLocked ? <Link href={registeredCustomerPaymentPath(submissionId)} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">Return to Payment</Link> : <ProceedButton submissionId={submissionId} serviceCode={serviceCode} />}
           </div>
         </div>
       </main>

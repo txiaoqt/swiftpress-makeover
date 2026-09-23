@@ -7,6 +7,7 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
+  type ReactNode,
 } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -39,6 +40,9 @@ import {
 
 type RegisteredCustomerFileUploadProps = {
   context: RegisteredCustomerUploadContext
+  cardHeader: ReactNode
+  cardFooter: ReactNode
+  cancelAction: ReactNode
 }
 
 type OperationState =
@@ -94,6 +98,9 @@ function wait(milliseconds: number) {
 
 export function RegisteredCustomerFileUpload({
   context,
+  cardHeader,
+  cardFooter,
+  cancelAction,
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
 
@@ -849,7 +856,11 @@ export function RegisteredCustomerFileUpload({
   ])
 
   return (
-    <div className="mt-5">
+    <>
+      <div className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        {cardHeader}
+
+        <div className="mt-5">
       <section
         aria-labelledby="file-upload-heading"
       >
@@ -1079,10 +1090,17 @@ export function RegisteredCustomerFileUpload({
         )}
       </section>
 
+        </div>
+
+      </div>
+
+      {cardFooter}
+
+      <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
       {context.service_code === 'tarpaulin_printing' ? <button type="button"
         disabled={isBusy || !canContinueToConfiguration}
         onClick={() => router.push(`/order/draft/${context.submission_id}/configuration`)}
-        className="mx-auto mt-6 flex min-h-11 w-full max-w-md items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white disabled:opacity-50">
+        className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white disabled:opacity-50">
         Continue to Configuration
       </button> : null}
       {context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print' ? (
@@ -1102,7 +1120,7 @@ export function RegisteredCustomerFileUpload({
             )
           }
           aria-busy={isProceeding}
-          className="mx-auto mt-6 flex min-h-11 w-full max-w-md items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isProceeding
             ? analysisObservationState === 'processing'
@@ -1113,6 +1131,8 @@ export function RegisteredCustomerFileUpload({
               : 'Proceed to Analysis'}
         </button>
       ) : null}
-    </div>
+        {cancelAction}
+      </div>
+    </>
   )
 }

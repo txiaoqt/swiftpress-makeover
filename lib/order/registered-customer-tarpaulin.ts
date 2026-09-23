@@ -2,6 +2,10 @@ export type TarpaulinSelection = {
   size_id: string; material_id: string; landscape: boolean; quantity: number
   eyelets: 'four_corner_eyelets' | 'perimeter_eyelets'; hemming: boolean; layout_design: boolean
 }
+export const tarpaulinOrientationLabels = {
+  portrait: 'Portrait · short side wide',
+  landscape: 'Landscape · long side wide',
+} as const
 export type TarpaulinCatalog = {
   submission_id: string; quantity: number; draft: TarpaulinSelection | null
   settings: { maximum_quantity: number; recommended_resolution_dpi: number; is_provisional: boolean }

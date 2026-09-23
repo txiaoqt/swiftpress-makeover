@@ -81,7 +81,8 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
   }
 
   return (
-    <section aria-labelledby="photo-configuration-heading" className="mt-9 border-t border-slate-200 pt-8">
+    <>
+    <section aria-labelledby="photo-configuration-heading" className="mt-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <h2 id="photo-configuration-heading" className="text-2xl font-bold tracking-tight text-[#19285f]">Photo Print Configuration</h2>
       <p className="mt-2 text-sm leading-6 text-slate-600">Choose a package or customize individual photo prints.</p>
 
@@ -145,9 +146,13 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
         {mode === 'package' && selected.included_quantity ? <p className="mt-1 text-sm font-semibold text-slate-700">{selected.included_quantity * quantity} pieces</p> : null}
       </div> : null}
 
-      <button type="button" onClick={review} disabled={pending || configuration.file?.validation_status !== 'valid'} className="mx-auto mt-6 flex min-h-11 w-full max-w-md items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : 'Review Photo Print Order'}</button>
+    </section>
+
+    <div className="mx-auto mt-4 w-full max-w-xl">
+      <button type="button" onClick={review} disabled={pending || configuration.file?.validation_status !== 'valid'} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : 'Review Photo Print Order'}</button>
       {configuration.file?.validation_status !== 'valid' ? <p className="mt-3 text-center text-sm text-slate-600">Upload and validate a photo to continue.</p> : null}
       {message ? <p role="status" className="mt-3 rounded-lg bg-blue-50 p-3 text-center text-sm text-blue-950">{message}</p> : null}
-    </section>
+    </div>
+    </>
   )
 }

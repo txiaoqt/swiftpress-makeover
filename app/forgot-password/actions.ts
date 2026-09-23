@@ -1,7 +1,6 @@
 'use server'
 
-import { getSiteUrl } from '../../lib/supabase/config'
-import { createClient } from '../../lib/supabase/server'
+import { sendPasswordResetInstructions } from '../../lib/auth/password-recovery'
 
 export type ForgotPasswordActionState = {
   status: 'idle' | 'error' | 'success'
@@ -36,23 +35,7 @@ export async function requestPasswordResetAction(
     }
   }
 
-  const supabase = await createClient()
-  const redirectTo = new URL(
-    '/auth/recovery',
-    getSiteUrl(),
-  ).toString()
-
-  const { error } =
-    await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo,
-    })
-
-  if (error) {
-    return {
-      status: 'success',
-      message: recoveryRequestMessage,
-    }
-  }
+  await sendPasswordResetInstructions(email)
 
   return {
     status: 'success',

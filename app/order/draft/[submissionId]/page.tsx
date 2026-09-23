@@ -282,8 +282,11 @@ export default async function DraftUploadPage({
               </p>
             </div>
 
-            <div className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-              <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <RegisteredCustomerFileUpload
+              key={`${context.file_count}:${context.next_storage_object_name ?? 'full'}`}
+              context={context}
+              cardHeader={(
+                <div key="printing-branch" className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Printing branch
@@ -296,16 +299,24 @@ export default async function DraftUploadPage({
                   </p>
                 </div>
 
-                <div className="max-w-md sm:text-right">
+                <div className="max-w-md">
                   {context.branch_locked ? (
-                    <>
-                      <p className="text-sm font-semibold text-[#19285f]">
-                        Branch locked
-                      </p>
-                      <p className="mt-1 text-sm leading-6 text-slate-600">
-                        The branch is locked for this order setup because a file has already been added.
-                      </p>
-                    </>
+                    <div className="flex items-start gap-3 sm:border-l sm:border-slate-200 sm:pl-5">
+                      <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-100/70 text-[#315fdc]">
+                        <svg viewBox="0 0 24 24" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.8">
+                          <rect x="5" y="10" width="14" height="10" rx="2" />
+                          <path d="M8 10V7a4 4 0 0 1 8 0v3" strokeLinecap="round" />
+                        </svg>
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold text-[#19285f]">
+                          Branch locked
+                        </p>
+                        <p className="mt-1 text-sm leading-6 text-slate-600">
+                          Locked after the first file is added.
+                        </p>
+                      </div>
+                    </div>
                   ) : (
                     <Link
                       href={registeredCustomerDraftBranchSelectionPath(
@@ -318,21 +329,20 @@ export default async function DraftUploadPage({
                   )}
                 </div>
               </div>
-
-              <RegisteredCustomerFileUpload
-                key={`${context.file_count}:${context.next_storage_object_name ?? 'full'}`}
-                context={context}
-              />
-              {parsedPhotoConfiguration ? <PhotoPrintSetup configuration={parsedPhotoConfiguration} /> : null}
-              <ActiveOrderExit
+              )}
+              cardFooter={parsedPhotoConfiguration ? (
+                <PhotoPrintSetup configuration={parsedPhotoConfiguration} />
+              ) : null}
+              cancelAction={(
+                <ActiveOrderExit
+                key="cancel order"
                 submissionId={submissionId}
                 kind="cancel"
-                label={parsedPhotoConfiguration ? 'Cancel' : undefined}
-                className={parsedPhotoConfiguration
-                  ? 'mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 outline-none transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2'
-                  : 'mt-4 inline-flex min-h-11 items-center justify-center rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50'}
-              />
-            </div>
+                label="Cancel"
+                  className="flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 outline-none transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:border-red-400 active:bg-red-100 active:text-red-800 focus-visible:border-red-400 focus-visible:bg-red-50 focus-visible:text-red-700 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+                />
+              )}
+            />
           </section>
         </div>
       </main>

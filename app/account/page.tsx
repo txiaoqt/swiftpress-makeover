@@ -1,8 +1,8 @@
-import Link from 'next/link'
 import { Inter } from 'next/font/google'
 
 import { CustomerHeader } from '../../components/layout/customer-header'
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
+import { ChangePasswordDialog } from './change-password-dialog'
 
 const inter = Inter({
   subsets: ['latin'],
@@ -47,30 +47,12 @@ export default async function AccountPage() {
               View the information connected to your signed-in SwiftPress account.
             </p>
 
-            <nav
-              aria-label="Account settings"
-              className="mt-5 flex flex-wrap gap-2 border-b border-slate-300"
-            >
-              <a
-                href="#personal-details"
-                aria-current="page"
-                className="inline-flex min-h-10 items-center border-b-2 border-[#31559d] px-3 py-2 text-sm font-semibold text-[#1f306f] outline-none transition-colors hover:text-blue-700 focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-[#31559d] focus-visible:ring-offset-2"
-              >
-                Personal Details
-              </a>
-              <Link
-                href="/forgot-password"
-                className="inline-flex min-h-10 items-center border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-600 outline-none transition-colors hover:border-blue-300 hover:text-blue-700 focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-[#31559d] focus-visible:ring-offset-2"
-              >
-                Change Password
-              </Link>
-            </nav>
           </section>
 
           <section
             id="personal-details"
             aria-labelledby="personal-details-heading"
-            className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+            className="mt-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
           >
             <h2
               id="personal-details-heading"
@@ -111,13 +93,7 @@ export default async function AccountPage() {
               </p>
             </div>
 
-            <Link
-              href="/forgot-password"
-              className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#123f5b] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#0d334b] focus-visible:ring-2 focus-visible:ring-[#31559d] focus-visible:ring-offset-2 sm:mt-0 sm:w-auto sm:shrink-0"
-              style={{ color: '#ffffff' }}
-            >
-              Change password
-            </Link>
+            <ChangePasswordDialog email={email} />
           </section>
         </div>
       </main>

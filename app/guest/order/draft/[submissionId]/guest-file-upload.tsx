@@ -4,7 +4,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { createClient } from '../../../../../lib/supabase/client'
+import {
+  createGuestAnalysisObserver,
+  type GuestAnalysisObservationState,
+  type GuestAnalysisStatusResponse,
+} from '../../../../../lib/guest/guest-analysis-observation'
 import { guestDisplayLabel, readGuestJson, safeGuestMessage } from '../../../../../lib/guest/presentation'
+import {
+  checkGuestAnalysisServiceReadiness,
+  proceedToGuestAnalysis,
+} from './analysis-actions'
 
 type UploadContext = {
   submission_id: string
@@ -15,12 +24,24 @@ type UploadContext = {
   files: Array<{ id: string; original_file_name: string; validation_status: string }>
 }
 
-export function GuestFileUpload({ context }: { context: UploadContext }) {
+export function GuestFileUpload({
+  context,
+  serviceCode,
+  canProceedToAnalysis,
+}: {
+  context: UploadContext
+  serviceCode: string
+  canProceedToAnalysis: boolean
+}) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [processingFileId, setProcessingFileId] = useState<string | null>(null)
+  const [analysisState, setAnalysisState] = useState<GuestAnalysisObservationState>('idle')
+  const [analysisBusy, setAnalysisBusy] = useState(false)
+  const [analysisCycle, setAnalysisCycle] = useState(0)
+  const observeAsActive = useRef(false)
   const attempts = useRef(new Map<string, number>())
   const processing = useRef(false)
   const pendingIds = context.files.filter((file) => file.validation_status === 'pending').map((file) => file.id).join(',')
@@ -49,6 +70,90 @@ export function GuestFileUpload({ context }: { context: UploadContext }) {
     timer = setTimeout(retryNext, 3000)
     return () => { controller.abort(); clearTimeout(timer) }
   }, [pendingIds, busy, context.submission_id, router])
+
+  useEffect(() => {
+    if (!['bw_print', 'colored_print', 'book_binding'].includes(serviceCode)) return
+    const observer = createGuestAnalysisObserver({
+      initiallyObservedActive: observeAsActive.current,
+      readStatus: async (signal) => {
+        const response = await fetch(
+          `/guest/api/order/draft/${context.submission_id}/analysis-status`,
+          { cache: 'no-store', signal },
+        )
+        const body = await readGuestJson(response)
+        if (response.status === 401 || body.state === 'expired') return { state: 'expired' }
+        const state = body.state
+        if (state !== 'idle' && state !== 'queued' && state !== 'processing' && state !== 'completed' && state !== 'failed') {
+          throw new Error('Invalid analysis status response.')
+        }
+        return { state } as GuestAnalysisStatusResponse
+      },
+      onState: (state) => {
+        setAnalysisState(state)
+        if (state === 'queued' || state === 'processing') observeAsActive.current = true
+        if (state === 'failed') {
+          setAnalysisBusy(false)
+          setMessage('Analysis could not be completed. Please ask SwiftPress staff for assistance.')
+        }
+      },
+      onCompleted: () => {
+        router.replace(`/guest/order/draft/${context.submission_id}/analysis`)
+      },
+      onExpired: () => router.replace('/guest/session-ended'),
+    })
+    observer.start()
+    return () => observer.stop()
+  }, [analysisCycle, canProceedToAnalysis, context.submission_id, router, serviceCode])
+
+  async function proceedToAnalysis() {
+    if (analysisBusy || !canProceedToAnalysis) return
+    setAnalysisBusy(true)
+    setMessage('Preparing document analysisâ€¦')
+    const deadline = Date.now() + 90_000
+    try {
+      while (true) {
+        const readiness = await checkGuestAnalysisServiceReadiness()
+        if (readiness.status === 'expired') {
+          router.replace('/guest/session-ended')
+          return
+        }
+        if (readiness.status === 'ready') break
+        if (readiness.status === 'unavailable' || Date.now() >= deadline) {
+          setMessage('Document analysis is temporarily unavailable. Please try again shortly.')
+          setAnalysisBusy(false)
+          return
+        }
+        setMessage('Document analysis is warming upâ€¦')
+        await new Promise((resolve) => window.setTimeout(resolve, 4000))
+      }
+      const result = await proceedToGuestAnalysis(context.submission_id)
+      if (result.status === 'expired') {
+        router.replace('/guest/session-ended')
+        return
+      }
+      if (result.status === 'failed') {
+        setAnalysisState('failed')
+        setMessage('Analysis could not be completed. Please ask SwiftPress staff for assistance.')
+        setAnalysisBusy(false)
+        return
+      }
+      if (result.status !== 'ready') {
+        setMessage(result.status === 'blocked'
+          ? 'Every document must be valid and print-ready before analysis can begin.'
+          : 'Document analysis is temporarily unavailable. Please try again shortly.')
+        setAnalysisBusy(false)
+        return
+      }
+      observeAsActive.current = true
+      setAnalysisState('queued')
+      setMessage('Analysis is startingâ€¦')
+      setAnalysisBusy(false)
+      setAnalysisCycle((cycle) => cycle + 1)
+    } catch {
+      setMessage('Document analysis is temporarily unavailable. Please try again shortly.')
+      setAnalysisBusy(false)
+    }
+  }
 
   async function retry(fileId: string) {
     if (busy || processing.current) return
@@ -98,5 +203,18 @@ export function GuestFileUpload({ context }: { context: UploadContext }) {
     <div className="mt-8 border-t border-slate-200 pt-7"><h2 className="text-2xl font-bold text-[#19285f]">Current Files</h2><p className="mt-2 text-sm text-slate-600">SwiftPress checks uploaded files automatically.</p>
       {context.files.length ? <ul className="mt-4 space-y-3">{context.files.map(file => <li key={file.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 break-words font-semibold text-[#19285f]">{file.original_file_name}</span><div className="flex shrink-0 flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-sm font-semibold ${file.validation_status === 'valid' ? 'bg-emerald-100 text-emerald-800' : file.validation_status === 'invalid' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{guestDisplayLabel(file.validation_status)}</span>{file.validation_status === 'pending' ? <button type="button" disabled={busy || processingFileId === file.id} onClick={() => retry(file.id)} className="rounded px-2 py-1 text-sm font-semibold text-[#4774f6] underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Retry checking</button> : null}</div></li>)}</ul> : <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">No files uploaded yet.</p>}
     </div>
+    {analysisBusy || analysisState === 'queued' || analysisState === 'processing' ? (
+      <div role="status" className="mt-8 flex items-center justify-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm font-semibold text-[#19285f]">
+        <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-blue-200 border-t-[#4774f6]" />
+        {analysisState === 'processing' ? 'Document analysis is in progress.' : analysisState === 'queued' ? 'Document analysis is queued.' : 'Preparing document analysis.'}
+      </div>
+    ) : null}
+    {['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) ? analysisState === 'completed' ? (
+      <button type="button" onClick={() => router.replace(`/guest/order/draft/${context.submission_id}/analysis`)} className="mt-8 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">View document analysis</button>
+    ) : (
+      <button type="button" onClick={() => void proceedToAnalysis()} disabled={analysisBusy || !canProceedToAnalysis || analysisState === 'queued' || analysisState === 'processing' || analysisState === 'failed'} aria-busy={analysisBusy || analysisState === 'queued' || analysisState === 'processing'} className="mt-8 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+        {analysisState === 'processing' ? 'Analysis in progressâ€¦' : analysisState === 'queued' ? 'Analysis is startingâ€¦' : analysisState === 'failed' ? 'Analysis could not be completed' : analysisBusy ? 'Preparing analysisâ€¦' : 'Proceed to Analysis'}
+      </button>
+    ) : null}
   </section>
 }

@@ -1,7 +1,6 @@
 import 'server-only'
 
 import { validateRegisteredCustomerFile } from '../order/registered-customer-validator-client'
-import { analyzeRegisteredCustomerFile } from '../order/registered-customer-analyzer-client'
 import { createAdminClient } from '../supabase/admin'
 
 export type GuestProcessingResult = {
@@ -41,13 +40,12 @@ export async function processGuestFile(
   if (!validation.available) return { status: 'unavailable', retryable: true, message: 'File checking is temporarily unavailable. Retry shortly.' }
   if (file.validation_status !== 'valid') return { status: 'pending', retryable: true, message: 'Your file is still being checked. We will retry, or you can retry manually.' }
   if (documentServices.has(String(service))) {
-    // A valid document must also have a resolvable canonical artifact before AFA.
+    // Validation owns canonical readiness only. Analysis starts exclusively
+    // from the protected Guest Proceed action.
     const canonical = await admin.rpc('get_guest_canonical_preview_artifact', {
       p_session_id: credentials.sessionId, p_access_token: credentials.token, p_file_id: fileId,
     })
     if (canonical.error || !canonical.data) return { status: 'pending', retryable: true, message: 'Preparing your PDF preview. Please retry shortly.' }
-    const analysis = await analyzeRegisteredCustomerFile(fileId)
-    if (!analysis.available) return { status: 'valid', retryable: true, message: 'File validation passed. Document analysis is temporarily unavailable; retry to start it.' }
   }
   // Photo is validation-only: it never calls an analyzer.
   return { status: 'valid', retryable: false, message: service === 'photo_print' ? 'Image validation passed. Continue to Photo Print configuration.' : 'File validation passed. Continue to document analysis.' }

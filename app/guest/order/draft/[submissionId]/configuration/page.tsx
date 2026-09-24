@@ -6,6 +6,7 @@ import { parseBwAnalysisResults, parseBwPrintConfiguration } from '../../../../.
 import { parseColoredPrintConfiguration } from '../../../../../../lib/order/registered-customer-colored-print'
 import { parsePhotoConfiguration } from '../../../../../../lib/order/registered-customer-photo-print'
 import { createAdminClient } from '../../../../../../lib/supabase/admin'
+import { logGuestRpcDiagnostic } from '../../../../../../lib/guest/guest-rpc-diagnostic'
 import { GuestWorkflowProgress } from '../../../../workflow-progress'
 import { GuestBookBindingForm } from './book-binding-form'
 import { GuestBwPrintForm } from './bw-print-form'
@@ -22,19 +23,25 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
   const admin = createAdminClient()
   const args = { p_session_id: credentials.sessionId, p_access_token: credentials.token, p_submission_id: submissionId }
   const submission = await admin.rpc('get_guest_submission', args)
+  if (submission.error) logGuestRpcDiagnostic({ rpc: 'get_guest_submission', stage: 'rpc_error', error: submission.error, data: submission.data })
   if (submission.error?.code === '28000') redirect('/guest/session-ended')
   if (submission.error?.code === 'P0002' || !submission.data || typeof submission.data !== 'object') notFound()
   const service = (submission.data as Record<string, unknown>).service_code
   if (!['book_binding', 'bw_print', 'colored_print', 'photo_print'].includes(String(service))) notFound()
   const rpc = service === 'bw_print' ? 'get_guest_bw_print_configuration' : service === 'colored_print' ? 'get_guest_colored_print_configuration' : service === 'photo_print' ? 'get_guest_photo_print_configuration' : 'get_guest_book_binding_configuration'
   const response = await admin.rpc(rpc, args)
+  if (response.error) logGuestRpcDiagnostic({ rpc, stage: 'rpc_error', error: response.error, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
   if (response.error?.code === '28000') redirect('/guest/session-ended')
   if (response.error?.code === 'P0002') notFound()
   const book = service === 'book_binding' ? parseRegisteredCustomerBookBindingConfiguration(response.data) : null
   const bw = service === 'bw_print' ? parseBwPrintConfiguration(response.data) : null
   const colored = service === 'colored_print' ? parseColoredPrintConfiguration(response.data) : null
   const photo = service === 'photo_print' ? parsePhotoConfiguration(response.data) : null
-  if ((book && book.submission_id !== submissionId) || (bw && bw.submission_id !== submissionId) || (colored && colored.submission_id !== submissionId) || (photo && photo.submission_id !== submissionId) || (!book && !bw && !colored && !photo)) throw new Error('SwiftPress could not load the Guest configuration')
+  const parsed = book ?? bw ?? colored ?? photo
+  if (!parsed) logGuestRpcDiagnostic({ rpc, stage: 'parser_rejection', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
+  if (parsed && parsed.service_code !== service) logGuestRpcDiagnostic({ rpc, stage: 'service_mismatch', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
+  if (parsed && parsed.submission_id !== submissionId) logGuestRpcDiagnostic({ rpc, stage: 'identity_mismatch', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
+  if (!parsed || parsed.service_code !== service || parsed.submission_id !== submissionId) throw new Error('SwiftPress could not load the Guest configuration')
   let blankPageKeys: string[] = []
    if (bw) {
     const analysisResponse = await admin.rpc('get_guest_bw_print_analysis_results', args)

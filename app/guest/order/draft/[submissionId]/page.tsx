@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 
 import { readGuestCredentials } from '../../../../../lib/auth/guest-session'
 import { createAdminClient } from '../../../../../lib/supabase/admin'
+import { createClient } from '../../../../../lib/supabase/server'
 import { guestServiceLabel } from '../../../../../lib/guest/presentation'
 import { GuestWorkflowProgress } from '../../../workflow-progress'
 import { GuestFileUpload } from './guest-file-upload'
@@ -14,7 +15,8 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
   if (!uuidPattern.test(submissionId)) notFound()
   const credentials = await readGuestCredentials()
   if (!credentials) redirect('/guest/session-ended')
-  const { data, error } = await createAdminClient().rpc('get_guest_upload_context', {
+  const admin = createAdminClient()
+  const { data, error } = await admin.rpc('get_guest_upload_context', {
     p_session_id: credentials.sessionId,
     p_access_token: credentials.token,
     p_submission_id: submissionId,
@@ -31,10 +33,20 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
     files: Array.isArray(submission.files) ? submission.files.filter((file): file is { id: string; original_file_name: string; validation_status: string } => typeof file === 'object' && file !== null && typeof (file as Record<string, unknown>).id === 'string' && typeof (file as Record<string, unknown>).original_file_name === 'string' && typeof (file as Record<string, unknown>).validation_status === 'string') : [],
   }
   if (!uploadContext.submission_id || uploadContext.maximum_file_size_bytes <= 0) notFound()
-  const { data: catalog } = await createAdminClient().from('public_service_catalog').select('display_name').eq('code', String(submission.service_code)).maybeSingle()
+  const publicClient = await createClient()
+  const { data: catalog } = await publicClient.from('public_service_catalog').select('display_name').eq('code', String(submission.service_code)).maybeSingle()
   const title = guestServiceLabel(submission.service_code, catalog?.display_name)
   const photoReady = submission.service_code === 'photo_print' && uploadContext.files.length === 1 && uploadContext.files[0].validation_status === 'valid'
-  const analysisReady = ['bw_print', 'colored_print', 'book_binding'].includes(String(submission.service_code)) && uploadContext.files.length > 0 && uploadContext.files.every((file) => file.validation_status === 'valid')
+  const documentService = ['bw_print', 'colored_print', 'book_binding'].includes(String(submission.service_code))
+  const validatedDocuments = documentService && uploadContext.files.length > 0 && uploadContext.files.every((file) => file.validation_status === 'valid')
+  const canonicalResults = validatedDocuments
+    ? await Promise.all(uploadContext.files.map((file) => admin.rpc('get_guest_canonical_preview_artifact', {
+      p_session_id: credentials.sessionId,
+      p_access_token: credentials.token,
+      p_file_id: file.id,
+    })))
+    : []
+  const analysisReady = validatedDocuments && canonicalResults.every((result) => !result.error && result.data)
 
   return (
     <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
@@ -44,9 +56,8 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
         <h1 id="guest-draft-heading" className="text-4xl font-bold tracking-tight text-[#19285f]">{title} Setup</h1>
         <p className="mt-3 text-lg text-slate-700">Add files to your secure Guest order. Your branch is fixed to this session.</p></header>
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="guest-draft-heading">
-        <GuestFileUpload context={uploadContext} />
+        <GuestFileUpload context={uploadContext} serviceCode={String(submission.service_code)} canProceedToAnalysis={analysisReady} />
         {photoReady ? <Link href={`/guest/order/draft/${submissionId}/configuration`} className="mt-7 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#315fdc]">Configure Photo Print</Link> : null}
-        {analysisReady ? <Link href={`/guest/order/draft/${submissionId}/analysis`} className="mt-7 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#315fdc] outline-none focus-visible:ring-2 focus-visible:ring-teal-700">View document analysis</Link> : null}
         <Link href="/guest/order/new" className="mt-7 inline-flex min-h-12 items-center rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-700">Choose another service</Link>
         </section>
       </div>

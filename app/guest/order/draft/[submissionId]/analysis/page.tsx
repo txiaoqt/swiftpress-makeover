@@ -7,9 +7,9 @@ import { coloredPageBusinessLabel, parseColoredAnalysisResults } from '../../../
 import { bwPageBaseAnalysisLabel } from '../../../../../order/draft/[submissionId]/analysis/bw-page-base-analysis-label'
 import { createAdminClient } from '../../../../../../lib/supabase/admin'
 import { guestServiceLabel } from '../../../../../../lib/guest/presentation'
+import { guestAnalysisObservationState } from '../../../../../../lib/guest/guest-analysis-observation'
 import { GuestCanonicalPreview } from '../../../../canonical-preview'
 import { GuestWorkflowProgress } from '../../../../workflow-progress'
-import { AnalysisRefresh } from './analysis-refresh'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const labels = { queued: 'Queued for analysis', processing: 'Analysis in progress', completed: 'Analysis complete', failed: 'Analysis could not be completed' } as const
@@ -30,8 +30,8 @@ export default async function GuestAnalysisPage({ params }: { params: Promise<{ 
   const isColoredPrint = results.service_code === 'colored_print'
   const isBookBinding = results.service_code === 'book_binding'
   if (!isBwPrint && !isColoredPrint && !isBookBinding) notFound()
-  const active = results.files.some((file) => file.analysis?.status === 'queued' || file.analysis?.status === 'processing')
-  const complete = results.files.length > 0 && results.files.every((file) => file.analysis?.status === 'completed')
+  if (guestAnalysisObservationState(results) !== 'completed') redirect(`/guest/order/draft/${submissionId}`)
+  const complete = true
   let bw: ReturnType<typeof parseBwAnalysisResults> = null
   let colored: ReturnType<typeof parseColoredAnalysisResults> = null
   if (complete && isBwPrint) {
@@ -69,7 +69,6 @@ export default async function GuestAnalysisPage({ params }: { params: Promise<{ 
       <GuestCanonicalPreview files={previewFiles} />
       {bw ? <div className="mt-4 rounded-xl bg-[#edf0ff] p-4 sm:p-5"><h2 className="text-xl font-bold text-[#19285f]">Per-page Analysis</h2><p className="mt-2 text-sm text-slate-600">Analysis results are used with the shop&apos;s active rates to calculate your print cost.</p><div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-[#c7d4ff] text-xs uppercase text-[#19285f]"><tr><th className="px-4 py-3">File / Page</th><th className="px-4 py-3">Base Analysis</th><th className="px-4 py-3">Base Price Coverage</th><th className="px-4 py-3">Visual Content</th><th className="px-4 py-3">Logo</th></tr></thead><tbody className="divide-y">{bw.files.flatMap(file => file.analysis?.pages.map(page => <tr key={file.file_id + ':' + page.page_number}><td className="max-w-60 px-4 py-3"><span className="block truncate font-medium">{file.original_file_name}</span><span className="text-slate-500">Page {page.page_number}</span></td><td className="px-4 py-3">{bwPageBaseAnalysisLabel(page)}</td><td className="px-4 py-3">{page.commercial_coverage_pct.toFixed(2)}%</td><td className="px-4 py-3">{page.visual_content_state === 'DETECTED' ? `Visual surcharge applies (${page.visual_content_union_pct.toFixed(2)}%)` : 'No visual surcharge'}</td><td className="px-4 py-3">{page.logo_state === 'DETECTED' ? page.visual_only ? 'Logo included in base price' : 'Logo surcharge applies' : 'No logo surcharge'}</td></tr>) ?? [])}</tbody></table></div></div> : null}
       {colored ? <div className="mt-4 rounded-xl bg-[#edf0ff] p-4 sm:p-5"><h2 className="text-xl font-bold text-[#19285f]">Per-page Analysis</h2><p className="mt-2 text-sm text-slate-600">Color Coverage counts every rendered non-white pixel except visible black or near-black native PDF text.</p><div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-[#c7d4ff] text-xs uppercase text-[#19285f]"><tr><th className="px-4 py-3">File / Page</th><th className="px-4 py-3">Analysis</th><th className="px-4 py-3">Color Coverage</th><th className="px-4 py-3">Pricing</th></tr></thead><tbody className="divide-y">{colored.files.flatMap(file => file.analysis?.pages.map(page => <tr key={file.file_id + ':' + page.page_number}><td className="max-w-60 px-4 py-3"><span className="block truncate font-medium">{file.original_file_name}</span><span className="text-slate-500">Page {page.page_number}</span></td><td className="px-4 py-3 font-semibold text-[#19285f]">{coloredPageBusinessLabel(page)}</td><td className="px-4 py-3">{page.page_classification === 'ACTUAL_COLOR' || page.page_classification === 'SCANNED' ? page.colored_pricing_coverage_pct.toFixed(2) + '%' : '—'}</td><td className="px-4 py-3">{page.is_blank ? 'No production charge' : page.page_classification === 'MONOCHROME' ? 'Applicable B&W rate and verified surcharges' : 'Colored base tier only'}</td></tr>) ?? [])}</tbody></table></div></div> : null}
-      <AnalysisRefresh active={active} />
       {complete && !hasPrintableContent ? <p role="alert" className="mt-7 rounded-xl border border-amber-300 bg-amber-50 p-4 text-center font-semibold text-amber-950">No printable content was detected. Replace the file to continue.</p> : null}
       {complete && hasPrintableContent ? <Link href={`/guest/order/draft/${submissionId}/configuration`} className="mt-7 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">Continue to Configuration</Link> : null}
       <Link href={`/guest/order/draft/${submissionId}`} className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-800 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#315fdc]">Back to files</Link>

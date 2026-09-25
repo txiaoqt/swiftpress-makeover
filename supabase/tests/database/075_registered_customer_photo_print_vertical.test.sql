@@ -129,12 +129,15 @@ SELECT is(public.can_access_photo_original((SELECT order_id FROM lifecycle_075),
 SELECT lives_ok($$SELECT public.start_next_photo_print_order((SELECT order_id FROM lifecycle_075))$$,'assigned Branch Admin starts the next Standard Photo order');
 RESET ROLE;
 SELECT is((SELECT status FROM public.orders WHERE id=(SELECT order_id FROM lifecycle_075)),'processing'::public.order_status,'Photo order enters Processing');
-SELECT set_config('app.settings.jwt_secret','0123456789abcdef0123456789abcdef',true);
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.mark_photo_print_order_ready((SELECT order_id FROM lifecycle_075))$$,'assigned Branch Admin marks the Photo order Ready');
 RESET ROLE;
-UPDATE lifecycle_075 SET claim_pin=(SELECT extensions.pgp_sym_decrypt(pg_catalog.decode(encrypted_token,'base64'),'0123456789abcdef0123456789abcdef') FROM public.claim_tokens WHERE order_id=(SELECT order_id FROM lifecycle_075) AND status='active');
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000750011","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+UPDATE lifecycle_075 SET claim_pin=public.get_registered_customer_claim_token(order_id)->>'token';
+RESET ROLE;
 SELECT is((SELECT count(*) FROM public.claim_tokens WHERE order_id=(SELECT order_id FROM lifecycle_075) AND status='active'),1::bigint,'Ready creates one active protected claim credential');
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000750013","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.release_photo_print_order((SELECT order_id FROM lifecycle_075),(SELECT claim_pin FROM lifecycle_075),'pin_entry')$$,'valid claim PIN releases the Photo order');
 RESET ROLE;

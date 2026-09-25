@@ -85,12 +85,15 @@ SELECT lives_ok($$SELECT public.start_next_bw_print_order((SELECT order_id FROM 
 RESET ROLE;
 SELECT ok((SELECT status='processing' FROM public.orders WHERE id=(SELECT order_id FROM lifecycle_074)) AND (SELECT status='available' AND job_duration_seconds=426 FROM public.order_estimates WHERE order_id=(SELECT order_id FROM lifecycle_074)),'processing state and Standard estimate remain coherent');
 
-SELECT set_config('app.settings.jwt_secret','0123456789abcdef0123456789abcdef',true);
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.mark_bw_print_order_ready((SELECT order_id FROM lifecycle_074))$$,'Ready for Claiming remains functional');
 RESET ROLE;
-UPDATE lifecycle_074 SET claim_pin=(SELECT extensions.pgp_sym_decrypt(pg_catalog.decode(encrypted_token,'base64'),'0123456789abcdef0123456789abcdef') FROM public.claim_tokens WHERE order_id=(SELECT order_id FROM lifecycle_074) AND status='active');
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000740011","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+UPDATE lifecycle_074 SET claim_pin=public.get_registered_customer_claim_token(order_id)->>'token';
+RESET ROLE;
 SELECT ok((SELECT status='ready_for_claiming' FROM public.orders WHERE id=(SELECT order_id FROM lifecycle_074)) AND (SELECT count(*)=1 FROM public.claim_tokens WHERE order_id=(SELECT order_id FROM lifecycle_074) AND status='active'),'Ready creates exactly one active claim credential');
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000740012","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.release_bw_print_order((SELECT order_id FROM lifecycle_074),(SELECT claim_pin FROM lifecycle_074),'pin_entry')$$,'valid claim PIN releases the B&W order');
 RESET ROLE;

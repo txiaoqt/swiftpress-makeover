@@ -169,18 +169,15 @@ SELECT extensions.ok(
 );
 
 SELECT extensions.ok(
-  NOT EXISTS (
-    SELECT 1
-    FROM (VALUES
-      ('public.get_bw_print_cost_preview_engine(uuid,uuid,uuid,uuid)'::regprocedure),
-      ('public.calculate_bw_print_cost_engine(uuid,uuid,uuid,uuid)'::regprocedure),
-      ('public.proceed_bw_print_submission_engine(uuid,uuid,uuid,uuid)'::regprocedure)
-    ) AS engine(signature)
-    WHERE pg_catalog.has_function_privilege(
+  (SELECT pg_catalog.bool_and(pg_catalog.has_function_privilege(
       'swiftpress_registered_order_owner', engine.signature, 'EXECUTE'
-    )
-  ),
-  'Registered wrapper owner receives no unused direct engine execution'
+    ))
+   FROM (VALUES
+     ('public.get_bw_print_cost_preview_engine(uuid,uuid,uuid,uuid)'::regprocedure),
+     ('public.calculate_bw_print_cost_engine(uuid,uuid,uuid,uuid)'::regprocedure),
+     ('public.proceed_bw_print_submission_engine(uuid,uuid,uuid,uuid)'::regprocedure)
+   ) AS engine(signature)),
+  'Registered wrapper owner can execute all three isolated engines'
 );
 
 SELECT extensions.ok(
@@ -201,10 +198,11 @@ SELECT extensions.ok(
       AND acl_record.privilege_type = 'EXECUTE'
       AND acl_record.grantee NOT IN (
         'swiftpress_bw_cost_owner'::regrole,
-        'swiftpress_function_owner'::regrole
+        'swiftpress_function_owner'::regrole,
+        'swiftpress_registered_order_owner'::regrole
       )
   ),
-  'engine ACL contains only the dedicated owner and required Guest wrapper owner'
+  'engine ACL contains only the dedicated owner and both wrapper owners'
 );
 
 SELECT extensions.ok(

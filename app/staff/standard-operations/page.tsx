@@ -22,7 +22,7 @@ function OrderCard({ order }: { order: StandardOperationOrder }) {
         <p className="mt-1 text-xs text-slate-500"><WorkSummary order={order} />{order.paperSize ? ` · ${order.paperSize.toUpperCase()}` : ''}{order.paperStockDisplayName ? ` · ${order.paperStockDisplayName}` : ''}{order.position ? ` · Queue #${order.position}` : ''}</p>
         {order.earliestReadyAt ? <p className="mt-1 text-xs text-slate-500">Estimated completion: {formatStaffDate(order.earliestReadyAt)}</p> : null}
       </div>
-      <Link href={`/staff/orders/${order.id}`} className="inline-flex min-h-10 items-center rounded-lg border border-blue-500 px-3 text-sm font-bold text-blue-600 hover:bg-blue-50">View order <span aria-hidden="true" className="ml-2">→</span></Link>
+      <Link href={`/staff/orders/${order.id}`} prefetch={false} className="inline-flex min-h-10 items-center rounded-lg border border-blue-500 px-3 text-sm font-bold text-blue-600 hover:bg-blue-50">View order <span aria-hidden="true" className="ml-2">→</span></Link>
     </div>
     {order.status !== 'ready_for_claiming' ? <div className="mt-4 border-t border-slate-100 pt-4">{order.status === 'confirmed'
       ? <StandardOrderAction action={startStandardOrderAction} orderId={order.id} serviceCode={order.serviceCode} label="Start Processing" />
@@ -38,7 +38,8 @@ function Section({ title, description, orders, empty }: { title: string; descrip
 }
 
 export default async function StandardOperationsPage() {
-  const [orders, capacity] = await Promise.all([getStandardOperations(), getStandardCapacity()])
+  const orders = await getStandardOperations()
+  const capacity = await getStandardCapacity()
   const current = orders.filter((order) => order.status === 'processing')
   const queue = orders.filter((order) => order.status === 'confirmed').sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER))
   const ready = orders.filter((order) => order.status === 'ready_for_claiming')

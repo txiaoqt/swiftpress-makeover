@@ -87,37 +87,76 @@ export async function getStandardOperations(): Promise<StandardOperationOrder[]>
 
   const queueRows: Array<ReturnType<typeof parseQueueRow> & {}> = []
   for (const { serviceCode, result } of queueResults) {
-    if (result.error || !Array.isArray(result.data)) throw new Error('SwiftPress could not load the complete Standard queue.')
+    if (result.error || !Array.isArray(result.data)) {
+      console.error({
+        operation: 'getStandardOperations',
+        context: result.error ? 'Standard queue RPC failed' : 'Standard queue RPC returned an invalid projection',
+        serviceCode,
+        errorCode: result.error?.code ?? null,
+        errorMessage: result.error?.message ?? null,
+        errorDetails: result.error?.details ?? null,
+        errorHint: result.error?.hint ?? null,
+      })
+      throw new Error('SwiftPress could not load the complete Standard queue.')
+    }
     for (const value of result.data) {
       const parsed = parseQueueRow(value, serviceCode)
-      if (!parsed) throw new Error('SwiftPress received an invalid Standard queue projection.')
+      if (!parsed) {
+        console.error({
+          operation: 'getStandardOperations',
+          context: 'Standard queue row failed projection validation',
+          serviceCode,
+          orderId: record(value) && text(value.id) ? value.id : null,
+          errorCode: null,
+          errorMessage: null,
+          errorDetails: null,
+          errorHint: null,
+        })
+        throw new Error('SwiftPress received an invalid Standard queue projection.')
+      }
       queueRows.push(parsed)
     }
   }
 
-  return Promise.all(queueRows.map(async (queueRow) => {
-    const { data, error } = await supabase.rpc('get_branch_admin_order_detail', { p_order_id: queueRow.id })
-    if (error || !record(data) || data.id !== queueRow.id || !standardService(data.service_code) ||
-        data.service_code !== queueRow.serviceCode || !['registered', 'walk_in'].includes(String(data.order_type)) ||
-        !integer(data.quantity) || !nullableInteger(data.total_pages) || !nullableInteger(data.printable_pages) ||
-        !nullableInteger(data.blank_pages) || !nullableText(data.paper_size) || !nullableText(data.paper_stock_display_name) ||
-        !text(data.created_at) || !Array.isArray(data.finishing_items) || !data.finishing_items.every(record)) {
-      throw new Error('SwiftPress could not load the complete locked Standard order details.')
-    }
-    return {
-      ...queueRow,
-      orderType: data.order_type as StaffOrderType,
-      serviceDisplayName: serviceLabels[data.service_code],
-      quantity: data.quantity,
-      totalPages: data.total_pages,
-      printablePages: data.printable_pages,
-      blankPages: data.blank_pages,
-      paperSize: data.paper_size,
-      paperStockDisplayName: data.paper_stock_display_name,
-      createdAt: data.created_at,
-      finishingItems: data.finishing_items,
-    }
-  }))
+  const orders: StandardOperationOrder[] = []
+  const detailConcurrency = 3
+  for (let offset = 0; offset < queueRows.length; offset += detailConcurrency) {
+    const chunk = await Promise.all(queueRows.slice(offset, offset + detailConcurrency).map(async (queueRow) => {
+      const { data, error } = await supabase.rpc('get_branch_admin_order_detail', { p_order_id: queueRow.id })
+      if (error || !record(data) || data.id !== queueRow.id || !standardService(data.service_code) ||
+          data.service_code !== queueRow.serviceCode || !['registered', 'walk_in'].includes(String(data.order_type)) ||
+          !integer(data.quantity) || !nullableInteger(data.total_pages) || !nullableInteger(data.printable_pages) ||
+          !nullableInteger(data.blank_pages) || !nullableText(data.paper_size) || !nullableText(data.paper_stock_display_name) ||
+          !text(data.created_at) || !Array.isArray(data.finishing_items) || !data.finishing_items.every(record)) {
+        console.error({
+          operation: 'getStandardOperations',
+          context: error ? 'Standard order detail RPC failed' : 'Standard order detail RPC returned an invalid projection',
+          serviceCode: queueRow.serviceCode,
+          orderId: queueRow.id,
+          errorCode: error?.code ?? null,
+          errorMessage: error?.message ?? null,
+          errorDetails: error?.details ?? null,
+          errorHint: error?.hint ?? null,
+        })
+        throw new Error('SwiftPress could not load the complete locked Standard order details.')
+      }
+      return {
+        ...queueRow,
+        orderType: data.order_type as StaffOrderType,
+        serviceDisplayName: serviceLabels[data.service_code],
+        quantity: data.quantity,
+        totalPages: data.total_pages,
+        printablePages: data.printable_pages,
+        blankPages: data.blank_pages,
+        paperSize: data.paper_size,
+        paperStockDisplayName: data.paper_stock_display_name,
+        createdAt: data.created_at,
+        finishingItems: data.finishing_items,
+      }
+    }))
+    orders.push(...chunk)
+  }
+  return orders
 }
 
 export async function getStandardCapacity(): Promise<StandardCapacity> {

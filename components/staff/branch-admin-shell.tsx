@@ -39,6 +39,8 @@ const navigation = [
   { section: 'Inventory', links: [{ label: 'Inventory', href: '/staff/inventory', icon: 'inventory' as const }, { label: 'Inventory Transactions', href: '/staff/inventory-transactions', icon: 'inventory' as const }] },
 ]
 
+const heavyOperationsRoutes = new Set(['/staff/standard-operations', '/staff/job-batches', '/staff/tarpaulin'])
+
 function Sidebar({ context, close, openLogout }: { context: BranchAdminContext; close?: () => void; openLogout: () => void }) {
   const pathname = usePathname()
   return <div className="flex h-full flex-col bg-white">
@@ -46,7 +48,7 @@ function Sidebar({ context, close, openLogout }: { context: BranchAdminContext; 
     <nav aria-label="Branch Admin navigation" className="flex-1 overflow-y-auto px-4 py-6">
       {navigation.map((group) => <section key={group.section} className="mb-7"><h2 className="px-3 text-xs font-bold uppercase tracking-[0.13em] text-slate-400">{group.section}</h2><ul className="mt-2 space-y-1">{group.links.map((item) => {
         const active = item.href === '/staff' ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)
-        return <li key={item.href}><Link href={item.href} onClick={close} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${active ? 'bg-[#dff3f0] text-[#123f5b]' : 'text-slate-700 hover:bg-slate-100 hover:text-[#123f5b]'}`}><Icon name={item.icon} />{item.label}</Link></li>
+        return <li key={item.href}><Link href={item.href} prefetch={heavyOperationsRoutes.has(item.href) ? false : undefined} onClick={close} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${active ? 'bg-[#dff3f0] text-[#123f5b]' : 'text-slate-700 hover:bg-slate-100 hover:text-[#123f5b]'}`}><Icon name={item.icon} />{item.label}</Link></li>
       })}</ul></section>)}
     </nav>
     <div className="border-t border-slate-200 p-4"><div className="rounded-xl bg-slate-50 p-3"><p className="truncate font-bold text-[#19285f]">{context.displayName}</p><p className="text-sm text-slate-600">Branch Admin</p><p className="mt-1 text-xs font-semibold text-teal-700">{context.branch.name}</p></div><button type="button" onClick={openLogout} className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-red-50 hover:text-red-700"><Icon name="logout" />Log Out</button></div>

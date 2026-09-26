@@ -8,9 +8,9 @@ export default async function JobBatchesPage() {
   const batches = buildSuggestedBatches(confirmed)
   const pages = batches.filter((batch) => batch.workloadUnit !== 'pieces' && batch.workload !== null).reduce((sum, batch) => sum + (batch.workload ?? 0), 0)
   const pieces = batches.filter((batch) => batch.workloadUnit === 'pieces').reduce((sum, batch) => sum + (batch.workload ?? 0), 0)
-  return <main className="min-h-screen px-5 py-8 sm:px-8"><div className="mx-auto max-w-6xl">
-    <header><h1 className="text-3xl font-bold text-[#19285f]">Job Batches</h1><p className="mt-3 text-lg text-slate-700">Groups Confirmed orders by shared locked print specifications to help staff sequence jobs efficiently.</p></header>
-    <aside className="mt-4 rounded border border-teal-400 bg-teal-50 px-4 py-3 text-sm text-teal-950"><strong>Advisory only.</strong> Suggestions do not change queue position or priority, persist a batch, or send files to a printer. Open and process each order individually.</aside>
+  return <main className="min-h-screen min-w-0 px-4 py-8 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto min-w-0 max-w-[90rem]">
+    <header><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">Job Batches</h1><p className="mt-2 text-slate-600">Groups Confirmed orders by shared locked print specifications to help staff sequence jobs efficiently.</p></header>
+    <aside className="mt-6 rounded border border-teal-400 bg-teal-50 px-4 py-3 text-sm text-teal-950"><strong>Advisory only.</strong> Suggestions do not change queue position or priority, persist a batch, or send files to a printer. Open and process each order individually.</aside>
     <section aria-label="Batch totals" className="mt-7 grid gap-4 sm:grid-cols-3">
       <div className="rounded-xl border border-slate-300 bg-white p-5"><p className="text-xs text-slate-600">Total Confirmed Orders</p><p className="mt-1 text-2xl font-bold text-[#1f3177]">{confirmed.length}</p><p className="mt-2 text-xs text-slate-500">Across all suggestions</p></div>
       <div className="rounded-xl border border-slate-300 bg-white p-5"><p className="text-xs text-slate-600">Total Groups</p><p className="mt-1 text-2xl font-bold text-[#1f3177]">{batches.length}</p><p className="mt-2 text-xs text-slate-500">Suggested batches</p></div>

@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import {
   formatStaffDate,
-  getBranchAdminContext,
   normalizePage,
 } from '../../../lib/staff/branch-admin-workspace'
 
@@ -145,10 +144,7 @@ export default async function InventoryTransactionsPage({
   searchParams: SearchParams
 }) {
   const page = normalizePage((await searchParams).page)
-  const [{ supabase }, context] = await Promise.all([
-    requireBranchAdmin(),
-    getBranchAdminContext(),
-  ])
+  const { supabase } = await requireBranchAdmin()
   const { data, error } = await supabase.rpc('get_branch_inventory_transactions', {
     p_page: page,
   })
@@ -159,13 +155,10 @@ export default async function InventoryTransactionsPage({
   }
 
   return (
-    <main className="px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      <div className="mx-auto max-w-7xl">
+    <main className="min-w-0 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <div className="mx-auto min-w-0 max-w-[90rem]">
         <header>
-          <p className="text-sm font-bold uppercase tracking-[0.15em] text-teal-700">
-            {context.branch.name}
-          </p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">
+          <h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">
             Inventory Transactions
           </h1>
           <p className="mt-2 text-slate-600">
@@ -174,10 +167,10 @@ export default async function InventoryTransactionsPage({
         </header>
 
         <section
-          className="mt-7 overflow-hidden rounded-2xl border border-[#123f5b] bg-slate-100 p-3 shadow-sm sm:p-5"
+          className="mt-7 overflow-hidden rounded-xl border border-slate-200 bg-white"
           aria-labelledby="inventory-transactions-heading"
         >
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 px-4 py-6 sm:px-6">
             <div>
               <h2 id="inventory-transactions-heading" className="text-xl font-extrabold text-[#19285f]">
                 Movement ledger
@@ -186,54 +179,65 @@ export default async function InventoryTransactionsPage({
                 {transactions.totalCount} transaction{transactions.totalCount === 1 ? '' : 's'} · newest first
               </p>
             </div>
-            <p className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-600">
+            <p className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
               25 per page
             </p>
           </div>
 
-          <div className="max-h-[38rem] overflow-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[82rem] text-left">
-              <thead className="sticky top-0 z-10 bg-[#243b81] text-white">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[72rem] table-fixed text-left text-sm">
+              <colgroup>
+                <col className="w-[12%]" />
+                <col className="w-[17%]" />
+                <col className="w-[12%]" />
+                <col className="w-[7%]" />
+                <col className="w-[7%]" />
+                <col className="w-[7%]" />
+                <col className="w-[10%]" />
+                <col className="w-[13%]" />
+                <col className="w-[15%]" />
+              </colgroup>
+              <thead className="border-b border-slate-200 bg-slate-100/80 text-[#19285f]">
                 <tr>
-                  <th className="px-4 py-3">Timestamp</th>
-                  <th className="px-4 py-3">Inventory Item</th>
-                  <th className="px-4 py-3">Transaction Type</th>
-                  <th className="px-4 py-3">Change</th>
-                  <th className="px-4 py-3">Before</th>
-                  <th className="px-4 py-3">After</th>
-                  <th className="px-4 py-3">Actor / Source</th>
-                  <th className="px-4 py-3">Related Order / Release</th>
-                  <th className="px-4 py-3">Reason</th>
+                  <th className="px-4 py-3.5 font-semibold sm:pl-6">Timestamp</th>
+                  <th className="px-4 py-3.5 font-semibold">Inventory Item</th>
+                  <th className="whitespace-nowrap px-4 py-3.5 font-semibold">Transaction Type</th>
+                  <th className="px-3 py-3.5 text-right font-semibold">Change</th>
+                  <th className="px-3 py-3.5 text-right font-semibold">Before</th>
+                  <th className="px-3 py-3.5 text-right font-semibold">After</th>
+                  <th className="whitespace-nowrap px-4 py-3.5 font-semibold">Actor / Source</th>
+                  <th className="px-4 py-3.5 font-semibold">Related Order / Release</th>
+                  <th className="px-4 py-3.5 font-semibold sm:pr-6">Reason</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {transactions.items.length ? transactions.items.map((transaction) => (
-                  <tr key={transaction.id} className="hover:bg-slate-50">
-                    <td className="whitespace-nowrap px-4 py-4">
+                  <tr key={transaction.id} className="transition-colors hover:bg-slate-50/80">
+                    <td className="break-words px-3 py-3.5 text-slate-600 sm:pl-6">
                       {formatStaffDate(transaction.createdAt)}
                     </td>
-                    <td className="px-4 py-4">
+                    <td className="break-words px-3 py-3.5">
                       <p className="font-bold text-slate-900">{transaction.itemDisplayName}</p>
                       <p className="mt-1 text-xs text-slate-500">
                         {transaction.itemCode.replaceAll('_', ' ')} · {readableUnit(transaction.baseUnit)}
                       </p>
                     </td>
-                    <td className="px-4 py-4 font-semibold">
+                    <td className="break-words px-3 py-3.5 font-semibold">
                       {transactionLabels[transaction.transactionType]}
                     </td>
-                    <td className={`px-4 py-4 font-mono font-bold ${
+                    <td className={`whitespace-nowrap px-2 py-3.5 text-right font-mono font-bold ${
                       transaction.quantityDelta > 0 ? 'text-emerald-700' : 'text-red-700'
                     }`}>
                       {formatQuantity(transaction.quantityDelta, true)}
                     </td>
-                    <td className="px-4 py-4 font-mono">
+                    <td className="whitespace-nowrap px-2 py-3.5 text-right font-mono">
                       {formatQuantity(transaction.quantityBefore)}
                     </td>
-                    <td className="px-4 py-4 font-mono font-bold">
+                    <td className="whitespace-nowrap px-2 py-3.5 text-right font-mono font-bold">
                       {formatQuantity(transaction.quantityAfter)}
                     </td>
-                    <td className="px-4 py-4">{transaction.actorSource}</td>
-                    <td className="px-4 py-4">
+                    <td className="break-words px-3 py-3.5">{transaction.actorSource}</td>
+                    <td className="break-words px-3 py-3.5">
                       {transaction.orderId ? (
                         <Link
                           href={`/staff/orders/${transaction.orderId}`}
@@ -248,14 +252,15 @@ export default async function InventoryTransactionsPage({
                         </p>
                       ) : null}
                     </td>
-                    <td className="max-w-xs px-4 py-4 text-slate-700">
+                    <td className="break-words px-3 py-3.5 text-slate-700 sm:pr-6">
                       {transaction.reason ?? '—'}
                     </td>
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan={9} className="px-6 py-12 text-center text-slate-500">
-                      No inventory transactions are available for this branch.
+                    <td colSpan={9} className="px-6 py-16 text-center">
+                      <p className="font-semibold text-slate-700">No inventory transactions are available for this branch.</p>
+                      <p className="mt-1 text-sm text-slate-500">Transactions will appear here once stock movements are recorded for this branch.</p>
                     </td>
                   </tr>
                 )}
@@ -263,38 +268,36 @@ export default async function InventoryTransactionsPage({
             </table>
           </div>
 
+          <div className="mx-4 my-5 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3.5 text-sm text-slate-700 sm:mx-6">
+            Inventory transactions are append-only. Corrections create a new Manual Adjustment entry.
+          </div>
+
           {transactions.totalPages > 1 ? (
-            <nav aria-label="Inventory transaction pages" className="mt-5 flex items-center justify-between">
-              <Link
-                aria-disabled={transactions.currentPage <= 1}
-                href={`/staff/inventory-transactions?page=${Math.max(1, transactions.currentPage - 1)}`}
-                className={`rounded-lg border bg-white px-4 py-2 text-sm font-bold ${
-                  transactions.currentPage <= 1 ? 'pointer-events-none opacity-40' : 'hover:bg-slate-50'
-                }`}
-              >
-                Previous
-              </Link>
+            <nav aria-label="Inventory transaction pages" className="flex items-center justify-between border-t border-slate-200 px-4 py-4 sm:px-6">
+              {transactions.currentPage <= 1 ? (
+                <span aria-disabled="true" className="rounded-lg border bg-white px-4 py-2 text-sm font-bold opacity-40">
+                  Previous
+                </span>
+              ) : (
+                <Link href={`/staff/inventory-transactions?page=${transactions.currentPage - 1}`} className="rounded-lg border bg-white px-4 py-2 text-sm font-bold hover:bg-slate-50">
+                  Previous
+                </Link>
+              )}
               <span className="text-sm font-semibold text-slate-600">
                 Page {transactions.currentPage} of {transactions.totalPages}
               </span>
-              <Link
-                aria-disabled={transactions.currentPage >= transactions.totalPages}
-                href={`/staff/inventory-transactions?page=${Math.min(transactions.totalPages, transactions.currentPage + 1)}`}
-                className={`rounded-lg border bg-white px-4 py-2 text-sm font-bold ${
-                  transactions.currentPage >= transactions.totalPages
-                    ? 'pointer-events-none opacity-40'
-                    : 'hover:bg-slate-50'
-                }`}
-              >
-                Next
-              </Link>
+              {transactions.currentPage >= transactions.totalPages ? (
+                <span aria-disabled="true" className="rounded-lg border bg-white px-4 py-2 text-sm font-bold opacity-40">
+                  Next
+                </span>
+              ) : (
+                <Link href={`/staff/inventory-transactions?page=${transactions.currentPage + 1}`} className="rounded-lg border bg-white px-4 py-2 text-sm font-bold hover:bg-slate-50">
+                  Next
+                </Link>
+              )}
             </nav>
           ) : null}
         </section>
-
-        <p className="mt-4 text-sm text-slate-500">
-          Inventory transactions are append-only. Corrections create a new Manual Adjustment entry.
-        </p>
       </div>
     </main>
   )

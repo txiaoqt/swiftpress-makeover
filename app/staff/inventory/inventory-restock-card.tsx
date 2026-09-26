@@ -47,6 +47,15 @@ function unitLabel(value: string) {
   return readable.charAt(0).toUpperCase() + readable.slice(1)
 }
 
+const categoryPresentation: Record<string, { label: string; style: string }> = {
+  binding: { label: 'Binding', style: 'bg-violet-50 text-violet-700' },
+  finishing: { label: 'Finishing', style: 'bg-cyan-50 text-cyan-700' },
+  ink_toner: { label: 'Ink & Toner', style: 'bg-blue-50 text-blue-700' },
+  paper: { label: 'Paper', style: 'bg-slate-100 text-slate-700' },
+  photo_paper: { label: 'Photo Paper', style: 'bg-fuchsia-50 text-fuchsia-700' },
+  tarpaulin: { label: 'Tarpaulin', style: 'bg-teal-50 text-teal-700' },
+}
+
 function OperationStatus({ state, baseUnit }: {
   state: RestockActionState | AdjustmentActionState
   baseUnit: string
@@ -75,6 +84,7 @@ function RestockForm({
   item,
   mutationActive,
   mutationLocked,
+  onResetDraft,
   onMutationSettled,
   onMutationStart,
   onSuccessfulBalance,
@@ -82,6 +92,7 @@ function RestockForm({
   item: BranchInventoryItem
   mutationActive: boolean
   mutationLocked: boolean
+  onResetDraft: () => void
   onMutationSettled: () => void
   onMutationStart: () => boolean
   onSuccessfulBalance: (balance: number) => void
@@ -92,6 +103,7 @@ function RestockForm({
   )
   const formRef = useRef<HTMLFormElement>(null)
   const wasPendingRef = useRef(false)
+  const processedSuccessKeyRef = useRef<string | null>(null)
   const [quantityText, setQuantityText] = useState('')
   const [stockUnit, setStockUnit] = useState(item.reportingUnit ?? item.baseUnit)
 
@@ -101,12 +113,16 @@ function RestockForm({
     : null
 
   useEffect(() => {
-    if (state.status !== 'success' || state.quantityOnHand === null) return
+    if (state.status !== 'success' || state.quantityOnHand === null || state.idempotencyKey === null) return
+    if (processedSuccessKeyRef.current === state.idempotencyKey) return
+    processedSuccessKeyRef.current = state.idempotencyKey
     onSuccessfulBalance(state.quantityOnHand)
     formRef.current?.reset()
-    setQuantityText('')
-    setStockUnit(item.reportingUnit ?? item.baseUnit)
-  }, [item.baseUnit, item.reportingUnit, onSuccessfulBalance, state])
+    window.requestAnimationFrame(() => {
+      setQuantityText('')
+      setStockUnit(item.reportingUnit ?? item.baseUnit)
+    })
+  }, [item.baseUnit, item.reportingUnit, onSuccessfulBalance, state.idempotencyKey, state.quantityOnHand, state.status])
 
   useEffect(() => {
     if (pending) {
@@ -127,7 +143,7 @@ function RestockForm({
       onSubmit={(event) => {
         if (!onMutationStart()) event.preventDefault()
       }}
-      className="border-t border-slate-200 pt-5"
+      className="border-t border-slate-200 pt-3"
     >
       <input type="hidden" name="inventory_item_id" value={item.inventoryItemId} />
       <input
@@ -137,12 +153,12 @@ function RestockForm({
       />
 
       <fieldset disabled={mutationLocked}>
-        <legend className="text-base font-bold text-[#19285f]">Restock this item</legend>
-        <p className="mt-1 text-sm text-slate-600">
+        <legend className="sr-only">Restock this item</legend>
+        <p className="text-sm text-slate-600">
           Adds newly received or purchased stock. This does not overwrite the balance.
         </p>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] lg:items-end">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] lg:items-end">
           <label className="text-sm font-semibold text-slate-800">
             Quantity
             <input
@@ -153,7 +169,7 @@ function RestockForm({
               max="9999999999.9999"
               step="0.0001"
               inputMode="decimal"
-              placeholder="0.0000"
+              placeholder="0"
               value={quantityText}
               onChange={(event) => setQuantityText(event.target.value)}
               className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-4 font-mono focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
@@ -185,14 +201,17 @@ function RestockForm({
             />
           </label>
 
-          <button
-            type="submit"
-            className="min-h-11 rounded-lg bg-emerald-700 px-5 font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-400"
-          >
-            {mutationActive ? 'Recording…' : 'Record Restock'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onResetDraft} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Clear</button>
+            <button
+              type="submit"
+              className="min-h-11 rounded-lg bg-emerald-700 px-5 font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+            >
+              {mutationActive ? 'Recording…' : 'Record Restock'}
+            </button>
+          </div>
         </div>
-        {item.reportingUnit ? <p className="mt-3 text-sm text-slate-600">
+        {item.reportingUnit ? <p className="mt-2.5 text-sm text-slate-600">
           1 {readableUnit(item.reportingUnit)} = {formatQuantity(item.unitsPerReportingUnit)} {readableUnit(item.baseUnit)}{item.unitsPerReportingUnit === 1 ? '' : 's'}
         </p> : null}
         <p className="mt-2 text-sm font-semibold text-[#19285f]" aria-live="polite">
@@ -211,6 +230,7 @@ function AdjustmentForm({
   item,
   mutationActive,
   mutationLocked,
+  onResetDraft,
   onMutationSettled,
   onMutationStart,
   onSuccessfulBalance,
@@ -218,6 +238,7 @@ function AdjustmentForm({
   item: BranchInventoryItem
   mutationActive: boolean
   mutationLocked: boolean
+  onResetDraft: () => void
   onMutationSettled: () => void
   onMutationStart: () => boolean
   onSuccessfulBalance: (balance: number) => void
@@ -228,12 +249,15 @@ function AdjustmentForm({
   )
   const formRef = useRef<HTMLFormElement>(null)
   const wasPendingRef = useRef(false)
+  const processedSuccessKeyRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (state.status !== 'success' || state.quantityOnHand === null) return
+    if (state.status !== 'success' || state.quantityOnHand === null || state.idempotencyKey === null) return
+    if (processedSuccessKeyRef.current === state.idempotencyKey) return
+    processedSuccessKeyRef.current = state.idempotencyKey
     onSuccessfulBalance(state.quantityOnHand)
     formRef.current?.reset()
-  }, [onSuccessfulBalance, state])
+  }, [onSuccessfulBalance, state.idempotencyKey, state.quantityOnHand, state.status])
 
   useEffect(() => {
     if (pending) {
@@ -254,7 +278,7 @@ function AdjustmentForm({
       onSubmit={(event) => {
         if (!onMutationStart()) event.preventDefault()
       }}
-      className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:p-5"
+      className="border-t border-amber-200 pt-3"
     >
       <input type="hidden" name="inventory_item_id" value={item.inventoryItemId} />
       <input
@@ -264,12 +288,12 @@ function AdjustmentForm({
       />
 
       <fieldset disabled={mutationLocked}>
-        <legend className="text-base font-bold text-[#19285f]">Manual Adjustment</legend>
-        <p className="mt-1 text-sm text-slate-700">
-          Use this only to correct the recorded stock balance. It creates an audit transaction and does not rewrite history.
+        <legend className="sr-only">Manual Adjustment</legend>
+        <p className="text-sm text-amber-900/80">
+          An audit transaction is recorded and history is preserved.
         </p>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] md:items-end">
+        <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] md:items-end">
           <label className="text-sm font-semibold text-slate-800">
             Direction
             <select
@@ -294,7 +318,7 @@ function AdjustmentForm({
               max="9999999999.9999"
               step="0.0001"
               inputMode="decimal"
-              placeholder="0.0000"
+              placeholder="0"
               className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 font-mono focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
             />
           </label>
@@ -306,17 +330,20 @@ function AdjustmentForm({
               type="text"
               required
               maxLength={200}
-              placeholder="Explain why the recorded balance is being corrected"
+              placeholder="Reason for adjustment"
               className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
             />
           </label>
 
-          <button
-            type="submit"
-            className="min-h-11 rounded-lg bg-amber-700 px-5 font-semibold text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-slate-400"
-          >
-            {mutationActive ? 'Recording…' : 'Record Adjustment'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onResetDraft} className="min-h-11 rounded-lg border border-amber-300 bg-white px-4 font-semibold text-amber-900 outline-none hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2">Clear</button>
+            <button
+              type="submit"
+              className="min-h-11 rounded-lg bg-amber-700 px-5 font-semibold text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+            >
+              {mutationActive ? 'Recording…' : 'Record Adjustment'}
+            </button>
+          </div>
         </div>
       </fieldset>
 
@@ -325,9 +352,11 @@ function AdjustmentForm({
   )
 }
 
-export function InventoryRestockCard({ item }: { item: BranchInventoryItem }) {
+export function InventoryRestockCard({ item, onBalanceChange }: { item: BranchInventoryItem; onBalanceChange?: (balance: number) => void }) {
   const [displayedBalance, setDisplayedBalance] = useState(item.quantityOnHand)
   const [activeMutation, setActiveMutation] = useState<InventoryMutation | null>(null)
+  const [restockDraftVersion, setRestockDraftVersion] = useState(0)
+  const [adjustmentDraftVersion, setAdjustmentDraftVersion] = useState(0)
   const activeMutationRef = useRef<InventoryMutation | null>(null)
 
   const startMutation = useCallback((mutation: InventoryMutation) => {
@@ -345,73 +374,61 @@ export function InventoryRestockCard({ item }: { item: BranchInventoryItem }) {
     setActiveMutation(null)
   }, [])
 
-  const lowStock = displayedBalance <= item.minimumThreshold
+  const handleSuccessfulBalance = useCallback((balance: number) => {
+    setDisplayedBalance(balance)
+    onBalanceChange?.(balance)
+  }, [onBalanceChange])
+
+  const resetRestockDraft = useCallback(() => setRestockDraftVersion((version) => version + 1), [])
+  const resetAdjustmentDraft = useCallback(() => setAdjustmentDraftVersion((version) => version + 1), [])
+
+  const stockStatus = displayedBalance === 0 ? 'out_of_stock' : displayedBalance <= item.minimumThreshold ? 'low_stock' : 'in_stock'
+  const category = categoryPresentation[item.category] ?? { label: item.category.replaceAll('_', ' '), style: 'bg-slate-100 text-slate-700' }
   const mutationLocked = activeMutation !== null
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
-            {item.category}
-          </p>
-          <h2 className="mt-1 text-xl font-bold text-[#19285f]">{item.displayName}</h2>
-          <p className="mt-1 text-sm text-slate-500">{item.code.replaceAll('_', ' ')}</p>
-          {lowStock ? (
-            <span className="mt-3 inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800">
-              Low stock
-            </span>
-          ) : null}
-        </div>
-        <div className="rounded-xl bg-blue-50 px-4 py-3 text-right">
-          <p className="text-xs font-bold uppercase tracking-wide text-blue-700">On hand</p>
-          <p className="mt-1 text-2xl font-bold text-[#19285f]">
-            {formatQuantity(displayedBalance)}
-          </p>
-          <p className="text-xs text-slate-600">{readableUnit(item.baseUnit)}</p>
-        </div>
+    <article className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-4">
+        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${category.style}`}>{category.label}</span>
+        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${stockStatus === 'out_of_stock' ? 'bg-red-100 text-red-800' : stockStatus === 'low_stock' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}><svg aria-hidden="true" viewBox="0 0 20 20" className="size-3.5 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">{stockStatus === 'in_stock' ? <path d="m5 10 3 3 7-7"/> : <><circle cx="10" cy="10" r="7"/><path d="M10 6v5M10 14h.01"/></>}</svg>{stockStatus === 'out_of_stock' ? 'Out of Stock' : stockStatus === 'low_stock' ? 'Low Stock' : 'In Stock'}</span>
       </div>
+      <h2 className="mt-3 text-xl font-bold text-[#19285f]">{item.displayName}</h2>
 
-      <dl className="mt-5 grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="font-semibold text-slate-600">Minimum threshold</dt>
-          <dd className="mt-1 font-bold text-slate-900">
-            {formatQuantity(item.minimumThreshold)} {readableUnit(item.baseUnit)}
-          </dd>
-        </div>
-        {item.reportingUnit ? (
-          <div>
-            <dt className="font-semibold text-slate-600">Reporting unit</dt>
-            <dd className="mt-1 font-bold text-slate-900">
-              {formatQuantity(item.unitsPerReportingUnit)} {readableUnit(item.baseUnit)} per{' '}
-              {readableUnit(item.reportingUnit)}
-            </dd>
-          </div>
-        ) : null}
+      <dl className="mt-3 grid min-w-0 divide-y divide-slate-200 text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:first:pl-0"><dt className="text-xs font-medium text-slate-500">On Hand</dt><dd className="mt-1 text-3xl font-extrabold tabular-nums text-[#19285f]">{formatQuantity(displayedBalance)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit)}{displayedBalance === 1 ? '' : 's'}</p></div>
+        <div className="flex flex-col justify-start py-2.5 sm:px-4"><dt className="text-xs font-medium text-slate-500">Minimum Threshold</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-[#19285f]">{formatQuantity(item.minimumThreshold)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit)}{item.minimumThreshold === 1 ? '' : 's'}</p></div>
+        <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:last:pr-0"><dt className="text-xs font-medium text-slate-500">Reporting Unit</dt><dd className="mt-1 text-xl font-semibold text-[#19285f]">{readableUnit(item.reportingUnit ?? item.baseUnit)}</dd></div>
       </dl>
 
-      <div className="mt-5 space-y-5">
-        <RestockForm
-          item={item}
-          mutationActive={activeMutation === 'restock'}
-          mutationLocked={mutationLocked}
-          onMutationSettled={() => settleMutation('restock')}
-          onMutationStart={() => startMutation('restock')}
-          onSuccessfulBalance={setDisplayedBalance}
-        />
-        <details className="group rounded-xl border border-amber-200 bg-amber-50/60">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:px-5">
-            <span><span className="block font-bold text-[#19285f]">Manual Adjustment</span><span className="mt-0.5 block text-sm text-slate-700">Use only to correct a recorded stock balance.</span></span>
-            <span aria-hidden="true" className="text-xl text-amber-800 transition group-open:rotate-180">⌄</span>
+      <div className="mt-3 space-y-2.5">
+        <details onToggle={(event) => { if (!event.currentTarget.open && activeMutation !== 'restock') resetRestockDraft() }} className="group rounded-lg border border-slate-200 bg-white">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-4 py-3 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:px-5"><span className="flex items-center gap-2 font-semibold text-[#19285f]"><span aria-hidden="true" className="text-lg leading-none text-teal-700">+</span>Restock this item</span><span aria-hidden="true" className="text-lg text-slate-500 transition group-open:rotate-180">⌄</span></summary>
+          <div className="px-4 pb-3 sm:px-5 sm:pb-4"><RestockForm
+            key={restockDraftVersion}
+            item={item}
+            mutationActive={activeMutation === 'restock'}
+            mutationLocked={mutationLocked}
+            onResetDraft={resetRestockDraft}
+            onMutationSettled={() => settleMutation('restock')}
+            onMutationStart={() => startMutation('restock')}
+            onSuccessfulBalance={handleSuccessfulBalance}
+          /></div>
+        </details>
+        <details onToggle={(event) => { if (!event.currentTarget.open && activeMutation !== 'adjustment') resetAdjustmentDraft() }} className="group rounded-lg border border-amber-200 bg-amber-50/30">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-4 py-3 hover:bg-amber-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:px-5">
+            <span className="flex items-start gap-2"><svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 size-[18px] shrink-0 fill-none stroke-amber-700 stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg><span><span className="block font-semibold text-[#19285f]">Manual Adjustment</span><span className="mt-0.5 block text-sm text-slate-600">Use only to correct a recorded stock balance.</span></span></span>
+            <span aria-hidden="true" className="text-lg text-slate-500 transition group-open:rotate-180">⌄</span>
           </summary>
-          <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+          <div className="px-4 pb-3 sm:px-5 sm:pb-4">
             <AdjustmentForm
+              key={adjustmentDraftVersion}
               item={item}
               mutationActive={activeMutation === 'adjustment'}
               mutationLocked={mutationLocked}
+              onResetDraft={resetAdjustmentDraft}
               onMutationSettled={() => settleMutation('adjustment')}
               onMutationStart={() => startMutation('adjustment')}
-              onSuccessfulBalance={setDisplayedBalance}
+              onSuccessfulBalance={handleSuccessfulBalance}
             />
           </div>
         </details>

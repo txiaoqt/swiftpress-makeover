@@ -84,7 +84,7 @@ function isPublicService(
 function UnavailableOrderSetup() {
   return (
     <>
-      <CustomerHeader showBranchLink={false} />
+      <CustomerHeader variant="order" showBranchLink={false} />
 
       <main className="min-h-screen bg-white px-5 py-16 sm:px-8 sm:py-24">
         <section className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
@@ -206,7 +206,7 @@ export default async function DraftUploadPage({
 
   return (
     <div className={inter.className}>
-      <CustomerHeader showBranchLink={false} activeSubmissionId={submissionId} />
+      <CustomerHeader variant="order" showBranchLink={false} activeSubmissionId={submissionId} />
 
       <main className="min-h-screen bg-slate-50 px-5 pb-16 pt-6 sm:px-8 sm:pt-8">
         <div className="mx-auto w-full max-w-3xl">

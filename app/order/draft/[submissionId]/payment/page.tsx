@@ -23,7 +23,7 @@ export default async function PaymentPage({
 
   return (
     <>
-      <CustomerHeader showBranchLink={false} />
+      <CustomerHeader variant="order" showBranchLink={false} />
       <main className="min-h-screen bg-white px-5 py-8 sm:px-8 sm:py-12">
         <div className="mx-auto max-w-5xl">
           <Link href={registeredCustomerReviewPath(submissionId)} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#315fdc] hover:underline"><span aria-hidden="true" className="mr-2">←</span> View Cost Summary</Link>

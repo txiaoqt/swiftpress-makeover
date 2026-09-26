@@ -23,19 +23,17 @@ export async function TarpaulinReview({ submissionId }: { submissionId: string }
   const file = cost.files[0]
 
   return <>
-    <CustomerHeader showBranchLink={false} activeSubmissionId={cost.is_locked ? undefined : submissionId} />
+    <CustomerHeader variant="order" showBranchLink={false} activeSubmissionId={cost.is_locked ? undefined : submissionId} />
     <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10"><div className="mx-auto w-full max-w-5xl">
-      <nav aria-label="Order setup breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-        {cost.is_locked
-          ? <Link href="/dashboard" className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">Main</Link>
-          : <ActiveOrderExit submissionId={submissionId} kind="main" className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2" />}
+      {!cost.is_locked ? <nav aria-label="Order setup breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <ActiveOrderExit submissionId={submissionId} kind="main" className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2" />
         <span aria-hidden="true">/</span>
         <Link href={registeredCustomerDraftPath(submissionId)} className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">Upload</Link>
         <span aria-hidden="true">/</span>
         <Link href={registeredCustomerConfigurationPath(submissionId)} className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">Configuration</Link>
         <span aria-hidden="true">/</span>
         <span aria-current="page" className="font-semibold text-slate-900">Review</span>
-      </nav>
+      </nav> : null}
 
       <Link href={cost.is_locked ? registeredCustomerPaymentPath(submissionId) : registeredCustomerConfigurationPath(submissionId)} className="mt-8 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[#315fdc] outline-none hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">
         <span aria-hidden="true" className="mr-2">←</span>{cost.is_locked ? 'Back to Payment' : 'Back to Configuration'}

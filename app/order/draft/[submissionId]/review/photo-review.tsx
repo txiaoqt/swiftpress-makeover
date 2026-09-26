@@ -10,7 +10,7 @@ export function PhotoReview({ preview }: { preview: PhotoCostPreview }) {
   const photo = preview.photo_configuration
   const locked = preview.status === 'payment_pending' && preview.is_locked
   return <>
-    <CustomerHeader showBranchLink={false} activeSubmissionId={locked ? undefined : preview.submission_id} />
+    <CustomerHeader variant="order" showBranchLink={false} activeSubmissionId={locked ? undefined : preview.submission_id} />
     <main className="min-h-screen bg-white px-5 py-8 sm:px-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
         <Link href={locked ? registeredCustomerPaymentPath(preview.submission_id) : registeredCustomerDraftPath(preview.submission_id)} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#315fdc] hover:underline">← {locked ? 'Return to Payment' : 'Return to Photo Setup'}</Link>

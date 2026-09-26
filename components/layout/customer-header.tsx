@@ -8,7 +8,7 @@ import { CustomerAccountMenu } from './customer-account-menu'
 
 type CustomerHeaderProps = {
   showBranchLink?: boolean
-  variant?: 'default' | 'dashboard'
+  variant?: 'default' | 'dashboard' | 'order'
   activeItem?: 'home' | 'account'
   activeSubmissionId?: string
 }
@@ -33,10 +33,31 @@ export function CustomerHeader({
   const pathname = usePathname()
   const routeActiveItem = getActiveNavigationItem(pathname)
   const resolvedActiveItem = routeActiveItem ?? activeItem
-  const usesAuthenticatedNavigation =
-    variant === 'dashboard' || routeActiveItem === 'upload'
 
-  if (usesAuthenticatedNavigation) {
+  if (variant === 'order') {
+    return (
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#123f5b]/95 text-white backdrop-blur-sm">
+        <div className="mx-auto flex w-full max-w-7xl items-center px-5 py-3 sm:px-8 lg:px-10">
+          <div aria-label="SwiftPress" className="flex w-fit items-center gap-2">
+            <span className="grid size-10 place-items-center rounded-md bg-white p-0.5">
+              <Image
+                src="/branding/swiftpress-logo.png"
+                alt=""
+                width={32}
+                height={32}
+                priority
+              />
+            </span>
+            <span className="text-xl font-bold tracking-tight text-white">
+              SwiftPress
+            </span>
+          </div>
+        </div>
+      </header>
+    )
+  }
+
+  if (variant === 'dashboard') {
     return (
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#123f5b]/95 text-white backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">

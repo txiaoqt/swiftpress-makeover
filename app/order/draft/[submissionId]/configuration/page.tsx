@@ -128,7 +128,7 @@ export default async function OrderConfigurationPage({
 
   return (
     <>
-      <CustomerHeader showBranchLink={false} activeSubmissionId={submissionId} />
+      <CustomerHeader variant="order" showBranchLink={false} activeSubmissionId={submissionId} />
       <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
         <div className="mx-auto w-full max-w-5xl">
           <nav aria-label="Order setup breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-slate-600">

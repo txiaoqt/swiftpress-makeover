@@ -60,7 +60,7 @@ export default async function OrderReviewPage({
 
   return (
     <>
-      <CustomerHeader showBranchLink={false} activeSubmissionId={isEditable ? submissionId : undefined} />
+      <CustomerHeader variant="order" showBranchLink={false} activeSubmissionId={isEditable ? submissionId : undefined} />
       <main className="min-h-screen bg-white px-5 py-8 sm:px-8 sm:py-12">
         <div className="mx-auto max-w-5xl">
           <Link href={isLocked ? registeredCustomerPaymentPath(submissionId) : registeredCustomerConfigurationPath(submissionId)} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#315fdc] hover:underline">

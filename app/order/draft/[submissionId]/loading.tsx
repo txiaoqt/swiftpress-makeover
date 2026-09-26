@@ -3,7 +3,7 @@ import { CustomerHeader } from '../../../../components/layout/customer-header'
 export default function LoadingOrderUpload() {
   return (
     <>
-      <CustomerHeader showBranchLink={false} />
+      <CustomerHeader variant="order" showBranchLink={false} />
 
       <main
         aria-busy="true"

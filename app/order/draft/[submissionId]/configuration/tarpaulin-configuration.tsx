@@ -17,7 +17,7 @@ export async function TarpaulinConfiguration({ submissionId }: { submissionId: s
   if (!catalog || catalog.submission_id !== submissionId) throw new Error('SwiftPress could not load Tarpaulin configuration.')
 
   return <>
-    <CustomerHeader showBranchLink={false} activeSubmissionId={submissionId} />
+    <CustomerHeader variant="order" showBranchLink={false} activeSubmissionId={submissionId} />
     <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10"><div className="mx-auto w-full max-w-5xl">
       <nav aria-label="Order setup breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
         <ActiveOrderExit submissionId={submissionId} kind="main" className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2" />

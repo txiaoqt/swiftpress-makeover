@@ -34,7 +34,7 @@ export function ProceedButton({ submissionId, serviceCode }: { submissionId: str
         type="button"
         onClick={proceed}
         aria-describedby={message ? 'proceed-status' : undefined}
-        className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc] disabled:opacity-60"
+        className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       >
         Proceed to Payment
       </button>

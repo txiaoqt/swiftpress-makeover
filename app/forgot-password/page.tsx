@@ -1,6 +1,8 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
+import { Inter } from 'next/font/google'
 import { useActionState } from 'react'
 import {
   requestPasswordResetAction,
@@ -12,6 +14,14 @@ const initialState: ForgotPasswordActionState = {
   message: '',
 }
 
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+})
+
+const inputClassName =
+  'mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-900 focus:ring-2 focus:ring-blue-900/15 disabled:cursor-not-allowed disabled:bg-slate-50'
+
 export default function ForgotPasswordPage() {
   const [state, formAction, pending] = useActionState(
     requestPasswordResetAction,
@@ -19,49 +29,57 @@ export default function ForgotPasswordPage() {
   )
 
   return (
-    <main className="min-h-screen bg-slate-50 px-5 py-12 sm:px-8">
+    <main
+      className={`${inter.className} grid min-h-screen content-center bg-slate-100 px-4 py-8 sm:px-6 sm:py-10 lg:pb-24 lg:pt-12`}
+    >
       <div className="mx-auto w-full max-w-md">
-        <div className="mb-8 text-center">
-          <Link
-            href="/"
-            className="inline-flex rounded-md text-2xl font-bold tracking-tight text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-4"
-          >
-            SwiftPress
-          </Link>
-
-          <h1 className="mt-8 text-3xl font-bold tracking-tight text-slate-950">
-            Forgot your password?
-          </h1>
-
-          <p className="mt-3 text-sm leading-6 text-slate-600">
-            Enter the email address connected to your
-            Registered Customer account. SwiftPress will send
-            password-reset instructions when the account is
-            eligible.
-          </p>
-        </div>
+        <Link
+          href="/login"
+          className="mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-slate-700 outline-none transition-colors hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2"
+        >
+          <span aria-hidden="true">←</span>
+          Back to Sign In
+        </Link>
 
         <section
           aria-labelledby="password-recovery-heading"
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+          className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
-          <h2
-            id="password-recovery-heading"
-            className="text-lg font-semibold text-slate-950"
+          <Link
+            href="/"
+            aria-label="SwiftPress home"
+            className="mx-auto flex w-fit items-center gap-2 rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2"
           >
-            Request password reset
-          </h2>
+            <Image
+              src="/branding/swiftpress-logo.png"
+              alt=""
+              width={44}
+              height={44}
+              priority
+            />
+            <span className="text-xl font-bold tracking-tight text-[#123f5a]">
+              SwiftPress
+            </span>
+          </Link>
 
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            If a previous reset link is invalid or expired,
-            request a new one below.
+          <h1
+            id="password-recovery-heading"
+            className="mt-5 text-center text-2xl font-bold tracking-tight text-slate-950"
+          >
+            Forgot your password?
+          </h1>
+
+          <p className="mt-1.5 text-center text-sm leading-6 text-slate-600">
+            Enter the email address connected to your Registered Customer
+            account. SwiftPress will send password-reset instructions when the
+            account is eligible.
           </p>
 
-          <form action={formAction} className="mt-6 space-y-5">
+          <form action={formAction} className="mt-5 space-y-4">
             <div>
               <label
                 htmlFor="recovery-email"
-                className="block text-sm font-medium text-slate-800"
+                className="text-sm font-semibold text-slate-800"
               >
                 Email address
               </label>
@@ -73,27 +91,26 @@ export default function ForgotPasswordPage() {
                 autoComplete="email"
                 required
                 aria-describedby="recovery-email-help"
-                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-950 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
+                className={inputClassName}
               />
 
               <p
                 id="recovery-email-help"
                 className="mt-2 text-xs leading-5 text-slate-500"
               >
-                Use the email address associated with your
-                SwiftPress account.
+                Use the email address associated with your SwiftPress account.
               </p>
             </div>
 
             {state.message ? (
               <div
-                role={
-                  state.status === 'error'
-                    ? 'alert'
-                    : 'status'
-                }
+                role={state.status === 'error' ? 'alert' : 'status'}
                 aria-live="polite"
-                className="rounded-xl bg-slate-100 px-4 py-3 text-sm leading-6 text-slate-700"
+                className={`rounded-lg border px-3.5 py-3 text-sm font-medium leading-6 ${
+                  state.status === 'error'
+                    ? 'border-red-200 bg-red-50 text-red-900'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                }`}
               >
                 {state.message}
               </div>
@@ -102,22 +119,13 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={pending}
-              className="inline-flex w-full items-center justify-center rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-950 px-5 py-2.5 font-semibold text-white outline-none transition hover:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {pending
                 ? 'Sending reset instructions...'
                 : 'Send reset instructions'}
             </button>
           </form>
-
-          <div className="mt-6 border-t border-slate-200 pt-6 text-center">
-            <Link
-              href="/login"
-              className="rounded-md text-sm font-semibold text-teal-700 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-            >
-              Return to sign in
-            </Link>
-          </div>
         </section>
       </div>
     </main>

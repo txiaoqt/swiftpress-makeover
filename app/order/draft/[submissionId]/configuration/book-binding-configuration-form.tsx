@@ -172,7 +172,7 @@ export function BookBindingConfigurationForm({
       <fieldset disabled={isSaving} className="min-w-0">
         <legend className="sr-only">Book Binding configuration details</legend>
 
-        <div className="grid gap-8 lg:grid-cols-2 lg:gap-10">
+        <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
           <div>
             <fieldset>
               <legend className="text-sm font-semibold text-slate-900">Paper Size</legend>
@@ -200,7 +200,7 @@ export function BookBindingConfigurationForm({
               {fieldErrors.paper_size ? <p id="paper-size-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.paper_size}</p> : null}
             </fieldset>
 
-            <div className="mt-7">
+            <div className="mt-6">
               <label htmlFor="book-title-line-count" className="text-sm font-semibold text-slate-900">Title Lines on Cover</label>
               <input
                 id="book-title-line-count"
@@ -225,8 +225,8 @@ export function BookBindingConfigurationForm({
           <div>
             <div>
               <label htmlFor="book-binding-quantity" className="text-sm font-semibold text-slate-900">Copies</label>
-              <div className="mt-3 flex items-center gap-2">
-                <button type="button" onClick={() => changeQuantity(-1)} disabled={isSaving || Number(quantity) <= 1} aria-label="Decrease copies" className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-2xl font-semibold text-[#243b81] outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">−</button>
+              <div className="mt-3 flex items-center">
+                <button type="button" onClick={() => changeQuantity(-1)} disabled={isSaving || Number(quantity) <= 1} aria-label="Decrease copies" className="flex size-12 shrink-0 items-center justify-center rounded-l-lg border border-slate-300 bg-white text-2xl font-semibold text-[#243b81] outline-none transition hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">−</button>
                 <input
                   id="book-binding-quantity"
                   name="quantity"
@@ -241,14 +241,14 @@ export function BookBindingConfigurationForm({
                   }}
                   aria-invalid={Boolean(fieldErrors.quantity)}
                   aria-describedby={fieldErrors.quantity ? 'quantity-error' : undefined}
-                  className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="min-h-12 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
                 />
-                <button type="button" onClick={() => changeQuantity(1)} disabled={isSaving} aria-label="Increase copies" className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-2xl font-semibold text-[#243b81] outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">+</button>
+                <button type="button" onClick={() => changeQuantity(1)} disabled={isSaving} aria-label="Increase copies" className="flex size-12 shrink-0 items-center justify-center rounded-r-lg border border-slate-300 bg-white text-2xl font-semibold text-[#243b81] outline-none transition hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">+</button>
               </div>
               {fieldErrors.quantity ? <p id="quantity-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.quantity}</p> : null}
             </div>
 
-            <div className="mt-7">
+            <div className="mt-6">
               <label htmlFor="book-name-count" className="text-sm font-semibold text-slate-900">Names on Cover</label>
               <input
                 id="book-name-count"
@@ -271,8 +271,8 @@ export function BookBindingConfigurationForm({
           </div>
         </div>
 
-        <p id="cover-details-help" className="mt-7 rounded-lg border border-blue-100 bg-white/70 p-4 text-sm leading-6 text-slate-600">
-          SwiftPress will use the cover details you provide when calculating the applicable Book Binding cost later.
+        <p id="cover-details-help" className="mt-6 border-l-2 border-blue-200 px-3 py-1 text-sm leading-6 text-slate-600">
+          SwiftPress uses the cover details when calculating the applicable Book Binding cost.
         </p>
       </fieldset>
 
@@ -284,7 +284,7 @@ export function BookBindingConfigurationForm({
         ) : null}
       </div>
 
-      <button type="submit" disabled={isSaving} aria-busy={isSaving} className="mt-7 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+      <button type="submit" disabled={isSaving} aria-busy={isSaving} className="mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
         {isSaving ? 'Calculating Cost…' : 'Save and Review Cost'}
       </button>
     </form>

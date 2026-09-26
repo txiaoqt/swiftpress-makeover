@@ -7,6 +7,7 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
+  type ReactNode,
 } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -39,6 +40,9 @@ import {
 
 type RegisteredCustomerFileUploadProps = {
   context: RegisteredCustomerUploadContext
+  cardHeader: ReactNode
+  cardFooter: ReactNode
+  cancelAction: ReactNode
 }
 
 type OperationState =
@@ -94,6 +98,9 @@ function wait(milliseconds: number) {
 
 export function RegisteredCustomerFileUpload({
   context,
+  cardHeader,
+  cardFooter,
+  cancelAction,
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
 
@@ -849,7 +856,11 @@ export function RegisteredCustomerFileUpload({
   ])
 
   return (
-    <div className="mt-7">
+    <>
+      <div className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        {cardHeader}
+
+        <div className="mt-5">
       <section
         aria-labelledby="file-upload-heading"
       >
@@ -857,30 +868,16 @@ export function RegisteredCustomerFileUpload({
           <div>
             <h2
               id="file-upload-heading"
-              className="text-2xl font-bold text-[#19285f]"
+              className="text-xl font-bold text-[#19285f]"
             >
-              Add a file
+              Add files
             </h2>
-
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Supported formats:{' '}
-              {context.allowed_extensions
-                .map((extension) =>
-                  extension.toUpperCase(),
-                )
-                .join(', ')}
-              . Maximum size:{' '}
-              {formatBytes(
-                context.maximum_file_size_bytes,
-              )}{' '}
-              per file.
-            </p>
           </div>
 
           <p className="text-sm font-semibold text-slate-700">
             {context.file_count} of{' '}
             {context.maximum_files}{' '}
-            active file
+            file
             {context.maximum_files === 1
               ? ''
               : 's'}
@@ -897,65 +894,61 @@ export function RegisteredCustomerFileUpload({
             aria-busy={
               isBusy || isProceeding
             }
-            className={`mt-5 rounded-xl border-2 border-dashed p-6 transition sm:p-8 ${
-              isDragging
-                ? 'border-[#315fdc] bg-[#e3e9ff]'
-                : 'border-[#b9c4e7] bg-[#edf0ff]'
-            }`}
+            className="mt-4"
           >
-            <div className="mx-auto flex max-w-xl flex-col items-center text-center">
+            <input
+              ref={inputRef}
+              id="registered-customer-file"
+              type="file"
+              accept={uploadInputAccept(
+                context,
+              )}
+              disabled={!canChooseFile}
+              onChange={
+                handleInputChange
+              }
+              className="peer sr-only"
+            />
+
+            <label
+              htmlFor="registered-customer-file"
+              className={`flex min-h-28 items-center gap-4 rounded-lg border-2 border-dashed px-5 py-5 outline-none transition sm:px-6 ${
+                isDragging
+                  ? 'border-[#315fdc] bg-[#e3e9ff]'
+                  : 'border-[#b9c4e7] bg-[#edf0ff]'
+              } ${canChooseFile ? 'cursor-pointer hover:border-[#315fdc] hover:bg-[#e8edff]' : 'cursor-not-allowed opacity-60'} peer-focus-visible:ring-2 peer-focus-visible:ring-[#315fdc] peer-focus-visible:ring-offset-2`}
+            >
               <span
                 aria-hidden="true"
-                className="flex size-16 items-center justify-center rounded-full bg-[#c5d2ff] text-[#315fdc]"
+                className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-[#c5d2ff] text-[#315fdc]"
               >
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
-                  className="size-8"
+                  className="size-6"
                 >
                   <path d="M12 16V4m0 0L7 9m5-5 5 5" />
                   <path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />
                 </svg>
               </span>
 
-              <p className="mt-4 text-lg font-semibold text-[#19285f]">
-                Choose a file or drag it
-                here
-              </p>
-
-              <p className="mt-1 text-sm text-slate-600">
-                Files are uploaded one at a
-                time to your private order
-                setup.
-              </p>
-
-              <label
-                htmlFor="registered-customer-file"
-                className="mt-5 text-sm font-semibold text-slate-800"
-              >
-                Select a file from your
-                device
-              </label>
-
-              <input
-                ref={inputRef}
-                id="registered-customer-file"
-                type="file"
-                accept={uploadInputAccept(
-                  context,
-                )}
-                disabled={!canChooseFile}
-                onChange={
-                  handleInputChange
-                }
-                className="mt-2 block w-full max-w-md rounded-lg border border-slate-300 bg-white text-sm text-slate-700 outline-none file:mr-4 file:min-h-11 file:border-0 file:bg-[#4774f6] file:px-4 file:py-3 file:font-semibold file:text-white hover:file:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-              />
-            </div>
+              <span className="min-w-0 text-left">
+                <span className="block text-base font-semibold text-[#19285f]">
+                  Choose files or drag them here
+                </span>
+                <span className="mt-1 block text-sm leading-5 text-slate-600">
+                  {context.allowed_extensions
+                    .map((extension) => extension.toUpperCase())
+                    .join(' or ')}{' '}
+                  · Up to {formatBytes(context.maximum_file_size_bytes)} each
+                </span>
+              </span>
+            </label>
           </div>
         ) : (
-          <div className="mt-5 rounded-xl border border-teal-200 bg-teal-50 p-5">
+          <div className="mt-4 rounded-lg border border-teal-200 bg-teal-50 p-4">
             <p className="font-semibold text-teal-950">
               File limit reached
             </p>
@@ -1019,36 +1012,30 @@ export function RegisteredCustomerFileUpload({
 
       <section
         aria-labelledby="current-files-heading"
-        className="mt-8 border-t border-slate-200 pt-7"
+        className="mt-6 border-t border-slate-200 pt-5"
       >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2
               id="current-files-heading"
-              className="text-2xl font-bold text-[#19285f]"
+              className="text-xl font-bold text-[#19285f]"
             >
               Current files
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              SwiftPress validates uploaded
-              files automatically.
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              Files are validated automatically.
             </p>
           </div>
-
-          <p className="text-sm font-medium text-slate-600">
-            No manual validation step is
-            required
-          </p>
         </div>
 
         {context.files.length > 0 ? (
-          <ol className="mt-5 space-y-3">
+          <ol className="mt-4 space-y-3">
             {context.files.map(
               (file) => (
                 <li
                   key={file.id}
-                  className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <p className="break-words font-semibold text-slate-950">
@@ -1097,17 +1084,23 @@ export function RegisteredCustomerFileUpload({
             )}
           </ol>
         ) : (
-          <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm leading-6 text-slate-600">
-            No files have been added to this
-            order setup yet.
+          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
+            No files added yet.
           </div>
         )}
       </section>
 
+        </div>
+
+      </div>
+
+      {cardFooter}
+
+      <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
       {context.service_code === 'tarpaulin_printing' ? <button type="button"
         disabled={isBusy || !canContinueToConfiguration}
         onClick={() => router.push(`/order/draft/${context.submission_id}/configuration`)}
-        className="mt-8 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 font-semibold text-white disabled:opacity-50">
+        className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white disabled:opacity-50">
         Continue to Configuration
       </button> : null}
       {context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print' ? (
@@ -1127,7 +1120,7 @@ export function RegisteredCustomerFileUpload({
             )
           }
           aria-busy={isProceeding}
-          className="mt-8 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isProceeding
             ? analysisObservationState === 'processing'
@@ -1138,6 +1131,8 @@ export function RegisteredCustomerFileUpload({
               : 'Proceed to Analysis'}
         </button>
       ) : null}
-    </div>
+        {cancelAction}
+      </div>
+    </>
   )
 }

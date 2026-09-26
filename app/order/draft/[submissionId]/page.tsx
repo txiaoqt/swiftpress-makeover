@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Inter } from 'next/font/google'
 import { notFound, redirect } from 'next/navigation'
 import { CustomerHeader } from '../../../../components/layout/customer-header'
 import { requireRegisteredCustomer } from '../../../../lib/auth/registered-customer'
@@ -31,6 +32,11 @@ type PublicService = {
   display_name: string
   allows_registered_orders: boolean
 }
+
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+})
 
 function isNonBlankText(
   value: unknown,
@@ -199,14 +205,14 @@ export default async function DraftUploadPage({
   }
 
   return (
-    <>
+    <div className={inter.className}>
       <CustomerHeader showBranchLink={false} activeSubmissionId={submissionId} />
 
-      <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
-        <div className="mx-auto w-full max-w-5xl">
+      <main className="min-h-screen bg-slate-50 px-5 pb-16 pt-6 sm:px-8 sm:pt-8">
+        <div className="mx-auto w-full max-w-3xl">
           <nav
             aria-label="Order setup breadcrumb"
-            className="flex flex-wrap items-center gap-2 text-sm text-slate-600"
+            className="flex flex-wrap items-center gap-1.5 text-sm text-slate-600"
           >
             <ActiveOrderExit submissionId={submissionId} kind="main" className="rounded text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2" />
             <span aria-hidden="true">/</span>
@@ -223,11 +229,11 @@ export default async function DraftUploadPage({
 
           <section
             aria-labelledby="upload-heading"
-            className="mt-10"
+            className="mt-6"
           >
             <ol
               aria-label="Order setup progress"
-              className="mx-auto flex max-w-md items-center"
+              className="mx-auto flex max-w-xs items-center"
             >
               {(context.service_code === 'photo_print'
                 ? ['Setup', 'Review', 'Payment']
@@ -238,9 +244,9 @@ export default async function DraftUploadPage({
                     aria-current={index === 0 ? 'step' : undefined}
                     className="flex flex-1 items-center last:flex-none"
                   >
-                    <span className="flex flex-col items-center gap-2">
+                    <span className="flex items-center">
                       <span
-                        className={`flex size-8 items-center justify-center rounded-full text-sm font-bold ${
+                        className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${
                           index === 0
                             ? 'bg-teal-700 text-white'
                             : 'bg-[#c4c9dc] text-white'
@@ -253,7 +259,7 @@ export default async function DraftUploadPage({
                     {index < 2 ? (
                       <span
                         aria-hidden="true"
-                        className="mb-6 h-1 flex-1 bg-[#c4c9dc]"
+                        className="h-px flex-1 bg-[#c4c9dc]"
                       />
                     ) : null}
                   </li>
@@ -261,71 +267,85 @@ export default async function DraftUploadPage({
               )}
             </ol>
 
-            <div className="mt-5 text-center">
-              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-700">
+            <div className="mt-4 text-center">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">
                 {serviceResult.data.display_name.trim()}
               </p>
               <h1
                 id="upload-heading"
-                className="mt-3 text-4xl font-bold tracking-tight text-[#19285f] sm:text-5xl"
+                className="mt-2 text-3xl font-bold tracking-tight text-[#19285f] sm:text-4xl"
               >
                 Upload
               </h1>
-              <p className="mt-3 text-base leading-7 text-slate-700 sm:text-lg">
-                {context.service_code === 'photo_print'
-                  ? 'Upload one photo and set Package or Loose Photo Print preferences'
-                  : 'Add your file securely to this order setup'}
+              <p className="mt-2 text-base leading-6 text-slate-700">
+                Upload your files securely
               </p>
             </div>
 
-            <div className="mt-9 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7 lg:p-9">
-              <div className="flex flex-col gap-5 rounded-xl bg-[#edf0ff] p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+            <RegisteredCustomerFileUpload
+              key={`${context.file_count}:${context.next_storage_object_name ?? 'full'}`}
+              context={context}
+              cardHeader={(
+                <div key="printing-branch" className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Printing branch
                   </p>
-                  <h2 className="mt-2 text-xl font-bold text-[#19285f]">
+                  <h2 className="mt-1 text-base font-bold text-[#19285f]">
                     {branchResult.data.name.trim()}
                   </h2>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">
+                  <p className="mt-0.5 text-sm leading-5 text-slate-600">
                     {branchResult.data.address.trim()}
                   </p>
                 </div>
 
-                <div className="max-w-md sm:text-right">
-                  <p className="text-sm font-semibold text-[#19285f]">
-                    {context.branch_locked
-                      ? 'Branch locked'
-                      : 'Branch can still be changed'}
-                  </p>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">
-                    {context.branch_locked
-                      ? 'The branch is locked for this order setup because a file has already been added.'
-                      : 'You may change the branch before the first file is added.'}
-                  </p>
-                  {!context.branch_locked ? (
+                <div className="max-w-md">
+                  {context.branch_locked ? (
+                    <div className="flex items-start gap-3 sm:border-l sm:border-slate-200 sm:pl-5">
+                      <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-100/70 text-[#315fdc]">
+                        <svg viewBox="0 0 24 24" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.8">
+                          <rect x="5" y="10" width="14" height="10" rx="2" />
+                          <path d="M8 10V7a4 4 0 0 1 8 0v3" strokeLinecap="round" />
+                        </svg>
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold text-[#19285f]">
+                          Branch locked
+                        </p>
+                        <p className="mt-1 text-sm leading-6 text-slate-600">
+                          Locked after the first file is added.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
                     <Link
                       href={registeredCustomerDraftBranchSelectionPath(
                         submissionId,
                       )}
-                      className="mt-3 inline-flex rounded-md text-sm font-semibold text-[#315fdc] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2"
+                      className="inline-flex min-h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#1f306f] outline-none transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                     >
-                      Change order branch
+                      Change Branch
                     </Link>
-                  ) : null}
+                  )}
                 </div>
               </div>
-
-              <RegisteredCustomerFileUpload
-                key={`${context.file_count}:${context.next_storage_object_name ?? 'full'}`}
-                context={context}
-              />
-              {parsedPhotoConfiguration ? <PhotoPrintSetup configuration={parsedPhotoConfiguration} /> : null}
-              <ActiveOrderExit submissionId={submissionId} kind="cancel" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50" />
-            </div>
+              )}
+              cardFooter={parsedPhotoConfiguration ? (
+                <PhotoPrintSetup configuration={parsedPhotoConfiguration} />
+              ) : null}
+              cancelAction={(
+                <ActiveOrderExit
+                key="cancel order"
+                submissionId={submissionId}
+                kind="cancel"
+                label="Cancel"
+                  className="flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 outline-none transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:border-red-400 active:bg-red-100 active:text-red-800 focus-visible:border-red-400 focus-visible:bg-red-50 focus-visible:text-red-700 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+                />
+              )}
+            />
           </section>
         </div>
       </main>
-    </>
+    </div>
   )
 }

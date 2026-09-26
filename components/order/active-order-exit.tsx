@@ -10,10 +10,12 @@ export function ActiveOrderExit({
   submissionId,
   kind,
   className,
+  label,
 }: {
   submissionId: string
   kind: 'main' | 'cancel' | 'choose-service'
   className: string
+  label?: string
 }) {
   const router = useRouter()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -48,7 +50,7 @@ export function ActiveOrderExit({
   return (
     <>
       <button type="button" className={className} onClick={() => dialogRef.current?.showModal()}>
-        {kind === 'main' ? 'Main' : kind === 'cancel' ? 'CANCEL' : 'Choose a Service'}
+        {label ?? (kind === 'main' ? 'Main' : kind === 'cancel' ? 'CANCEL' : 'Choose a Service')}
       </button>
       <dialog ref={dialogRef} aria-labelledby={titleId} aria-describedby={descriptionId} className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-950/40">
         <div className="p-6 sm:p-7">

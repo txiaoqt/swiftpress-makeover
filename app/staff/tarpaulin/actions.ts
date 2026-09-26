@@ -67,8 +67,8 @@ export async function startTarpaulinOrderAction(_state: ActionState, formData: F
   const queue = queueResult.error ? null : parseTarpaulinQueue(queueResult.data)
   const order = queue?.find((item) => item.id === id)
   if (!order) return { status: 'error', message: 'This order is no longer eligible to start. Refresh the queue and try again.' }
-  if (!order.artwork.approved_at || !order.artwork.production_ready) {
-    return { status: 'error', message: 'This artwork must be approved before production can start.' }
+  if (!order.artwork.production_ready) {
+    return { status: 'error', message: 'This artwork is not ready for production yet.' }
   }
   if (order.inventory.some((item) => !item.sufficient)) {
     return { status: 'error', message: 'Required materials are insufficient. Check Inventory.' }

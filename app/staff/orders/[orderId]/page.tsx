@@ -2,10 +2,12 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { CanonicalPdfPreview } from '../../../../components/order/canonical-pdf-preview'
+import { TarpaulinInstructions } from '../../../../components/order/tarpaulin-instructions'
 import { StatusBadge, TypeBadge } from '../../../../components/staff/branch-order-table'
 import { WalkInPaymentConfirmation } from '../../../../components/staff/walk-in-payment-confirmation'
 import { StandardOrderAction } from '../../../../components/staff/standard-order-action'
 import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
+import { photoAddOnLabel, type PhotoAddOnCode } from '../../../../lib/order/registered-customer-photo-print'
 import { parseTarpaulinArtwork } from '../../../../lib/order/registered-customer-tarpaulin'
 import { formatMoney, formatStaffDate, getBranchOrderDetail, humanize, serviceOperationRoutes } from '../../../../lib/staff/branch-admin-workspace'
 import { markStandardOrderReadyAction, startStandardOrderAction } from '../../standard-operations/actions'
@@ -37,6 +39,46 @@ function Panel({ title, children, className = '' }: { title: string; children: R
   return <section className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}><h2 className="break-words text-lg font-extrabold text-[#123f5b]">{title}</h2>{children}</section>
 }
 
+function isPhotoAddOnCode(value: unknown): value is PhotoAddOnCode {
+  return value === 'with_name' || value === 'formal_attire' || value === 'toga'
+}
+
+function PhotoProductionConfiguration({ configuration }: { configuration: JsonRecord }) {
+  const mode = configuration.mode === 'package' || configuration.mode === 'loose_print' ? configuration.mode : null
+  const optionName = text(configuration, 'option_name')
+  const dimensions = text(configuration, 'dimensions')
+  const setsOrPieces = numeric(configuration, 'sets_or_pieces')
+  const material = text(configuration, 'material_display_name')
+  const totalPhysicalPieces = numeric(configuration, 'total_physical_pieces')
+  const components = Array.isArray(configuration.components)
+    ? configuration.components.flatMap((value) => {
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) return []
+        const component = value as JsonRecord
+        const displayName = text(component, 'display_name')
+        const totalQuantity = numeric(component, 'total_quantity')
+        return displayName && totalQuantity !== null ? [{ displayName, totalQuantity }] : []
+      })
+    : []
+  const addOns = Array.isArray(configuration.selected_add_ons)
+    ? configuration.selected_add_ons.filter(isPhotoAddOnCode)
+    : []
+  const nameToDisplay = text(configuration, 'name_to_display')
+
+  return <div className="mt-6 border-t border-slate-200 pt-5"><h3 className="font-bold text-[#19285f]">Production configuration</h3>
+    <dl className="mt-3 grid gap-4 sm:grid-cols-2">
+      {mode ? <InfoItem label="Mode" value={mode === 'package' ? 'Package' : 'Loose Photo Print'}/> : null}
+      {optionName ? <InfoItem label="Option" value={optionName}/> : null}
+      {dimensions ? <InfoItem label="Dimensions" value={dimensions}/> : null}
+      {setsOrPieces !== null ? <InfoItem label={mode === 'package' ? 'Sets' : 'Pieces'} value={setsOrPieces}/> : null}
+      {material ? <InfoItem label="Material" value={material}/> : null}
+      {totalPhysicalPieces !== null ? <InfoItem label="Total physical output" value={`${totalPhysicalPieces} pieces`}/> : null}
+      {mode === 'package' && configuration.white_background_required === true ? <InfoItem label="White Background" value="Required and included"/> : null}
+    </dl>
+    {components.length ? <div className="mt-4"><p className="font-semibold">Package components</p><ul className="mt-2 space-y-1 text-sm text-slate-700">{components.map((component) => <li key={component.displayName}><strong>{component.displayName}:</strong> {component.totalQuantity} pieces total</li>)}</ul></div> : null}
+    {mode === 'package' ? <div className="mt-4 text-sm"><p><strong>Add-ons:</strong> {addOns.length ? addOns.map(photoAddOnLabel).join(', ') : 'None'}</p>{nameToDisplay ? <p className="mt-1"><strong>Name to Display:</strong> {nameToDisplay}</p> : null}</div> : null}
+  </div>
+}
+
 export default async function BranchOrderDetailsPage({ params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params
   const order = await getBranchOrderDetail(orderId)
@@ -49,8 +91,7 @@ export default async function BranchOrderDetailsPage({ params }: { params: Promi
       })()
     : null
   const fileAccessAvailable = order.status !== 'pending'
-  const config = order.serviceCode === 'photo_print' ? order.photoConfiguration : order.serviceCode === 'tarpaulin_printing' ? order.tarpaulinConfiguration : null
-  const configEntries = config ? Object.entries(config).filter(([key, value]) => !['selected_add_ons', 'components'].includes(key) && displayValue(value) !== null) : []
+  const hasDocumentSummary = order.serviceCode !== 'photo_print' && order.serviceCode !== 'tarpaulin_printing'
   const canConfirmPayment = order.orderType === 'walk_in' && order.status === 'pending' && order.payment?.status === 'pending' &&
     (order.payment.method === 'cash' || order.payment.method === 'gcash_counter') && order.payment.amount === order.totalAmount
   const standard = order.serviceCode !== 'tarpaulin_printing'
@@ -59,8 +100,8 @@ export default async function BranchOrderDetailsPage({ params }: { params: Promi
     <header className="mt-3 min-w-0 rounded-2xl border border-slate-300 bg-white p-5 shadow-sm sm:p-6"><div className="flex min-w-0 flex-col gap-5 xl:flex-row xl:items-center xl:justify-between"><div className="min-w-0"><div className="flex min-w-0 flex-wrap items-center gap-3"><h1 className="break-all text-2xl font-extrabold text-[#19285f] sm:text-3xl">{order.orderReference}</h1><TypeBadge type={order.orderType}/></div><p className="mt-2 break-words text-sm text-slate-600">{order.customerDisplayName} · {order.serviceDisplayName} · Submitted {formatStaffDate(order.createdAt)}</p></div><div className="flex min-w-0 flex-wrap items-end gap-4"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Current status</p><div className="mt-2"><StatusBadge status={order.status}/></div></div>{order.status === 'confirmed' && standard ? <StandardOrderAction action={startStandardOrderAction} orderId={order.id} serviceCode={order.serviceCode} label="Start Processing" /> : order.status === 'processing' && standard ? <StandardOrderAction action={markStandardOrderReadyAction} orderId={order.id} serviceCode={order.serviceCode} label="Mark Ready for Claiming" tone="teal" /> : order.status === 'confirmed' && tarpaulinArtwork?.production_ready ? <StandardOrderAction action={startTarpaulinOrderAction} orderId={order.id} serviceCode="tarpaulin_printing" label="Start Processing" /> : order.status === 'processing' && order.serviceCode === 'tarpaulin_printing' ? <StandardOrderAction action={markTarpaulinReadyAction} orderId={order.id} serviceCode="tarpaulin_printing" label="Mark Ready for Claiming" tone="teal" /> : order.status === 'ready_for_claiming' ? <Link href="/staff/order-verification" className="inline-flex min-h-11 items-center rounded-lg bg-[#315fdc] px-4 text-sm font-bold text-white">Verify &amp; Release</Link> : order.status === 'confirmed' && order.serviceCode === 'tarpaulin_printing' ? <Link href={`/staff/tarpaulin/${order.id}`} className="inline-flex min-h-11 items-center rounded-lg bg-amber-100 px-4 text-sm font-bold text-amber-950">Continue Tarpaulin Preparation</Link> : null}<Link href={order.serviceCode === 'tarpaulin_printing' ? `/staff/tarpaulin/${order.id}` : serviceOperationRoutes[order.serviceCode]} className="inline-flex min-h-10 items-center self-center rounded-lg border border-blue-400 px-3 text-sm font-bold text-blue-700 hover:bg-blue-50">Service Workspace <span aria-hidden="true" className="ml-2">→</span></Link></div></div></header>
 
     <div className="mt-6 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,.85fr)]">
-      <div className="space-y-5"><Panel title="Order Summary"><dl className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><InfoItem label="Service" value={order.serviceDisplayName}/><InfoItem label="Customer" value={order.customerDisplayName}/><InfoItem label="Quantity" value={order.quantity}/><InfoItem label="Source pages" value={order.totalPages}/><InfoItem label="Printable pages" value={order.printablePages}/><InfoItem label="Blank pages" value={order.blankPages}/><InfoItem label="Paper size" value={order.paperSize ? order.paperSize.toUpperCase() : null}/><InfoItem label="Paper stock" value={order.paperStockDisplayName}/><InfoItem label="Assigned branch" value={order.branchName}/></dl>
-        {configEntries.length ? <div className="mt-6 border-t border-slate-200 pt-5"><h3 className="font-bold text-[#19285f]">Production configuration</h3><dl className="mt-3 grid gap-4 sm:grid-cols-2">{configEntries.map(([key, value]) => <InfoItem key={key} label={humanize(key)} value={displayValue(value)}/>)}</dl>{Array.isArray(config?.selected_add_ons) ? <p className="mt-4 text-sm"><strong>Add-ons:</strong> {config.selected_add_ons.length ? config.selected_add_ons.map((item) => displayValue(item)).filter(Boolean).join(', ') : 'None'}</p> : null}</div> : null}
+      <div className="space-y-5"><Panel title="Order Summary"><dl className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><InfoItem label="Service" value={order.serviceDisplayName}/><InfoItem label="Customer" value={order.customerDisplayName}/><InfoItem label="Quantity" value={order.quantity}/>{hasDocumentSummary ? <><InfoItem label="Source pages" value={order.totalPages}/><InfoItem label="Printable pages" value={order.printablePages}/><InfoItem label="Blank pages" value={order.blankPages}/><InfoItem label="Paper size" value={order.paperSize ? order.paperSize.toUpperCase() : null}/><InfoItem label="Paper stock" value={order.paperStockDisplayName}/></> : null}<InfoItem label="Assigned branch" value={order.branchName}/></dl>
+        {order.serviceCode === 'photo_print' && order.photoConfiguration ? <PhotoProductionConfiguration configuration={order.photoConfiguration}/> : order.serviceCode === 'tarpaulin_printing' && tarpaulinArtwork ? <div className="mt-6 border-t border-slate-200 pt-5"><h3 className="font-bold text-[#19285f]">Production configuration</h3><div className="mt-3"><TarpaulinInstructions configuration={tarpaulinArtwork.configuration}/></div></div> : null}
       </Panel>
       <Panel title="Cost Summary"><p className="mt-2 text-sm text-slate-600">Persisted, authoritative pricing snapshot. No prices are recalculated here.</p>{order.costItems.length ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="border-b border-slate-300 text-xs uppercase text-slate-500"><tr><th className="py-2 pr-4">Item</th><th className="px-4 py-2 text-right">Quantity</th><th className="px-4 py-2 text-right">Unit</th><th className="py-2 pl-4 text-right">Amount</th></tr></thead><tbody className="divide-y divide-slate-100">{order.costItems.map((item, index) => { const quantity = numeric(item, 'quantity'); const unit = numeric(item, 'unit_amount'); const line = numeric(item, 'line_amount'); return <tr key={`${text(item, 'description') ?? 'item'}-${index}`}><td className="py-3 pr-4">{text(item, 'description') ?? 'Cost item'}</td><td className="px-4 py-3 text-right">{quantity ?? '—'}</td><td className="px-4 py-3 text-right">{unit === null ? '—' : formatMoney(unit)}</td><td className="py-3 pl-4 text-right font-semibold">{line === null ? '—' : formatMoney(line)}</td></tr>})}</tbody></table></div> : <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Itemized cost lines are not available in this order snapshot.</p>}<div className="mt-5 flex items-center justify-between border-t-2 border-slate-300 pt-4"><span className="font-bold">Authoritative total</span><strong className="text-2xl text-[#1f3177]">{formatMoney(order.totalAmount)}</strong></div></Panel>
       {order.pageAnalyses.length ? <Panel title="Trusted Per-page Analysis"><p className="mt-2 text-sm text-slate-600">Accepted production analysis from the locked order snapshot.</p><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="bg-[#dce5ff] text-xs uppercase text-[#19285f]"><tr><th className="px-3 py-2">Page</th><th className="px-3 py-2">Classification</th><th className="px-3 py-2">Tier</th><th className="px-3 py-2">Coverage</th></tr></thead><tbody className="divide-y">{order.pageAnalyses.map((page, index) => { const payload = typeof page.analysis_payload === 'object' && page.analysis_payload && !Array.isArray(page.analysis_payload) ? page.analysis_payload as JsonRecord : {}; const coverage = numeric(payload, 'colored_pricing_coverage_pct') ?? numeric(payload, 'commercial_coverage_pct') ?? numeric(page, 'black_coverage_pct'); return <tr key={index}><td className="px-3 py-3">{numeric(page, 'page_number') ?? index + 1}</td><td className="px-3 py-3">{displayValue(payload.page_classification) ?? (payload.is_blank === true ? 'Blank' : 'Printable')}</td><td className="px-3 py-3">{text(page, 'tier_name') ?? displayValue(payload.pricing_family) ?? '—'}</td><td className="px-3 py-3">{coverage === null ? '—' : `${coverage.toFixed(2)}%`}</td></tr>})}</tbody></table></div></Panel> : null}

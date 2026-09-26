@@ -89,7 +89,7 @@ export default async function BranchInventoryPage() {
                 Inventory Transactions
               </Link>
               <Link
-                href="/staff/colored-print"
+                href="/staff/orders"
                 className="rounded-lg border border-blue-200 px-4 py-3 text-sm font-semibold hover:bg-white/10"
               >
                 Back to Orders

@@ -942,7 +942,7 @@ export function RegisteredCustomerFileUpload({
                   {context.allowed_extensions
                     .map((extension) => extension.toUpperCase())
                     .join(' or ')}{' '}
-                  · Up to {formatBytes(context.maximum_file_size_bytes)} each
+                  · Up to 50 MB each
                 </span>
               </span>
             </label>

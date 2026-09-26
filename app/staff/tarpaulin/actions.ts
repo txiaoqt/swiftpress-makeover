@@ -18,7 +18,7 @@ export async function uploadTarpaulinRevisionAction(formData: FormData) {
   const expectedVersion = Number(formData.get('expected_version'))
   const file = formData.get('revision')
   if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0 || !(file instanceof File) || file.size < 1 || file.size > 104_857_600) {
-    throw new Error('Choose a PDF, PNG, JPG, or JPEG revision up to 100 MiB.')
+    throw new Error('Choose a PDF, PNG, JPG, or JPEG revision up to 50 MB.')
   }
   const leaf = file.name.normalize('NFKC').split(/[\\/]/).at(-1)?.replace(/[\u0000-\u001f\u007f]/g, '').trim() ?? ''
   const ext = leaf.split('.').at(-1)?.toLowerCase()

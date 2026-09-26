@@ -60,59 +60,61 @@ export function CustomerHeader({
   if (variant === 'dashboard') {
     return (
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#123f5b]/95 text-white backdrop-blur-sm">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
-          <Link
-            href="/"
-            aria-label="SwiftPress home"
-            className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
-          >
-            <span className="grid size-10 place-items-center rounded-md bg-white p-0.5">
-              <Image
-                src="/branding/swiftpress-logo.png"
-                alt=""
-                width={32}
-                height={32}
-                priority
-              />
-            </span>
-            <span className="text-xl font-bold tracking-tight text-white">
-              SwiftPress
-            </span>
-          </Link>
+        <div className="px-5 sm:px-8">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <Link
+              href="/"
+              aria-label="SwiftPress home"
+              className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
+            >
+              <span className="grid size-10 place-items-center rounded-md bg-white p-0.5">
+                <Image
+                  src="/branding/swiftpress-logo.png"
+                  alt=""
+                  width={32}
+                  height={32}
+                  priority
+                />
+              </span>
+              <span className="text-xl font-bold tracking-tight text-white">
+                SwiftPress
+              </span>
+            </Link>
 
-          <nav
-            aria-label="Customer navigation"
-            className="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:justify-end"
-          >
-            <Link
-              href="/order/new"
-              aria-current={resolvedActiveItem === 'upload' ? 'page' : undefined}
-              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${resolvedActiveItem === 'upload' ? 'bg-white/10' : ''}`}
+            <nav
+              aria-label="Customer navigation"
+              className="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:justify-end"
             >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
-              Upload
-            </Link>
-            <Link
-              href="/dashboard"
-              aria-current={resolvedActiveItem === 'home' ? 'page' : undefined}
-              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${resolvedActiveItem === 'home' ? 'bg-white/10' : ''}`}
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m4 10 8-6 8 6"/><path d="M6 9.5V20h12V9.5M9.5 20v-6h5v6"/></svg>
-              Home
-            </Link>
-            <Link
-              href="/orders"
-              aria-current={resolvedActiveItem === 'orders' ? 'page' : undefined}
-              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${resolvedActiveItem === 'orders' ? 'bg-white/10' : ''}`}
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 6h16l-2 8H7L5 3H2"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>
-              Orders
-            </Link>
-            <CustomerAccountMenu
-              active={resolvedActiveItem === 'account'}
-              activeSubmissionId={activeSubmissionId}
-            />
-          </nav>
+              <Link
+                href="/order/new"
+                aria-current={resolvedActiveItem === 'upload' ? 'page' : undefined}
+                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${resolvedActiveItem === 'upload' ? 'bg-white/10' : ''}`}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+                Upload
+              </Link>
+              <Link
+                href="/dashboard"
+                aria-current={resolvedActiveItem === 'home' ? 'page' : undefined}
+                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${resolvedActiveItem === 'home' ? 'bg-white/10' : ''}`}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m4 10 8-6 8 6"/><path d="M6 9.5V20h12V9.5M9.5 20v-6h5v6"/></svg>
+                Home
+              </Link>
+              <Link
+                href="/orders"
+                aria-current={resolvedActiveItem === 'orders' ? 'page' : undefined}
+                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${resolvedActiveItem === 'orders' ? 'bg-white/10' : ''}`}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 6h16l-2 8H7L5 3H2"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>
+                Orders
+              </Link>
+              <CustomerAccountMenu
+                active={resolvedActiveItem === 'account'}
+                activeSubmissionId={activeSubmissionId}
+              />
+            </nav>
+          </div>
         </div>
       </header>
     )

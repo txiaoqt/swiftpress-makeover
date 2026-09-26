@@ -437,9 +437,7 @@ export function preflightRegisteredCustomerFile(
   if (file.size > context.maximum_file_size_bytes) {
     return {
       ok: false,
-      message: `Choose a file no larger than ${formatBytes(
-        context.maximum_file_size_bytes,
-      )}.`,
+      message: 'Choose a file no larger than 50 MB.',
     }
   }
 

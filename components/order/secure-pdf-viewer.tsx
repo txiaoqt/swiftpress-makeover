@@ -75,6 +75,7 @@ export function SecurePdfViewer({ capabilities, displayFileName, expanded = fals
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [pageNumber, setPageNumber] = useState(1)
+  const [pageInput, setPageInput] = useState('1')
   const [scale, setScale] = useState(1)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [actionPending, setActionPending] = useState(false)
@@ -115,7 +116,18 @@ export function SecurePdfViewer({ capabilities, displayFileName, expanded = fals
   const totalPages = pdf?.numPages ?? 0
   const goToPage = (requestedPage: number) => {
     if (!totalPages) return
-    setPageNumber(Math.min(totalPages, Math.max(1, requestedPage)))
+    const nextPage = Math.min(totalPages, Math.max(1, requestedPage))
+    setPageNumber(nextPage)
+    setPageInput(String(nextPage))
+  }
+  const commitPageInput = () => {
+    if (!totalPages) return
+    const requestedPage = Number(pageInput)
+    if (!pageInput || !Number.isInteger(requestedPage)) {
+      setPageInput(String(pageNumber))
+      return
+    }
+    goToPage(requestedPage)
   }
   const changeScale = (increment: number) => {
     setScale((current) => Math.min(2, Math.max(0.5, Number((current + increment).toFixed(2)))))
@@ -177,7 +189,7 @@ export function SecurePdfViewer({ capabilities, displayFileName, expanded = fals
       <div className="ml-1 flex items-center gap-1 border-l border-slate-300 pl-2">
         <button type="button" className={controlClass} aria-label="Previous page" disabled={!pdf || pageNumber <= 1} onClick={() => goToPage(pageNumber - 1)}><Icon name="previous" /></button>
         <label className="sr-only" htmlFor={`pdf-page-${fileId}`}>Current page</label>
-        <input id={`pdf-page-${fileId}`} value={pageNumber} onChange={(event) => goToPage(Number(event.target.value))} inputMode="numeric" className="h-9 w-11 rounded-md border border-slate-300 text-center text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc]" />
+        <input id={`pdf-page-${fileId}`} type="text" value={pageInput} onChange={(event) => { if (/^\d*$/.test(event.target.value)) setPageInput(event.target.value) }} onFocus={(event) => event.target.select()} onKeyDown={(event) => { if (event.key === 'Enter') commitPageInput() }} onBlur={commitPageInput} inputMode="numeric" disabled={!pdf} className="h-9 w-14 rounded-md border border-slate-300 text-center text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc]" />
         <span className="min-w-10 text-sm text-slate-700">/ {totalPages || '–'}</span>
         <button type="button" className={controlClass} aria-label="Next page" disabled={!pdf || pageNumber >= totalPages} onClick={() => goToPage(pageNumber + 1)}><Icon name="next" /></button>
       </div>

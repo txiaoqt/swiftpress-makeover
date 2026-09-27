@@ -158,7 +158,7 @@ function RestockForm({
           Adds newly received or purchased stock. This does not overwrite the balance.
         </p>
 
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] lg:items-end">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] lg:items-end">
           <label className="text-sm font-semibold text-slate-800">
             Quantity
             <input
@@ -178,16 +178,19 @@ function RestockForm({
 
           <label className="text-sm font-semibold text-slate-800">
             Stock unit
-            <select
-              name="stock_unit"
-              required
-              value={stockUnit}
-              onChange={(event) => setStockUnit(event.target.value)}
-              className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
-            >
-              {item.reportingUnit ? <option value={item.reportingUnit}>{unitLabel(item.reportingUnit)}</option> : null}
-              <option value={item.baseUnit}>{unitLabel(item.baseUnit)}</option>
-            </select>
+            <span className="relative mt-2 block">
+              <select
+                name="stock_unit"
+                required
+                value={stockUnit}
+                onChange={(event) => setStockUnit(event.target.value)}
+                className="min-h-11 w-full appearance-none rounded-lg border border-slate-300 bg-white py-2 pl-4 pr-10 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              >
+                {item.reportingUnit ? <option value={item.reportingUnit}>{unitLabel(item.reportingUnit)}</option> : null}
+                <option value={item.baseUnit}>{unitLabel(item.baseUnit)}</option>
+              </select>
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 fill-none stroke-slate-500 stroke-[1.75]" strokeLinecap="round" strokeLinejoin="round"><path d="m5 7 5 5 5-5"/></svg>
+            </span>
           </label>
 
           <label className="text-sm font-semibold text-slate-800">
@@ -293,19 +296,22 @@ function AdjustmentForm({
           An audit transaction is recorded and history is preserved.
         </p>
 
-        <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] md:items-end">
+        <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] md:items-end">
           <label className="text-sm font-semibold text-slate-800">
             Direction
-            <select
-              name="adjustment_direction"
-              required
-              defaultValue=""
-              className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
-            >
-              <option value="" disabled>Select direction</option>
-              <option value="increase">Increase</option>
-              <option value="decrease">Decrease</option>
-            </select>
+            <span className="relative mt-2 block">
+              <select
+                name="adjustment_direction"
+                required
+                defaultValue=""
+                className="min-h-11 w-full appearance-none rounded-lg border border-slate-300 bg-white py-2 pl-4 pr-10 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              >
+                <option value="" disabled>Select direction</option>
+                <option value="increase">Increase</option>
+                <option value="decrease">Decrease</option>
+              </select>
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 fill-none stroke-slate-500 stroke-[1.75]" strokeLinecap="round" strokeLinejoin="round"><path d="m5 7 5 5 5-5"/></svg>
+            </span>
           </label>
 
           <label className="text-sm font-semibold text-slate-800">
@@ -403,7 +409,7 @@ export function InventoryRestockCard({ item, onBalanceChange }: { item: BranchIn
       <div className="mt-3 space-y-2.5">
         <details onToggle={(event) => { if (!event.currentTarget.open && activeMutation !== 'restock') resetRestockDraft() }} className="group rounded-lg border border-slate-200 bg-white">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-4 py-3 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:px-5"><span className="flex items-center gap-2 font-semibold text-[#19285f]"><span aria-hidden="true" className="text-lg leading-none text-teal-700">+</span>Restock this item</span><span aria-hidden="true" className="text-lg text-slate-500 transition group-open:rotate-180">⌄</span></summary>
-          <div className="px-4 pb-3 sm:px-5 sm:pb-4"><RestockForm
+          <div className="px-4 pb-4 sm:px-5 sm:pb-5"><RestockForm
             key={restockDraftVersion}
             item={item}
             mutationActive={activeMutation === 'restock'}
@@ -419,7 +425,7 @@ export function InventoryRestockCard({ item, onBalanceChange }: { item: BranchIn
             <span className="flex items-start gap-2"><svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 size-[18px] shrink-0 fill-none stroke-amber-700 stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg><span><span className="block font-semibold text-[#19285f]">Manual Adjustment</span><span className="mt-0.5 block text-sm text-slate-600">Use only to correct a recorded stock balance.</span></span></span>
             <span aria-hidden="true" className="text-lg text-slate-500 transition group-open:rotate-180">⌄</span>
           </summary>
-          <div className="px-4 pb-3 sm:px-5 sm:pb-4">
+          <div className="px-4 pb-4 sm:px-5 sm:pb-5">
             <AdjustmentForm
               key={adjustmentDraftVersion}
               item={item}

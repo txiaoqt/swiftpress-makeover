@@ -27,7 +27,7 @@ export function ClickableOrderRow({
     aria-label={accessibleLabel}
     onClick={navigate}
     onKeyDown={handleKeyDown}
-    className="cursor-pointer transition-colors hover:bg-blue-50/60 focus-visible:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+    className="cursor-pointer transition-colors hover:bg-blue-100 focus-visible:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
   >
     {children}
   </tr>

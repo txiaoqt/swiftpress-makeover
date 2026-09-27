@@ -92,6 +92,7 @@ function Sidebar({ close, openLogout, collapsed = false, toggleCollapsed }: { cl
 }
 
 export function BranchAdminShell({ context, signOutAction, children }: { context: BranchAdminContext; signOutAction: () => Promise<void>; children: React.ReactNode }) {
+  const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
   const desktopCollapsed = useSyncExternalStore(
     subscribeToDesktopSidebar,
@@ -136,7 +137,7 @@ export function BranchAdminShell({ context, signOutAction, children }: { context
           <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-label="Notifications" aria-expanded={notificationsOpen} aria-controls="branch-admin-notifications" className="grid size-11 shrink-0 place-items-center rounded-lg text-blue-100 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><Icon name="bell" /></button>
         </div>
         <span aria-hidden="true" className="h-7 w-px bg-white/20"/>
-        <div title={context.displayName} className="flex min-h-11 items-center gap-2 px-1.5"><span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[#dff3f0] text-xs font-extrabold text-[#123f5b]">{initials(context.displayName)}</span><span className="hidden text-sm font-semibold sm:inline">Branch Admin</span></div>
+        <Link href="/staff/account" title={context.displayName} aria-current={pathname === '/staff/account' ? 'page' : undefined} className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[#dff3f0] text-xs font-extrabold text-[#123f5b]">{initials(context.displayName)}</span><span className="hidden text-sm font-semibold sm:inline">Branch Admin</span></Link>
       </div>
     </header>
     {notificationsOpen ? <><div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-slate-950/15 backdrop-blur-[1px]"/><section ref={notificationPanelRef} id="branch-admin-notifications" aria-labelledby="branch-admin-notifications-title" className="fixed right-4 top-[4.75rem] z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl sm:right-40">

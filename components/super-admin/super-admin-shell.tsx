@@ -14,6 +14,7 @@ export function SuperAdminShell({ displayName, signOutAction, children }: {
     { href: '/super-admin', label: 'Dashboard' },
     { href: '/super-admin/branches', label: 'Branch Management' },
     { href: '/super-admin/staff', label: 'Staff Management' },
+    { href: '/super-admin/configuration', label: 'Global Configuration' },
   ]
   const sidebar = <div className="flex h-full flex-col bg-white">
     <Link href="/super-admin" className="flex min-h-[4.5rem] items-center gap-3 border-b border-slate-200 px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700" onClick={() => setMobileOpen(false)}>

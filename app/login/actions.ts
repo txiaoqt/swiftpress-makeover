@@ -123,20 +123,7 @@ export async function loginAction(
   }
 
   if (profileRole === 'super_admin') {
-    /*
-     * Shared authentication recognizes the Super Admin role.
-     *
-     * The full Super Admin application area is intentionally deferred
-     * from the current Registered-Customer Book Binding QA milestone.
-     * Do not invent a temporary Super Admin destination.
-     *
-     * Fail closed until the approved Super Admin application route
-     * exists.
-     */
-    return rejectAuthenticatedSession(
-      supabase,
-      'Super Admin access is not available in the current implementation yet.',
-    )
+    redirect('/super-admin')
   }
 
   return rejectAuthenticatedSession(

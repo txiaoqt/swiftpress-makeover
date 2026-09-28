@@ -103,6 +103,33 @@ export function GlobalConfigurationManagement({ configuration: c }: { configurat
   ]
   const totalProvisional = Object.values(c.provisional_counts).reduce((sum, count) => sum + count, 0)
   const currentIdentityKinds = new Set(['service', 'coverage_tier', 'photo_option', 'tarpaulin_size', 'tarpaulin_material', 'tarpaulin_addon_option'])
+  const provisionalLabel = (kind: string, row: ConfigurationRow) => {
+    const amount = `PHP ${inputValue(row.amount)}`
+    switch (kind) {
+      case 'document_rate': {
+        const service = row.service_code === 'bw_print' ? 'B&W' : row.service_code === 'colored_print' ? 'Colored' : 'Document rate'
+        const tier = tierById.get(String(row.coverage_tier_id))
+        return [service, row.paper_size ? label(row.paper_size) : null, tier?.display_name ?? tier?.tier_code, amount].filter(Boolean).join(' · ')
+      }
+      case 'book_binding_rate':
+        return `${row.paper_size ? label(row.paper_size) : 'Book binding rate'} · Base PHP ${inputValue(row.base_amount)}`
+      case 'photo_print_rate': {
+        const option = optionById.get(String(row.photo_option_id))
+        return [option?.display_name ?? 'Photo rate', row.material ? label(row.material) : null, amount].filter(Boolean).join(' · ')
+      }
+      case 'finishing_rate':
+        return `${c.finishing_options.find((option) => option.code === row.finishing_code)?.display_name ?? 'Finishing rate'} · ${amount}`
+      case 'tarpaulin_rate': {
+        const size = c.tarpaulin_sizes.find((item) => item.id === row.tarpaulin_size_id)
+        const material = c.tarpaulin_materials.find((item) => item.id === row.tarpaulin_material_id)
+        return [size?.display_label ?? 'Tarpaulin rate', material?.display_name, amount].filter(Boolean).join(' · ')
+      }
+      case 'tarpaulin_addon_rate':
+        return `${c.tarpaulin_addon_options.find((option) => option.code === row.addon_code)?.display_name ?? 'Tarpaulin add-on rate'} · ${amount}`
+      default:
+        return label(row.display_name ?? row.display_label ?? row.baseline_code ?? row.tier_code ?? row.code ?? kind.replaceAll('_', ' '))
+    }
+  }
 
   return <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
     <header><h1 className="text-3xl font-extrabold text-[#17365d]">Global Configuration</h1><p className="mt-2 text-slate-600">Manage current global settings and rates for future or unlocked submissions.</p></header>
@@ -183,7 +210,7 @@ export function GlobalConfigurationManagement({ configuration: c }: { configurat
       <div className="grid gap-4 lg:grid-cols-2">{provisionalGroups.map(([kind, title, rows]) => {
         const pending = rows.filter((row) => row.is_provisional === true && (currentIdentityKinds.has(kind) || row.is_active === true))
         if (pending.length === 0) return null
-        return <div key={kind} className="rounded-xl border border-slate-200 p-4"><h3 className="mb-3 font-semibold text-[#17365d]">{title} ({pending.length})</h3><div className="space-y-3">{pending.map((row) => <div key={String(row.id ?? row.code)} className="border-t border-slate-100 pt-3"><p className="mb-2 text-sm">{label(row.display_name ?? row.display_label ?? row.baseline_code ?? row.tier_code ?? row.code ?? row.id)} {row.is_active === false && <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">Inactive</span>}</p><ActionForm operation="promote" hidden={{ kind, identifier: String(row.id ?? row.code) }} button="Promote value" /></div>)}</div></div>
+        return <div key={kind} className="rounded-xl border border-slate-200 p-4"><h3 className="mb-3 font-semibold text-[#17365d]">{title} ({pending.length})</h3><div className="space-y-3">{pending.map((row) => <div key={String(row.id ?? row.code)} className="border-t border-slate-100 pt-3"><p className="mb-2 text-sm">{provisionalLabel(kind, row)} {row.is_active === false && <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">Inactive</span>}</p><ActionForm operation="promote" hidden={{ kind, identifier: String(row.id ?? row.code) }} button="Promote value" /></div>)}</div></div>
       })}</div>
     </Section>
   </main>

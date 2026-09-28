@@ -53,13 +53,17 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
       <div className="mx-auto w-full max-w-5xl">
         <GuestWorkflowProgress submissionId={submissionId} step="Upload" photo={submission.service_code === 'photo_print'} />
         <header className="mt-10 text-center">
-        <h1 id="guest-draft-heading" className="text-4xl font-bold tracking-tight text-[#19285f]">{title} Setup</h1>
-        <p className="mt-3 text-lg text-slate-700">Add files to your secure Guest order. Your branch is fixed to this session.</p></header>
-        <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="guest-draft-heading">
-        <GuestFileUpload context={uploadContext} serviceCode={String(submission.service_code)} canProceedToAnalysis={analysisReady} />
-        {photoReady ? <Link href={`/guest/order/draft/${submissionId}/configuration`} className="mt-7 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#315fdc]">Configure Photo Print</Link> : null}
-        <Link href="/guest/order/new" className="mt-7 inline-flex min-h-12 items-center rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-700">Choose another service</Link>
-        </section>
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-teal-700">{title}</p>
+          <h1 id="guest-draft-heading" className="mt-2 text-4xl font-bold tracking-tight text-[#19285f]">Upload</h1>
+          <p className="mt-3 text-lg text-slate-700">Add files to your secure Guest order. Your branch is fixed to this session.</p>
+        </header>
+        <GuestFileUpload
+          context={uploadContext}
+          serviceCode={String(submission.service_code)}
+          canProceedToAnalysis={analysisReady}
+          primaryAction={photoReady ? <Link href={`/guest/order/draft/${submissionId}/configuration`} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">Configure Photo Print</Link> : null}
+          cancelAction={<Link href="/guest/order/new" className="flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 outline-none transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Choose another service</Link>}
+        />
       </div>
     </main>
   )

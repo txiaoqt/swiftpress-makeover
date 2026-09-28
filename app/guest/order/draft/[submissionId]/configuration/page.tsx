@@ -53,19 +53,24 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
   const title = bw ? 'B&W Print' : colored ? 'Colored Print' : photo ? 'Photo Print' : 'Book Binding'
   return <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
     <div className="mx-auto w-full max-w-5xl">
-      <GuestWorkflowProgress submissionId={submissionId} step="Configuration" photo={!!photo} />
-      <Link href={photo ? `/guest/order/draft/${submissionId}` : `/guest/order/draft/${submissionId}/analysis`} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[#315fdc] outline-none hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#315fdc]">{photo ? '← Back to files' : '← Back to analysis'}</Link>
-      <header className="mt-5 text-center">
-        <h1 className="text-4xl font-bold tracking-tight text-[#19285f]">Configuration</h1>
+      <GuestWorkflowProgress
+        submissionId={submissionId}
+        step="Configuration"
+        photo={!!photo}
+        backNavigation={<Link href={photo ? `/guest/order/draft/${submissionId}` : `/guest/order/draft/${submissionId}/analysis`} className="mt-8 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[#315fdc] outline-none hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">
+          <span aria-hidden="true" className="mr-2">←</span>
+          {photo ? 'Back to Files' : 'Back to Analysis'}
+        </Link>}
+      />
+      <header className="mt-7 text-center">
+        <p className="text-sm font-bold uppercase tracking-[0.14em] text-teal-700">{title}</p>
+        <h1 className="mt-2 text-4xl font-bold tracking-tight text-[#19285f]">Configuration</h1>
         <p className="mt-3 text-lg text-slate-700">Set your {title} preferences. Your Guest branch remains fixed.</p>
       </header>
-      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7">
-        <h2 className="text-2xl font-bold text-[#19285f]">{book ? 'Book Binding Options' : photo ? 'Photo Print Options' : 'Print Preferences'}</h2>
-        {book ? <GuestBookBindingForm configuration={book} /> : null}
-        {bw ? <GuestBwPrintForm configuration={bw} blankPageKeys={blankPageKeys} /> : null}
-        {colored ? <GuestColoredPrintForm configuration={colored} /> : null}
-        {photo ? <GuestPhotoPrintForm configuration={photo} /> : null}
-      </section>
+      {book ? <GuestBookBindingForm configuration={book} /> : null}
+      {bw ? <GuestBwPrintForm configuration={bw} blankPageKeys={blankPageKeys} /> : null}
+      {colored ? <GuestColoredPrintForm configuration={colored} /> : null}
+      {photo ? <GuestPhotoPrintForm configuration={photo} /> : null}
     </div>
   </main>
 }

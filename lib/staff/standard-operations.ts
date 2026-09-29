@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { requireBranchAdmin } from '../auth/branch-admin'
-import { serviceLabels, type StaffOrderType, type StaffStatus } from './branch-admin-workspace'
+import { getStandardQueueSchedule, serviceLabels, type StaffOrderType, type StaffStatus, type StandardQueueScheduleItem } from './branch-admin-workspace'
 
 type JsonRecord = Record<string, unknown>
 export const standardServices = ['bw_print', 'colored_print', 'book_binding', 'photo_print'] as const
@@ -22,6 +22,7 @@ export type StandardOperationOrder = {
   paperSize: string | null
   paperStockDisplayName: string | null
   position: number | null
+  standardQueue: StandardQueueScheduleItem | null
   earliestReadyAt: string | null
   createdAt: string
   finishingItems: JsonRecord[]
@@ -76,6 +77,8 @@ function finishingLabel(items: JsonRecord[]) {
 
 export async function getStandardOperations(): Promise<StandardOperationOrder[]> {
   const { supabase } = await requireBranchAdmin()
+  const schedule = await getStandardQueueSchedule()
+  const scheduleById = new Map(schedule.items.map((item) => [item.orderId, item]))
   const rpcNames = {
     bw_print: 'get_branch_bw_print_queue', colored_print: 'get_branch_colored_print_queue',
     book_binding: 'get_branch_book_binding_queue', photo_print: 'get_branch_photo_print_queue',
@@ -140,8 +143,14 @@ export async function getStandardOperations(): Promise<StandardOperationOrder[]>
         })
         throw new Error('SwiftPress could not load the complete locked Standard order details.')
       }
+      const standardQueue = queueRow.status === 'confirmed' ? scheduleById.get(queueRow.id) ?? null : null
+      if (queueRow.status === 'confirmed' && (!standardQueue || standardQueue.serviceCode !== queueRow.serviceCode || standardQueue.orderType !== data.order_type)) {
+        throw new Error('SwiftPress Standard order is missing from the authoritative schedule.')
+      }
       return {
         ...queueRow,
+        position: standardQueue?.effectivePosition ?? queueRow.position,
+        standardQueue,
         orderType: data.order_type as StaffOrderType,
         serviceDisplayName: serviceLabels[data.service_code],
         quantity: data.quantity,
@@ -156,17 +165,17 @@ export async function getStandardOperations(): Promise<StandardOperationOrder[]>
     }))
     orders.push(...chunk)
   }
+  const confirmedIds = new Set(orders.filter((order) => order.status === 'confirmed').map((order) => order.id))
+  if (confirmedIds.size !== orders.filter((order) => order.status === 'confirmed').length ||
+      confirmedIds.size !== schedule.items.length || schedule.items.some((item) => !confirmedIds.has(item.orderId))) {
+    throw new Error('SwiftPress Standard queue schedule has an unmatched order.')
+  }
   return orders
 }
 
 export async function getStandardCapacity(): Promise<StandardCapacity> {
-  const { supabase } = await requireBranchAdmin()
-  const { data, error } = await supabase.rpc('get_branch_standard_processing_capacity')
-  if (error || !record(data) || !integer(data.capacity) || data.capacity < 1 ||
-      !integer(data.in_use) || data.in_use < 0) {
-    throw new Error('SwiftPress could not load Standard production capacity.')
-  }
-  return { capacity: data.capacity, inUse: data.in_use }
+  const schedule = await getStandardQueueSchedule()
+  return { capacity: schedule.capacity, inUse: schedule.inUse }
 }
 
 export function buildSuggestedBatches(orders: StandardOperationOrder[]): SuggestedBatch[] {

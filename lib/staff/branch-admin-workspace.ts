@@ -15,6 +15,22 @@ export const staffOrderTypes = ['registered', 'walk_in'] as const
 export type StaffStatus = typeof staffStatuses[number]
 export type StaffService = typeof staffServices[number]
 export type StaffOrderType = typeof staffOrderTypes[number]
+export const standardQueueServices = ['bw_print', 'colored_print', 'book_binding', 'photo_print'] as const
+export type StandardQueueService = typeof standardQueueServices[number]
+export type StandardQueueScheduleItem = {
+  orderId: string
+  serviceCode: StandardQueueService
+  orderType: StaffOrderType
+  effectivePosition: number
+  canStartNow: boolean
+  startBlockReason: 'capacity_full' | 'waiting_turn' | null
+}
+export type StandardQueueSchedule = {
+  capacity: number
+  inUse: number
+  availableSlots: number
+  items: StandardQueueScheduleItem[]
+}
 
 export const serviceLabels: Record<StaffService, string> = {
   bw_print: 'B&W Print',
@@ -68,6 +84,7 @@ export type BranchOrdersPage = {
 }
 
 export type BranchOrderDetail = BranchOrderSummary & {
+  standardQueue: StandardQueueScheduleItem | null
   branchName: string
   printablePages: number | null
   blankPages: number | null
@@ -110,6 +127,55 @@ function money(value: unknown): number | null {
 }
 function isOneOf<T extends readonly string[]>(value: unknown, choices: T): value is T[number] {
   return typeof value === 'string' && choices.includes(value)
+}
+
+export const getStandardQueueSchedule = cache(async (): Promise<StandardQueueSchedule> => {
+  const { supabase } = await requireBranchAdmin()
+  const { data, error } = await supabase.rpc('get_branch_standard_queue_schedule')
+  if (error || !record(data) || !integer(data.capacity) || data.capacity < 1 ||
+      !integer(data.in_use) || data.in_use < 0 || !integer(data.available_slots) ||
+      data.available_slots !== Math.max(0, data.capacity - data.in_use) || !Array.isArray(data.items)) {
+    throw new Error('SwiftPress could not load the authoritative Standard queue schedule.')
+  }
+  const capacity = data.capacity
+  const inUse = data.in_use
+  const seenIds = new Set<string>()
+  const seenPositions = new Set<number>()
+  const items: StandardQueueScheduleItem[] = data.items.map((value: unknown) => {
+    if (!record(value) || !string(value.order_id) || !uuidPattern.test(value.order_id) ||
+        !isOneOf(value.service_code, standardQueueServices) || !isOneOf(value.order_type, staffOrderTypes) ||
+        !integer(value.effective_position) || value.effective_position < 1 ||
+        typeof value.can_start_now !== 'boolean' ||
+        !(value.start_block_reason === null || value.start_block_reason === 'capacity_full' || value.start_block_reason === 'waiting_turn') ||
+        seenIds.has(value.order_id) || seenPositions.has(value.effective_position)) {
+      throw new Error('SwiftPress received an invalid Standard queue schedule.')
+    }
+    const expectedReason = value.effective_position > 1 ? 'waiting_turn' : inUse >= capacity ? 'capacity_full' : null
+    if (value.start_block_reason !== expectedReason || value.can_start_now !== (expectedReason === null)) {
+      throw new Error('SwiftPress received inconsistent Standard queue eligibility.')
+    }
+    seenIds.add(value.order_id)
+    seenPositions.add(value.effective_position)
+    return { orderId: value.order_id, serviceCode: value.service_code, orderType: value.order_type,
+      effectivePosition: value.effective_position, canStartNow: value.can_start_now,
+      startBlockReason: value.start_block_reason }
+  })
+  if (seenPositions.size !== items.length || items.some((item) => item.effectivePosition > items.length)) {
+    throw new Error('SwiftPress received noncontiguous Standard queue positions.')
+  }
+  return { capacity, inUse, availableSlots: data.available_slots, items }
+})
+
+function applyStandardSchedule(orders: BranchOrderSummary[], schedule: StandardQueueSchedule): BranchOrderSummary[] {
+  const byId = new Map(schedule.items.map((item) => [item.orderId, item]))
+  return orders.map((order) => {
+    if (order.status !== 'confirmed' || order.queueLane !== 'standard') return order
+    const item = byId.get(order.id)
+    if (!item || item.serviceCode !== order.serviceCode || item.orderType !== order.orderType) {
+      throw new Error('SwiftPress Standard order is missing from the authoritative schedule.')
+    }
+    return { ...order, queuePosition: item.effectivePosition }
+  })
 }
 
 function parseSummary(value: unknown): BranchOrderSummary | null {
@@ -170,7 +236,7 @@ export async function getBranchDashboard(): Promise<BranchDashboard> {
       !Array.isArray(data.recent_active_orders)) throw new Error('SwiftPress could not load the Branch Dashboard.')
   const orders = data.recent_active_orders.map(parseSummary)
   if (orders.some((order) => order === null)) throw new Error('SwiftPress received an invalid Branch Dashboard projection.')
-  return { counts: { active: data.counts.active, pending: data.counts.pending, confirmed: data.counts.confirmed, processing: data.counts.processing, readyForClaiming: data.counts.ready_for_claiming }, recentActiveOrders: orders as BranchOrderSummary[] }
+  return { counts: { active: data.counts.active, pending: data.counts.pending, confirmed: data.counts.confirmed, processing: data.counts.processing, readyForClaiming: data.counts.ready_for_claiming }, recentActiveOrders: applyStandardSchedule(orders as BranchOrderSummary[], await getStandardQueueSchedule()) }
 }
 
 export async function getBranchOrders(filters: { status: StaffStatus; service: StaffService | null; orderType: StaffOrderType | null; search: string; page: number }): Promise<BranchOrdersPage> {
@@ -183,7 +249,7 @@ export async function getBranchOrders(filters: { status: StaffStatus; service: S
       data.page_size !== 25 || !integer(data.total_pages)) throw new Error('SwiftPress could not load Branch Orders.')
   const items = data.items.map(parseSummary)
   if (items.some((item) => item === null)) throw new Error('SwiftPress received an invalid Branch Orders projection.')
-  return { items: items as BranchOrderSummary[], totalCount: data.total_count, currentPage: data.current_page, pageSize: 25, totalPages: data.total_pages }
+  return { items: applyStandardSchedule(items as BranchOrderSummary[], await getStandardQueueSchedule()), totalCount: data.total_count, currentPage: data.current_page, pageSize: 25, totalPages: data.total_pages }
 }
 
 export async function getBranchOrderDetail(orderId: string): Promise<BranchOrderDetail | null> {
@@ -220,7 +286,14 @@ export async function getBranchOrderDetail(orderId: string): Promise<BranchOrder
     if (amount === null) throw new Error('SwiftPress received an invalid payment amount.')
     payment = { method: data.payment.method, status: data.payment.status, amount, paidAt: data.payment.paid_at }
   }
-  return { ...summary, branchName: data.branch_name, printablePages: data.printable_pages, blankPages: data.blank_pages,
+  const standardQueue = summary.status === 'confirmed' && summary.queueLane === 'standard'
+    ? (await getStandardQueueSchedule()).items.find((item) => item.orderId === summary.id) ?? null : null
+  if (summary.status === 'confirmed' && summary.queueLane === 'standard' &&
+      (!standardQueue || standardQueue.serviceCode !== summary.serviceCode || standardQueue.orderType !== summary.orderType)) {
+    throw new Error('SwiftPress Standard order is missing from the authoritative schedule.')
+  }
+  return { ...summary, queuePosition: standardQueue?.effectivePosition ?? summary.queuePosition, standardQueue,
+    branchName: data.branch_name, printablePages: data.printable_pages, blankPages: data.blank_pages,
     paperStockDisplayName: data.paper_stock_display_name, confirmedAt: data.confirmed_at, processingStartedAt: data.processing_started_at,
     readyAt: data.ready_at, completedAt: data.completed_at, estimate, payment, files: files as BranchOrderDetail['files'],
     history: history as BranchOrderDetail['history'], costItems: data.cost_items, pageAnalyses: data.page_analyses,

@@ -14,6 +14,22 @@
 
 ## Current Approved Post-v3.1 Implementation Amendments
 
+### Human-Approved Standard Queue Clarification — September 29, 2026
+
+Standard Queue contains B&W Print, Colored Print, Book Binding, and Photo
+Print. Walk-in orders have non-preemptive priority and are automatically
+directed to the top of the queue. After five consecutive Walk-in orders, one
+waiting online/Registered order is selected next. A Branch Admin may start
+only the next eligible order. Queue positions are system-controlled; manual
+priority overrides are prohibited.
+
+New Walk-ins never overtake earlier Walk-ins. Walk-ins remain FIFO among
+themselves, and Registered orders remain FIFO among themselves. The effective
+staff-visible queue sequence is derived by the protected backend, including
+the five-Walk-in Registered turn. After that Registered turn, Walk-in priority
+resumes. An order already Processing is never preempted. Tarpaulin remains in
+its separate lane. The historical Version 3.1 transcription below is unchanged.
+
 The Version 3.1 source PDF and the reproduced Version 3.1 page body below remain
 the historical clean functional baseline.
 

@@ -1,5 +1,48 @@
 # SwiftPress Development Progress Report
 
+## Branch Admin Effective Standard Queue QA Defect — September 29, 2026
+
+**INDEPENDENTLY VERIFIED LOCALLY / AWAITING HUMAN GIT INTEGRATION.**
+Production QA found that staff views presented raw persisted
+`queue_entries.position` as effective production priority even when protected
+Start Processing selected a different Walk-in order. The Human-approved
+correction adds `get_branch_standard_queue_schedule()` as a protected,
+branch-scoped effective schedule and makes staff UI consume its Queue # and
+start eligibility. Walk-ins remain FIFO ahead of waiting Registered orders,
+with one earliest Registered turn after five consecutive Walk-in starts.
+The existing Start Processing engine is preserved. No application table is
+added; the 40-table contract remains. Permanent Test 187 is added because
+Test 186 belongs to the parallel customer file-removal work.
+
+Local verification completed with these results:
+
+- clean local Supabase reset: PASS;
+- migration
+  `20260929230000_branch_admin_effective_standard_queue_projection.sql`:
+  applied successfully in the clean local reset;
+- Permanent Test 187: PASS — 37/37;
+- Permanent Test 153: PASS — 64/64;
+- Permanent Test 159: PASS — 53/53;
+- production build: PASS;
+- TypeScript: PASS;
+- focused ESLint: PASS;
+- `git diff --check`: PASS; and
+- `get_branch_standard_queue_schedule()`: no database-lint finding.
+
+LUNA independently verified the exact 11-path package boundary, unstaged
+state, and review-patch identity/boundary: PASS. Architecture/security review,
+queue-algorithm review, TypeScript, focused ESLint, production build, Test 187
+(37/37), Test 153 (64/64), and Test 159 (53/53) all passed. No hosted
+deployment or hosted database application occurred.
+
+`supabase db lint --local --fail-on error` remains nonzero only because of the
+pre-existing, out-of-scope `public.release_registered_customer_file_analysis_attempt`
+`pg_catalog.greatest(...)` lint error. The complete permanent pgTAP suite is
+not claimed as PASS: an earlier run exposed unrelated historical/baseline
+failures and is not acceptance evidence for this queue package. This local
+correction has not been staged, committed, pushed, merged, deployed, or applied
+to hosted Supabase, Vercel, or Azure.
+
 > **Current-state precedence:** This document intentionally retains historical
 > package records. Older sections describe the verified project state at the
 > time each package was completed. When an older section says a capability is

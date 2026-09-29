@@ -34,7 +34,7 @@ function OrderCard({ order }: { order: StandardOperationOrder }) {
     </div>
     <div className="mt-4 flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-start sm:justify-end">
       <Link href={`/staff/orders/${order.id}`} prefetch={false} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-blue-700 outline-none transition hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">View order <span aria-hidden="true" className="ml-2">→</span></Link>
-      {order.status === 'confirmed' ? <StandardOrderAction action={startStandardOrderAction} orderId={order.id} serviceCode={order.serviceCode} label="Start Processing" /> : order.status === 'processing' ? <StandardOrderAction action={markStandardOrderReadyAction} orderId={order.id} serviceCode={order.serviceCode} label="Mark Ready for Claiming" /> : null}
+      {order.status === 'confirmed' && order.standardQueue?.canStartNow ? <StandardOrderAction action={startStandardOrderAction} orderId={order.id} serviceCode={order.serviceCode} label="Start Processing" /> : order.status === 'confirmed' ? <p className="self-center text-sm font-semibold text-slate-600">{order.standardQueue?.startBlockReason === 'capacity_full' ? 'Waiting for a Standard production slot.' : 'Waiting for earlier eligible order(s).'}</p> : order.status === 'processing' ? <StandardOrderAction action={markStandardOrderReadyAction} orderId={order.id} serviceCode={order.serviceCode} label="Mark Ready for Claiming" /> : null}
     </div>
   </article>
 }
@@ -59,7 +59,7 @@ export default async function StandardOperationsPage() {
   const progressMaximum = Math.max(1, capacity.capacity)
 
   return <main className="min-h-screen min-w-0 px-4 py-8 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto min-w-0 max-w-[90rem]">
-    <header><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">Standard Operations</h1><p className="mt-2 max-w-3xl text-slate-600">One operational workspace for B&amp;W Print, Colored Print, Book Binding, and Photo Print.</p><div className="mt-3 flex w-full items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2.5 text-sm leading-5 text-slate-600"><svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 fill-none stroke-blue-700 stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>Orders are processed in queue order. Walk-in orders are prioritized, while registered orders are still given a fair turn.</p></div></header>
+    <header><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">Standard Operations</h1><p className="mt-2 max-w-3xl text-slate-600">One operational workspace for B&amp;W Print, Colored Print, Book Binding, and Photo Print.</p><div className="mt-3 flex w-full items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2.5 text-sm leading-5 text-slate-600"><svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 fill-none stroke-blue-700 stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>Walk-ins are prioritized ahead of Registered orders. Each group remains FIFO; after five consecutive Walk-in starts, one waiting Registered order receives a turn.</p></div></header>
 
     <section aria-label="Standard operations summary" className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="grid lg:grid-cols-[minmax(0,1fr)_17rem]">
@@ -78,7 +78,7 @@ export default async function StandardOperationsPage() {
 
     <div className="mt-8 grid gap-8">
       <Section title="Current Production" description="Standard orders currently being produced across the shared capacity slots." orders={current} emptyTitle="No orders currently in production." emptyHelp="Processing orders will appear here." kind="production" />
-      <Section title="Standard Queue" description="Confirmed orders shown in their persisted shared-lane positions." orders={queue} emptyTitle="No confirmed Standard orders are waiting." emptyHelp="Orders will appear here in queue order." kind="queue" />
+      <Section title="Standard Queue" description="Confirmed orders in their effective processing sequence." orders={queue} emptyTitle="No confirmed Standard orders are waiting." emptyHelp="Orders will appear here in queue order." kind="queue" />
       <Section title="Ready for Claiming" description="Completed production awaiting the separate claim and release workflow." orders={ready} emptyTitle="No orders are ready for claiming." emptyHelp="Completed orders will appear here." kind="ready" />
     </div>
   </div></main>

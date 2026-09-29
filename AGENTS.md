@@ -6,6 +6,23 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # SwiftPress Codex Instructions
 
+## Current Human-Approved Standard Queue Correction — September 29, 2026
+
+Standard Queue contains B&W Print, Colored Print, Book Binding, and Photo Print.
+Walk-ins have non-preemptive priority in the effective waiting sequence: a new
+Walk-in precedes waiting Registered orders but never overtakes an earlier
+Walk-in. Walk-ins and Registered orders each remain FIFO. After five consecutive
+Walk-in production starts, the earliest waiting Registered order receives one
+turn, then Walk-in priority resumes. Processing work is never interrupted.
+
+The staff-visible Queue # is the backend-authoritative effective processing
+position. `queue_entries.position` remains protected persisted FIFO evidence,
+not the staff-visible production rank. The frontend must not calculate queue
+priority. The existing protected Start Processing transaction remains final
+authority; only effective Queue #1 can be offered for a start, subject to
+Standard production capacity. Queue positions are system-controlled, with no
+manual priority override.
+
 ## 1. Role
 
 You are a supervised repository implementation and review assistant for the

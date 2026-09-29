@@ -1,5 +1,34 @@
 # SwiftPress Vertical Implementation Plan
 
+## Branch Admin Standard Queue QA Correction — September 29, 2026
+
+This bounded QA defect correction makes Branch Admin view the authoritative
+effective Standard Queue and the actual next eligible order. The protected
+backend supplies normalized Queue #1 through Queue #N and immediate start
+eligibility; the browser must never derive priority. Walk-ins retain FIFO
+priority over waiting Registered orders, with one Registered turn after five
+consecutive Walk-in starts. This corrects presentation of existing queue
+policy and does not redesign production or the protected Start Processing
+transaction.
+
+Status is **INDEPENDENTLY VERIFIED LOCALLY / AWAITING HUMAN GIT INTEGRATION**.
+The clean local Supabase reset passed and migration
+`20260929230000_branch_admin_effective_standard_queue_projection.sql` applied
+successfully. Permanent Tests 187, 153, and 159 passed at 37/37, 64/64, and
+53/53 respectively. Production build, TypeScript, focused ESLint, and
+`git diff --check` passed. The new
+`get_branch_standard_queue_schedule()` function has no database-lint finding.
+Overall `supabase db lint --local --fail-on error` remains nonzero only for the
+pre-existing, out-of-scope
+`public.release_registered_customer_file_analysis_attempt`
+`pg_catalog.greatest(...)` lint error. The complete permanent pgTAP suite is
+not claimed as PASS because an earlier run exposed unrelated
+historical/baseline failures. LUNA independently verified the exact 11-path
+boundary, unstaged state, patch identity/boundary, architecture/security
+review, queue-algorithm review, TypeScript, focused ESLint, production build,
+and Tests 187 (37/37), 153 (64/64), and 159 (53/53): PASS. No hosted
+deployment or hosted database application occurred.
+
 **Project:** SwiftPress
 **Document Type:** Development Delivery and Implementation-Order Plan
 **Status:** Approved governance plan; technical tasks still require separate architecture approval

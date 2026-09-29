@@ -20,6 +20,19 @@
 
 ## Current Approved Post-v3.2 Implementation Amendments
 
+### Effective Standard Queue Position — September 29, 2026
+
+`public.queue_entries.position` is protected persisted lane position and FIFO
+tie-break evidence. It is not the staff-visible Standard production rank. The
+staff-visible effective position is derived by the protected, branch-scoped
+`public.get_branch_standard_queue_schedule()` read projection. It incorporates
+Walk-in priority, FIFO within each order type, and one earliest waiting
+Registered turn after five consecutive Walk-in production starts. The
+projection also reports Standard capacity and whether only effective Queue #1
+may start now. The protected Start Processing transaction remains final
+mutation authority. No queue table or column changes; the 40-table contract
+remains. The historical Version 3.2 transcription below is unchanged.
+
 Version 3.2 and the reproduced Version 3.2 PDF page body below remain the
 historical clean physical-schema baseline.
 

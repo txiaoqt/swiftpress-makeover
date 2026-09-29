@@ -13,8 +13,8 @@ SELECT ok(to_regclass('public.vw_inventory_status') IS NOT NULL,'inventory-statu
 SELECT ok(to_regclass('public.vw_inventory_movement') IS NOT NULL,'inventory-movement view exists');
 SELECT ok(to_regclass('public.vw_tarpaulin_production') IS NOT NULL,'tarpaulin-production view exists');
 SELECT ok(to_regclass('public.vw_queue_performance') IS NOT NULL,'queue-performance view exists');
-SELECT ok(to_regclass('public.vw_branch_performance') IS NULL,'unapproved branch-performance view does not exist');
-SELECT ok(to_regclass('public.vw_customer_activity') IS NULL,'unapproved customer-activity view does not exist');
+SELECT ok(EXISTS (SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.vw_branch_performance') AND relkind='v'),'approved branch-performance ordinary view exists');
+SELECT ok(EXISTS (SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.vw_customer_activity') AND relkind='v'),'approved customer-activity ordinary view exists');
 SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'BA-7 preserves exactly 40 public application tables');
 SELECT ok(to_regprocedure('public.get_branch_admin_reports(date,date)') IS NOT NULL,'protected report reader has the approved signature');
 SELECT is((SELECT pronargs FROM pg_catalog.pg_proc WHERE oid=to_regprocedure('public.get_branch_admin_reports(date,date)')),2::smallint,'reader has no caller-supplied branch parameter');

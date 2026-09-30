@@ -1,5 +1,45 @@
 # SwiftPress Development Progress Report
 
+## Branch Admin Standard Queue Production QA Correction — September 30, 2026
+
+**VERIFIED LOCALLY / AWAITING HUMAN GIT INTEGRATION**. Production QA after deployed
+commit `deaf16bb6540a006b674ba02c45d3dbdd934e240` exposed two defects.
+The Confirmed Orders list ordered and paginated by `created_at` before
+overlaying effective Standard Queue #. Separately, a correctly projected
+Queue #1 failed protected Start Processing with SQLSTATE `23505` on
+`queue_active_branch_lane_position_uidx` during same-lane position
+normalization. Protected mutation eligibility independently selected that same
+order; Standard capacity was 3 with 0 in use. The transaction rolled back,
+preserving the Confirmed order. A direct SQL Editor diagnostic call to protected
+`public.swiftpress_order_duration_seconds(uuid)` returned SQLSTATE `42501`,
+`permission denied for function swiftpress_order_duration_seconds`, because
+that diagnostic execution context lacked direct `EXECUTE` authority. This was
+diagnostic context only. The actual Branch Admin Start Processing failure was
+SQLSTATE `23505`, `duplicate key value violates unique constraint
+queue_active_branch_lane_position_uidx`, inside
+`public.swiftpress_start_next_standard_order(uuid,text)` during active Standard
+same-lane queue-position normalization; rollback preserved the target order as
+Confirmed. The helper remains protected.
+
+The additive local migration
+`20260930073000_branch_admin_standard_queue_production_qa_correction.sql`
+replaces the unsafe fixed-offset normalization with ascending row-by-row
+normalization and orders Confirmed database results by the existing protected
+effective Standard schedule before `LIMIT/OFFSET`. Tarpaulin remains a separate
+lane with its persisted position. Human local verification passed Test 188
+(87/87), Test 187 (37/37), Test 153 (64/64), Test 159 (53/53), TypeScript,
+production build, and `git diff --check`. Neither corrected function has a
+database-lint finding; overall lint remains nonzero only for the unrelated
+`public.release_registered_customer_file_analysis_attempt`
+`pg_catalog.greatest(...)` baseline finding. Independent source, security, and
+eight-path scope review found no defect. The verifier's build and database
+execution was blocked by its environment; the Human Technical Lead completed
+those checks successfully and considers verification complete. The complete
+repository test suite is not claimed as green. This package remains local and
+uncommitted. The QA migration has not reached hosted Supabase, Vercel production
+has not received this correction, and Git integration remains Human-controlled.
+Renewed production QA remains pending.
+
 ## Branch Admin Effective Standard Queue QA Defect — September 29, 2026
 
 **INDEPENDENTLY VERIFIED LOCALLY / AWAITING HUMAN GIT INTEGRATION.**

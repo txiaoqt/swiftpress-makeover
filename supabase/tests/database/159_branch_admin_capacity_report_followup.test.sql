@@ -116,10 +116,10 @@ SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object('sub',admin_id
 SET LOCAL ROLE authenticated;
 SELECT is((public.get_branch_standard_processing_capacity()->>'capacity')::integer,3,'capacity projection returns assigned branch capacity');
 SELECT is((public.get_branch_standard_processing_capacity()->>'in_use')::integer,0,'Processing Tarpaulin does not consume Standard capacity');
-SELECT is((public.get_branch_admin_orders('confirmed',NULL,NULL,NULL,1)->'items'->0->>'order_reference'),'BA-159-tarp-earlier','active Orders are oldest submitted first across services');
-SELECT is((public.get_branch_admin_orders('confirmed',NULL,NULL,NULL,1)->'items'->1->>'order_reference'),'BA-159-std-1','active Orders preserve stable chronological ordering');
+SELECT is((public.get_branch_admin_orders('confirmed',NULL,NULL,NULL,1)->'items'->0->>'order_reference'),'BA-159-std-1','Confirmed Orders place the Standard lane first in authoritative effective queue order');
+SELECT is((public.get_branch_admin_orders('confirmed',NULL,NULL,NULL,1)->'items'->1->>'order_reference'),'BA-159-std-2','Confirmed Standard rows preserve effective queue order');
 SELECT is((public.get_branch_admin_orders('confirmed',NULL,NULL,NULL,1)->'items'->1->>'queue_lane'),'standard','Orders projection exposes current Standard lane');
-SELECT is((public.get_branch_admin_orders('confirmed',NULL,NULL,NULL,1)->'items'->1->>'queue_position')::integer,1,'Orders projection exposes current Standard position');
+SELECT is((public.get_branch_admin_orders('confirmed',NULL,NULL,NULL,1)->'items'->1->>'queue_position')::integer,2,'Second Standard row exposes effective Standard Queue position 2');
 SELECT ok(NOT (public.get_branch_admin_orders('confirmed',NULL,NULL,NULL,1)->'items') @> '[{"order_reference":"BA-159-other-branch"}]'::jsonb,'Orders projection hides another branch');
 RESET ROLE;
 

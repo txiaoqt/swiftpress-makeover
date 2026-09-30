@@ -20,6 +20,44 @@
 
 ## Current Approved Post-v3.2 Implementation Amendments
 
+### Branch Admin Standard Queue Production QA Correction — September 30, 2026
+
+**VERIFIED LOCALLY / AWAITING HUMAN GIT INTEGRATION**. Production QA after deployed
+`deaf16bb6540a006b674ba02c45d3dbdd934e240` found Confirmed Orders
+pagination used `created_at` before effective position projection. A correctly
+projected Queue #1 entered protected Start Processing but failed with SQLSTATE
+`23505` on `queue_active_branch_lane_position_uidx` in same-lane active
+position normalization. Protected mutation selection agreed on the same order;
+capacity was 3 with 0 in use. Transaction rollback preserved Confirmed state.
+A direct SQL Editor diagnostic call to protected
+`public.swiftpress_order_duration_seconds(uuid)` returned SQLSTATE `42501`,
+`permission denied for function swiftpress_order_duration_seconds`, because
+that diagnostic execution context lacked direct `EXECUTE` authority. This was
+diagnostic context only. The actual Branch Admin Start Processing failure was
+SQLSTATE `23505`, `duplicate key value violates unique constraint
+queue_active_branch_lane_position_uidx`, inside
+`public.swiftpress_start_next_standard_order(uuid,text)` during active Standard
+same-lane queue-position normalization; rollback preserved the target order as
+Confirmed. The helper remains protected.
+
+The additive `20260930073000_branch_admin_standard_queue_production_qa_correction.sql`
+replaces fixed-offset normalization with ascending row-by-row updates of active
+positions within the same branch Standard lane. It also projects the existing
+protected effective Standard schedule before Confirmed-list `LIMIT/OFFSET`.
+Tarpaulin keeps its persisted independent lane position. No table or index is
+added or removed; the 40-table contract remains. Human local verification
+passed Tests 188 (87/87), 187 (37/37), 153 (64/64), and 159 (53/53), plus
+TypeScript, production build, and `git diff --check`. Neither corrected function
+has a database-lint finding; overall lint remains nonzero only for the
+unrelated `public.release_registered_customer_file_analysis_attempt`
+`pg_catalog.greatest(...)` baseline finding. Independent source, security, and
+eight-path scope review found no defect. The verifier's build and database
+execution was blocked by its environment; the Human Technical Lead completed
+those checks successfully and considers verification complete. This package
+remains local and uncommitted. The QA migration has not reached hosted Supabase,
+Vercel production has not received this correction, and Git integration remains
+Human-controlled. Renewed production QA remains pending.
+
 ### Effective Standard Queue Position — September 29, 2026
 
 `public.queue_entries.position` is protected persisted lane position and FIFO

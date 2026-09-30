@@ -1,5 +1,42 @@
 # SwiftPress Vertical Implementation Plan
 
+## Branch Admin Standard Queue Production QA Follow-up — September 30, 2026
+
+**VERIFIED LOCALLY / AWAITING HUMAN GIT INTEGRATION**. Production QA on deployed
+`deaf16bb6540a006b674ba02c45d3dbdd934e240` found Confirmed Orders
+pagination occurring in `created_at` order before effective Standard queue
+projection. It also found that correctly projected Queue #1 could not start:
+the protected Start transaction hit SQLSTATE `23505` on
+`queue_active_branch_lane_position_uidx` while normalizing same-lane active
+positions. Independent protected mutation selection chose the same order;
+capacity was 3 with 0 in use. Rollback preserved Confirmed state. A direct SQL
+Editor diagnostic call to protected
+`public.swiftpress_order_duration_seconds(uuid)` returned SQLSTATE `42501`,
+`permission denied for function swiftpress_order_duration_seconds`, because
+that diagnostic execution context lacked direct `EXECUTE` authority. This was
+diagnostic context only. The actual Branch Admin Start Processing failure was
+SQLSTATE `23505`, `duplicate key value violates unique constraint
+queue_active_branch_lane_position_uidx`, inside
+`public.swiftpress_start_next_standard_order(uuid,text)` during active Standard
+same-lane queue-position normalization; rollback preserved the target order as
+Confirmed. The helper remains protected.
+
+The additive migration dated September 30 corrects database ordering before
+pagination and renumbers active Standard positions in collision-safe ascending
+order. Human local verification passed Tests 188 (87/87), 187 (37/37), 153
+(64/64), and 159 (53/53), plus TypeScript, production build, and
+`git diff --check`. Neither corrected function has a database-lint finding;
+overall lint remains nonzero only for the unrelated
+`public.release_registered_customer_file_analysis_attempt`
+`pg_catalog.greatest(...)` baseline finding. Independent source, security, and
+eight-path scope review found no defect. The verifier's build and database
+execution was blocked by its environment; the Human Technical Lead completed
+those checks successfully and considers verification complete. Tarpaulin lane
+positions remain independent. This package remains local and uncommitted. The
+QA migration has not reached hosted Supabase, Vercel production has not
+received this correction, and Git integration remains Human-controlled.
+Renewed production QA remains pending.
+
 ## Branch Admin Standard Queue QA Correction — September 29, 2026
 
 This bounded QA defect correction makes Branch Admin view the authoritative

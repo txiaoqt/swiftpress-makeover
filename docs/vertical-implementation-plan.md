@@ -1,8 +1,32 @@
 # SwiftPress Vertical Implementation Plan
 
+## Branch Admin Order Detail Queue Projection Production QA Correction — September 30, 2026
+
+**IMPLEMENTED LOCALLY / AWAITING ARCHITECTURE REVIEW**. Commit
+`cee6c0c0be04ec3bbbaa30d08dcf7d0aae84aaa7` is integrated into
+`database-architecture`; migration
+`20260930073000_branch_admin_standard_queue_production_qa_correction.sql`
+is hosted, and Vercel production is READY on that commit. Confirmed Orders now
+orders and paginates by effective Standard position. Standard Operations shows
+authoritative Queue #1 Start eligibility. The observed Registered Queue #2 is
+consistent with the five-consecutive-Walk-in fairness policy, not a defect.
+
+Renewed production QA found that `get_branch_admin_order_detail(uuid)` omitted
+canonical `queue_lane` and active persisted `queue_position`. The missing lane
+prevents the existing server detail path from attaching the protected Standard
+schedule, so Order Detail falsely showed `Waiting for earlier eligible order(s).`
+for an eligible Queue #1. The new additive migration
+`20260930080000_branch_admin_order_detail_queue_projection_correction.sql`
+extends only that read projection; permanent Test 189 covers it across two
+synthetic branches. Both files remain local until Human-controlled closure.
+Runtime branch scoping applies the correction to every branch. Fairness, Start
+Processing, capacity, scheduling, Tarpaulin separation, and effective ordering
+remain unchanged. Production acceptance awaits architecture review, verification,
+and renewed browser QA.
+
 ## Branch Admin Standard Queue Production QA Follow-up — September 30, 2026
 
-**VERIFIED LOCALLY / AWAITING HUMAN GIT INTEGRATION**. Production QA on deployed
+**VERIFIED AND HOSTED IN `cee6c0c0be04ec3bbbaa30d08dcf7d0aae84aaa7`**. Production QA on deployed
 `deaf16bb6540a006b674ba02c45d3dbdd934e240` found Confirmed Orders
 pagination occurring in `created_at` order before effective Standard queue
 projection. It also found that correctly projected Queue #1 could not start:
@@ -21,7 +45,7 @@ queue_active_branch_lane_position_uidx`, inside
 same-lane queue-position normalization; rollback preserved the target order as
 Confirmed. The helper remains protected.
 
-The additive migration dated September 30 corrects database ordering before
+The hosted migration `20260930073000_branch_admin_standard_queue_production_qa_correction.sql` corrects database ordering before
 pagination and renumbers active Standard positions in collision-safe ascending
 order. Human local verification passed Tests 188 (87/87), 187 (37/37), 153
 (64/64), and 159 (53/53), plus TypeScript, production build, and
@@ -32,10 +56,10 @@ overall lint remains nonzero only for the unrelated
 eight-path scope review found no defect. The verifier's build and database
 execution was blocked by its environment; the Human Technical Lead completed
 those checks successfully and considers verification complete. Tarpaulin lane
-positions remain independent. This package remains local and uncommitted. The
-QA migration has not reached hosted Supabase, Vercel production has not
-received this correction, and Git integration remains Human-controlled.
-Renewed production QA remains pending.
+positions remain independent. This prior correction is integrated into
+`database-architecture`; its migration is hosted, and Vercel production is
+READY on `cee6c0c0be04ec3bbbaa30d08dcf7d0aae84aaa7`.
+Renewed production QA found the Order Detail projection follow-up above.
 
 ## Branch Admin Standard Queue QA Correction — September 29, 2026
 

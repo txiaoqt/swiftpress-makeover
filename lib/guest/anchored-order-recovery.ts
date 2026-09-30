@@ -15,21 +15,40 @@ export type AnchoredGuestOrderRecovery = {
   status: 'pending' | 'confirmed' | 'processing' | 'ready_for_claiming'
 }
 
-export async function recoverAnchoredGuestOrder(session: GuestSessionContext): Promise<AnchoredGuestOrderRecovery | null> {
-  if (session.status !== 'anchored') return null
-  const orderId = await readGuestOrderAnchor()
-  if (!orderId) return null
-  const { data, error } = await createAdminClient().rpc('get_guest_order_tracking', {
-    p_session_id: session.sessionId,
-    p_access_token: session.token,
-    p_order_id: orderId,
-  })
-  if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null
-  const payload = data as Record<string, unknown>
+function parseTracking(value: unknown, expectedOrderId?: string): AnchoredGuestOrderRecovery | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const payload = value as Record<string, unknown>
   if (
-    payload.order_id !== orderId || !uuidPattern.test(orderId) ||
+    typeof payload.order_id !== 'string' || !uuidPattern.test(payload.order_id) ||
+    (expectedOrderId !== undefined && payload.order_id !== expectedOrderId) ||
     typeof payload.order_reference !== 'string' || payload.order_reference.trim() === '' ||
     typeof payload.status !== 'string' || !statuses.has(payload.status)
   ) return null
-  return { orderId, orderReference: payload.order_reference, status: payload.status as AnchoredGuestOrderRecovery['status'] }
+  return {
+    orderId: payload.order_id,
+    orderReference: payload.order_reference,
+    status: payload.status as AnchoredGuestOrderRecovery['status'],
+  }
+}
+
+export async function recoverAnchoredGuestOrder(session: GuestSessionContext): Promise<AnchoredGuestOrderRecovery | null> {
+  if (session.status !== 'anchored') return null
+  const orderId = await readGuestOrderAnchor()
+  const admin = createAdminClient()
+  if (orderId && uuidPattern.test(orderId)) {
+    const anchored = await admin.rpc('get_guest_order_tracking', {
+      p_session_id: session.sessionId,
+      p_access_token: session.token,
+      p_order_id: orderId,
+    })
+    if (!anchored.error) {
+      const parsed = parseTracking(anchored.data, orderId)
+      if (parsed) return parsed
+    }
+  }
+  const recovered = await admin.rpc('recover_guest_canonical_order', {
+    p_session_id: session.sessionId,
+    p_access_token: session.token,
+  })
+  return recovered.error ? null : parseTracking(recovered.data)
 }

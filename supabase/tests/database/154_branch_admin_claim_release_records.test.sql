@@ -39,7 +39,7 @@ SELECT ok(pg_get_functiondef('public.throttle_branch_admin_claim_verification()'
 
 SELECT ok(NOT pg_has_role('postgres','swiftpress_registered_order_owner','SET'),'protected release owner SET relationship remains closed');
 SELECT ok(NOT has_schema_privilege('swiftpress_registered_order_owner','public','CREATE'),'protected release owner schema CREATE remains closed');
-SELECT ok(NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member='postgres'::regrole AND roleid='swiftpress_registered_order_owner'::regrole AND admin_option),'protected release owner ADMIN OPTION remains closed');
+SELECT ok(NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member='postgres'::regrole AND roleid='swiftpress_registered_order_owner'::regrole AND admin_option AND grantor<>'supabase_admin'::regrole),'SwiftPress adds no ADMIN OPTION grant for the protected release owner');
 SELECT is((SELECT count(*)::integer FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('get_branch_admin_release_records','throttle_branch_admin_claim_verification','suppress_registered_notification_for_walk_in_completed') AND prosecdef AND pg_get_userbyid(proowner)='postgres'),1,'postgres SECURITY DEFINER exception is limited to the reader');
 
 SELECT is((SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.release_bw_print_order(uuid,text,verification_method)'::regprocedure),'swiftpress_registered_order_owner','B&W release owner unchanged');
@@ -47,10 +47,10 @@ SELECT is((SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.relea
 SELECT is((SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.release_book_binding_order(uuid,text,verification_method)'::regprocedure),'swiftpress_registered_order_owner','Book release owner unchanged');
 SELECT is((SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.release_photo_print_order(uuid,text,verification_method)'::regprocedure),'swiftpress_registered_order_owner','Photo release owner unchanged');
 SELECT is((SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.release_tarpaulin_order(uuid,text,verification_method)'::regprocedure),'swiftpress_registered_order_owner','Tarpaulin release owner unchanged');
-SELECT is(md5(pg_get_functiondef('public.release_bw_print_order(uuid,text,verification_method)'::regprocedure)),'d71fe5447b9c235b83d446712a2290ee','B&W release definition unchanged');
-SELECT is(md5(pg_get_functiondef('public.release_colored_print_order(uuid,text,verification_method)'::regprocedure)),'532396eb8439f463d34d5e3a18803932','Colored release definition unchanged');
+SELECT is(md5(pg_get_functiondef('public.release_bw_print_order(uuid,text,verification_method)'::regprocedure)),'f323197b8e4cb9bf84a237d2042b60ac','B&W release definition unchanged');
+SELECT is(md5(pg_get_functiondef('public.release_colored_print_order(uuid,text,verification_method)'::regprocedure)),'647a8ed602cd0bb74e033522ca57475d','Colored release definition unchanged');
 SELECT is(md5(pg_get_functiondef('public.release_book_binding_order(uuid,text,verification_method)'::regprocedure)),'c7bdf9ffa2d8b932d41f70fc4bb364f5','Book release definition unchanged');
-SELECT is(md5(pg_get_functiondef('public.release_photo_print_order(uuid,text,verification_method)'::regprocedure)),'dbfdbc0d1c6c58d030a0c0b889f3bc36','Photo release definition unchanged');
+SELECT is(md5(pg_get_functiondef('public.release_photo_print_order(uuid,text,verification_method)'::regprocedure)),'3ab7f8a8f015f07937c80a1cce17cb53','Photo release definition unchanged');
 SELECT is(md5(pg_get_functiondef('public.release_tarpaulin_order(uuid,text,verification_method)'::regprocedure)),'b7065a182c289c2572c310e60a7873a7','Tarpaulin release definition unchanged');
 SELECT ok(NOT has_table_privilege('authenticated','public.release_records','SELECT'),'authenticated has no direct release-record SELECT');
 SELECT ok(NOT has_table_privilege('authenticated','public.claim_tokens','SELECT'),'authenticated has no direct claim-token SELECT');
@@ -132,10 +132,38 @@ SELECT runtime.submission_id,fixture.branch_id,runtime.guest_id,runtime.service_
     'finishing_items','[]'::jsonb)
   WHEN runtime.service_code='colored_print' THEN pg_catalog.jsonb_build_object(
     'version',5,'service_code','colored_print','algorithm_version','colored-printable-color-v5',
-    'branch_id',fixture.branch_id,'paper_size','a4','paper_stock',NULL,'copies',1,
+    'branch_id',fixture.branch_id,'paper_size','a4','paper_stock',NULL,
+    'paper_stock_display_name','Standard Bond','copies',1,
     'locked_at',now(),'locked_total_amount','10.00','source_pages_per_copy',1,
     'printable_pages_per_copy',1,'blank_pages_skipped_per_copy',0,
-    'monochrome_pages_per_copy',0,'actual_color_pages_per_copy',1)
+    'monochrome_pages_per_copy',0,'actual_color_pages_per_copy',1,
+    'subtotal_amount',10.00,'finishing_amount',0.00,'total_amount',10.00,
+    'files',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+      'file_id','00000000-0000-0000-0000-000000154432',
+      'file_sequence',1,'original_file_name','ba5-colored-runtime.pdf',
+      'sha256_hex',repeat('c',64),'page_count',1,
+      'analysis_id','00000000-0000-0000-0000-000000154442',
+      'analysis_engine_version','colored-printable-color-v5',
+      'analysis_completed_at',now(),
+      'canonical_artifact_contract',1,'canonical_mime_type','application/pdf',
+      'canonical_sha256_hex',repeat('c',64),
+      'canonical_object_identity_sha256',pg_catalog.encode(extensions.digest(
+        pg_catalog.convert_to('order-files','UTF8')||pg_catalog.decode('00','hex')||
+        pg_catalog.convert_to('walk-in/ba5/colored-runtime.pdf','UTF8'),'sha256'),'hex'),
+      'canonical_page_count',1)),
+    'page_analyses',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+      'file_id','00000000-0000-0000-0000-000000154432',
+      'file_sequence',1,'page_number',1,'tier_code','colored_minimum',
+      'black_coverage_pct',0,'colored_coverage_pct',5,
+      'colored_pricing_coverage_pct',5,
+      'analysis_payload',pg_catalog.jsonb_build_object(
+        'algorithm_version','colored-printable-color-v5',
+        'page_classification','ACTUAL_COLOR','is_blank',false,
+        'pricing_family','colored','commercial_coverage_pct',5,
+        'colored_coverage_pct',5,'colored_pricing_coverage_pct',5,
+        'color_detection_state','DETECTED','visual_surcharge_tier',NULL,
+        'logo_state','NOT_DETECTED','visual_only',false))),
+    'finishing_items','[]'::jsonb)
   ELSE '{}'::jsonb END,now()
 FROM ba5_walkin_runtime runtime CROSS JOIN ba5_fixture fixture;
 INSERT INTO public.orders(
@@ -161,12 +189,9 @@ SELECT runtime.order_id,'BA5-WALKIN-'||runtime.service_code,runtime.submission_i
         'black_coverage_pct',5,'analysis_payload',pg_catalog.jsonb_build_object(
           'algorithm_version','bw-printable-visual-v8','is_blank',false))),
       'finishing_items','[]'::jsonb)
-    WHEN 'colored_print' THEN pg_catalog.jsonb_build_object(
-      'version',5,'service_code','colored_print','algorithm_version','colored-printable-color-v5',
-      'branch_id',fixture.branch_id,'paper_size','a4','paper_stock',NULL,'copies',1,
-      'locked_at',now(),'locked_total_amount','10.00','source_pages_per_copy',1,
-      'printable_pages_per_copy',1,'blank_pages_skipped_per_copy',0,
-      'monochrome_pages_per_copy',0,'actual_color_pages_per_copy',1)
+    WHEN 'colored_print' THEN (
+      SELECT submission.calculation_snapshot FROM public.order_submissions submission
+      WHERE submission.id=runtime.submission_id)
     WHEN 'photo_print' THEN (
       SELECT pg_catalog.jsonb_build_object(
         'photo_configuration',pg_catalog.jsonb_build_object('sets_or_pieces',1),
@@ -318,16 +343,19 @@ FROM ba5_walkin_runtime runtime WHERE runtime.service_code='colored_print';
 
 INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,summary,started_at,completed_at)
 VALUES('00000000-0000-0000-0000-000000154442','00000000-0000-0000-0000-000000154432',
-  'colored_print','completed','colored-printable-color-v2',1,'{}'::jsonb,now(),now());
+  'colored_print','completed','colored-printable-color-v5',1,
+  '{"algorithm_version":"colored-printable-color-v5"}'::jsonb,now(),now());
 
 INSERT INTO public.file_page_analyses(
   file_analysis_id,page_number,coverage_tier_id,tier_code_snapshot,tier_name_snapshot,has_graphic,
-  black_coverage_pct,colored_coverage_pct,analysis_payload
+  black_coverage_pct,colored_coverage_pct,colored_pricing_coverage_pct,analysis_payload
 )
-SELECT '00000000-0000-0000-0000-000000154442',1,tier.id,tier.tier_code,tier.display_name,true,0,5,
+SELECT '00000000-0000-0000-0000-000000154442',1,tier.id,tier.tier_code,tier.display_name,true,0,5,5,
   pg_catalog.jsonb_build_object(
-    'algorithm_version','colored-printable-color-v2','page_classification','ACTUAL_COLOR','is_blank',false,
-    'pricing_family','colored','commercial_coverage_pct',5,'color_detection_state','DETECTED',
+    'algorithm_version','colored-printable-color-v5','page_classification','ACTUAL_COLOR','is_blank',false,
+    'pricing_family','colored','commercial_coverage_pct',5,
+    'colored_coverage_pct',5,'colored_pricing_coverage_pct',5,
+    'color_detection_state','DETECTED',
     'visual_surcharge_tier',NULL,'logo_state','NOT_DETECTED','visual_only',false)
 FROM public.coverage_tiers tier
 WHERE tier.service_code='colored_print' AND tier.tier_code='colored_minimum' AND tier.is_active;

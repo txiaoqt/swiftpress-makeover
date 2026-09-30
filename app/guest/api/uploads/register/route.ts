@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 
 import { readGuestCredentials } from '../../../../../lib/auth/guest-session'
 import { processGuestFile } from '../../../../../lib/guest/file-processing'
+import { cleanupGuestStagedUpload } from '../../../../../lib/order/customer-draft-file-removal'
 import { createAdminClient } from '../../../../../lib/supabase/admin'
 
 const uuidPattern =
@@ -132,22 +133,14 @@ export async function POST(request: Request) {
     )
   }
   if (error || typeof data !== 'string') {
-    const postFailure = await admin.rpc(
-      'get_guest_upload_context',
-      uploadContextArguments,
+    const cleanup = await cleanupGuestStagedUpload(
+      credentials, submissionId, authorized.next_storage_object_name, false,
     )
-    const cleanup = postFailure.error
-      ? null
-      : parseAuthoritativeUploadContext(
-          postFailure.data,
-          submissionId,
-          fileSequence,
-          authorized.next_storage_object_name,
-        )
-    if (cleanup) {
-      await admin.storage
-        .from('order-files')
-        .remove([cleanup.next_storage_object_name])
+    if (cleanup === 'registered') {
+      return NextResponse.json({
+        status: 'unavailable', retryable: true,
+        message: 'File added. Refresh or retry file checking while your Guest session is active.',
+      })
     }
     return NextResponse.json(
       {
@@ -156,7 +149,7 @@ export async function POST(request: Request) {
             ? 'The file does not meet this service’s rules.'
             : 'The file could not be added safely.',
       },
-      { status: 422 },
+      { status: cleanup === 'retryable' ? 503 : 422 },
     )
   }
 

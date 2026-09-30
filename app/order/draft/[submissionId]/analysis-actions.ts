@@ -11,6 +11,7 @@ import {
   type RegisteredCustomerAnalysisResult,
 } from '../../../../lib/order/registered-customer-analysis-results'
 import { normalizeRegisteredCustomerSubmissionId } from '../../../../lib/order/registered-customer-submission'
+import { parseRegisteredCustomerUploadContext } from '../../../../lib/order/registered-customer-upload-context'
 
 export type ProceedToAnalysisResult = {
   status:
@@ -78,6 +79,17 @@ export async function proceedToRegisteredCustomerAnalysis(
       status: 'unavailable',
     }
   }
+
+  const { supabase: contextClient } = await requireRegisteredCustomer()
+  const uploadContextRead = await contextClient.rpc('get_registered_customer_upload_context', {
+    p_submission_id: normalizedSubmissionId,
+  })
+  const uploadContext = uploadContextRead.error ? null : parseRegisteredCustomerUploadContext(
+    uploadContextRead.data,
+    normalizedSubmissionId,
+  )
+  if (!uploadContext) return { status: 'unavailable' }
+  if (uploadContext.pending_removals.length > 0) return { status: 'blocked' }
 
   let initial =
     await readResults(
@@ -160,6 +172,7 @@ export async function proceedToRegisteredCustomerAnalysis(
   }
 
   if (
+    reconciled.files.length === 0 ||
     reconciled.files.some(
       (file) =>
         file.validation_status !== 'valid',

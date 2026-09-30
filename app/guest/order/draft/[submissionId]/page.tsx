@@ -31,12 +31,13 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
     allowed_mime_types: Array.isArray(submission.allowed_mime_types) ? submission.allowed_mime_types.filter((value): value is string => typeof value === 'string') : [],
     can_upload_more: submission.can_upload_more === true,
     files: Array.isArray(submission.files) ? submission.files.filter((file): file is { id: string; original_file_name: string; validation_status: string } => typeof file === 'object' && file !== null && typeof (file as Record<string, unknown>).id === 'string' && typeof (file as Record<string, unknown>).original_file_name === 'string' && typeof (file as Record<string, unknown>).validation_status === 'string') : [],
+    pending_removals: Array.isArray(submission.pending_removals) ? submission.pending_removals.filter((file): file is { id: string; file_sequence: number; original_file_name: string } => typeof file === 'object' && file !== null && typeof (file as Record<string, unknown>).id === 'string' && typeof (file as Record<string, unknown>).file_sequence === 'number' && typeof (file as Record<string, unknown>).original_file_name === 'string') : [],
   }
   if (!uploadContext.submission_id || uploadContext.maximum_file_size_bytes <= 0) notFound()
   const publicClient = await createClient()
   const { data: catalog } = await publicClient.from('public_service_catalog').select('display_name').eq('code', String(submission.service_code)).maybeSingle()
   const title = guestServiceLabel(submission.service_code, catalog?.display_name)
-  const photoReady = submission.service_code === 'photo_print' && uploadContext.files.length === 1 && uploadContext.files[0].validation_status === 'valid'
+  const photoReady = uploadContext.pending_removals.length === 0 && submission.service_code === 'photo_print' && uploadContext.files.length === 1 && uploadContext.files[0].validation_status === 'valid'
   const documentService = ['bw_print', 'colored_print', 'book_binding'].includes(String(submission.service_code))
   const validatedDocuments = documentService && uploadContext.files.length > 0 && uploadContext.files.every((file) => file.validation_status === 'valid')
   const canonicalResults = validatedDocuments
@@ -46,7 +47,7 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
       p_file_id: file.id,
     })))
     : []
-  const analysisReady = validatedDocuments && canonicalResults.every((result) => !result.error && result.data)
+  const analysisReady = uploadContext.pending_removals.length === 0 && validatedDocuments && canonicalResults.every((result) => !result.error && result.data)
 
   return (
     <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
@@ -61,8 +62,8 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
           context={uploadContext}
           serviceCode={String(submission.service_code)}
           canProceedToAnalysis={analysisReady}
-          primaryAction={photoReady ? <Link href={`/guest/order/draft/${submissionId}/configuration`} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">Configure Photo Print</Link> : null}
-          cancelAction={<Link href="/guest/order/new" className="flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 outline-none transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Choose another service</Link>}
+          photoReady={photoReady}
+          cancelAction={uploadContext.pending_removals.length > 0 ? <span aria-disabled="true" className="flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-xl border border-slate-300 bg-slate-100 px-5 py-3 text-sm font-semibold text-slate-500">Choose another service</span> : <Link href="/guest/order/new" className="flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 outline-none transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Choose another service</Link>}
         />
       </div>
     </main>

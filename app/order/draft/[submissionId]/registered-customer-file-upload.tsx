@@ -33,6 +33,7 @@ import {
   type RegisteredCustomerUploadContext,
 } from '../../../../lib/order/registered-customer-upload-context'
 import { requestRegisteredCustomerFileValidation } from './validation-actions'
+import { removeRegisteredCustomerDraftFile } from './file-removal-actions'
 import {
   checkRegisteredCustomerAnalysisServiceReadiness,
   proceedToRegisteredCustomerAnalysis,
@@ -53,6 +54,7 @@ type OperationState =
   | 'recovering'
   | 'refreshing'
   | 'halted'
+  | 'removing'
 
 type ReconciliationResult =
   | {
@@ -71,6 +73,7 @@ const validationLabels = {
 const statusLabels: Partial<
   Record<OperationState, string>
 > = {
+  removing: 'Removing file…',
   uploading:
     'Uploading your file securely…',
   registering:
@@ -122,6 +125,10 @@ export function RegisteredCustomerFileUpload({
     useRef(false)
   const analysisCycleSubmissionIdRef =
     useRef(context.submission_id)
+  const removalDialogRef = useRef<HTMLDialogElement>(null)
+  const cancelUploadRequestedRef = useRef(false)
+  const [cancelUploadRequested, setCancelUploadRequested] = useState(false)
+  const [selectedRemovalId, setSelectedRemovalId] = useState<string | null>(null)
 
   const [operationState, setOperationState] =
     useState<OperationState>('idle')
@@ -156,6 +163,7 @@ export function RegisteredCustomerFileUpload({
 
   const canChooseFile =
     context.can_upload_more &&
+    context.pending_removals.length === 0 &&
     operationState === 'idle' &&
     !isProceeding
   const tarpaulinImageAwaitingReconciliation =
@@ -166,6 +174,7 @@ export function RegisteredCustomerFileUpload({
         !reconciledTarpaulinImageIds.has(file.id),
     )
   const canContinueToConfiguration =
+    context.pending_removals.length === 0 &&
     canContinueToTarpaulinConfiguration(
       context,
       reconciledTarpaulinImageIds,
@@ -338,6 +347,8 @@ export function RegisteredCustomerFileUpload({
     }
 
     operationInFlightRef.current = true
+    cancelUploadRequestedRef.current = false
+    setCancelUploadRequested(false)
 
     setErrorMessage('')
     setStatusMessage('')
@@ -387,6 +398,32 @@ export function RegisteredCustomerFileUpload({
           upsert: false,
         })
 
+    if (cancelUploadRequestedRef.current) {
+      const reconciled = await reconcileUpload(expectedSequence, objectName)
+      if (reconciled === 'unresolved') {
+        setOperationState('halted')
+        showError('Removal could not be completed yet. Refresh and retry.')
+        return
+      }
+      if (reconciled !== 'retryable') {
+        const removed = await removeRegisteredCustomerDraftFile(
+          context.submission_id, reconciled.fileId,
+        )
+        if (removed.status !== 'removed' && removed.status !== 'already_removed') {
+          setOperationState('halted')
+          showError('Removal could not be completed yet. Retry removal before uploading a replacement.')
+          router.refresh()
+          return
+        }
+      }
+      clearInput()
+      setOperationState('idle')
+      operationInFlightRef.current = false
+      setStatusMessage('File removed. You can upload another file.')
+      router.refresh()
+      return
+    }
+
     let registrationErrorCode:
       | string
       | null = null
@@ -411,6 +448,18 @@ export function RegisteredCustomerFileUpload({
         typeof registeredFileId ===
           'string'
       ) {
+        if (cancelUploadRequestedRef.current) {
+          const removed = await removeRegisteredCustomerDraftFile(
+            context.submission_id, registeredFileId,
+          )
+          const succeeded = removed.status === 'removed' || removed.status === 'already_removed'
+          setOperationState(succeeded ? 'idle' : 'halted')
+          operationInFlightRef.current = false
+          setStatusMessage(succeeded ? 'File removed. You can upload another file.'
+            : 'Removal could not be completed yet. Retry removal before uploading a replacement.')
+          router.refresh()
+          return
+        }
         await validateRegisteredFile(
           registeredFileId,
         )
@@ -483,6 +532,33 @@ export function RegisteredCustomerFileUpload({
         ? 'The file did not meet the current service rules. Choose another supported file and try again.'
         : 'The upload did not complete. The incomplete upload was safely removed, so you can try again.',
     )
+  }
+
+  async function removeFile(fileId: string) {
+    if (operationInFlightRef.current || isProceeding) return
+    operationInFlightRef.current = true
+    setOperationState('removing')
+    setErrorMessage('')
+    removalDialogRef.current?.close()
+    try {
+      const result = await removeRegisteredCustomerDraftFile(context.submission_id, fileId)
+      if (result.status === 'removed' || result.status === 'already_removed') {
+        setStatusMessage('File removed. You can upload another file.')
+        setOperationState('idle')
+      } else {
+        setOperationState(result.status === 'retryable' ? 'halted' : 'idle')
+        showError(result.status === 'protected'
+          ? 'This file can no longer be removed because the order has already moved to the next step.'
+          : 'Removal could not be completed yet. Retry removal before uploading a replacement.')
+      }
+    } catch {
+      setOperationState('halted')
+      showError('Removal could not be completed yet. Retry removal before uploading a replacement.')
+    } finally {
+      operationInFlightRef.current = false
+      setSelectedRemovalId(null)
+      router.refresh()
+    }
   }
 
   function handleInputChange(
@@ -884,7 +960,8 @@ export function RegisteredCustomerFileUpload({
           </p>
         </div>
 
-        {context.can_upload_more ? (
+        {context.pending_removals.length > 0 ? <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Finish removing the file before continuing. You can retry removal below.</p> : null}
+        {context.can_upload_more && context.pending_removals.length === 0 ? (
           <div
             onDragOver={handleDragOver}
             onDragLeave={
@@ -965,6 +1042,16 @@ export function RegisteredCustomerFileUpload({
           aria-live="polite"
           aria-atomic="true"
         >
+          {(operationState === 'uploading' || operationState === 'registering') ? (
+            <button type="button" onClick={() => {
+              cancelUploadRequestedRef.current = true
+              setCancelUploadRequested(true)
+              setStatusMessage('Canceling upload…')
+            }} disabled={cancelUploadRequested}
+              className="mt-4 min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-[#19285f] outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">
+              Cancel upload
+            </button>
+          ) : null}
           {analysisObservationState === 'queued' ||
           analysisObservationState === 'processing' ? (
             <div
@@ -1061,6 +1148,7 @@ export function RegisteredCustomerFileUpload({
                     ) : null}
                   </div>
 
+                  <div className="flex flex-wrap items-center gap-3">
                   <span
                     className={`w-fit shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${
                       file.validation_status ===
@@ -1079,6 +1167,15 @@ export function RegisteredCustomerFileUpload({
                       ]
                     }
                   </span>
+                  <button type="button" disabled={isBusy || isProceeding}
+                    onClick={() => {
+                      setSelectedRemovalId(file.id)
+                      removalDialogRef.current?.showModal()
+                    }}
+                    className="min-h-11 rounded-lg px-4 text-sm font-semibold text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50">
+                    Remove
+                  </button>
+                  </div>
                 </li>
               ),
             )}
@@ -1088,13 +1185,40 @@ export function RegisteredCustomerFileUpload({
             No files added yet.
           </div>
         )}
+        {context.pending_removals.length > 0 ? (
+          <ul className="mt-4 space-y-3" aria-label="Pending removals">
+            {context.pending_removals.map((file) => (
+              <li key={file.id} className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <span className="min-w-0 break-words text-sm font-semibold text-amber-950">{file.original_file_name} · Removal pending</span>
+                <button type="button" disabled={isBusy || isProceeding}
+                  onClick={() => void removeFile(file.id)}
+                  className="min-h-11 rounded-lg px-4 text-sm font-semibold text-[#315fdc] outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">
+                  Retry removal
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
+
+      <dialog ref={removalDialogRef} aria-labelledby="remove-file-title"
+        aria-describedby="remove-file-description" onClose={() => setSelectedRemovalId(null)}
+        className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-slate-200 p-6 shadow-2xl backdrop:bg-slate-950/50">
+        <h2 id="remove-file-title" className="text-xl font-bold text-[#19285f]">Remove this file?</h2>
+        <p id="remove-file-description" className="mt-3 text-sm text-slate-700">The file will be removed from this order. You can upload another file afterward.</p>
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <button type="button" onClick={() => removalDialogRef.current?.close()}
+            className="min-h-11 rounded-lg border border-slate-300 px-4 font-semibold focus-visible:ring-2 focus-visible:ring-blue-600">Keep file</button>
+          <button type="button" disabled={!selectedRemovalId} onClick={() => selectedRemovalId && void removeFile(selectedRemovalId)}
+            className="min-h-11 rounded-lg bg-red-700 px-4 font-semibold text-white focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50">Remove file</button>
+        </div>
+      </dialog>
 
         </div>
 
       </div>
 
-      {cardFooter}
+      {context.pending_removals.length === 0 ? cardFooter : null}
 
       <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
       {context.service_code === 'tarpaulin_printing' ? <button type="button"
@@ -1110,7 +1234,9 @@ export function RegisteredCustomerFileUpload({
             void proceedToAnalysis()
           }
           disabled={
+            isBusy ||
             isProceeding ||
+            context.pending_removals.length > 0 ||
             analysisObservationState === 'failed' ||
             context.files.length === 0 ||
             context.files.some(

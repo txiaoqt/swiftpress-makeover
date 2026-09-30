@@ -16,14 +16,19 @@ function loadCommonJs(file, requireModule = () => {
 const submissionId = '00000000-0000-0000-0000-000000000001'
 const fileId = '00000000-0000-0000-0000-000000000002'
 
-function loadActionForPayload(payload, { readError = null } = {}) {
+function loadActionForPayload(payload, { readError = null, reconciledPayload = payload, pendingRemoval = false } = {}) {
   const rpcCalls = []
   let analyzerCalls = 0
+  let resultReads = 0
   const supabase = {
     rpc: async (name, args) => {
       rpcCalls.push({ name, args })
+      if (name === 'get_registered_customer_upload_context') {
+        return { data: { pending_removals: pendingRemoval ? [{ id: fileId }] : [] }, error: null }
+      }
       if (name === 'get_registered_customer_file_analysis_results') {
-        return { data: payload, error: readError }
+        resultReads += 1
+        return { data: resultReads === 1 ? payload : reconciledPayload, error: readError }
       }
       if (name === 'requeue_registered_customer_stale_colored_analyses') {
         return { data: 0, error: null }
@@ -55,6 +60,9 @@ function loadActionForPayload(payload, { readError = null } = {}) {
       if (specifier.endsWith('/lib/order/registered-customer-submission')) {
         return { normalizeRegisteredCustomerSubmissionId: (value) => value === submissionId ? value : null }
       }
+      if (specifier.endsWith('/lib/order/registered-customer-upload-context')) {
+        return { parseRegisteredCustomerUploadContext: (value) => value }
+      }
       throw new Error(`Unexpected dependency: ${specifier}`)
     },
   )
@@ -64,6 +72,33 @@ function loadActionForPayload(payload, { readError = null } = {}) {
     getAnalyzerCalls: () => analyzerCalls,
   }
 }
+
+test('pending removal blocks Registered analysis before analyzer admission', async () => {
+  const payload = { submission_id: submissionId, service_code: 'bw_print', files: [{ file_id: fileId, validation_status: 'valid', analysis: null }] }
+  const { action, getAnalyzerCalls } = loadActionForPayload(payload, { pendingRemoval: true })
+  assert.deepEqual(await action.proceedToRegisteredCustomerAnalysis(submissionId), { status: 'blocked' })
+  assert.equal(getAnalyzerCalls(), 0)
+})
+
+test('post-analyzer reconciliation blocks Proceed when the last file was removed', async () => {
+  const payload = {
+    submission_id: submissionId,
+    service_code: 'colored_print',
+    files: [{
+      file_id: fileId,
+      file_sequence: 1,
+      original_file_name: 'document.pdf',
+      validation_status: 'valid',
+      analysis: { status: 'queued', total_pages: null, pages: [] },
+    }],
+  }
+  const { action, getAnalyzerCalls } = loadActionForPayload(payload, {
+    reconciledPayload: { ...payload, files: [] },
+  })
+
+  assert.deepEqual(await action.proceedToRegisteredCustomerAnalysis(submissionId), { status: 'blocked' })
+  assert.equal(getAnalyzerCalls(), 1)
+})
 
 for (const status of ['queued', 'processing', 'failed']) {
   test(`${status} authoritative analysis state is durably accepted for observation`, async () => {
@@ -136,6 +171,9 @@ test('completed Colored draft with a scanned non-tier page reaches ready without
   const supabase = {
     rpc: async (name, args) => {
       rpcCalls.push({ name, args })
+      if (name === 'get_registered_customer_upload_context') {
+        return { data: { pending_removals: [] }, error: null }
+      }
       if (name === 'get_registered_customer_file_analysis_results') {
         return { data: payload, error: null }
       }
@@ -165,6 +203,9 @@ test('completed Colored draft with a scanned non-tier page reaches ready without
       }
       if (specifier.endsWith('/lib/order/registered-customer-submission')) {
         return { normalizeRegisteredCustomerSubmissionId: (value) => value === submissionId ? value : null }
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-upload-context')) {
+        return { parseRegisteredCustomerUploadContext: (value) => value }
       }
       throw new Error(`Unexpected dependency: ${specifier}`)
     },
@@ -215,6 +256,9 @@ test('Proceed preserves a completed file while admitting only a newly added vali
   const supabase = {
     rpc: async (name, args) => {
       rpcCalls.push({ name, args })
+      if (name === 'get_registered_customer_upload_context') {
+        return { data: { pending_removals: [] }, error: null }
+      }
       if (name === 'get_registered_customer_file_analysis_results') {
         return { data: payload, error: null }
       }
@@ -253,6 +297,9 @@ test('Proceed preserves a completed file while admitting only a newly added vali
       }
       if (specifier.endsWith('/lib/order/registered-customer-submission')) {
         return { normalizeRegisteredCustomerSubmissionId: (value) => value === submissionId ? value : null }
+      }
+      if (specifier.endsWith('/lib/order/registered-customer-upload-context')) {
+        return { parseRegisteredCustomerUploadContext: (value) => value }
       }
       throw new Error(`Unexpected dependency: ${specifier}`)
     },

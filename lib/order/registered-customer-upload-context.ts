@@ -47,6 +47,11 @@ export type RegisteredCustomerUploadContext = {
   next_file_sequence: number | null
   next_storage_object_name: string | null
   files: RegisteredCustomerUploadFile[]
+  pending_removals: Array<{
+    id: string
+    file_sequence: number
+    original_file_name: string
+  }>
 }
 
 export function isTarpaulinDirectImageFile(
@@ -269,6 +274,7 @@ export function parseRegisteredCustomerUploadContext(
       'next_file_sequence',
       'next_storage_object_name',
       'files',
+      'pending_removals',
     ]) ||
     value.submission_id !== requestedSubmissionId ||
     !isCanonicalUuid(value.submission_id) ||
@@ -287,7 +293,8 @@ export function parseRegisteredCustomerUploadContext(
     ) ||
     !isNonNegativeSafeInteger(value.file_count) ||
     typeof value.can_upload_more !== 'boolean' ||
-    !Array.isArray(value.files)
+    !Array.isArray(value.files) ||
+    !Array.isArray(value.pending_removals)
   ) {
     return null
   }
@@ -315,6 +322,29 @@ export function parseRegisteredCustomerUploadContext(
   if (value.file_count !== files.length) {
     return null
   }
+
+  const pendingRemovals: RegisteredCustomerUploadContext['pending_removals'] = []
+  for (const raw of value.pending_removals) {
+    if (!isRecord(raw) || !hasExactKeys(raw, [
+      'id', 'file_sequence', 'original_file_name',
+    ]) || !isCanonicalUuid(raw.id) ||
+        !isPositiveSafeInteger(raw.file_sequence) ||
+        typeof raw.original_file_name !== 'string' ||
+        raw.original_file_name.trim().length === 0 ||
+        fileIds.has(raw.id) || fileSequences.has(raw.file_sequence)) return null
+    fileIds.add(raw.id)
+    fileSequences.add(raw.file_sequence)
+    pendingRemovals.push({
+      id: raw.id,
+      file_sequence: raw.file_sequence,
+      original_file_name: raw.original_file_name,
+    })
+  }
+
+  if (pendingRemovals.length > 0 && (
+    value.can_upload_more || value.next_file_sequence !== null ||
+    value.next_storage_object_name !== null
+  )) return null
 
   if (value.can_upload_more) {
     if (
@@ -362,6 +392,7 @@ export function parseRegisteredCustomerUploadContext(
     next_storage_object_name:
       value.next_storage_object_name,
     files,
+    pending_removals: pendingRemovals,
   }
 }
 

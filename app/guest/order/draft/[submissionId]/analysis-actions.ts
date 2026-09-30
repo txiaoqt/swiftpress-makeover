@@ -60,6 +60,17 @@ export async function proceedToGuestAnalysis(
   const credentials = await readGuestCredentials()
   if (!credentials) return { status: 'expired' }
 
+  const uploadContext = await createAdminClient().rpc('get_guest_upload_context', {
+    p_session_id: credentials.sessionId,
+    p_access_token: credentials.token,
+    p_submission_id: normalizedSubmissionId,
+  })
+  if (uploadContext.error?.code === '28000') return { status: 'expired' }
+  if (uploadContext.error || !uploadContext.data || typeof uploadContext.data !== 'object') return { status: 'unavailable' }
+  const pendingRemovals = (uploadContext.data as Record<string, unknown>).pending_removals
+  if (!Array.isArray(pendingRemovals)) return { status: 'unavailable' }
+  if (pendingRemovals.length > 0) return { status: 'blocked' }
+
   const initialRead = await readGuestResults(credentials, normalizedSubmissionId)
   if (initialRead.expired) return { status: 'expired' }
   const initial = initialRead.results

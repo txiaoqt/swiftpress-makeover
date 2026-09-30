@@ -70,6 +70,14 @@ async function release(fileId: string, claimId: string) {
   })
 }
 
+async function releaseCustomerRemoval(fileId: string, claimId: string) {
+  const admin = createAdminClient()
+  await admin.rpc('release_guest_customer_removed_file_cleanup', {
+    p_file_id: fileId,
+    p_cleanup_claim_id: claimId,
+  })
+}
+
 export async function cleanupGuestAbandonedResources(limit = 25): Promise<GuestCleanupResult> {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new Error('Guest cleanup batch size is invalid.')
@@ -124,5 +132,48 @@ export async function cleanupGuestAbandonedResources(limit = 25): Promise<GuestC
     finalized += 1
   }
 
-  return { claimed: claimed.data.length, finalized, retryable }
+  const pending = await admin.rpc('claim_guest_customer_removed_file_cleanup', { p_limit: limit })
+  if (pending.error || !Array.isArray(pending.data)) {
+    throw new Error('Guest customer removal cleanup claims are unavailable.')
+  }
+
+  for (const rawClaim of pending.data) {
+    const claim = parseClaim(rawClaim)
+    if (!claim) {
+      retryable += 1
+      if (isRecord(rawClaim) && uuid.test(String(rawClaim.file_id ?? '')) && uuid.test(String(rawClaim.cleanup_claim_id ?? ''))) {
+        await releaseCustomerRemoval(String(rawClaim.file_id), String(rawClaim.cleanup_claim_id))
+      }
+      continue
+    }
+
+    const objects = [{ bucket: claim.original_bucket, path: claim.original_object_path }]
+    if (claim.preview_bucket && claim.preview_object_path) {
+      objects.push({ bucket: claim.preview_bucket, path: claim.preview_object_path })
+    }
+    let storageFailed = false
+    for (const object of objects) {
+      const removed = await admin.storage.from(object.bucket).remove([object.path])
+      if (removed.error) {
+        storageFailed = true
+        break
+      }
+    }
+    if (storageFailed) {
+      retryable += 1
+      await releaseCustomerRemoval(claim.file_id, claim.cleanup_claim_id)
+      continue
+    }
+    const result = await admin.rpc('finalize_guest_customer_removed_file_cleanup', {
+      p_file_id: claim.file_id,
+      p_cleanup_claim_id: claim.cleanup_claim_id,
+    })
+    if (result.error || result.data !== true) {
+      retryable += 1
+      continue
+    }
+    finalized += 1
+  }
+
+  return { claimed: claimed.data.length + pending.data.length, finalized, retryable }
 }

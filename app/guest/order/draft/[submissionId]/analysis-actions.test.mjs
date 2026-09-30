@@ -18,6 +18,7 @@ function loadAction({
   initialError = null,
   canonical = true,
   analyzerAvailable = true,
+  pendingRemoval = false,
 } = {}) {
   let resultReads = 0
   const analyzerCalls = []
@@ -25,6 +26,9 @@ function loadAction({
   const admin = {
     rpc: async (name, args) => {
       rpcCalls.push([name, args])
+      if (name === 'get_guest_upload_context') return {
+        data: { pending_removals: pendingRemoval ? [{ id: fileId }] : [] }, error: null,
+      }
       if (name === 'validate_guest_access_token') return { data: {}, error: null }
       if (name === 'get_guest_canonical_preview_artifact') {
         return canonical ? { data: { file_id: fileId }, error: null } : { data: null, error: { code: 'P0002' } }
@@ -57,6 +61,13 @@ function loadAction({
   })
   return { exports, analyzerCalls, rpcCalls, resultReads: () => resultReads }
 }
+
+test('pending Guest removal blocks AFA before analysis starts', async () => {
+  const action = loadAction({ initial: results(), pendingRemoval: true })
+  assert.equal((await action.exports.proceedToGuestAnalysis(submissionId)).status, 'blocked')
+  assert.equal(action.analyzerCalls.length, 0)
+  assert.equal(action.resultReads(), 0)
+})
 
 function results(service = 'bw_print', validation = 'valid', analysis = null) {
   return {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 
 import { createClient } from '../../../../../lib/supabase/client'
 import {
@@ -22,6 +23,7 @@ type UploadContext = {
   allowed_mime_types: string[]
   can_upload_more: boolean
   files: Array<{ id: string; original_file_name: string; validation_status: string }>
+  pending_removals: Array<{ id: string; file_sequence: number; original_file_name: string }>
 }
 
 const pendingCheckingMessage = 'Your file is still being checked. We will retry, or you can retry manually.'
@@ -30,17 +32,22 @@ export function GuestFileUpload({
   context,
   serviceCode,
   canProceedToAnalysis,
-  primaryAction,
+  photoReady,
   cancelAction,
 }: {
   context: UploadContext
   serviceCode: string
   canProceedToAnalysis: boolean
-  primaryAction?: ReactNode
+  photoReady: boolean
   cancelAction: ReactNode
 }) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
+  const removalDialog = useRef<HTMLDialogElement>(null)
+  const cancelUploadRequested = useRef(false)
+  const removalInFlight = useRef(false)
+  const [selectedRemovalId, setSelectedRemovalId] = useState<string | null>(null)
+  const [uploadPhase, setUploadPhase] = useState<'idle' | 'authorizing' | 'uploading' | 'registering'>('idle')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [messageTone, setMessageTone] = useState<'info' | 'warning' | 'error'>('info')
@@ -115,7 +122,7 @@ export function GuestFileUpload({
   }, [analysisCycle, canProceedToAnalysis, context.submission_id, router, serviceCode])
 
   async function proceedToAnalysis() {
-    if (analysisBusy || !canProceedToAnalysis) return
+    if (analysisBusy || busy || !canProceedToAnalysis || context.pending_removals.length > 0) return
     setAnalysisBusy(true)
     setMessage('')
     setMessageTone('info')
@@ -181,40 +188,106 @@ export function GuestFileUpload({
     } catch { setMessage('Checking is temporarily unavailable. Please retry.'); setMessageTone('error') }
     finally { setBusy(false) }
   }
+  async function removeRequest(payload: { fileId: string } | { path: string }) {
+    const response = await fetch('/guest/api/uploads/remove', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ submissionId: context.submission_id, ...payload }),
+    })
+    const result = await readGuestJson(response)
+    return result.status as string | undefined
+  }
+
+  async function removeFile(fileId: string) {
+    if (busy || analysisBusy || removalInFlight.current) return
+    removalInFlight.current = true
+    removalDialog.current?.close()
+    setBusy(true)
+    setMessage('Removing file…')
+    setMessageTone('info')
+    try {
+      const status = await removeRequest({ fileId })
+      setMessage(status === 'removed' || status === 'already_removed'
+        ? 'File removed. You can upload another file.'
+        : status === 'protected'
+          ? 'This file can no longer be removed because the order has already moved to the next step.'
+          : 'Removal could not be completed yet. Retry removal before uploading a replacement.')
+      setMessageTone(status === 'removed' || status === 'already_removed' ? 'info' : 'error')
+      router.refresh()
+    } catch {
+      setMessage('Removal could not be completed yet. Retry removal before uploading a replacement.')
+      setMessageTone('error')
+    } finally {
+      removalInFlight.current = false
+      setBusy(false)
+      setSelectedRemovalId(null)
+    }
+  }
+
   const accept = [...context.allowed_extensions.map((value) => `.${value}`), ...context.allowed_mime_types].join(',')
 
   async function choose(file: File | undefined) {
-    if (!file || busy || processing.current) return
+    if (!file || busy || processing.current || analysisBusy || removalInFlight.current || context.pending_removals.length > 0 || !context.can_upload_more) return
+    cancelUploadRequested.current = false
     const extension = file.name.includes('.') ? file.name.split('.').pop()?.toLowerCase() ?? '' : ''
     if (!context.allowed_extensions.includes(extension) || !context.allowed_mime_types.includes(file.type) || file.size <= 0 || file.size > context.maximum_file_size_bytes) {
       setMessage('Choose a supported file within this service’s size limit.'); setMessageTone('error'); if (input.current) input.current.value = ''; return
     }
     setBusy(true); setMessage('Preparing a secure upload…'); setMessageTone('info')
+    setUploadPhase('authorizing')
     try {
       const authorization = await fetch('/guest/api/uploads/authorize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submissionId: context.submission_id }) })
       const authorized = await readGuestJson(authorization)
       if (!authorization.ok || typeof authorized.path !== 'string' || typeof authorized.token !== 'string') throw new Error(safeGuestMessage(authorized.message, 'Secure upload is unavailable. Please refresh and retry.'))
+      if (cancelUploadRequested.current) { setMessage('Upload canceled.'); return }
+      setUploadPhase('uploading')
       setMessage('Uploading your file securely…'); setMessageTone('info')
       const { error: uploadError } = await createClient().storage.from('order-files').uploadToSignedUrl(authorized.path, authorized.token, file, { contentType: file.type })
+      if (cancelUploadRequested.current) {
+        const status = await removeRequest({ path: authorized.path })
+        setMessage(status === 'removed' || status === 'already_removed'
+          ? 'File removed. You can upload another file.'
+          : 'Removal could not be completed yet. Retry removal before uploading a replacement.')
+        setMessageTone(status === 'removed' || status === 'already_removed' ? 'info' : 'error')
+        router.refresh()
+        return
+      }
       if (uploadError) throw new Error('The upload did not complete. Please try again.')
+      setUploadPhase('registering')
       setMessage('Adding the file to your Guest order…'); setMessageTone('info')
       const registration = await fetch('/guest/api/uploads/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: authorized.path, originalFileName: file.name }) })
       const registered = await readGuestJson(registration)
+      if (cancelUploadRequested.current) {
+        const status = registration.ok && typeof registered.fileId === 'string'
+          ? await removeRequest({ fileId: registered.fileId })
+          : await removeRequest({ path: authorized.path })
+        setMessage(status === 'removed' || status === 'already_removed'
+          ? 'File removed. You can upload another file.'
+          : 'Removal could not be completed yet. Retry removal before uploading a replacement.')
+        setMessageTone(status === 'removed' || status === 'already_removed' ? 'info' : 'error')
+        router.refresh()
+        return
+      }
       if (!registration.ok) throw new Error(safeGuestMessage(registered.message, 'The file could not be added. Please refresh before retrying.'))
       setMessage('File uploaded.'); setMessageTone('info'); router.refresh()
     } catch (error) { setMessage(safeGuestMessage(error instanceof Error ? error.message : null, 'The upload did not complete. Please refresh and retry.')); setMessageTone('error') }
-    finally { setBusy(false); if (input.current) input.current.value = '' }
+    finally { setUploadPhase('idle'); setBusy(false); if (input.current) input.current.value = '' }
   }
 
   return <>
   <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="guest-upload-heading">
     <h2 id="guest-upload-heading" className="text-2xl font-bold text-[#19285f]">Upload files</h2>
-    {context.can_upload_more ? <div onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void choose(event.dataTransfer.files[0]) }} className="mt-5 rounded-xl border-2 border-dashed border-[#b9c4e7] bg-[#edf0ff] p-6 text-center transition hover:border-blue-500 focus-within:ring-2 focus-within:ring-blue-600 sm:p-8">
+    {context.pending_removals.length > 0 ? <p role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Finish removing the file before continuing. You can retry removal below.</p> : null}
+    {context.can_upload_more && context.pending_removals.length === 0 ? <div onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void choose(event.dataTransfer.files[0]) }} className="mt-5 rounded-xl border-2 border-dashed border-[#b9c4e7] bg-[#edf0ff] p-6 text-center transition hover:border-blue-500 focus-within:ring-2 focus-within:ring-blue-600 sm:p-8">
       <span aria-hidden="true" className="mx-auto flex size-16 items-center justify-center rounded-full bg-[#c5d2ff] text-[#315fdc]">{busy ? <span className="size-7 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" /> : <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-7m-3 3 3-3 3 3"/></svg>}</span>
       <p className="mt-4 font-semibold text-[#19285f]">{busy ? 'Working…' : 'Drag and drop your file here'}</p>
       <p className="mt-2 text-sm text-slate-600">{context.allowed_extensions.map(value => value.toUpperCase()).join(', ')} · Up to 50 MB</p>
       <label className="mt-4 inline-block cursor-pointer rounded-lg bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc]"><input ref={input} type="file" accept={accept} disabled={busy} onChange={event => void choose(event.target.files?.[0])} className="sr-only" />Choose file</label>
     </div> : null}
+    {(uploadPhase === 'uploading' || uploadPhase === 'registering') ? <button type="button"
+      onClick={() => { cancelUploadRequested.current = true; setMessage('Canceling upload…') }}
+      className="mt-4 min-h-12 rounded-lg border border-slate-300 px-4 font-semibold text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-600">
+      Cancel upload
+    </button> : null}
     {message ? message === pendingCheckingMessage ? (
       <div role="status" className="mt-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-left">
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-100 text-amber-700">
@@ -230,9 +303,29 @@ export function GuestFileUpload({
       </div>
     ) : <p role={messageTone === 'error' ? 'alert' : 'status'} className={`mt-4 rounded-xl border p-4 text-sm ${messageTone === 'error' ? 'border-red-200 bg-red-50 text-red-900' : messageTone === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-blue-200 bg-blue-50 text-blue-950'}`}>{message}</p> : null}
     <div className="mt-8 border-t border-slate-200 pt-7"><h2 className="text-2xl font-bold text-[#19285f]">Current Files</h2><p className="mt-2 text-sm text-slate-600">SwiftPress checks uploaded files automatically.</p>
-      {context.files.length ? <ul className="mt-4 space-y-3">{context.files.map(file => <li key={file.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 break-words font-semibold text-[#19285f]">{file.original_file_name}</span><div className="flex shrink-0 flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-sm font-semibold ${file.validation_status === 'valid' ? 'bg-emerald-100 text-emerald-800' : file.validation_status === 'invalid' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{guestDisplayLabel(file.validation_status)}</span>{file.validation_status === 'pending' ? <button type="button" disabled={busy || processingFileId === file.id} onClick={() => retry(file.id)} className="rounded px-2 py-1 text-sm font-semibold text-[#4774f6] underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Retry checking</button> : null}</div></li>)}</ul> : <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">No files uploaded yet.</p>}
+      {context.files.length ? <ul className="mt-4 space-y-3">{context.files.map(file => <li key={file.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 break-words font-semibold text-[#19285f]">{file.original_file_name}</span><div className="flex shrink-0 flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-sm font-semibold ${file.validation_status === 'valid' ? 'bg-emerald-100 text-emerald-800' : file.validation_status === 'invalid' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{guestDisplayLabel(file.validation_status)}</span>{file.validation_status === 'pending' ? <button type="button" disabled={busy || processingFileId === file.id} onClick={() => retry(file.id)} className="rounded px-2 py-1 text-sm font-semibold text-[#4774f6] underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Retry checking</button> : null}<button type="button" disabled={busy || analysisBusy}
+  onClick={() => { setSelectedRemovalId(file.id); removalDialog.current?.showModal() }}
+  className="min-h-11 rounded-lg px-4 text-sm font-semibold text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50">Remove</button></div></li>)}</ul> : <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">No files uploaded yet.</p>}
+      {context.pending_removals.length > 0 ? <ul className="mt-4 space-y-3" aria-label="Pending removals">
+        {context.pending_removals.map(file => <li key={file.id} className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <span className="min-w-0 break-words text-sm font-semibold text-amber-950">{file.original_file_name} · Removal pending</span>
+          <button type="button" disabled={busy || analysisBusy} onClick={() => void removeFile(file.id)}
+            className="min-h-11 rounded-lg px-4 text-sm font-semibold text-[#315fdc] outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Retry removal</button>
+        </li>)}
+      </ul> : null}
     </div>
   </section>
+  <dialog ref={removalDialog} aria-labelledby="guest-remove-title" aria-describedby="guest-remove-description"
+    onClose={() => setSelectedRemovalId(null)}
+    className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-slate-200 p-6 shadow-2xl backdrop:bg-slate-950/50">
+    <h2 id="guest-remove-title" className="text-xl font-bold text-[#19285f]">Remove this file?</h2>
+    <p id="guest-remove-description" className="mt-3 text-sm text-slate-700">The file will be removed from this order. You can upload another file afterward.</p>
+    <div className="mt-6 flex flex-wrap justify-end gap-3">
+      <button type="button" onClick={() => removalDialog.current?.close()} className="min-h-11 rounded-lg border border-slate-300 px-4 font-semibold focus-visible:ring-2 focus-visible:ring-blue-600">Keep file</button>
+      <button type="button" disabled={!selectedRemovalId} onClick={() => selectedRemovalId && void removeFile(selectedRemovalId)}
+        className="min-h-11 rounded-lg bg-red-700 px-4 font-semibold text-white focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50">Remove file</button>
+    </div>
+  </dialog>
     {analysisBusy || analysisState === 'queued' || analysisState === 'processing' ? (
       <div role="status" className="mx-auto mt-6 flex w-full items-center justify-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm font-semibold text-[#19285f] sm:w-[70%]">
         <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-blue-200 border-t-[#4774f6]" />
@@ -243,10 +336,13 @@ export function GuestFileUpload({
       {['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) ? analysisState === 'completed' ? (
         <button type="button" onClick={() => router.replace(`/guest/order/draft/${context.submission_id}/analysis`)} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">View document analysis</button>
       ) : (
-        <button type="button" onClick={() => void proceedToAnalysis()} disabled={analysisBusy || !canProceedToAnalysis || analysisState === 'queued' || analysisState === 'processing' || analysisState === 'failed'} aria-busy={analysisBusy || analysisState === 'queued' || analysisState === 'processing'} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+        <button type="button" onClick={() => void proceedToAnalysis()} disabled={busy || analysisBusy || context.pending_removals.length > 0 || !canProceedToAnalysis || analysisState === 'queued' || analysisState === 'processing' || analysisState === 'failed'} aria-busy={analysisBusy || analysisState === 'queued' || analysisState === 'processing'} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
           Proceed to Analysis
         </button>
-      ) : primaryAction}
+      ) : photoReady ? <Link href={`/guest/order/draft/${context.submission_id}/configuration`}
+        aria-disabled={busy || analysisBusy || context.pending_removals.length > 0} tabIndex={busy || analysisBusy || context.pending_removals.length > 0 ? -1 : 0}
+        onClick={(event) => { if (busy || analysisBusy || context.pending_removals.length > 0) event.preventDefault() }}
+        className={`flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 ${busy || analysisBusy ? 'pointer-events-none opacity-60' : ''}`}>Configure Photo Print</Link> : null}
       {cancelAction}
     </div>
   </>

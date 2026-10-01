@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 
 import { formatPhp } from '../../../../../lib/order/registered-customer-book-binding-cost'
 import { readRegisteredCustomerPaymentState, startPayMongoCheckout, type PaymentState } from './actions'
@@ -22,6 +23,7 @@ export function PaymentPanel({
   const inFlight = useRef(false)
   const [state, setState] = useState(initialState)
   const [message, setMessage] = useState('')
+  const [messageTone, setMessageTone] = useState<StatusNoticeTone>('info')
   const [isOpeningCheckout, setIsOpeningCheckout] = useState(false)
   const [isVerifying, setIsVerifying] = useState(
     returnedFromPayMongo &&
@@ -57,6 +59,7 @@ export function PaymentPanel({
       if (next?.paymentStatus === 'failed' || next?.paymentStatus === 'expired') {
         setState(next)
         setIsVerifying(false)
+        setMessageTone('error')
         setMessage('Payment was not completed. Your locked order is safe and you may try again.')
         return
       }
@@ -64,6 +67,7 @@ export function PaymentPanel({
 
       if (attempts >= maximumVerificationAttempts) {
         setIsVerifying(false)
+        setMessageTone('warning')
         setMessage('Payment is still pending confirmation. Refresh this page or reopen the existing checkout to continue.')
         return
       }
@@ -82,15 +86,18 @@ export function PaymentPanel({
     if (inFlight.current) return
     inFlight.current = true
     setIsOpeningCheckout(true)
+    setMessageTone('info')
     setMessage('Opening secure PayMongo checkout…')
     try {
       const result = await startPayMongoCheckout(submissionId)
       if (result.status === 'error') {
+        setMessageTone('error')
         setMessage(result.message)
         return
       }
       window.location.assign(result.checkoutUrl)
     } catch {
+      setMessageTone('error')
       setMessage('PayMongo could not be opened. Please try again.')
     } finally {
       inFlight.current = false
@@ -112,8 +119,8 @@ export function PaymentPanel({
         {isVerifying ? 'Verifying payment…' : isOpeningCheckout ? 'Opening checkout…' : 'Pay with GCash'}
       </button>
       <p className="mt-4 text-center text-sm text-slate-600">Payment is confirmed only after SwiftPress receives and verifies PayMongo’s signed webhook.</p>
-      {isVerifying ? <p role="status" className="mt-4 rounded-lg border border-blue-200 bg-white p-3 text-center text-sm font-medium text-[#19285f]">Verifying payment… This page will open your order automatically after authoritative confirmation.</p> : null}
-      {message ? <p role="status" className="mt-4 rounded-lg border border-blue-200 bg-white p-3 text-center text-sm font-medium text-[#19285f]">{message}</p> : null}
+      {isVerifying ? <StatusNotice tone="info" role="status" className="mt-4 text-center font-medium">Verifying payment… This page will open your order automatically after authoritative confirmation.</StatusNotice> : null}
+      {message ? <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-4 text-center font-medium">{message}</StatusNotice> : null}
     </section>
   )
 }

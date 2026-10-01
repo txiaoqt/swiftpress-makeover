@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 
 import { formatPhp } from '../../../../lib/order/registered-customer-book-binding-cost'
 import { photoAddOnLabel, type PhotoAddOnCode, type PhotoConfiguration, type PhotoMaterial, type PhotoMode } from '../../../../lib/order/registered-customer-photo-print'
@@ -17,6 +18,7 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
   const [addOns, setAddOns] = useState<PhotoAddOnCode[]>(configuration.selected_add_ons)
   const [nameToDisplay, setNameToDisplay] = useState(configuration.name_to_display ?? '')
   const [message, setMessage] = useState('')
+  const [messageTone, setMessageTone] = useState<StatusNoticeTone>('info')
   const [pending, startTransition] = useTransition()
 
   const options = configuration.options.filter((option) => option.category === mode)
@@ -50,18 +52,22 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
 
   function review() {
     if (!selected || quantity < 1 || !Number.isSafeInteger(quantity)) {
+      setMessageTone('error')
       setMessage('Choose an option and enter a quantity of at least 1.')
       return
     }
     if (mode === 'loose_print' && !material) {
+      setMessageTone('error')
       setMessage('Choose either Glossy or Matte Photo Paper.')
       return
     }
     if (addOns.includes('with_name') && !nameToDisplay.trim()) {
+      setMessageTone('error')
       setMessage('Enter the Name to Display exactly as it should be printed.')
       return
     }
     startTransition(async () => {
+      setMessageTone('info')
       setMessage('Calculating the authoritative Photo Print price…')
       try {
         const result = await savePhotoConfiguration(configuration.submission_id, {
@@ -70,11 +76,13 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
           nameToDisplay: mode === 'package' && addOns.includes('with_name') ? nameToDisplay : null,
         })
         if (result.status === 'error') {
+          setMessageTone('error')
           setMessage(result.message)
           return
         }
         router.push(result.reviewPath)
       } catch {
+        setMessageTone('error')
         setMessage('SwiftPress could not save this Photo Print configuration. Please try again.')
       }
     })
@@ -151,7 +159,7 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
     <div className="mx-auto mt-4 w-full max-w-xl">
       <button type="button" onClick={review} disabled={pending || configuration.file?.validation_status !== 'valid'} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : 'Review Photo Print Order'}</button>
       {configuration.file?.validation_status !== 'valid' ? <p className="mt-3 text-center text-sm text-slate-600">Upload and validate a photo to continue.</p> : null}
-      {message ? <p role="status" className="mt-3 rounded-lg bg-blue-50 p-3 text-center text-sm text-blue-950">{message}</p> : null}
+      {message ? <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-3 text-center">{message}</StatusNotice> : null}
     </div>
     </>
   )

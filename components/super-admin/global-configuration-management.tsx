@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useState } from 'react'
+import { StatusNotice } from '@/components/ui/status-notice'
 import { updateConfigurationAction, type ConfigurationActionState } from '../../app/super-admin/configuration/actions'
 import type { ConfigurationRow, GlobalConfiguration } from '../../lib/super-admin/global-configuration'
 
@@ -27,7 +28,7 @@ function ActionForm({ operation, hidden = {}, button, children, className = '' }
     {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     {children}
     <button type="submit" disabled={pending} className={buttonClass}>{pending ? 'Saving…' : button}</button>
-    {state.status !== 'idle' && <p role="status" aria-live="polite" className={`text-sm ${state.status === 'error' ? 'text-red-700' : 'text-teal-800'}`}>{state.message}</p>}
+    {state.status !== 'idle' && <StatusNotice tone={state.status === 'error' ? 'error' : 'success'}>{state.message}</StatusNotice>}
   </form>
 }
 

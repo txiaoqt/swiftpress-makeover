@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useRef, useState } from 'react'
+import { StatusNotice } from '@/components/ui/status-notice'
 
 import { confirmWalkInPaymentAction, type ConfirmWalkInPaymentState } from '../../app/staff/orders/[orderId]/actions'
 
@@ -45,6 +46,6 @@ export function WalkInPaymentConfirmation({
       <button type="button" disabled={pending} onClick={() => setConfirming(false)} className="min-h-11 rounded-lg border border-slate-400 bg-white px-4 font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60">Cancel</button>
       <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-[#315fdc] px-4 font-bold text-white hover:bg-[#2449b5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-wait disabled:opacity-60">{pending ? 'Confirming…' : 'Confirm Payment'}</button>
     </form>
-    <p className={`mt-3 ${state.status === 'error' ? 'text-red-700' : 'text-emerald-800'}`} role="status" aria-live="polite">{state.message}</p>
+    {state.message ? <StatusNotice tone={state.status === 'error' ? 'error' : 'success'} className="mt-3">{state.message}</StatusNotice> : null}
   </div>
 }

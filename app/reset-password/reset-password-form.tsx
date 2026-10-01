@@ -37,7 +37,7 @@ export function ResetPasswordForm() {
             <p
               role="status"
               aria-live="polite"
-              className="mt-4 text-sm leading-6 text-slate-600"
+              className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm leading-6 text-emerald-950"
             >
               {state.message}
             </p>
@@ -138,7 +138,7 @@ export function ResetPasswordForm() {
               <div
                 role="alert"
                 aria-live="polite"
-                className="rounded-xl bg-slate-100 px-4 py-3 text-sm leading-6 text-slate-700"
+                className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm leading-6 text-red-950"
               >
                 {state.message}
               </div>

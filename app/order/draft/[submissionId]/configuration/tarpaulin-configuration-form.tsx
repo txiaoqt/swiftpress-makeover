@@ -73,8 +73,8 @@ export function TarpaulinConfigurationForm({ catalog }: { catalog: TarpaulinCata
     </section>
 
     <p className="mt-6 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">Recommended resolution: {catalog.settings.recommended_resolution_dpi} DPI. You will review the exact accepted artwork and itemized price before payment.</p>
-    {!available ? <p role="status" className="mt-4 text-sm text-red-700">No active fixed rate is available for this size and material. Choose another combination.</p> : null}
-    {message ? <p role="alert" className="mt-4 text-sm text-red-700">{message}</p> : null}
+    {!available ? <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-950">No active fixed rate is available for this size and material. Choose another combination.</p> : null}
+    {message ? <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-950">{message}</p> : null}
     </div>
     <div className="mx-auto mt-4 w-full max-w-xl">
       <button disabled={busy || !available} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Calculating price…' : 'Save Configuration and Review'}</button>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useState } from 'react'
+import { StatusNotice } from '@/components/ui/status-notice'
 import type { StaffManagement } from '../../lib/super-admin/staff-management'
 import { activateExistingStaffAction, createStaffAction, deactivateStaffAction, type StaffActionState } from '../../app/super-admin/staff/actions'
 
@@ -10,7 +11,7 @@ const button = 'min-h-11 rounded-xl bg-teal-700 px-5 font-semibold text-white ho
 
 function Message({ state }: { state: StaffActionState }) {
   if (!state.message) return null
-  return <p role={state.status === 'error' || state.status === 'reconcile' ? 'alert' : 'status'} className={`mt-3 text-sm ${state.status === 'error' ? 'text-red-700' : 'text-teal-800'}`}>{state.message}</p>
+  return <StatusNotice tone={state.status === 'error' ? 'error' : state.status === 'reconcile' ? 'warning' : 'success'} className="mt-3">{state.message}</StatusNotice>
 }
 
 function AssignmentFields({ branches, selected, onSelect, confirmed, onConfirm }: {

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useActionState, useState } from 'react'
 import { useFormStatus } from 'react-dom'
+import { StatusNotice } from '@/components/ui/status-notice'
 
 import {
   adjustSuperAdminInventoryAction, restockSuperAdminInventoryAction,
@@ -47,7 +48,7 @@ function Submit({ children }: { children: React.ReactNode }) {
   return <button className={button} disabled={pending}>{pending ? 'Saving…' : children}</button>
 }
 function Feedback({ state }: { state: { status: string; message: string } }) {
-  return state.message ? <p role={state.status === 'error' ? 'alert' : 'status'} className={`text-sm ${state.status === 'error' ? 'text-red-700' : 'text-teal-800'}`}>{state.message}</p> : null
+  return state.message ? <StatusNotice tone={state.status === 'error' ? 'error' : 'success'}>{state.message}</StatusNotice> : null
 }
 
 function RestockForm({ item, requestKey }: { item: InventoryBalance; requestKey: string }) {
@@ -142,7 +143,7 @@ export function InventoryAdministration({ workspace, requestKeys }: {
             <td className="p-3 font-semibold">{item.display_name}<span className="block text-xs font-normal text-slate-500">{item.code} · {item.item_is_active ? 'Active' : 'Inactive'} · {item.item_is_provisional ? 'Provisional' : 'Final'}</span></td>
             <td className="p-3">{item.category}<span className="block text-xs text-slate-500">Base: {unit(item.base_unit)}{item.reporting_unit ? ` · Reporting: ${unit(item.reporting_unit)}` : ''}</span></td>
             <td className="p-3 tabular-nums">{number(item.quantity_on_hand)}</td><td className="p-3 tabular-nums">{number(item.minimum_threshold)}</td>
-            <td className="p-3">{item.stock_status === 'out_of_stock' ? 'Out of stock' : item.stock_status === 'low_stock' ? 'Low stock' : 'In stock'}</td>
+            <td className="p-3"><span className={`rounded-md px-2 py-1 text-xs font-semibold ${item.stock_status === 'out_of_stock' ? 'bg-red-50 text-red-950' : item.stock_status === 'low_stock' ? 'bg-amber-50 text-amber-950' : 'bg-emerald-50 text-emerald-950'}`}>{item.stock_status === 'out_of_stock' ? 'Out of stock' : item.stock_status === 'low_stock' ? 'Low stock' : 'In stock'}</span></td>
             {selectedBranch && <td className="p-3">{item.item_is_active && <button type="button" className="min-h-11 rounded-lg border border-teal-700 px-3 font-semibold text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700" onClick={() => setSelectedItemId(item.inventory_item_id)}>Manage</button>}</td>}
           </tr>)}</tbody></table></div>}
     </section>

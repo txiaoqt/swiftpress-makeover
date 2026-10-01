@@ -10,6 +10,7 @@ interface ErrorStateProps {
   onRetry?: () => void;
   retryLabel?: string;
   homeLabel?: string;
+  tone?: "error" | "neutral";
 }
 
 export function ErrorState({
@@ -19,22 +20,23 @@ export function ErrorState({
   onRetry,
   retryLabel = "Try Again",
   homeLabel = "Return Home",
+  tone = "error",
 }: ErrorStateProps) {
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 px-5 py-12">
       <section
-        role={onRetry ? "alert" : undefined}
-        className="w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-xl shadow-slate-900/5 sm:p-10"
+        role={tone === "error" ? "alert" : undefined}
+        className={`w-full max-w-2xl rounded-3xl border p-7 text-center shadow-xl shadow-slate-900/5 sm:p-10 ${tone === "error" ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}
       >
         <div className="flex justify-center">
           <SwiftPressWordmark />
         </div>
 
-        <p className="mt-8 text-sm font-bold uppercase tracking-[0.16em] text-blue-700">
+        <p className={`mt-8 text-sm font-bold uppercase tracking-[0.16em] ${tone === "error" ? "text-red-900" : "text-slate-700"}`}>
           {eyebrow}
         </p>
 
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+        <h1 className={`mt-3 text-3xl font-bold tracking-tight sm:text-4xl ${tone === "error" ? "text-red-950" : "text-slate-950"}`}>
           {title}
         </h1>
 

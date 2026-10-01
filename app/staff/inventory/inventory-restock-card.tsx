@@ -64,12 +64,11 @@ function OperationStatus({ state, baseUnit }: {
 
   return (
     <p
-      role="status"
-      aria-live="polite"
+      role={state.status === 'success' ? 'status' : 'alert'}
       className={`mt-4 rounded-lg px-4 py-3 text-sm font-semibold ${
         state.status === 'success'
-          ? 'bg-emerald-50 text-emerald-900'
-          : 'bg-red-50 text-red-800'
+          ? 'border border-emerald-300 bg-emerald-50 text-emerald-950'
+          : 'border border-red-300 bg-red-50 text-red-950'
       }`}
     >
       {state.message}

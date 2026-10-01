@@ -6,9 +6,10 @@ export default function AuthenticationErrorPage() {
       <div className="mx-auto w-full max-w-md">
         <section
           aria-labelledby="authentication-error-heading"
-          className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8"
+          role="alert"
+          className="rounded-2xl border border-red-300 bg-red-50 p-6 text-center text-red-950 shadow-sm sm:p-8"
         >
-          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-700">
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-red-900">
             SwiftPress
           </p>
 

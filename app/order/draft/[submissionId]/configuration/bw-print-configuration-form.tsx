@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 import {
   type BwFinishingCode,
   type BwPaperSize,
@@ -49,6 +50,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
   const printablePages = new Set(printablePageKeys)
   const [lamination, setLamination] = useState<Record<string, number>>(() => Object.fromEntries(initialConfiguration.finishing_items.filter((item) => item.finishing_code === 'lamination' && item.target_file_id && item.target_page_number && printablePages.has(`${item.target_file_id}:${item.target_page_number}`)).map((item) => [`${item.target_file_id}:${item.target_page_number}`, item.quantity])))
   const [message, setMessage] = useState('')
+  const [messageTone, setMessageTone] = useState<StatusNoticeTone>('info')
   const [saving, setSaving] = useState(false)
 
   function changeCopies(delta: number) {
@@ -101,7 +103,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (inFlight.current) return
-    inFlight.current = true; setSaving(true); setMessage('Saving preferences and calculating the trusted cost...')
+    inFlight.current = true; setSaving(true); setMessageTone('info'); setMessage('Saving preferences and calculating the trusted cost...')
     const targets = Object.entries(lamination).filter(([, quantity]) => quantity > 0).map(([key, quantity]) => {
       const [fileId, page] = key.split(':')
       return { file_id: fileId, page_number: Number(page), quantity }
@@ -116,9 +118,9 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
         folder_quantity: finishing === 'folder' ? folderQuantity : null,
         lamination_targets: finishing === 'lamination' ? targets : [],
       })
-      if (result.status === 'error') { setMessage(result.message); return }
+      if (result.status === 'error') { setMessageTone('error'); setMessage(result.message); return }
       router.push(result.reviewPath)
-    } catch { setMessage('Preferences could not be saved. Please try again.') }
+    } catch { setMessageTone('error'); setMessage('Preferences could not be saved. Please try again.') }
     finally { inFlight.current = false; setSaving(false) }
   }
 
@@ -195,7 +197,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
           }))}</div>
         </div> : null}
       </fieldset>
-      {message ? <p role="status" aria-live="polite" className="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm font-medium text-[#19285f]">{message}</p> : null}
+      {message ? <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-5 font-medium">{message}</StatusNotice> : null}
     </section>
     <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
       <button disabled={saving} aria-busy={saving} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Calculating Cost...' : 'Proceed to Cost Summary'}</button>

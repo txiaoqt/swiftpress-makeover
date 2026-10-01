@@ -70,8 +70,8 @@ export default async function BranchSelectionPage({
 
         <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-10">
           <div className="mx-auto w-full max-w-xl">
-            <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-700">
+            <section role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-amber-950 shadow-sm sm:p-7">
+              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-amber-950">
                 SwiftPress
               </p>
 

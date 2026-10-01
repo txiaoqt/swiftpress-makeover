@@ -2,7 +2,7 @@ import { formatMoney, formatStaffDate, humanize, type BranchOrderSummary } from 
 import { ClickableOrderRow } from './clickable-order-row'
 
 export function StatusBadge({ status }: { status: string }) {
-  const color = status === 'pending' ? 'bg-amber-50 text-amber-800 ring-amber-200' : status === 'confirmed' ? 'bg-blue-50 text-blue-800 ring-blue-200' : status === 'processing' ? 'bg-violet-50 text-violet-800 ring-violet-200' : status === 'ready_for_claiming' ? 'bg-teal-50 text-teal-800 ring-teal-200' : 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+  const color = status === 'pending' ? 'bg-amber-50 text-amber-950 ring-amber-300' : status === 'confirmed' || status === 'processing' ? 'bg-blue-50 text-blue-950 ring-blue-200' : status === 'ready_for_claiming' ? 'bg-emerald-50 text-emerald-950 ring-emerald-300' : status === 'completed' ? 'bg-slate-100 text-slate-700 ring-slate-300' : ['cancelled', 'rejected', 'failed'].includes(status) ? 'bg-red-50 text-red-950 ring-red-300' : 'bg-slate-100 text-slate-700 ring-slate-300'
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${color}`}>{humanize(status)}</span>
 }
 

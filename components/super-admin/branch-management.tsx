@@ -1,10 +1,17 @@
 'use client'
 
 import { useActionState, useState } from 'react'
+import { StatusNotice } from '@/components/ui/status-notice'
 import type { BranchManagement } from '../../lib/super-admin/branch-management'
 import { activateBranchAction, createBranchAction, deactivateBranchAction, type BranchActionState } from '../../app/super-admin/branches/actions'
 
 const initial: BranchActionState = { status: 'idle', message: '' }
+
+function branchNoticeTone(status: BranchActionState['status']): 'error' | 'warning' | 'success' {
+  if (status === 'error') return 'error'
+  if (status === 'reconcile') return 'warning'
+  return 'success'
+}
 
 function StatusForm({ branchId, active }: { branchId: string; active: boolean }) {
   const [state, action, pending] = useActionState(active ? deactivateBranchAction : activateBranchAction, initial)
@@ -13,7 +20,7 @@ function StatusForm({ branchId, active }: { branchId: string; active: boolean })
     <input type="hidden" name="branchId" value={branchId} />
     {active && <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="confirmation" value="deactivate" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />Confirm deactivation</label>}
     <button disabled={pending || (active && !confirmed)} className="min-h-11 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">{pending ? 'Saving…' : active ? 'Deactivate' : 'Activate'}</button>
-    {state.message && <p role="status" className={state.status === 'error' ? 'text-xs text-red-700' : 'text-xs text-teal-800'}>{state.message}</p>}
+    {state.message && <StatusNotice tone={branchNoticeTone(state.status)} className="text-xs">{state.message}</StatusNotice>}
   </form>
 }
 
@@ -28,7 +35,7 @@ export function BranchManagementWorkspace({ management }: { management: BranchMa
         {([['name', 'Branch name', 'text'], ['address', 'Branch address', 'text'], ['fullName', 'Initial Branch Admin full name', 'text'], ['email', 'Initial Branch Admin email', 'email']] as const).map(([name, label, type]) =>
           <label key={name} className="block text-sm font-semibold text-slate-700">{label}<input name={name} type={type} required maxLength={name === 'address' ? 1000 : name === 'email' ? 320 : 200} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700" /></label>)}
         <div className="sm:col-span-2"><button disabled={pending} className="min-h-11 rounded-xl bg-teal-700 px-5 font-semibold text-white hover:bg-teal-800 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2">{pending ? 'Creating…' : 'Create branch and invite admin'}</button>
-          {state.message && <p role="status" className={`mt-3 text-sm ${state.status === 'error' ? 'text-red-700' : 'text-teal-800'}`}>{state.message}</p>}</div>
+          {state.message && <StatusNotice tone={branchNoticeTone(state.status)} className="mt-3">{state.message}</StatusNotice>}</div>
       </form>
     </section>
     <section aria-labelledby="branches-heading" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

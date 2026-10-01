@@ -47,7 +47,7 @@ export function WalkInClaimRecovery({
           <button type="submit" disabled={pending || !confirmed} className="min-h-11 rounded-lg bg-[#315fdc] px-4 font-bold text-white disabled:opacity-60">{pending ? 'Regenerating…' : 'Confirm Regeneration'}</button>
         </div>
       </form>
-      {state.status === 'error' ? <p role="alert" className="mt-3 text-red-700">{state.message}</p> : null}
+      {state.status === 'error' ? <p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-950">{state.message}</p> : null}
     </div> : <button type="button" onClick={() => setConfirming(true)} className="mt-4 min-h-11 rounded-lg bg-[#315fdc] px-4 font-bold text-white">Regenerate Claim Credential</button>}
   </section>
 }

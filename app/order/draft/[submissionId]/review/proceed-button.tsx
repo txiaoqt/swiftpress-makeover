@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 
 import { proceedBookBindingSubmission } from './actions'
 
@@ -9,19 +10,23 @@ export function ProceedButton({ submissionId, serviceCode }: { submissionId: str
   const router = useRouter()
   const inFlight = useRef(false)
   const [message, setMessage] = useState('')
+  const [messageTone, setMessageTone] = useState<StatusNoticeTone>('info')
 
   async function proceed() {
     if (inFlight.current) return
     inFlight.current = true
+    setMessageTone('info')
     setMessage('Locking your reviewed order…')
     try {
       const result = await proceedBookBindingSubmission(submissionId, serviceCode)
       if (result.status === 'error') {
+        setMessageTone('error')
         setMessage(result.message)
         return
       }
       router.push(result.paymentPath)
     } catch {
+      setMessageTone('error')
       setMessage('Your order could not be locked. Please try again.')
     } finally {
       inFlight.current = false
@@ -38,7 +43,7 @@ export function ProceedButton({ submissionId, serviceCode }: { submissionId: str
       >
         Proceed to Payment
       </button>
-      {message ? <p id="proceed-status" role="status" className="mt-3 text-center text-sm text-slate-700">{message}</p> : null}
+      {message ? <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-3 text-center"><span id="proceed-status">{message}</span></StatusNotice> : null}
     </div>
   )
 }

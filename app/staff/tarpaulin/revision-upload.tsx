@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 
 import { createClient } from '../../../lib/supabase/client'
 
@@ -46,6 +47,7 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
   const [file, setFile] = useState<File | null>(null)
   const [phase, setPhase] = useState<UploadPhase>('idle')
   const [message, setMessage] = useState('')
+  const [messageTone, setMessageTone] = useState<StatusNoticeTone>('error')
   const [retryPending, setRetryPending] = useState(false)
   const inputId = `tarpaulin-revision-${orderId}`
   const validationError = fileError(file)
@@ -55,6 +57,7 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
     setFile(selected)
     retryIntent.current = null
     setRetryPending(false)
+    setMessageTone('error')
     setMessage(selected ? fileError(selected) ?? '' : '')
   }
 
@@ -76,6 +79,7 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
         if (!authorize.ok || authorization?.status !== 'ready' ||
           typeof authorization.path !== 'string' || typeof authorization.token !== 'string' ||
           typeof authorization.intent !== 'string') {
+          setMessageTone(authorize.status >= 500 ? 'warning' : 'error')
           setMessage(typeof authorization?.message === 'string' ? authorization.message : 'The private upload could not be prepared. Please try again.')
           return
         }
@@ -83,6 +87,7 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
         const storage = createClient().storage.from('order-files')
         const uploaded = await storage.uploadToSignedUrl(upload.path, upload.token, file, { contentType: file.type })
         if (uploaded.error) {
+          setMessageTone('warning')
           setMessage('The private revision upload could not be confirmed. Please try again.')
           return
         }
@@ -101,6 +106,7 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
         setRetryPending(false)
         setFile(null)
         if (inputRef.current) inputRef.current.value = ''
+        setMessageTone('success')
         setMessage('Revision uploaded for customer review.')
         router.refresh()
         return
@@ -109,8 +115,10 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
         retryIntent.current = null
         setRetryPending(false)
       }
+      setMessageTone(response?.status === 'error' ? 'error' : 'warning')
       setMessage(typeof response?.message === 'string' ? response.message : 'Revision validation is still pending. Please try again.')
     } catch {
+      setMessageTone('warning')
       setMessage('Revision validation is temporarily unavailable. Please try again.')
     } finally {
       inFlight.current = false
@@ -126,7 +134,7 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
       <label htmlFor={inputId} className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-blue-300 bg-white px-4 text-sm font-semibold text-[#315fdc] hover:bg-blue-50 focus-within:ring-2 focus-within:ring-[#315fdc]">Choose file</label>
       {file ? <p className="mt-2 break-all text-sm text-slate-700">{file.name} · {formatSize(file.size)}</p> : <p className="mt-2 text-sm text-slate-500">No file selected</p>}
     </div>
-    {message ? <p role="alert" className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-[#19285f]">{message}</p> : null}
+    {message ? <StatusNotice tone={messageTone}>{message}</StatusNotice> : null}
     <button type="submit" disabled={!file || !!validationError || phase !== 'idle'} aria-busy={phase !== 'idle'} className="min-h-11 rounded-lg bg-[#315fdc] px-5 text-sm font-semibold text-white hover:bg-[#254dc0] disabled:cursor-not-allowed disabled:opacity-50">
       {phase === 'uploading' ? 'Uploading…' : phase === 'validating' ? 'Validating…' : retryPending ? 'Retry Validation' : expectedVersion > 0 ? 'Upload Replacement' : 'Upload Revision'}
     </button>

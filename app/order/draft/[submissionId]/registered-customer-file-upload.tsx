@@ -1020,7 +1020,7 @@ export function RegisteredCustomerFileUpload({
                   {context.allowed_extensions
                     .map((extension) => extension.toUpperCase())
                     .join(' or ')}{' '}
-                  · Up to {context.service_code === 'tarpaulin_printing' ? '100 MiB' : formatBytes(context.maximum_file_size_bytes)} each
+                  · Up to <strong>50 MB</strong> each
                 </span>
               </span>
             </label>

@@ -129,7 +129,7 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
   return <form onSubmit={submit} className="mt-5 space-y-4">
     <div>
       <label htmlFor={inputId} className="block text-sm font-semibold text-slate-900">Revision file</label>
-      <p id={`${inputId}-help`} className="mt-1 text-sm text-slate-600">PDF, PNG, JPG, or JPEG · Maximum 100 MiB</p>
+      <p id={`${inputId}-help`} className="mt-1 text-sm text-slate-600">PDF, PNG, JPG, or JPEG · Maximum <strong>50 MB</strong></p>
       <input ref={inputRef} id={inputId} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={chooseFile} disabled={phase !== 'idle'} aria-describedby={`${inputId}-help`} className="sr-only" />
       <label htmlFor={inputId} className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-blue-300 bg-white px-4 text-sm font-semibold text-[#315fdc] hover:bg-blue-50 focus-within:ring-2 focus-within:ring-[#315fdc]">Choose file</label>
       {file ? <p className="mt-2 break-all text-sm text-slate-700">{file.name} · {formatSize(file.size)}</p> : <p className="mt-2 text-sm text-slate-500">No file selected</p>}

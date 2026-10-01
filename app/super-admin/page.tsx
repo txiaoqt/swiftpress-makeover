@@ -1,248 +1,108 @@
 import Link from 'next/link'
 
+import { getBranchManagement } from '../../lib/super-admin/branch-management'
 import { getSuperAdminReport, normalizeBranch, normalizeReportPeriod } from '../../lib/super-admin/reporting-and-export'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
+type IconName = 'branch' | 'check' | 'pause' | 'staff' | 'warning' | 'orders' | 'customers' | 'payment' | 'completed' | 'reports' | 'inventory' | 'settings' | 'arrow'
 
 const number = new Intl.NumberFormat('en-PH')
 const quantity = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 4 })
-const currency = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
-const businessDate = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric' })
-const businessDateTime = new Intl.DateTimeFormat('en-PH', {
-  timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit',
-})
+const currency = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 })
+const businessDate = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric' })
 
 function formatDate(value: string) {
   return businessDate.format(new Date(`${value}T12:00:00+08:00`))
 }
 
-function formatDuration(seconds: number | null) {
-  if (seconds === null) return 'Not available'
-  if (seconds < 60) return `${number.format(Math.round(seconds))} sec`
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${number.format(minutes)} min`
-  return `${number.format(Math.floor(minutes / 60))} hr ${minutes % 60} min`
+function Icon({ name, className = 'size-5' }: { name: IconName; className?: string }) {
+  const paths: Record<IconName, React.ReactNode> = {
+    branch: <><path d="M4 21V7l8-4 8 4v14M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M9 21v-3h6v3"/></>,
+    check: <><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16.5 9"/></>,
+    pause: <><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></>,
+    staff: <><circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 2-6 6-6s6 2 6 6M16 4v6M13 7h6"/></>,
+    warning: <><path d="m12 3 9 17H3L12 3Z"/><path d="M12 9v4M12 17h.01"/></>,
+    orders: <><path d="M7 3h10v4H7zM5 5v16h14V5M8 11h8M8 15h8"/></>,
+    customers: <><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20c0-4 2-6 6-6s6 2 6 6M15 15c3 0 5 1.5 5 4"/></>,
+    payment: <><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/></>,
+    completed: <><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16.5 9"/></>,
+    reports: <><path d="M5 20V10M12 20V4M19 20v-7"/></>,
+    inventory: <><path d="m4 7 8-4 8 4-8 4-8-4Z"/><path d="m4 7v10l8 4 8-4V7M12 11v10"/></>,
+    settings: <><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.4 3.1a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L5.1 11a7 7 0 0 0 0 2L3 14.5l2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 3.1h5l.4-3.1a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2.1-1.5a7 7 0 0 0 .1-1Z"/></>,
+    arrow: <><path d="M5 12h14M14 7l5 5-5 5"/></>,
+  }
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className={`${className} fill-none stroke-current stroke-[1.8]`} strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
 
-function formatPeakHour(hour: number | null) {
-  if (hour === null) return 'No orders in selected period'
-  const label = (value: number) => `${value % 12 || 12} ${value < 12 ? 'AM' : 'PM'}`
-  return `${label(hour)}–${label((hour + 1) % 24)}`
+function KpiCard({ label, value, caption, icon, tone }: { label: string; value: string; caption: string; icon: IconName; tone: 'blue' | 'green' | 'slate' | 'violet' | 'amber' }) {
+  const tones = { blue: 'bg-blue-50 text-blue-700', green: 'bg-emerald-50 text-emerald-700', slate: 'bg-slate-100 text-slate-600', violet: 'bg-violet-50 text-violet-700', amber: 'bg-amber-50 text-amber-700' }
+  return <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-2 text-3xl font-extrabold tabular-nums tracking-tight text-[#0f2856]">{value}</p></div><span className={`grid size-10 shrink-0 place-items-center rounded-lg ${tones[tone]}`}><Icon name={icon}/></span></div><p className="mt-3 text-xs leading-5 text-slate-500">{caption}</p></div>
 }
 
-function Summary({ items }: { items: Array<[string, string]> }) {
-  return <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    {items.map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <dt className="text-sm font-semibold text-slate-600">{label}</dt>
-      <dd className="mt-2 text-xl font-bold text-[#17365d]">{value}</dd>
-    </div>)}
-  </dl>
+function BarList({ rows, format }: { rows: Array<{ id: string; label: string; value: number }>; format: (value: number) => string }) {
+  const maximum = Math.max(0, ...rows.map((row) => row.value))
+  if (!rows.length) return <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">No data is available for this scope.</p>
+  return <div className="space-y-4">{rows.map((row) => <div key={row.id}><div className="mb-1.5 flex items-center justify-between gap-3 text-sm"><span className="truncate font-medium text-slate-700" title={row.label}>{row.label}</span><span className="shrink-0 font-bold tabular-nums text-[#17365d]">{format(row.value)}</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${row.label}: ${format(row.value)}`}><div className="h-full rounded-full bg-[#2f8190]" style={{ width: `${maximum === 0 ? 0 : (row.value / maximum) * 100}%` }}/></div></div>)}</div>
 }
 
-const sectionClass = 'mt-8 space-y-4'
-const tableClass = 'min-w-full divide-y divide-slate-200 text-left text-sm'
-const cellClass = 'whitespace-nowrap px-4 py-3'
+function Panel({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-5"><h2 className="text-lg font-extrabold text-[#0f2856]">{title}</h2>{description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}</div>{children}</section>
+}
 
 export default async function SuperAdminPage({ searchParams }: { searchParams: SearchParams }) {
   const query = await searchParams
   let branch: string | null
   let period: ReturnType<typeof normalizeReportPeriod>
   try {
-    if (Object.keys(query).some((key) => key !== 'branch' && key !== 'period')) {
-      throw new Error('Only branch and period filters are supported on the dashboard.')
-    }
+    if (Object.keys(query).some((key) => key !== 'branch' && key !== 'period')) throw new Error('Only branch and period filters are supported on the dashboard.')
     if (query.period === 'custom') throw new Error('Custom date ranges are available under Detailed Reporting.')
     branch = normalizeBranch(query.branch)
     period = normalizeReportPeriod(query)
     if (period.mode === 'custom') throw new Error('Custom date ranges are available under Detailed Reporting.')
   } catch (error) {
-    return <main className="mx-auto max-w-3xl px-4 py-8 sm:px-8">
-      <h1 className="text-2xl font-bold text-[#17365d]">Dashboard</h1>
-      <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
-        {error instanceof Error ? error.message : 'Invalid dashboard filters.'}
-      </p>
-      <Link href="/super-admin" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#17365d] px-4 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">Return to dashboard</Link>
-    </main>
+    return <main className="mx-auto max-w-3xl px-4 py-8 sm:px-8"><h1 className="text-2xl font-bold text-[#17365d]">Dashboard</h1><p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">{error instanceof Error ? error.message : 'Invalid dashboard filters.'}</p><Link href="/super-admin" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#17365d] px-4 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">Return to dashboard</Link></main>
   }
 
-  const report = await getSuperAdminReport(branch, period)
+  const [report, branchManagement] = await Promise.all([getSuperAdminReport(branch, period), getBranchManagement()])
   const selectedBranch = report.report.selected_branch_id
   const reportParams = new URLSearchParams({ period: period.mode })
   if (selectedBranch) reportParams.set('branch', selectedBranch)
   const inventoryExceptions = report.inventory_status.filter((row) => row.stock_status !== 'in_stock')
+  const recentInventoryExceptions = inventoryExceptions.slice(0, 5)
+  const scopedManagedBranches = selectedBranch ? branchManagement.branches.filter((item) => item.id === selectedBranch) : branchManagement.branches
+  const branchAdminCount = scopedManagedBranches.filter((item) => item.branch_admin !== null).length
   const kpis = report.kpis
   const operations = report.order_operations
   const revenue = report.revenue_payments
-  const queue = report.queue_performance
-  const tarpaulin = report.tarpaulin_production
-  const customers = report.customer_activity
+  const maximumServiceOrders = Math.max(0, ...report.service_performance.map((row) => row.orders_received))
+  const management = [
+    { href: `/super-admin/reports?${reportParams.toString()}`, title: 'Detailed Reporting', description: 'Explore performance, operations, and exports.', icon: 'reports' as const },
+    { href: '/super-admin/inventory', title: 'Inventory Administration', description: 'Review stock levels and inventory activity.', icon: 'inventory' as const },
+    { href: '/super-admin/branches', title: 'Branch Management', description: 'Manage branch locations and status.', icon: 'branch' as const },
+    { href: '/super-admin/staff', title: 'Staff Management', description: 'Manage Branch Admin assignments and access.', icon: 'staff' as const },
+    { href: '/super-admin/configuration', title: 'Global Configuration', description: 'Maintain system-wide service settings.', icon: 'settings' as const },
+  ]
 
-  return <main className="mx-auto max-w-7xl space-y-8 p-5 sm:p-8">
-    <header>
-      <h1 className="text-2xl font-bold text-[#17365d]">Dashboard</h1>
-      <p className="mt-2 text-slate-600">SwiftPress consolidated management overview</p>
-      <dl className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
-        <div><dt className="inline font-semibold">Scope: </dt><dd className="inline">{report.report.selected_branch_name ?? 'All branches'}</dd></div>
-        <div><dt className="inline font-semibold">Selected period: </dt><dd className="inline">{formatDate(report.report.start_date)} to {formatDate(report.report.end_date)}</dd></div>
-        <div><dt className="inline font-semibold">Generated: </dt><dd className="inline">{businessDateTime.format(new Date(report.report.generated_at))}</dd></div>
-        <div><dt className="inline font-semibold">Timezone: </dt><dd className="inline">Asia/Manila</dd></div>
-      </dl>
+  return <main className="mx-auto max-w-[90rem] space-y-6 px-4 py-7 sm:px-6 lg:px-8">
+    <header className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between"><div><h1 className="text-3xl font-extrabold tracking-tight text-[#0f2856]">Dashboard</h1><p className="mt-1 text-slate-600">Overview of SwiftPress branches and administration.</p><p className="mt-3 text-sm text-slate-500"><span className="font-semibold text-slate-700">{report.report.selected_branch_name ?? 'All branches'}</span><span aria-hidden="true"> · </span>{formatDate(report.report.start_date)} – {formatDate(report.report.end_date)}</p></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:w-[34rem]"><form method="get" action="/super-admin" className="flex items-end gap-2"><div className="min-w-0 flex-1"><label htmlFor="dashboard-branch" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Branch scope</label><select id="dashboard-branch" name="branch" defaultValue={selectedBranch ?? ''} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-700"><option value="">All branches</option>{report.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><input type="hidden" name="period" value={period.mode}/></div><button type="submit" className="min-h-11 rounded-lg bg-[#17365d] px-4 text-sm font-bold text-white outline-none hover:bg-[#102b4a] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Apply</button></form>
+        <form method="get" action="/super-admin" className="flex items-end gap-2"><div className="min-w-0 flex-1"><label htmlFor="dashboard-period" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Reporting period</label><select id="dashboard-period" name="period" defaultValue={period.mode} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-700"><option value="day">Current Day</option><option value="week">Current Week</option><option value="month">Current Month</option></select>{selectedBranch ? <input type="hidden" name="branch" value={selectedBranch}/> : null}</div><button type="submit" className="min-h-11 rounded-lg bg-[#17365d] px-4 text-sm font-bold text-white outline-none hover:bg-[#102b4a] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Apply</button></form></div>
     </header>
 
-    <div className="grid gap-4 sm:grid-cols-2">
-      <form method="get" action="/super-admin" className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
-        <label htmlFor="dashboard-branch" className="block font-semibold text-slate-700">Branch scope</label>
-        <select id="dashboard-branch" name="branch" defaultValue={selectedBranch ?? ''} className="min-h-11 w-full rounded-lg border border-slate-300 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
-          <option value="">All branches</option>
-          {report.branches.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.is_active ? 'Active' : 'Inactive'})</option>)}
-        </select>
-        <input type="hidden" name="period" value={period.mode} />
-        <button type="submit" className="min-h-11 rounded-lg bg-[#17365d] px-4 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">Apply branch</button>
-      </form>
-      <form method="get" action="/super-admin" className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
-        <label htmlFor="dashboard-period" className="block font-semibold text-slate-700">Reporting period</label>
-        <select id="dashboard-period" name="period" defaultValue={period.mode} className="min-h-11 w-full rounded-lg border border-slate-300 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
-          <option value="day">Current Day</option>
-          <option value="week">Current Week</option>
-          <option value="month">Current Calendar Month</option>
-        </select>
-        {selectedBranch && <input type="hidden" name="branch" value={selectedBranch} />}
-        <button type="submit" className="min-h-11 rounded-lg bg-[#17365d] px-4 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">Apply period</button>
-      </form>
-    </div>
+    <section aria-label="Enterprise summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><KpiCard label="Total Branches" value={number.format(kpis.branch_count)} caption="Branches in the selected scope" icon="branch" tone="blue"/><KpiCard label="Active Branches" value={number.format(kpis.active_branch_count)} caption="Currently active locations" icon="check" tone="green"/><KpiCard label="Inactive Branches" value={number.format(kpis.branch_count - kpis.active_branch_count)} caption="Locations currently inactive" icon="pause" tone="slate"/><KpiCard label="Branch Admins" value={number.format(branchAdminCount)} caption="Assigned in the selected scope" icon="staff" tone="violet"/><KpiCard label="Inventory Exceptions" value={number.format(inventoryExceptions.length)} caption={`${number.format(kpis.low_stock_items)} low · ${number.format(kpis.out_of_stock_items)} out`} icon="warning" tone="amber"/></section>
 
-    <section className={sectionClass} aria-labelledby="enterprise-heading">
-      <h2 id="enterprise-heading" className="text-xl font-bold text-[#17365d]">Enterprise KPI Overview</h2>
-      <Summary items={[
-        ['Branches', number.format(kpis.branch_count)], ['Active Branches', number.format(kpis.active_branch_count)],
-        ['Orders Received', number.format(kpis.orders_received)], ['Completed Orders', number.format(kpis.completed_orders)],
-        ['Collected Revenue', currency.format(kpis.collected_revenue)], ['Customers Served', number.format(kpis.total_customers_served)],
-        ['Current Standard Queue', number.format(kpis.current_standard_queue_count)],
-        ['Inventory Exceptions', number.format(kpis.low_stock_items + kpis.out_of_stock_items)],
-      ]} />
-      <p className="text-sm text-slate-600">Low Stock: {number.format(kpis.low_stock_items)} · Out of Stock: {number.format(kpis.out_of_stock_items)}</p>
-    </section>
+    <section aria-labelledby="analytics-heading"><div className="mb-3"><h2 id="analytics-heading" className="text-xl font-extrabold text-[#0f2856]">Performance &amp; Analytics</h2><p className="mt-1 text-sm text-slate-500">Branch and service performance for the selected period.</p></div><div className="grid gap-4 lg:grid-cols-3"><Panel title="Revenue by Branch" description="Collected successful payments"><BarList rows={report.branch_performance.map((row) => ({ id: row.branch_id, label: row.branch_name, value: row.collected_revenue }))} format={(value) => currency.format(value)}/><div className="mt-4 flex justify-between border-t border-slate-100 pt-3 text-xs text-slate-400"><span>₱0 baseline</span><span>Highest {currency.format(Math.max(0, ...report.branch_performance.map((row) => row.collected_revenue)))}</span></div></Panel><Panel title="Orders by Branch" description="Orders received"><BarList rows={report.branch_performance.map((row) => ({ id: row.branch_id, label: row.branch_name, value: row.orders_received }))} format={(value) => number.format(value)}/><div className="mt-4 flex justify-between border-t border-slate-100 pt-3 text-xs text-slate-400"><span>0 baseline</span><span>Highest {number.format(Math.max(0, ...report.branch_performance.map((row) => row.orders_received)))}</span></div></Panel><Panel title="Top Services" description="Ranked by existing order share calculation"><div className="space-y-4">{report.service_performance.map((row) => <div key={row.service_code}><div className="mb-1.5 flex justify-between gap-3 text-sm"><span className="truncate font-medium text-slate-700">{row.service_display_name}</span><span className="shrink-0 font-bold tabular-nums text-[#17365d]">{number.format(row.orders_received)} <span className="font-normal text-slate-400">({number.format(row.percentage_of_orders)}%)</span></span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${row.service_display_name}: ${number.format(row.orders_received)} orders, ${number.format(row.percentage_of_orders)} percent`}><div className="h-full rounded-full bg-[#315fdc]" style={{ width: `${maximumServiceOrders === 0 ? 0 : (row.orders_received / maximumServiceOrders) * 100}%` }}/></div></div>)}</div></Panel></div></section>
 
-    <section className={sectionClass} aria-labelledby="operations-heading">
-      <h2 id="operations-heading" className="text-xl font-bold text-[#17365d]">Operational Overview</h2>
-      <h3 className="font-semibold text-slate-700">Selected-period values</h3>
-      <Summary items={[
-        ['Confirmed Orders', number.format(kpis.confirmed_orders)], ['Registered Orders', number.format(kpis.registered_orders)],
-        ['Walk-In Orders', number.format(kpis.walk_in_orders)], ['Released Orders', number.format(kpis.released_orders)],
-        ['Peak Ordering Hour', formatPeakHour(operations.peak_ordering_hour)],
-      ]} />
-      <h3 className="font-semibold text-slate-700">Current snapshot</h3>
-      <Summary items={[
-        ['Pending', number.format(operations.current_status_counts.pending)], ['Confirmed', number.format(operations.current_status_counts.confirmed)],
-        ['Processing', number.format(operations.current_status_counts.processing)], ['Ready for Claiming', number.format(operations.current_status_counts.ready_for_claiming)],
-        ['Completed', number.format(operations.current_status_counts.completed)], ['Active Orders', number.format(kpis.active_orders)],
-      ]} />
-    </section>
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(32rem,1.15fr)]"><Panel title="Operational Snapshot" description="Selected-period activity and current order status"><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[
+      { label: 'Confirmed Orders', value: kpis.confirmed_orders, icon: 'orders' as const, tone: 'bg-blue-50 text-blue-700' }, { label: 'Customers Served', value: kpis.total_customers_served, icon: 'customers' as const, tone: 'bg-violet-50 text-violet-700' }, { label: 'Successful Payments', value: revenue.successful_payment_count, icon: 'payment' as const, tone: 'bg-emerald-50 text-emerald-700' }, { label: 'Completed Orders', value: kpis.completed_orders, icon: 'completed' as const, tone: 'bg-teal-50 text-teal-700' },
+    ].map((item) => <div key={item.label} className="rounded-lg border border-slate-100 bg-slate-50/70 p-3"><span className={`grid size-9 place-items-center rounded-lg ${item.tone}`}><Icon name={item.icon} className="size-4"/></span><p className="mt-3 text-2xl font-extrabold tabular-nums text-[#0f2856]">{number.format(item.value)}</p><p className="mt-1 text-xs font-medium text-slate-500">{item.label}</p></div>)}</div>
+      <div className="mt-5 border-t border-slate-100 pt-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-400">Current order status</p><div className="mt-3 flex flex-wrap gap-2">{[
+        ['Pending', operations.current_status_counts.pending, 'bg-slate-100 text-slate-700'], ['Confirmed', operations.current_status_counts.confirmed, 'bg-blue-50 text-blue-700'], ['Processing', operations.current_status_counts.processing, 'bg-sky-50 text-sky-700'], ['Ready', operations.current_status_counts.ready_for_claiming, 'bg-amber-50 text-amber-800'], ['Completed', operations.current_status_counts.completed, 'bg-emerald-50 text-emerald-700'],
+      ].map(([label, value, style]) => <span key={String(label)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${style}`}>{label} <strong className="ml-1 tabular-nums">{value}</strong></span>)}</div></div>
+      <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-4"><div><dt className="text-xs text-slate-500">Collected Revenue</dt><dd className="mt-1 font-bold tabular-nums text-[#17365d]">{currency.format(revenue.collected_revenue)}</dd></div><div><dt className="text-xs text-slate-500">Active Orders</dt><dd className="mt-1 font-bold tabular-nums text-[#17365d]">{number.format(kpis.active_orders)}</dd></div><div><dt className="text-xs text-slate-500">Standard Queue</dt><dd className="mt-1 font-bold tabular-nums text-[#17365d]">{number.format(kpis.current_standard_queue_count)}</dd></div><div><dt className="text-xs text-slate-500">Walk-In Orders</dt><dd className="mt-1 font-bold tabular-nums text-[#17365d]">{number.format(kpis.walk_in_orders)}</dd></div></dl></Panel>
 
-    <section className={sectionClass} aria-labelledby="revenue-heading">
-      <h2 id="revenue-heading" className="text-xl font-bold text-[#17365d]">Revenue &amp; Payments</h2>
-      <Summary items={[
-        ['Collected Revenue', currency.format(revenue.collected_revenue)], ['Successful Payments', number.format(revenue.successful_payment_count)],
-        ['Average Payment Value', currency.format(revenue.average_order_value)], ['Cash Revenue', currency.format(revenue.by_payment_method.cash)],
-        ['Counter GCash Revenue', currency.format(revenue.by_payment_method.gcash_counter)], ['Online GCash Revenue', currency.format(revenue.by_payment_method.gcash_online)],
-        ['Registered-order Revenue', currency.format(revenue.by_order_type.registered)], ['Walk-In-order Revenue', currency.format(revenue.by_order_type.walk_in)],
-      ]} />
-    </section>
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5"><div><h2 className="text-lg font-extrabold text-[#0f2856]">Recent Inventory Exceptions</h2><p className="mt-1 text-sm text-slate-500">Current low-stock and out-of-stock items.</p></div><Link href="/super-admin/inventory" className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-teal-700 outline-none hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-700"><span>View All</span><Icon name="arrow" className="size-4"/></Link></div>{recentInventoryExceptions.length === 0 ? <p className="m-5 rounded-lg bg-emerald-50 px-4 py-6 text-center text-sm font-medium text-emerald-700">No inventory exceptions for this scope.</p> : <div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{['Item', 'Branch', 'On Hand', 'Minimum', 'Status'].map((label) => <th key={label} scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{recentInventoryExceptions.map((row) => <tr key={`${row.branch_id}:${row.item_code}`}><td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-700">{row.item_display_name}</td><td className="whitespace-nowrap px-4 py-3 text-slate-600">{row.branch_name}</td><td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600">{quantity.format(row.quantity_on_hand)} {row.base_unit}</td><td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600">{quantity.format(row.minimum_threshold)} {row.base_unit}</td><td className="whitespace-nowrap px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${row.stock_status === 'low_stock' ? 'bg-amber-100 text-amber-900' : 'bg-red-50 text-red-700'}`}>{row.stock_status === 'low_stock' ? 'Low Stock' : 'Out of Stock'}</span></td></tr>)}</tbody></table></div>}{inventoryExceptions.length > recentInventoryExceptions.length ? <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">Showing {recentInventoryExceptions.length} of {inventoryExceptions.length} exceptions.</p> : null}</section></div>
 
-    <section className={sectionClass} aria-labelledby="services-heading">
-      <h2 id="services-heading" className="text-xl font-bold text-[#17365d]">Service Performance</h2>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><table className={tableClass}>
-        <thead className="bg-slate-50"><tr>{['Service', 'Orders', 'Completed', 'Share', 'Collected Revenue'].map((label) => <th key={label} scope="col" className={cellClass}>{label}</th>)}</tr></thead>
-        <tbody className="divide-y divide-slate-200">{report.service_performance.map((row) => <tr key={row.service_code}>
-          <td className={cellClass}>{row.service_display_name}</td><td className={cellClass}>{number.format(row.orders_received)}</td>
-          <td className={cellClass}>{number.format(row.completed_orders)}</td><td className={cellClass}>{number.format(row.percentage_of_orders)}%</td>
-          <td className={cellClass}>{currency.format(row.collected_revenue)}</td>
-        </tr>)}</tbody>
-      </table></div>
-    </section>
-
-    <section className={sectionClass} aria-labelledby="branches-heading">
-      <h2 id="branches-heading" className="text-xl font-bold text-[#17365d]">Branch Performance</h2>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><table className={tableClass}>
-        <thead className="bg-slate-50"><tr>{['Branch', 'Status', 'Orders', 'Completed', 'Collected Revenue', 'Current Standard Queue', 'Inventory Exceptions'].map((label) => <th key={label} scope="col" className={cellClass}>{label}</th>)}</tr></thead>
-        <tbody className="divide-y divide-slate-200">{report.branch_performance.map((row) => <tr key={row.branch_id}>
-          <td className={cellClass}>{row.branch_name}</td><td className={cellClass}>{row.branch_is_active ? 'Active' : 'Inactive'}</td>
-          <td className={cellClass}>{number.format(row.orders_received)}</td><td className={cellClass}>{number.format(row.completed_orders)}</td>
-          <td className={cellClass}>{currency.format(row.collected_revenue)}</td><td className={cellClass}>{number.format(row.current_standard_queue_count)}</td>
-          <td className={cellClass}>{number.format(row.low_stock_items + row.out_of_stock_items)}</td>
-        </tr>)}</tbody>
-      </table></div>
-    </section>
-
-    <section className={sectionClass} aria-labelledby="inventory-heading">
-      <h2 id="inventory-heading" className="text-xl font-bold text-[#17365d]">Inventory Exceptions</h2>
-      {inventoryExceptions.length === 0 ? <p>No current low-stock or out-of-stock records for this scope.</p> :
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><table className={tableClass}>
-          <thead className="bg-slate-50"><tr>{['Branch', 'Item', 'On Hand', 'Minimum', 'Status'].map((label) => <th key={label} scope="col" className={cellClass}>{label}</th>)}</tr></thead>
-          <tbody className="divide-y divide-slate-200">{inventoryExceptions.map((row) => <tr key={`${row.branch_id}:${row.item_code}`}>
-            <td className={cellClass}>{row.branch_name}</td><td className={cellClass}>{row.item_display_name}</td>
-            <td className={cellClass}>{quantity.format(row.quantity_on_hand)} {row.base_unit}</td>
-            <td className={cellClass}>{quantity.format(row.minimum_threshold)} {row.base_unit}</td>
-            <td className={cellClass}>{row.stock_status === 'low_stock' ? 'Low Stock' : 'Out of Stock'}</td>
-          </tr>)}</tbody>
-        </table></div>}
-      <Link href="/super-admin/inventory" className="inline-block font-semibold text-teal-700 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">Inventory Administration</Link>
-    </section>
-
-    <section className={sectionClass} aria-labelledby="queue-heading">
-      <h2 id="queue-heading" className="text-xl font-bold text-[#17365d]">Standard Queue</h2>
-      <Summary items={[
-        ['Queue Entries in Period', number.format(queue.queue_entries)], ['Current Standard Queue', number.format(queue.current_standard_queue_count)],
-        ['Average Queue Wait', formatDuration(queue.average_queue_wait_seconds)], ['Longest Queue Wait', formatDuration(queue.longest_queue_wait_seconds)],
-        ['Average Job Duration', formatDuration(queue.average_job_duration_seconds)],
-        ['Average Confirmation-to-Ready', formatDuration(queue.average_confirmation_to_ready_seconds)],
-      ]} />
-      {queue.branches.length > 0 && <>
-        <h3 className="font-semibold text-slate-700">Branches with Standard Queue activity in the selected period</h3>
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><table className={tableClass}>
-          <thead className="bg-slate-50"><tr>{['Branch', 'Entries', 'Current Standard Queue', 'Average Wait'].map((label) => <th key={label} scope="col" className={cellClass}>{label}</th>)}</tr></thead>
-          <tbody className="divide-y divide-slate-200">{queue.branches.map((row) => <tr key={row.branch_id}>
-            <td className={cellClass}>{row.branch_name}</td><td className={cellClass}>{number.format(row.queue_entries)}</td>
-            <td className={cellClass}>{number.format(row.current_standard_queue_count)}</td><td className={cellClass}>{formatDuration(row.average_queue_wait_seconds)}</td>
-          </tr>)}</tbody>
-        </table></div>
-      </>}
-    </section>
-
-    <section className={sectionClass} aria-labelledby="tarpaulin-heading">
-      <h2 id="tarpaulin-heading" className="text-xl font-bold text-[#17365d]">Tarpaulin Production</h2>
-      <Summary items={[
-        ['Orders Received', number.format(tarpaulin.orders_received)], ['Completed Orders', number.format(tarpaulin.completed_orders)],
-        ['Pieces Received', number.format(tarpaulin.pieces_received)], ['Area Received', `${number.format(tarpaulin.square_feet_received)} sq ft`],
-      ]} />
-      <p className="text-sm text-slate-600">Tarpaulin production uses its separate production lane and is not part of Standard Queue performance.</p>
-    </section>
-
-    <section className={sectionClass} aria-labelledby="customers-heading">
-      <h2 id="customers-heading" className="text-xl font-bold text-[#17365d]">Customer Activity</h2>
-      <Summary items={[
-        ['Unique Registered Customers', number.format(customers.unique_registered_customers)],
-        ['Walk-In Visits', number.format(customers.walk_in_customer_visits)], ['Total Customers Served', number.format(customers.total_customers_served)],
-        ['Registered Orders', number.format(kpis.registered_orders)], ['Walk-In Orders', number.format(kpis.walk_in_orders)],
-      ]} />
-      <p className="text-sm text-slate-600">Walk-In visits represent order/session activity and are not unique physical individuals.</p>
-    </section>
-
-    <section className={sectionClass} aria-labelledby="modules-heading">
-      <h2 id="modules-heading" className="text-xl font-bold text-[#17365d]">Management Modules</h2>
-      <nav aria-label="Dashboard drill-through" className="flex flex-wrap gap-x-6 gap-y-3">
-        {[
-          { href: `/super-admin/reports?${reportParams.toString()}`, label: 'Detailed Reporting' },
-          { href: '/super-admin/inventory', label: 'Inventory Administration' },
-          { href: '/super-admin/branches', label: 'Branch Management' },
-          { href: '/super-admin/staff', label: 'Staff Management' },
-          { href: '/super-admin/configuration', label: 'Global Configuration' },
-        ].map((item) => <Link key={item.href} href={item.href} className="font-semibold text-teal-700 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">{item.label}</Link>)}
-      </nav>
-    </section>
-
-    <p className="border-t border-slate-200 pt-5 text-sm text-slate-600">
-      Business dates use Asia/Manila. Selected-period data covers orders, successful payments and revenue, service and branch activity, queue-entry history, and Tarpaulin production. Current snapshots cover order statuses, active orders, the Standard Queue, and inventory status. Revenue includes successful payments only. Walk-In visits represent order/session activity, not unique physical persons.
-    </p>
+    <section aria-labelledby="workspace-heading" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-5"><h2 id="workspace-heading" className="text-lg font-extrabold text-[#0f2856]">Management Workspace</h2><p className="mt-1 text-sm text-slate-500">Manage SwiftPress operations using the existing administration modules.</p></div><nav aria-label="Management workspace" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{management.map((item) => <Link key={item.href} href={item.href} className="group flex min-h-32 flex-col rounded-lg border border-slate-200 bg-slate-50/70 p-3 outline-none transition hover:-translate-y-0.5 hover:border-teal-200 hover:bg-white hover:shadow-sm focus-visible:ring-2 focus-visible:ring-teal-700 motion-reduce:transform-none"><span className="grid size-9 place-items-center rounded-lg bg-[#e6f4f2] text-[#176b70]"><Icon name={item.icon} className="size-4"/></span><span className="mt-3 font-extrabold text-[#0f2856]">{item.title}</span><span className="mt-1 text-xs leading-5 text-slate-500">{item.description}</span><span className="mt-auto pt-2 text-teal-700 transition-transform group-hover:translate-x-1 motion-reduce:transform-none"><Icon name="arrow" className="size-4"/></span></Link>)}</nav></section>
   </main>
 }

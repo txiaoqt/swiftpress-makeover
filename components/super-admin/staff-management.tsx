@@ -1,109 +1,92 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useRef, useState } from 'react'
 import { StatusNotice } from '@/components/ui/status-notice'
 import type { StaffManagement } from '../../lib/super-admin/staff-management'
 import { activateExistingStaffAction, createStaffAction, deactivateStaffAction, type StaffActionState } from '../../app/super-admin/staff/actions'
 
 const initial: StaffActionState = { status: 'idle', message: '' }
-const field = 'mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700'
-const button = 'min-h-11 rounded-xl bg-teal-700 px-5 font-semibold text-white hover:bg-teal-800 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2'
+const field = 'mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal text-slate-950 shadow-sm outline-none transition-colors focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
 
-function Message({ state }: { state: StaffActionState }) {
+function Message({ state, className = '' }: { state: StaffActionState; className?: string }) {
   if (!state.message) return null
-  return <StatusNotice tone={state.status === 'error' ? 'error' : state.status === 'reconcile' ? 'warning' : 'success'} className="mt-3">{state.message}</StatusNotice>
+  return <StatusNotice tone={state.status === 'error' ? 'error' : state.status === 'reconcile' ? 'warning' : 'success'} className={`text-xs font-semibold ${className}`}>{state.message}</StatusNotice>
 }
 
-function AssignmentFields({ branches, selected, onSelect, confirmed, onConfirm }: {
-  branches: StaffManagement['branches']; selected: string; onSelect: (value: string) => void;
-  confirmed: boolean; onConfirm: (value: boolean) => void
+function StatusBadge({ active }: { active: boolean }) {
+  return <span className={`inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${active ? 'bg-teal-50 text-teal-800 ring-teal-200' : 'bg-slate-100 text-slate-700 ring-slate-200'}`}><span aria-hidden="true" className={`size-2 rounded-full ${active ? 'bg-teal-500' : 'bg-slate-400'}`}/>{active ? 'Active' : 'Inactive'}</span>
+}
+
+function MetricIcon({ kind }: { kind: 'total' | 'active' | 'inactive' }) {
+  const paths = {
+    total: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
+    active: <><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></>,
+    inactive: <><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></>,
+  }
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-[1.7]" strokeLinecap="round" strokeLinejoin="round">{paths[kind]}</svg>
+}
+
+function AssignmentFields({ branches, staff, selected, onSelect, confirmed, onConfirm, replacementTitle = 'This branch already has an administrator' }: {
+  branches: StaffManagement['branches']; staff: StaffManagement['staff']; selected: string; onSelect: (value: string) => void;
+  confirmed: boolean; onConfirm: (value: boolean) => void; replacementTitle?: string
 }) {
   const branch = branches.find(b => b.id === selected)
   const current = branch?.current_branch_admin_profile_id ?? null
+  const currentAdmin = staff.find(member => member.profile_id === current)
   return <>
-    <label className="block text-sm font-semibold text-slate-700">Target branch
-      <select name="branchId" required value={selected} onChange={e => { onSelect(e.target.value); onConfirm(false) }} className={field}>
-        <option value="">Select a branch</option>
-        {branches.map(b => <option value={b.id} key={b.id}>{b.name} ({b.is_active ? 'active' : 'inactive'})</option>)}
-      </select>
-    </label>
-    <input type="hidden" name="expectedCurrentAdminId" value={current ?? ''} />
-    {branch && <div className="text-sm text-slate-600">
-      {current ? <><p>This branch currently has an active administrator.</p>
-        <p>Successful replacement immediately deactivates the previous administrator&apos;s SwiftPress authority. Their Auth account and history remain.</p>
-        <label className="mt-2 flex min-h-11 items-center gap-2"><input type="checkbox" name="confirmation" value="replace" checked={confirmed} onChange={e => onConfirm(e.target.checked)} />Confirm replacement</label></>
-        : <p>This assigns an administrator. The branch will not activate automatically.</p>}
-    </div>}
+    <label className="block text-sm font-semibold text-slate-700">Target branch<select name="branchId" required value={selected} onChange={e => { onSelect(e.target.value); onConfirm(false) }} className={field}><option value="">Select a branch</option>{branches.map(b => <option value={b.id} key={b.id}>{b.name} ({b.is_active ? 'active' : 'inactive'})</option>)}</select></label>
+    <input type="hidden" name="expectedCurrentAdminId" value={current ?? ''}/>
+    {branch ? <div className={`mt-3 w-full rounded-xl border px-4 py-3 text-sm ${current ? 'border-amber-200 bg-amber-50/70 text-amber-950' : 'border-blue-100 bg-blue-50 text-blue-900'}`}>{current ? <><div className="flex items-start gap-3"><svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 size-5 shrink-0 fill-none stroke-amber-700 stroke-2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.3 3.7 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg><div className="min-w-0"><p className="font-bold">{replacementTitle}</p>{currentAdmin ? <div className="mt-2.5"><p className="text-xs font-bold uppercase tracking-wider text-amber-800">Current administrator</p><p className="mt-1 font-semibold leading-5">{currentAdmin.full_name}</p><p className="break-all leading-5 text-amber-900">{currentAdmin.email}</p></div> : null}<p className="mt-2.5 max-w-2xl leading-6 text-amber-900">Assigning someone new will remove this administrator&apos;s SwiftPress access, but their account and history will remain.</p><label className="mt-2.5 flex cursor-pointer items-start gap-3 font-semibold leading-5"><input type="checkbox" name="confirmation" value="replace" checked={confirmed} onChange={e => onConfirm(e.target.checked)} className="mt-0.5 size-4 shrink-0 rounded border-amber-400 accent-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2"/><span>I understand and want to replace the current administrator</span></label></div></div></> : <p>This assigns an administrator. The branch will not activate automatically.</p>}</div> : null}
   </>
 }
 
-function CreateForm({ management }: { management: StaffManagement }) {
-  const [state, action, pending] = useActionState(createStaffAction, initial)
-  const [selected, setSelected] = useState('')
-  const [confirmed, setConfirmed] = useState(false)
+function CreateForm({ management, open, state, action, pending, selected, setSelected, confirmed, setConfirmed, formRef }: {
+  management: StaffManagement; open: boolean; state: StaffActionState; action: (payload: FormData) => void; pending: boolean;
+  selected: string; setSelected: (value: string) => void; confirmed: boolean; setConfirmed: (value: boolean) => void;
+  formRef: React.RefObject<HTMLFormElement | null>
+}) {
   const branch = management.branches.find(b => b.id === selected)
-  const current = management.staff.find(s => s.profile_id === branch?.current_branch_admin_profile_id)
-  return <section aria-labelledby="create-staff-heading" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-    <h2 id="create-staff-heading" className="text-lg font-bold text-[#17365d]">Create and assign Branch Admin</h2>
-    <p className="mt-1 text-sm text-slate-600">A new account receives the established staff invitation.</p>
-    <form action={action} className="mt-5 grid gap-4 sm:grid-cols-2">
-      <AssignmentFields branches={management.branches} selected={selected} onSelect={setSelected} confirmed={confirmed} onConfirm={setConfirmed} />
-      {current && <p className="text-sm font-semibold text-slate-800 sm:col-span-2">Replacing {current.full_name} ({current.email})</p>}
-      <label className="block text-sm font-semibold text-slate-700">Full name<input name="fullName" required maxLength={200} className={field} /></label>
-      <label className="block text-sm font-semibold text-slate-700">Email<input name="email" type="email" required maxLength={320} className={field} /></label>
-      <div className="sm:col-span-2"><button disabled={pending || !selected || Boolean(branch?.current_branch_admin_profile_id && !confirmed)} className={button}>{pending ? 'Saving…' : branch?.current_branch_admin_profile_id ? 'Replace and invite' : 'Assign and invite'}</button><Message state={state} /></div>
-    </form>
-  </section>
+  return <section id="assign-admin-panel" aria-labelledby="create-staff-heading" hidden={!open} className="rounded-xl border border-slate-200 bg-white shadow-sm"><div className="px-5 pb-2 pt-5 sm:px-6"><h2 id="create-staff-heading" className="text-xl font-extrabold text-[#19285f]">Create and assign Branch Admin</h2><p className="mt-1 text-sm leading-6 text-slate-500">Create an account and assign the administrator to a branch.</p></div><form ref={formRef} action={action} className="grid gap-x-5 gap-y-4 px-5 pb-5 pt-3 sm:grid-cols-2 sm:px-6 sm:pb-6"><div className="sm:col-span-2"><AssignmentFields branches={management.branches} staff={management.staff} selected={selected} onSelect={setSelected} confirmed={confirmed} onConfirm={setConfirmed}/></div><h3 className="pt-1 text-sm font-bold text-[#19285f] sm:col-span-2">Administrator details</h3><label className="block text-sm font-semibold text-slate-700">Full name<span className="relative mt-2 block"><svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 fill-none stroke-slate-400 stroke-[1.7]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input name="fullName" required maxLength={200} autoComplete="name" placeholder="Enter full name" className={`${field} mt-0 pl-10 font-normal placeholder:font-normal placeholder:text-slate-400`}/></span></label><label className="block text-sm font-semibold text-slate-700">Email address<span className="relative mt-2 block"><svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 fill-none stroke-slate-400 stroke-[1.7]" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><input name="email" type="email" required maxLength={320} autoComplete="email" placeholder="Enter email address" className={`${field} mt-0 pl-10 font-normal placeholder:font-normal placeholder:text-slate-400`}/></span></label><Message state={state} className="sm:col-span-2"/><div className="flex flex-col gap-4 pt-1 sm:col-span-2 sm:flex-row sm:flex-wrap sm:items-center"><p className="inline-flex w-fit max-w-full items-start gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-normal leading-5 text-slate-700 sm:whitespace-nowrap"><svg aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-blue-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75"><circle cx="12" cy="12" r="9"/><path strokeLinecap="round" d="M12 11v5m0-8h.01"/></svg><span>An invitation will be sent to the administrator&apos;s email address.</span></p><button disabled={pending || !selected || Boolean(branch?.current_branch_admin_profile_id && !confirmed)} className="min-h-11 self-start rounded-lg bg-teal-700 px-5 font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 sm:ml-auto sm:self-auto">{pending ? 'Saving…' : 'Assign & invite'}</button></div></form></section>
 }
 
-function DeactivateForm({ profileId }: { profileId: string }) {
+function DeactivateForm({ profileId, staffName }: { profileId: string; staffName: string }) {
   const [state, action, pending] = useActionState(deactivateStaffAction, initial)
-  const [confirmed, setConfirmed] = useState(false)
-  return <form action={action} className="space-y-2">
-    <input type="hidden" name="profileId" value={profileId} />
-    <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="confirmation" value="deactivate" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />Confirm deactivation</label>
-    <button disabled={pending || !confirmed} className={button}>{pending ? 'Saving…' : 'Deactivate'}</button>
-    <Message state={state} />
-  </form>
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  return <div className="space-y-2"><button type="button" onClick={() => dialogRef.current?.showModal()} disabled={pending} className="min-h-10 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 outline-none transition-colors hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:opacity-50">{pending ? 'Saving…' : 'Deactivate'}</button><dialog ref={dialogRef} aria-labelledby={`deactivate-staff-${profileId}`} className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-6"><h2 id={`deactivate-staff-${profileId}`} className="text-center text-lg font-extrabold text-slate-950">Deactivate {staffName}?</h2><p className="mt-2 text-center text-sm leading-6 text-slate-600">Their SwiftPress authority will be deactivated. Their Auth account and history remain.</p></div><div className="grid grid-cols-2 border-t border-slate-200"><form method="dialog" className="border-r border-slate-200"><button className="min-h-14 w-full font-semibold text-slate-600 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700">Cancel</button></form><form action={action} onSubmit={() => dialogRef.current?.close()}><input type="hidden" name="profileId" value={profileId}/><input type="hidden" name="confirmation" value="deactivate"/><button disabled={pending} className="min-h-14 w-full font-semibold text-red-700 outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-700 disabled:opacity-50">Deactivate admin</button></form></div></dialog><Message state={state}/></div>
 }
 
-function ReactivateForm({ profileId, management }: { profileId: string; management: StaffManagement }) {
+function ReactivateForm({ staff, management }: { staff: StaffManagement['staff'][number]; management: StaffManagement }) {
   const [state, action, pending] = useActionState(activateExistingStaffAction, initial)
   const [selected, setSelected] = useState('')
   const [confirmed, setConfirmed] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const branch = management.branches.find(b => b.id === selected)
-  const current = management.staff.find(s => s.profile_id === branch?.current_branch_admin_profile_id)
-  return <form action={action} className="mt-4 space-y-3 border-t border-slate-200 pt-4">
-    <input type="hidden" name="profileId" value={profileId} />
-    <AssignmentFields branches={management.branches} selected={selected} onSelect={setSelected} confirmed={confirmed} onConfirm={setConfirmed} />
-    {current && <p className="text-sm font-semibold text-slate-800">Replacing {current.full_name} ({current.email})</p>}
-    <button disabled={pending || !selected || Boolean(branch?.current_branch_admin_profile_id && !confirmed)} className={button}>{pending ? 'Saving…' : branch?.current_branch_admin_profile_id ? 'Replace administrator' : 'Activate and assign'}</button>
-    <Message state={state} />
-  </form>
+  return <div><button type="button" onClick={() => dialogRef.current?.showModal()} disabled={pending} className="min-h-10 rounded-lg border border-blue-200 bg-white px-4 text-sm font-semibold text-blue-700 outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 disabled:opacity-50">{pending ? 'Saving…' : 'Activate / Assign'}</button><dialog ref={dialogRef} aria-labelledby={`activate-staff-${staff.profile_id}`} className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="border-b border-slate-200 p-5"><h2 id={`activate-staff-${staff.profile_id}`} className="text-xl font-extrabold text-[#19285f]">Activate and assign {staff.full_name}</h2><p className="mt-1 text-sm leading-6 text-slate-500">Choose the branch this existing administrator should serve.</p></div><form action={action} className="space-y-4 p-5"><input type="hidden" name="profileId" value={staff.profile_id}/><AssignmentFields branches={management.branches} staff={management.staff} selected={selected} onSelect={setSelected} confirmed={confirmed} onConfirm={setConfirmed} replacementTitle="Administrator replacement required"/><Message state={state}/><div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end"><button type="button" onClick={() => dialogRef.current?.close()} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700">Cancel</button><button disabled={pending || !selected || Boolean(branch?.current_branch_admin_profile_id && !confirmed)} className="min-h-11 rounded-lg bg-teal-700 px-5 font-semibold text-white outline-none hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:opacity-50">{pending ? 'Saving…' : branch?.current_branch_admin_profile_id ? 'Replace administrator' : 'Activate and assign'}</button></div></form></dialog></div>
 }
 
 export function StaffManagementWorkspace({ management }: { management: StaffManagement }) {
-  const active = management.staff.filter(s => s.is_active)
-  const inactive = management.staff.filter(s => !s.is_active)
-  return <main className="mx-auto max-w-7xl space-y-8 p-5 sm:p-8">
-    <header><h1 className="text-2xl font-bold text-[#17365d]">Staff Management</h1><p className="mt-2 text-slate-600">Staff records are Branch Admin accounts. Accounts are deactivated rather than deleted.</p></header>
-    <section aria-label="Staff summary" className="grid gap-3 sm:grid-cols-3">{([['Total Branch Admins', management.counts.total], ['Active', management.counts.active], ['Inactive', management.counts.inactive]] as const).map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-sm text-slate-600">{label}</p><p className="mt-1 text-2xl font-bold text-[#17365d]">{value}</p></div>)}</section>
-    <CreateForm management={management} />
-    <section aria-labelledby="active-staff-heading" className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <h2 id="active-staff-heading" className="border-b border-slate-200 p-5 text-lg font-bold text-[#17365d]">Active Branch Admins</h2>
-      {active.length === 0 && <p className="p-5 text-slate-600">No active Branch Admins.</p>}
-      <div className="divide-y divide-slate-200">{active.map(s => <article key={s.profile_id} className="grid gap-3 p-5 md:grid-cols-[1fr_auto] md:items-start">
-        <div><h3 className="font-bold text-slate-900">{s.full_name}</h3><p className="text-sm text-slate-600">{s.email}</p><p className="mt-2 text-sm text-slate-700">Assigned branch: {s.branch_name} ({s.branch_is_active ? 'active' : 'inactive'})</p><p className="text-sm font-semibold text-teal-800">Staff active</p></div>
-        {s.branch_is_active ? <p className="max-w-xs text-sm text-slate-600">Replace this administrator or deactivate the branch before deactivating this account.</p> : <DeactivateForm profileId={s.profile_id} />}
-      </article>)}</div>
-    </section>
-    <section aria-labelledby="inactive-staff-heading" className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <h2 id="inactive-staff-heading" className="border-b border-slate-200 p-5 text-lg font-bold text-[#17365d]">Inactive Branch Admins</h2>
-      {inactive.length === 0 && <p className="p-5 text-slate-600">No inactive Branch Admins.</p>}
-      <div className="grid gap-4 p-5 lg:grid-cols-2">{inactive.map(s => <article key={s.profile_id} className="rounded-xl border border-slate-200 p-4">
-        <h3 className="font-bold text-slate-900">{s.full_name}</h3><p className="text-sm text-slate-600">{s.email}</p><p className="mt-2 text-sm text-slate-700">Stored branch: {s.branch_name}</p><p className="text-sm font-semibold text-slate-600">Staff inactive</p>
-        <ReactivateForm profileId={s.profile_id} management={management} />
-      </article>)}</div>
-    </section>
-  </main>
+  const [createState, createAction, createPending] = useActionState(createStaffAction, initial)
+  const [assignOpen, setAssignOpen] = useState(false)
+  const [selectedBranch, setSelectedBranch] = useState('')
+  const [replacementConfirmed, setReplacementConfirmed] = useState(false)
+  const assignFormRef = useRef<HTMLFormElement>(null)
+  const toggleAssignForm = () => {
+    if (assignOpen) {
+      if (createPending) return
+      assignFormRef.current?.reset()
+      setSelectedBranch('')
+      setReplacementConfirmed(false)
+    }
+    setAssignOpen(open => !open)
+  }
+  const metrics = [
+    { label: 'Total Branch Admins', value: management.counts.total, kind: 'total' as const, icon: 'bg-blue-50 text-blue-700' },
+    { label: 'Active', value: management.counts.active, kind: 'active' as const, icon: 'bg-teal-50 text-teal-700' },
+    { label: 'Inactive', value: management.counts.inactive, kind: 'inactive' as const, icon: 'bg-slate-100 text-slate-600' },
+  ]
+  return <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><div className="mx-auto max-w-[90rem] space-y-5"><header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl lg:text-[2.5rem]">Staff Management</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">Manage Branch Admin accounts and their SwiftPress branch assignments.</p></div><button type="button" onClick={toggleAssignForm} disabled={assignOpen && createPending} aria-expanded={assignOpen} aria-controls="assign-admin-panel" className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-lg border px-5 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto ${assignOpen ? 'border-blue-200 bg-white text-[#1f3177] hover:bg-blue-50' : 'border-transparent bg-[#315fdc] text-white hover:bg-[#284fc0]'}`}><svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">{assignOpen ? <path d="m5 5 10 10M15 5 5 15"/> : <path d="M10 4v12M4 10h12"/>}</svg>{assignOpen ? 'Close form' : 'Assign Admin'}</button></header>
+    <section aria-label="Staff summary" className="grid gap-4 sm:grid-cols-3">{metrics.map(metric => <div key={metric.label} className="flex min-h-32 items-center gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm"><span aria-hidden="true" className={`grid size-14 shrink-0 place-items-center rounded-xl ${metric.icon}`}><MetricIcon kind={metric.kind}/></span><span><span className="block text-sm font-semibold text-slate-600">{metric.label}</span><span className="mt-1 block text-3xl font-extrabold tabular-nums text-[#1f3177]">{metric.value}</span></span></div>)}</section>
+    <CreateForm management={management} open={assignOpen} state={createState} action={createAction} pending={createPending} selected={selectedBranch} setSelected={setSelectedBranch} confirmed={replacementConfirmed} setConfirmed={setReplacementConfirmed} formRef={assignFormRef}/>
+    <section aria-labelledby="staff-heading" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-200 px-5 py-4"><h2 id="staff-heading" className="text-xl font-extrabold text-[#19285f]">Branch Admins</h2><p className="mt-1 text-sm leading-6 text-slate-500">Current Branch Admin accounts, assignments, and account status.</p></div>{management.staff.length ? <div className="overflow-x-auto"><table className="w-full min-w-[60rem] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th scope="col" className="px-5 py-3 font-bold">Admin</th><th scope="col" className="px-5 py-3 font-bold">Branch</th><th scope="col" className="px-5 py-3 font-bold">Status</th><th scope="col" className="px-5 py-3 text-right font-bold">Action</th></tr></thead><tbody className="divide-y divide-slate-200">{management.staff.map(staff => <tr key={staff.profile_id} className="align-top transition-colors hover:bg-slate-50/60"><th scope="row" className="px-5 py-4"><span className="block font-extrabold text-[#19285f]">{staff.full_name}</span><span className="mt-1 block font-normal text-slate-500">{staff.email}</span></th><td className="px-5 py-4"><span className="block font-semibold text-slate-700">{staff.branch_name}</span><span className="mt-1 block text-xs text-slate-500">Branch {staff.branch_is_active ? 'active' : 'inactive'}</span></td><td className="px-5 py-4"><StatusBadge active={staff.is_active}/></td><td className="px-5 py-4 text-right"><div className="inline-block max-w-xs text-left">{staff.is_active ? staff.branch_is_active ? <p className="text-sm leading-5 text-slate-500">Replace this administrator or deactivate the branch before deactivating this account.</p> : <DeactivateForm profileId={staff.profile_id} staffName={staff.full_name}/> : <ReactivateForm staff={staff} management={management}/>}</div></td></tr>)}</tbody></table></div> : <div className="grid min-h-52 place-items-center px-5 py-10 text-center"><div><span aria-hidden="true" className="mx-auto grid size-12 place-items-center rounded-xl bg-blue-50 text-blue-700"><MetricIcon kind="total"/></span><p className="mt-3 font-semibold text-slate-700">No Branch Admin accounts yet.</p><p className="mt-1 text-sm text-slate-500">Use Assign Admin to create and assign the first administrator.</p></div></div>}</section>
+  </div></main>
 }

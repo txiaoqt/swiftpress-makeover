@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useActionState, useState } from 'react'
+import { Fragment, useActionState, useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { StatusNotice } from '@/components/ui/status-notice'
 
@@ -24,6 +24,7 @@ const issueLabel: Record<ReconciliationIssue, string> = {
 }
 const number = (v: number) => new Intl.NumberFormat('en-PH', { maximumFractionDigits: 4 }).format(v)
 const unit = (v: string) => v.replaceAll('_', ' ')
+const humanLabel = (v: string) => unit(v).replace(/\b\w/g, character => character.toUpperCase())
 const date = (v: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v))
 const url = (branch: string | null, page = 1) => `/super-admin/inventory${branch ? `?branch=${encodeURIComponent(branch)}&page=${page}` : page > 1 ? `?page=${page}` : ''}`
 function scaled(text: string): bigint | null {
@@ -51,50 +52,101 @@ function Feedback({ state }: { state: { status: string; message: string } }) {
   return state.message ? <StatusNotice tone={state.status === 'error' ? 'error' : 'success'}>{state.message}</StatusNotice> : null
 }
 
-function RestockForm({ item, requestKey }: { item: InventoryBalance; requestKey: string }) {
+function RestockForm({ item, instanceId, requestKey, onSuccess }: { item: InventoryBalance; instanceId: string; requestKey: string; onSuccess: (message: string) => void }) {
   const initial: InventoryActionState = { status: 'idle', message: '', idempotencyKey: requestKey }
-  const [state, action] = useActionState(restockSuperAdminInventoryAction, initial)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const confirmedSubmission = useRef(false)
+  const submitRestock = async (previousState: InventoryActionState, formData: FormData) => {
+    const result = await restockSuperAdminInventoryAction(previousState, formData)
+    if (result.status === 'success') onSuccess(result.message)
+    return result
+  }
+  const [state, action, pending] = useActionState(submitRestock, initial)
   const [quantity, setQuantity] = useState('')
   const [selectedUnit, setSelectedUnit] = useState(item.base_unit)
   const preview = basePreview(quantity, selectedUnit, item)
-  return <form action={action} className="space-y-4">
+  const confirmationPreview = preview === 'More than four base-unit decimal places' ? null : preview
+  const requestConfirmation = (event: React.FormEvent<HTMLFormElement>) => {
+    if (confirmedSubmission.current) { confirmedSubmission.current = false; return }
+    event.preventDefault()
+    dialogRef.current?.showModal()
+  }
+  const confirmRestock = () => { dialogRef.current?.close(); confirmedSubmission.current = true; formRef.current?.requestSubmit() }
+  return <form ref={formRef} action={action} onSubmit={requestConfirmation} className="space-y-4" aria-busy={pending}>
     <input type="hidden" name="branch_id" value={item.branch_id} /><input type="hidden" name="inventory_item_id" value={item.inventory_item_id} />
     <input type="hidden" name="idempotency_key" value={state.idempotencyKey} />
     <h3 className="text-lg font-bold text-[#17365d]">Restock {item.display_name}</h3>
     <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Quantity
       <input className={`${control} mt-1`} name="quantity" inputMode="decimal" required value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="0.0000" />
     </label><label className="block text-sm font-semibold">Stock unit
-      <select className={`${control} mt-1`} name="stock_unit" value={selectedUnit} onChange={e => setSelectedUnit(e.target.value)}>
+      <span className="relative mt-1 block"><select className={`${control} appearance-none pr-10`} name="stock_unit" value={selectedUnit} onChange={e => setSelectedUnit(e.target.value)}>
         <option value={item.base_unit}>{unit(item.base_unit)}</option>
         {item.reporting_unit && item.reporting_unit !== item.base_unit && <option value={item.reporting_unit}>{unit(item.reporting_unit)}</option>}
-      </select></label></div>
+      </select><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500"><svg viewBox="0 0 20 20" fill="currentColor" className="size-4"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" /></svg></span></span></label></div>
     {item.reporting_unit && <p className="text-sm text-slate-600">1 {unit(item.reporting_unit)} = {number(item.units_per_reporting_unit)} {unit(item.base_unit)}.</p>}
     {preview && <p className="text-sm font-semibold text-teal-800">Base quantity to add: {preview}</p>}
     <label className="block text-sm font-semibold">Note (optional)<textarea className={`${control} mt-1`} name="reason" maxLength={200} rows={2} /></label>
     <Submit>Record restock</Submit><Feedback state={state} />
+    <dialog ref={dialogRef} aria-labelledby={`${instanceId}-restock-title`} aria-describedby={`${instanceId}-restock-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-restock-title`} className="text-lg font-extrabold text-[#17365d]">Record this restock?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-restock-description`} className="mt-2 text-sm leading-6 text-slate-600">This will add {quantity || 'the entered quantity'} {unit(selectedUnit)} to this item&apos;s stock{confirmationPreview ? ` (${confirmationPreview} in base units)` : ''} and record the inventory movement.</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmRestock} disabled={pending} className={button}>Confirm restock</button></div></dialog>
   </form>
 }
-function AdjustmentForm({ item, requestKey }: { item: InventoryBalance; requestKey: string }) {
+function AdjustmentForm({ item, instanceId, requestKey, onSuccess }: { item: InventoryBalance; instanceId: string; requestKey: string; onSuccess: (message: string) => void }) {
   const initial: InventoryActionState = { status: 'idle', message: '', idempotencyKey: requestKey }
-  const [state, action] = useActionState(adjustSuperAdminInventoryAction, initial)
-  return <form action={action} className="space-y-4">
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const confirmedSubmission = useRef(false)
+  const [confirmation, setConfirmation] = useState({ direction: 'increase', quantity: '', reason: '' })
+  const submitAdjustment = async (previousState: InventoryActionState, formData: FormData) => {
+    const result = await adjustSuperAdminInventoryAction(previousState, formData)
+    if (result.status === 'success') onSuccess(result.message)
+    return result
+  }
+  const [state, action, pending] = useActionState(submitAdjustment, initial)
+  const requestConfirmation = (event: React.FormEvent<HTMLFormElement>) => {
+    if (confirmedSubmission.current) { confirmedSubmission.current = false; return }
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    setConfirmation({ direction: String(formData.get('direction') ?? 'increase'), quantity: String(formData.get('quantity') ?? ''), reason: String(formData.get('reason') ?? '') })
+    dialogRef.current?.showModal()
+  }
+  const confirmAdjustment = () => { dialogRef.current?.close(); confirmedSubmission.current = true; formRef.current?.requestSubmit() }
+  return <form ref={formRef} action={action} onSubmit={requestConfirmation} className="space-y-4" aria-busy={pending}>
     <input type="hidden" name="branch_id" value={item.branch_id} /><input type="hidden" name="inventory_item_id" value={item.inventory_item_id} />
     <input type="hidden" name="idempotency_key" value={state.idempotencyKey} />
     <h3 className="text-lg font-bold text-[#17365d]">Correct {item.display_name}</h3>
     <p className="text-sm text-slate-600">Use a manual adjustment to correct a recorded balance. Use Restock for routine stock additions.</p>
     <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Direction
-      <select className={`${control} mt-1`} name="direction"><option value="increase">Increase</option><option value="decrease">Decrease</option></select>
+      <span className="relative mt-1 block"><select className={`${control} appearance-none pr-10`} name="direction"><option value="increase">Increase</option><option value="decrease">Decrease</option></select><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500"><svg viewBox="0 0 20 20" fill="currentColor" className="size-4"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" /></svg></span></span>
     </label><label className="block text-sm font-semibold">Quantity ({unit(item.base_unit)})
       <input className={`${control} mt-1`} name="quantity" inputMode="decimal" required placeholder="0.0000" />
     </label></div>
     <label className="block text-sm font-semibold">Reason (required)<textarea className={`${control} mt-1`} name="reason" maxLength={200} required rows={2} /></label>
     <Submit>Record correction</Submit><Feedback state={state} />
+    <dialog ref={dialogRef} aria-labelledby={`${instanceId}-adjustment-title`} aria-describedby={`${instanceId}-adjustment-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-adjustment-title`} className="text-lg font-extrabold text-[#17365d]">Record this inventory correction?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-adjustment-description`} className="mt-2 text-sm leading-6 text-slate-600">This will {confirmation.direction === 'decrease' ? 'decrease' : 'increase'} stock by {confirmation.quantity || 'the entered quantity'} {unit(item.base_unit)} and record the correction in inventory movement history.</p><p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600"><span className="font-semibold text-slate-700">Reason:</span> {confirmation.reason}</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmAdjustment} disabled={pending} className={button}>Confirm correction</button></div></dialog>
   </form>
 }
-function ThresholdForm({ item }: { item: InventoryBalance }) {
+function ThresholdForm({ item, instanceId, onSuccess }: { item: InventoryBalance; instanceId: string; onSuccess: (message: string) => void }) {
   const initial: ThresholdActionState = { status: 'idle', message: '' }
-  const [state, action] = useActionState(updateSuperAdminInventoryThresholdAction, initial)
-  return <form action={action} className="space-y-4">
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const confirmedSubmission = useRef(false)
+  const [target, setTarget] = useState(String(item.minimum_threshold))
+  const submitThreshold = async (previousState: ThresholdActionState, formData: FormData) => {
+    const result = await updateSuperAdminInventoryThresholdAction(previousState, formData)
+    if (result.status === 'success') onSuccess(result.message)
+    return result
+  }
+  const [state, action, pending] = useActionState(submitThreshold, initial)
+  const requestConfirmation = (event: React.FormEvent<HTMLFormElement>) => {
+    if (confirmedSubmission.current) { confirmedSubmission.current = false; return }
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    setTarget(String(formData.get('target_threshold') ?? ''))
+    dialogRef.current?.showModal()
+  }
+  const confirmThreshold = () => { dialogRef.current?.close(); confirmedSubmission.current = true; formRef.current?.requestSubmit() }
+  return <form ref={formRef} action={action} onSubmit={requestConfirmation} className="space-y-4" aria-busy={pending}>
     <input type="hidden" name="branch_id" value={item.branch_id} /><input type="hidden" name="inventory_item_id" value={item.inventory_item_id} />
     <input type="hidden" name="expected_threshold" value={item.minimum_threshold} />
     <h3 className="text-lg font-bold text-[#17365d]">Minimum threshold for {item.display_name}</h3>
@@ -103,7 +155,47 @@ function ThresholdForm({ item }: { item: InventoryBalance }) {
       <input className={`${control} mt-1`} name="target_threshold" inputMode="decimal" required defaultValue={item.minimum_threshold} />
     </label>
     <Submit>Update threshold</Submit><Feedback state={state} />
+    <dialog ref={dialogRef} aria-labelledby={`${instanceId}-threshold-title`} aria-describedby={`${instanceId}-threshold-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-threshold-title`} className="text-lg font-extrabold text-[#17365d]">Update minimum threshold?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-threshold-description`} className="mt-2 text-sm leading-6 text-slate-600">This will change the minimum threshold from {number(item.minimum_threshold)} to {target || 'the entered value'} {unit(item.base_unit)}. The current stock quantity will not change.</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmThreshold} disabled={pending} className={button}>Confirm update</button></div></dialog>
   </form>
+}
+
+function StockStatusBadge({ status }: { status: InventoryBalance['stock_status'] }) {
+  const appearance = status === 'in_stock' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+    : status === 'low_stock' ? 'bg-amber-100 text-amber-900 ring-amber-300'
+      : 'bg-red-50 text-red-800 ring-red-200'
+  const text = status === 'in_stock' ? 'In stock' : status === 'low_stock' ? 'Low stock' : 'Out of stock'
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${appearance}`}>{text}</span>
+}
+
+function SummaryIcon({ kind }: { kind: 'inventory' | 'warning' | 'critical' }) {
+  if (kind === 'inventory') return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-5"><path strokeLinecap="round" strokeLinejoin="round" d="m21 8-9 5-9-5m18 0-9-5-9 5m18 0v8l-9 5-9-5V8m9 5v8" /></svg>
+  if (kind === 'warning') return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.3 3.8 2.2 18a1.5 1.5 0 0 0 1.3 2.25h17a1.5 1.5 0 0 0 1.3-2.25L13.7 3.8a1.96 1.96 0 0 0-3.4 0Z" /></svg>
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-5"><circle cx="12" cy="12" r="9" /><path strokeLinecap="round" d="M12 7.5v5m0 4h.01" /></svg>
+}
+
+function ItemState({ item }: { item: InventoryBalance }) {
+  if (item.item_is_active && !item.item_is_provisional) return null
+  return <div className="mt-1 flex flex-wrap items-center gap-1.5">{!item.item_is_active ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[0.7rem] font-semibold text-slate-600">Inactive</span> : null}{item.item_is_provisional ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[0.7rem] font-semibold text-amber-800">Provisional</span> : null}</div>
+}
+
+function ManagementPanel({ item, panelId, operation, requestKeys, onOperationChange, onClose, onSuccess }: {
+  item: InventoryBalance
+  panelId: string
+  operation: 'restock' | 'adjustment' | 'threshold'
+  requestKeys: { restock: string; adjustment: string }
+  onOperationChange: (operation: 'restock' | 'adjustment' | 'threshold') => void
+  onClose: () => void
+  onSuccess: (message: string) => void
+}) {
+  return <div id={panelId} className="bg-slate-50 px-4 py-4 sm:px-5 sm:py-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-bold text-[#17365d]">Manage {item.display_name}</h3><p className="mt-1 text-sm text-slate-500">Choose one inventory operation.</p></div><button type="button" onClick={onClose} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Close</button></div>
+    <div className="my-4 flex flex-wrap gap-2" aria-label="Inventory operation">
+      {(['restock', 'adjustment', 'threshold'] as const).map(op => <button key={op} type="button" aria-pressed={operation === op}
+        className={`min-h-11 rounded-lg px-4 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${operation === op ? 'bg-[#dff3f0] text-[#123f5b]' : 'border border-slate-300 text-slate-700'}`} onClick={() => onOperationChange(op)}>{op === 'adjustment' ? 'Manual adjustment' : op === 'threshold' ? 'Minimum threshold' : 'Restock'}</button>)}
+    </div>
+    <div className="max-w-2xl rounded-lg bg-white p-4 ring-1 ring-inset ring-slate-200 sm:p-5">{operation === 'restock' ? <RestockForm key={`${item.inventory_item_id}:restock`} item={item} instanceId={panelId} requestKey={requestKeys.restock} onSuccess={onSuccess} /> :
+      operation === 'adjustment' ? <AdjustmentForm key={`${item.inventory_item_id}:adjustment`} item={item} instanceId={panelId} requestKey={requestKeys.adjustment} onSuccess={onSuccess} /> :
+        <ThresholdForm key={`${item.inventory_item_id}:threshold`} item={item} instanceId={panelId} onSuccess={onSuccess} />}</div>
+  </div>
 }
 
 export function InventoryAdministration({ workspace, requestKeys }: {
@@ -114,74 +206,67 @@ export function InventoryAdministration({ workspace, requestKeys }: {
   const selectedBranch = inventory.selected_branch_id
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [operation, setOperation] = useState<'restock' | 'adjustment' | 'threshold'>('restock')
-  const selectedItem = inventory.items.find(x => x.inventory_item_id === selectedItemId && x.branch_id === selectedBranch)
-  const keys = selectedItem && requestKeys[selectedItem.inventory_item_id]
-  return <main className="min-w-0 px-5 py-8 sm:px-8"><div className="mx-auto max-w-7xl space-y-7">
+  const [feedback, setFeedback] = useState<string | null>(null)
+  useEffect(() => {
+    if (!feedback) return
+    const timeout = window.setTimeout(() => setFeedback(null), 5000)
+    return () => window.clearTimeout(timeout)
+  }, [feedback])
+  const selectedBranchName = inventory.branches.find(branch => branch.id === selectedBranch)?.name
+  const complete = (message: string) => { setSelectedItemId(null); setFeedback(message) }
+  const manage = (item: InventoryBalance, panelId: string) => item.item_is_active ? <button type="button" aria-expanded={selectedItemId === item.inventory_item_id} aria-controls={panelId} className="min-h-9 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-teal-700 outline-none transition-colors hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2" onClick={() => { setFeedback(null); setSelectedItemId(item.inventory_item_id); setOperation('restock') }}>Manage</button> : <span className="text-xs text-slate-400">Unavailable</span>
+  return <main className="min-w-0 px-4 py-7 sm:px-8 sm:py-8"><div className="mx-auto max-w-7xl space-y-6">
     <header><h1 className="text-3xl font-extrabold text-[#17365d]">Inventory Administration</h1>
       <p className="mt-2 text-slate-600">View current stock, record branch inventory changes, and inspect movement integrity.</p></header>
-    <section className={panel} aria-labelledby="branch-heading"><h2 id="branch-heading" className="text-xl font-bold text-[#17365d]">Branch selection</h2>
-      <label htmlFor="inventory-branch" className="mt-3 block text-sm font-semibold">Inventory branch</label>
-      <select id="inventory-branch" className={`${control} mt-1 sm:max-w-md`} value={selectedBranch ?? ''} onChange={e => { setSelectedItemId(null); router.push(url(e.target.value || null)) }}>
-        <option value="">All branches</option>{inventory.branches.map(b => <option key={b.id} value={b.id}>{b.name} ({b.is_active ? 'active' : 'inactive'})</option>)}
-      </select><p className="mt-2 text-sm text-slate-600">All branches is read only. Select one branch to change stock or thresholds.</p>
+    {feedback ? <StatusNotice tone="success" className="font-medium">{feedback}</StatusNotice> : null}
+    <section className="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-5" aria-labelledby="branch-heading"><div className="grid gap-3 md:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)] md:items-end md:gap-6"><div><h2 id="branch-heading" className="text-sm font-bold text-[#17365d]">Branch scope</h2>
+      <label htmlFor="inventory-branch" className="sr-only">Inventory branch</label><span className="relative mt-2 block"><select id="inventory-branch" className={`${control} appearance-none pr-10`} value={selectedBranch ?? ''} onChange={e => { setSelectedItemId(null); setFeedback(null); router.push(url(e.target.value || null)) }}>
+        <option value="">All branches</option>{inventory.branches.map(b => <option key={b.id} value={b.id}>{b.name} ({b.is_active ? 'active' : 'inactive'})</option>)}</select><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500"><svg viewBox="0 0 20 20" fill="currentColor" className="size-4"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" /></svg></span></span></div>
+      <div className="flex min-w-0 items-start gap-3 rounded-lg border border-sky-100 bg-sky-50/70 px-3.5 py-3 text-slate-700"><span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-800">i</span><div className="min-w-0"><p className="text-sm font-semibold text-[#17365d]">{selectedBranch ? 'Branch selected' : 'All branches selected'}</p><p className="mt-0.5 text-sm leading-5 text-slate-600">{selectedBranch ? `Inventory management is enabled for ${selectedBranchName ?? 'the selected branch'}.` : 'Inventory data is displayed across all branches. Select a specific branch to manage inventory.'}</p></div></div></div>
     </section>
     <section aria-label="Current inventory summary" className="grid gap-3 sm:grid-cols-3">
       {[
-        ['Inventory balances', inventory.summary.balance_row_count],
-        ['Low stock', inventory.summary.low_stock_count],
-        ['Out of stock', inventory.summary.out_of_stock_count],
-      ].map(([label, value]) => <article key={label} className={panel}><h2 className="text-sm font-semibold text-slate-600">{label}</h2>
-        <p className="mt-2 text-3xl font-bold text-[#17365d]">{value}</p></article>)}
+        { label: 'Inventory Items', value: inventory.summary.balance_row_count, detail: 'Inventory records', kind: 'inventory' as const, cardClass: 'border-emerald-200 bg-emerald-50/60', iconClass: 'bg-emerald-100 text-emerald-700 ring-emerald-200', valueClass: 'text-emerald-800' },
+        { label: 'Low Stock', value: inventory.summary.low_stock_count, detail: 'Items requiring attention', kind: 'warning' as const, cardClass: 'border-amber-200 bg-amber-50/60', iconClass: 'bg-amber-100 text-amber-900 ring-amber-200', valueClass: 'text-amber-900' },
+        { label: 'Out of Stock', value: inventory.summary.out_of_stock_count, detail: 'Items currently unavailable', kind: 'critical' as const, cardClass: 'border-red-200 bg-red-50/60', iconClass: 'bg-red-100 text-red-800 ring-red-200', valueClass: 'text-red-800' },
+      ].map(card => <article key={card.label} className={`flex h-full min-h-32 flex-col rounded-xl border px-5 py-4 shadow-sm ${card.cardClass}`}><div className="flex items-center justify-between gap-3"><h2 className="text-sm font-semibold text-slate-700">{card.label}</h2><span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${card.iconClass}`}><SummaryIcon kind={card.kind} /></span></div>
+        <p className={`mt-2 text-3xl font-extrabold tabular-nums ${card.valueClass}`}>{card.value}</p><p className="mt-auto pt-1 text-xs font-medium text-slate-600">{card.detail}</p></article>)}
     </section>
-    <section className={panel} aria-labelledby="balances-heading"><h2 id="balances-heading" className="text-xl font-bold text-[#17365d]">Current balances</h2>
-      {inventory.items.length === 0 ? <p className="mt-4 text-slate-600">No inventory balances are available for this selection.</p> :
-        <div className="mt-4 overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-slate-700"><tr>
-          <th scope="col" className="p-3">Branch</th><th scope="col" className="p-3">Item</th><th scope="col" className="p-3">Category / unit</th>
-          <th scope="col" className="p-3">Quantity</th><th scope="col" className="p-3">Minimum</th><th scope="col" className="p-3">Status</th>
-          {selectedBranch && <th scope="col" className="p-3">Operation</th>}</tr></thead><tbody>{inventory.items.map(item => <tr key={`${item.branch_id}:${item.inventory_item_id}`} className="border-t border-slate-200 align-top">
-            <td className="p-3">{item.branch_name}{!item.branch_is_active && <span className="block text-xs text-slate-500">Inactive branch</span>}</td>
-            <td className="p-3 font-semibold">{item.display_name}<span className="block text-xs font-normal text-slate-500">{item.code} · {item.item_is_active ? 'Active' : 'Inactive'} · {item.item_is_provisional ? 'Provisional' : 'Final'}</span></td>
-            <td className="p-3">{item.category}<span className="block text-xs text-slate-500">Base: {unit(item.base_unit)}{item.reporting_unit ? ` · Reporting: ${unit(item.reporting_unit)}` : ''}</span></td>
-            <td className="p-3 tabular-nums">{number(item.quantity_on_hand)}</td><td className="p-3 tabular-nums">{number(item.minimum_threshold)}</td>
-            <td className="p-3"><span className={`rounded-md px-2 py-1 text-xs font-semibold ${item.stock_status === 'out_of_stock' ? 'bg-red-50 text-red-950' : item.stock_status === 'low_stock' ? 'bg-amber-50 text-amber-950' : 'bg-emerald-50 text-emerald-950'}`}>{item.stock_status === 'out_of_stock' ? 'Out of stock' : item.stock_status === 'low_stock' ? 'Low stock' : 'In stock'}</span></td>
-            {selectedBranch && <td className="p-3">{item.item_is_active && <button type="button" className="min-h-11 rounded-lg border border-teal-700 px-3 font-semibold text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700" onClick={() => setSelectedItemId(item.inventory_item_id)}>Manage</button>}</td>}
-          </tr>)}</tbody></table></div>}
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="balances-heading"><div className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 id="balances-heading" className="text-xl font-bold text-[#17365d]">Current balances</h2><p className="mt-1 text-sm text-slate-500">{selectedBranchName ? `${selectedBranchName} inventory balances and stock status.` : 'Consolidated inventory balances and stock status across all branches.'}</p></div>
+      {inventory.items.length === 0 ? <div className="px-5 py-10 text-center"><p className="font-semibold text-slate-700">No inventory balances are available for this selection.</p></div> : <><div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[58rem] table-fixed text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>
+          {!selectedBranch && <th scope="col" className="w-[16%] px-5 py-3 font-semibold">Branch</th>}<th scope="col" className="w-[25%] px-5 py-3 font-semibold">Item</th><th scope="col" className="w-[20%] px-5 py-3 font-semibold">Category / unit</th>
+          <th scope="col" className="w-[13%] px-5 py-3 font-semibold">Quantity</th><th scope="col" className="w-[12%] px-5 py-3 font-semibold">Minimum</th><th scope="col" className="w-[14%] px-5 py-3 font-semibold">Status</th>
+          {selectedBranch && <th scope="col" className="w-[11%] px-5 py-3 font-semibold">Action</th>}</tr></thead><tbody className="divide-y divide-slate-200">{inventory.items.map(item => <Fragment key={`${item.branch_id}:${item.inventory_item_id}`}><tr className="align-middle transition-colors hover:bg-slate-50/60">
+            {!selectedBranch && <td className="px-5 py-3.5"><span className="font-medium text-slate-800">{item.branch_name}</span>{!item.branch_is_active && <span className="mt-1 block text-xs text-slate-500">Inactive branch</span>}</td>}
+            <td className="px-5 py-3.5"><p className="font-bold text-[#17365d]">{item.display_name}</p><ItemState item={item} /></td>
+            <td className="px-5 py-3.5"><p className="font-medium text-slate-700">{humanLabel(item.category)}</p><p className="mt-1 text-xs text-slate-500">Base: {unit(item.base_unit)}{item.reporting_unit ? ` · Reporting: ${unit(item.reporting_unit)}` : ''}</p></td>
+            <td className="px-5 py-3.5"><span className="font-bold tabular-nums text-slate-900">{number(item.quantity_on_hand)}</span> <span className="text-xs text-slate-500">{unit(item.base_unit)}</span></td><td className="px-5 py-3.5"><span className="font-semibold tabular-nums text-slate-700">{number(item.minimum_threshold)}</span> <span className="text-xs text-slate-500">{unit(item.base_unit)}</span></td>
+            <td className="px-5 py-3.5"><StockStatusBadge status={item.stock_status} /></td>{selectedBranch && <td className="px-5 py-3.5">{manage(item, `inventory-management-desktop-${item.inventory_item_id}`)}</td>}
+          </tr>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <tr><td colSpan={7} className="p-0"><ManagementPanel item={item} panelId={`inventory-management-desktop-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /></td></tr> : null}</Fragment>)}</tbody></table></div><div className="divide-y divide-slate-200 lg:hidden">{inventory.items.map(item => <article key={`${item.branch_id}:${item.inventory_item_id}`}><div className="px-4 py-4 sm:px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-bold text-[#17365d]">{item.display_name}</p><ItemState item={item} /></div><StockStatusBadge status={item.stock_status} /></div>{!selectedBranch ? <p className="mt-3 text-sm font-medium text-slate-700">{item.branch_name}{!item.branch_is_active ? <span className="ml-2 text-xs font-normal text-slate-500">Inactive branch</span> : null}</p> : null}<dl className="mt-3 grid gap-3 text-sm min-[430px]:grid-cols-3"><div><dt className="text-xs text-slate-500">Category / unit</dt><dd className="mt-1 font-medium text-slate-700">{humanLabel(item.category)}<span className="block text-xs font-normal text-slate-500">{unit(item.base_unit)}{item.reporting_unit ? ` · ${unit(item.reporting_unit)}` : ''}</span></dd></div><div><dt className="text-xs text-slate-500">Quantity</dt><dd className="mt-1 font-bold tabular-nums text-slate-900">{number(item.quantity_on_hand)} <span className="text-xs font-normal text-slate-500">{unit(item.base_unit)}</span></dd></div><div><dt className="text-xs text-slate-500">Minimum</dt><dd className="mt-1 font-semibold tabular-nums text-slate-700">{number(item.minimum_threshold)} <span className="text-xs font-normal text-slate-500">{unit(item.base_unit)}</span></dd></div></dl>{selectedBranch ? <div className="mt-3">{manage(item, `inventory-management-mobile-${item.inventory_item_id}`)}</div> : null}</div>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <ManagementPanel item={item} panelId={`inventory-management-mobile-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /> : null}</article>)}</div></>}
     </section>
-    {selectedBranch && selectedItem && keys && selectedItem.item_is_active && <section className={panel} aria-labelledby="operation-heading">
-      <h2 id="operation-heading" className="text-xl font-bold text-[#17365d]">Manage {selectedItem.display_name}</h2>
-      <div className="my-4 flex flex-wrap gap-2" aria-label="Inventory operation">
-        {(['restock', 'adjustment', 'threshold'] as const).map(op => <button key={op} type="button" aria-pressed={operation === op}
-          className={`min-h-11 rounded-lg px-4 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${operation === op ? 'bg-[#dff3f0] text-[#123f5b]' : 'border border-slate-300 text-slate-700'}`} onClick={() => setOperation(op)}>{op === 'adjustment' ? 'Manual adjustment' : op === 'threshold' ? 'Minimum threshold' : 'Restock'}</button>)}
-      </div>
-      {operation === 'restock' ? <RestockForm key={`${selectedItem.inventory_item_id}:restock`} item={selectedItem} requestKey={keys.restock} /> :
-        operation === 'adjustment' ? <AdjustmentForm key={`${selectedItem.inventory_item_id}:adjustment`} item={selectedItem} requestKey={keys.adjustment} /> :
-          <ThresholdForm key={`${selectedItem.inventory_item_id}:threshold`} item={selectedItem} />}
-    </section>}
-    <section className={panel} aria-labelledby="ledger-heading"><h2 id="ledger-heading" className="text-xl font-bold text-[#17365d]">Inventory movement history</h2>
-      <p className="mt-1 text-sm text-slate-600">Read only · newest first · 25 entries per page</p>
-      {transactions.items.length === 0 ? <p className="mt-4 text-slate-600">No movements on this page.</p> : <div className="mt-4 overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50"><tr>
-        {['When', 'Branch / item', 'Movement', 'Before → after', 'Actor / source', 'Related record', 'Reason'].map(h => <th key={h} scope="col" className="p-3">{h}</th>)}</tr></thead><tbody>{transactions.items.map(t => <tr key={t.id} className="border-t border-slate-200 align-top">
-          <td className="whitespace-nowrap p-3">{date(t.created_at)}</td><td className="p-3">{t.branch_name}<span className="block text-slate-600">{t.item_display_name} ({t.item_code}) · {unit(t.base_unit)}</span></td>
-          <td className="p-3">{t.transaction_type.replaceAll('_', ' ')}<span className="block tabular-nums">{t.quantity_delta > 0 ? '+' : ''}{number(t.quantity_delta)}</span></td>
-          <td className="whitespace-nowrap p-3 tabular-nums">{number(t.quantity_before)} → {number(t.quantity_after)}</td>
-          <td className="p-3">{t.actor_source}{t.actor_display_name && <span className="block text-slate-600">{t.actor_display_name}</span>}</td>
-          <td className="p-3 text-xs">{t.order_id && <span className="block">Order: {t.order_id}</span>}{t.release_record_id !== null && <span className="block">Release: {t.release_record_id}</span>}{!t.order_id && t.release_record_id === null && '—'}</td>
-          <td className="p-3">{t.reason || '—'}</td></tr>)}</tbody></table></div>}
-      <nav aria-label="Inventory movement pages" className="mt-4 flex items-center gap-3"><span className="text-sm text-slate-600">Page {transactions.current_page} of {Math.max(1, transactions.total_pages)} · {transactions.total_count} movements</span>
-        {transactions.current_page > 1 && <Link className="rounded-lg border border-slate-300 px-3 py-2 focus-visible:ring-2 focus-visible:ring-teal-700" href={url(selectedBranch, transactions.current_page - 1)}>Previous page</Link>}
-        {transactions.current_page < transactions.total_pages && <Link className="rounded-lg border border-slate-300 px-3 py-2 focus-visible:ring-2 focus-visible:ring-teal-700" href={url(selectedBranch, transactions.current_page + 1)}>Next page</Link>}</nav>
+    <section className={panel} aria-labelledby="ledger-heading"><h2 id="ledger-heading" className="text-xl font-bold text-[#17365d]">Movement History</h2>
+      {transactions.items.length === 0 ? <div className="mt-3 rounded-lg bg-slate-50 px-4 py-4"><p className="text-sm font-medium text-slate-600">No inventory movements yet.</p></div> : <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>
+        {['When', 'Branch / item', 'Movement', 'Before → after', 'Actor / source', 'Related record', 'Reason'].map(h => <th key={h} scope="col" className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-200">{transactions.items.map(t => <tr key={t.id} className="align-top">
+          <td className="whitespace-nowrap px-4 py-3">{date(t.created_at)}</td><td className="px-4 py-3 font-medium text-slate-800">{t.branch_name}<span className="mt-0.5 block font-normal text-slate-500">{t.item_display_name} · {unit(t.base_unit)}</span></td>
+          <td className="px-4 py-3 capitalize">{t.transaction_type.replaceAll('_', ' ')}<span className="mt-0.5 block font-semibold tabular-nums text-slate-800">{t.quantity_delta > 0 ? '+' : ''}{number(t.quantity_delta)}</span></td>
+          <td className="whitespace-nowrap px-4 py-3 tabular-nums">{number(t.quantity_before)} → {number(t.quantity_after)}</td>
+          <td className="px-4 py-3">{t.actor_source}{t.actor_display_name && <span className="mt-0.5 block text-slate-500">{t.actor_display_name}</span>}</td>
+          <td className="px-4 py-3 text-xs text-slate-600">{t.order_id && <span className="block">Order: {t.order_id}</span>}{t.release_record_id !== null && <span className="block">Release: {t.release_record_id}</span>}{!t.order_id && t.release_record_id === null && '—'}</td>
+          <td className="px-4 py-3 text-slate-700">{t.reason || '—'}</td></tr>)}</tbody></table></div>}
+      {transactions.total_count > 0 ? <nav aria-label="Inventory movement pages" className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center"><span className="text-sm text-slate-600">Page {transactions.current_page} of {Math.max(1, transactions.total_pages)} · {transactions.total_count} movements</span><div className="flex gap-2 sm:ml-auto">
+        {transactions.current_page > 1 && <Link className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-700" href={url(selectedBranch, transactions.current_page - 1)}>Previous page</Link>}
+        {transactions.current_page < transactions.total_pages && <Link className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-700" href={url(selectedBranch, transactions.current_page + 1)}>Next page</Link>}</div></nav> : null}
     </section>
-    <section className={panel} aria-labelledby="reconciliation-heading"><h2 id="reconciliation-heading" className="text-xl font-bold text-[#17365d]">Ledger and balance reconciliation</h2>
-      <p className="mt-1 text-sm text-slate-600">Read only integrity check. It does not change balances or ledger entries.</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">{[
-        ['Checked', reconciliation.summary.total_checked], ['Consistent', reconciliation.summary.consistent_count],
-        ['Discrepancies', reconciliation.summary.discrepancy_count],
-      ].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 p-4"><h3 className="text-sm font-semibold">{label}</h3><p className="text-2xl font-bold tabular-nums">{value}</p></div>)}</div>
-      {reconciliation.summary.discrepancy_count === 0 ? <p className="mt-4 text-sm text-slate-600">No discrepancies found in the selected balances.</p> :
-        <div className="mt-4 overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50"><tr><th scope="col" className="p-3">Branch / item</th><th scope="col" className="p-3">Balance</th><th scope="col" className="p-3">Ledger</th><th scope="col" className="p-3">Issues</th></tr></thead>
-          <tbody>{reconciliation.items.filter(r => r.status === 'discrepancy').map(r => <tr key={`${r.branch_id}:${r.inventory_item_id}`} className="border-t border-slate-200"><td className="p-3">{r.branch_name} · {r.item_display_name} ({r.item_code}){!r.item_is_active && ' · inactive'}</td>
-            <td className="p-3 tabular-nums">{number(r.quantity_on_hand)} {unit(r.base_unit)}</td><td className="p-3">{r.transaction_count} entries · {r.chain_break_count} chain breaks</td>
-            <td className="p-3"><ul className="list-inside list-disc">{r.issues.map(issue => <li key={issue}>{issueLabel[issue]}</li>)}</ul></td></tr>)}</tbody></table></div>}
+    <section className={panel} aria-labelledby="reconciliation-heading"><div><h2 id="reconciliation-heading" className="text-xl font-bold text-[#17365d]">Inventory Integrity</h2><p className="mt-1 text-sm text-slate-500">Checks that current stock matches recorded inventory movements.</p></div>
+      {reconciliation.summary.discrepancy_count === 0 ? <div className="mt-4"><div className="flex items-center gap-2 text-emerald-800"><span aria-hidden="true" className="flex size-6 items-center justify-center rounded-full bg-emerald-100 ring-1 ring-inset ring-emerald-200"><svg viewBox="0 0 20 20" fill="currentColor" className="size-4"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.051l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.816a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" /></svg></span><p className="font-bold">Inventory records are consistent</p></div><p className="mt-2 text-sm text-slate-600">All {reconciliation.summary.total_checked} inventory balances are consistent with recorded movement history.</p><dl className="mt-4 grid overflow-hidden rounded-lg border border-slate-200 min-[420px]:grid-cols-3 min-[420px]:divide-x min-[420px]:divide-slate-200">{[
+        ['Checked', reconciliation.summary.total_checked], ['Consistent', reconciliation.summary.consistent_count], ['Issues', reconciliation.summary.discrepancy_count],
+      ].map(([label, value]) => <div key={label} className="flex items-baseline justify-between gap-3 border-t border-slate-200 px-4 py-2.5 first:border-t-0 min-[420px]:block min-[420px]:border-t-0"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt><dd className="font-bold tabular-nums text-[#17365d] min-[420px]:mt-1">{value}</dd></div>)}</dl></div> : <><div className="mt-4 flex items-center gap-2 text-red-800"><span aria-hidden="true" className="flex size-6 items-center justify-center rounded-full bg-red-100 text-sm font-bold ring-1 ring-inset ring-red-200">!</span><p className="font-bold">Inventory issues detected</p></div><div className="mt-4 grid overflow-hidden rounded-lg border border-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-slate-200">{[
+        ['Checked', reconciliation.summary.total_checked], ['Consistent', reconciliation.summary.consistent_count], ['Issues', reconciliation.summary.discrepancy_count],
+      ].map(([label, value]) => <div key={label} className="border-t border-slate-200 px-4 py-3 first:border-t-0 sm:border-t-0"><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h3><p className={`mt-1 text-2xl font-extrabold tabular-nums ${label === 'Issues' ? 'text-red-800' : 'text-[#17365d]'}`}>{value}</p></div>)}</div>
+        <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th scope="col" className="px-4 py-3 font-semibold">Branch / item</th><th scope="col" className="px-4 py-3 font-semibold">Balance</th><th scope="col" className="px-4 py-3 font-semibold">Ledger</th><th scope="col" className="px-4 py-3 font-semibold">Issues</th></tr></thead>
+          <tbody className="divide-y divide-slate-200">{reconciliation.items.filter(r => r.status === 'discrepancy').map(r => <tr key={`${r.branch_id}:${r.inventory_item_id}`}><td className="px-4 py-3 font-medium text-slate-800">{r.branch_name} · {r.item_display_name}{!r.item_is_active && ' · inactive'}</td>
+            <td className="px-4 py-3 tabular-nums">{number(r.quantity_on_hand)} {unit(r.base_unit)}</td><td className="px-4 py-3">{r.transaction_count} entries · {r.chain_break_count} chain breaks</td>
+            <td className="px-4 py-3"><ul className="list-inside list-disc space-y-1">{r.issues.map(issue => <li key={issue}>{issueLabel[issue]}</li>)}</ul></td></tr>)}</tbody></table></div></>}
     </section>
   </div></main>
 }

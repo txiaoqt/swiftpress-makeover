@@ -1,0 +1,111 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=extensions,public,pg_catalog;
+SELECT no_plan();
+
+SELECT is((SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20261001122000'),1::bigint,'Tarpaulin correction migration applied once');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'public application table count remains 40');
+SELECT ok((SELECT is_active AND allows_registered_orders AND NOT allows_walk_in_orders AND NOT requires_afa AND maximum_files=1 AND maximum_file_size_bytes=104857600 AND queue_lane='tarpaulin' AND estimate_mode='production_window' FROM public.services WHERE code='tarpaulin_printing'),'Registered-only Tarpaulin contract and exact 100 MiB limit remain');
+SELECT is((SELECT allowed_extensions FROM public.services WHERE code='tarpaulin_printing'),ARRAY['pdf','docx','png','jpg','jpeg'],'customer artwork formats remain unchanged');
+SELECT ok(NOT has_table_privilege('authenticated','public.order_files','SELECT') AND NOT has_table_privilege('service_role','public.order_files','SELECT'),'upload reason projection adds no direct browser or gateway file-table SELECT');
+SELECT ok(has_column_privilege('swiftpress_function_owner','public.order_files','validation_message','SELECT') AND NOT has_table_privilege('swiftpress_function_owner','public.order_files','SELECT'),'upload-context owner has narrow validation reason column authority');
+SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_function_owner' AND prosecdef AND proconfig @> ARRAY['search_path=pg_catalog'] FROM pg_proc WHERE oid='public.get_registered_customer_upload_context(uuid)'::regprocedure),'customer upload-context owner and security boundary preserved');
+SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_registered_order_owner' AND prosecdef AND proconfig @> ARRAY['search_path=pg_catalog'] FROM pg_proc WHERE oid='public.get_branch_tarpaulin_queue()'::regprocedure),'Tarpaulin queue projection retains isolated owner and safe search path');
+SELECT ok(NOT has_function_privilege('anon','public.get_tarpaulin_revision_recording_state(uuid,text)','EXECUTE') AND NOT has_function_privilege('authenticated','public.get_tarpaulin_revision_recording_state(uuid,text)','EXECUTE') AND has_function_privilege('service_role','public.get_tarpaulin_revision_recording_state(uuid,text)','EXECUTE'),'revision-state reader is service-role-only');
+SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_registered_order_owner' AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[] FROM pg_proc WHERE oid='public.get_tarpaulin_revision_recording_state(uuid,text)'::regprocedure),'revision-state reader uses the protected order owner');
+SELECT ok((SELECT NOT public FROM storage.buckets WHERE id='order-files'),'order-files Storage bucket remains private');
+
+INSERT INTO public.branches(id,name,address,is_active) VALUES
+('00000000-0000-4000-8000-000000194001','Tarpaulin Branch 194','Branch 194',true),
+('00000000-0000-4000-8000-000000194002','Other Branch 194','Other 194',true);
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
+('00000000-0000-4000-8000-000000194011','authenticated','authenticated','customer-194@example.invalid','',now(),'{}','{}',now(),now()),
+('00000000-0000-4000-8000-000000194012','authenticated','authenticated','admin-194@example.invalid','',now(),'{}','{}',now(),now()),
+('00000000-0000-4000-8000-000000194013','authenticated','authenticated','other-admin-194@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES
+('00000000-0000-4000-8000-000000194011','Customer 194','customer',NULL,true),
+('00000000-0000-4000-8000-000000194012','Admin 194','branch_admin','00000000-0000-4000-8000-000000194001',true),
+('00000000-0000-4000-8000-000000194013','Other Admin 194','branch_admin','00000000-0000-4000-8000-000000194002',true);
+UPDATE public.branch_inventory SET quantity_on_hand=10000 WHERE branch_id='00000000-0000-4000-8000-000000194001';
+INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order_type,status,quantity,branch_locked_at)
+SELECT ('00000000-0000-4000-8000-00000019410'||n)::uuid,'00000000-0000-4000-8000-000000194001','00000000-0000-4000-8000-000000194011','tarpaulin_printing','registered','draft',1,now() FROM generate_series(1,4) n;
+INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,validation_status,page_count)
+SELECT ('00000000-0000-4000-8000-00000019420'||n)::uuid,('00000000-0000-4000-8000-00000019410'||n)::uuid,1,'registered','artwork-'||n||'.pdf','application/pdf','pdf',4096,repeat('a',64),repeat('a',64),'order-files','registered/tarpaulin-test-194/'||n,'valid',1
+FROM generate_series(1,3) n;
+INSERT INTO storage.objects(bucket_id,name) SELECT original_bucket,original_object_path FROM public.order_files WHERE id IN
+('00000000-0000-4000-8000-000000194201','00000000-0000-4000-8000-000000194202','00000000-0000-4000-8000-000000194203');
+INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,original_bucket,original_object_path,validation_status,validation_message)
+VALUES('00000000-0000-4000-8000-000000194204','00000000-0000-4000-8000-000000194104',1,'registered','invalid-artwork.pdf','application/pdf','pdf',4096,repeat('b',64),'order-files','registered/tarpaulin-test-194/4','invalid','Tarpaulin files must contain exactly one printable page or design.');
+
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000194011","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT is((public.get_registered_customer_upload_context('00000000-0000-4000-8000-000000194104')->'files'->0->>'validation_message'),'Tarpaulin files must contain exactly one printable page or design.','trusted persisted invalid reason appears in active-file context');
+SELECT is((public.get_registered_customer_upload_context('00000000-0000-4000-8000-000000194104')->>'maximum_file_size_bytes')::bigint,104857600::bigint,'upload context preserves exact Tarpaulin file ceiling');
+RESET ROLE;
+UPDATE public.order_files SET deleted_at=now(),deletion_reason='customer_removed_before_proceed' WHERE id='00000000-0000-4000-8000-000000194204';
+SET LOCAL ROLE authenticated;
+SELECT is(jsonb_array_length(public.get_registered_customer_upload_context('00000000-0000-4000-8000-000000194104')->'files'),0,'tombstoned file is absent from active-file projection');
+SELECT is(jsonb_array_length(public.get_registered_customer_upload_context('00000000-0000-4000-8000-000000194104')->'pending_removals'),1,'pending-removal quarantine remains projected');
+SELECT ok((public.get_registered_customer_upload_context('00000000-0000-4000-8000-000000194104')->>'can_upload_more')::boolean=false AND public.get_registered_customer_upload_context('00000000-0000-4000-8000-000000194104')->'next_storage_object_name'='null'::jsonb,'pending removal blocks replacement admission');
+RESET ROLE;
+
+CREATE TEMP TABLE tarpaulin_194(n integer PRIMARY KEY,submission_id uuid,payment_id uuid,order_id uuid,amount_centavos bigint);
+GRANT SELECT,UPDATE ON tarpaulin_194 TO authenticated,service_role;
+INSERT INTO tarpaulin_194(n,submission_id) SELECT n,('00000000-0000-4000-8000-00000019410'||n)::uuid FROM generate_series(1,3) n;
+CREATE TEMP TABLE config_194(size_id uuid,material_id uuid);
+INSERT INTO config_194 SELECT s.id,m.id FROM public.tarpaulin_sizes s CROSS JOIN public.tarpaulin_materials m WHERE s.short_side_ft=3 AND s.long_side_ft=6 AND m.is_default AND m.is_active;
+GRANT SELECT ON config_194 TO authenticated;
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$SELECT public.set_registered_customer_tarpaulin_configuration(submission_id,(SELECT size_id FROM config_194),(SELECT material_id FROM config_194),false,1,'four_corner_eyelets',false,n>1) FROM tarpaulin_194 ORDER BY n$$,'canonical Tarpaulin configuration accepts print-ready and layout orders');
+SELECT lives_ok($$SELECT public.calculate_registered_customer_tarpaulin_cost(submission_id) FROM tarpaulin_194 ORDER BY n$$,'canonical Tarpaulin cost succeeds');
+SELECT lives_ok($$SELECT public.proceed_registered_customer_tarpaulin_submission(submission_id) FROM tarpaulin_194 ORDER BY n$$,'canonical Tarpaulin Proceed locks source artifacts');
+UPDATE tarpaulin_194 SET payment_id=(public.get_or_create_registered_customer_paymongo_payment(submission_id)->>'payment_id')::uuid;
+SELECT lives_ok($$SELECT public.attach_registered_customer_paymongo_checkout(payment_id,'cs_tarp194'||n,'https://checkout.paymongo.com/cs_tarp194'||n) FROM tarpaulin_194 ORDER BY n$$,'existing checkout attachment succeeds');
+RESET ROLE;
+UPDATE tarpaulin_194 t SET amount_centavos=round(s.total_amount*100)::bigint FROM public.order_submissions s WHERE s.id=t.submission_id;
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+SELECT lives_ok($$SELECT public.confirm_registered_customer_paymongo_payment(payment_id,'cs_tarp194'||n,'pay_tarp194'||n,amount_centavos,now(),'evt_tarp194'||n,false) FROM tarpaulin_194 ORDER BY n$$,'trusted finalization creates three paid Tarpaulin orders');
+RESET ROLE;
+UPDATE tarpaulin_194 t SET order_id=o.id FROM public.orders o WHERE o.submission_id=t.submission_id;
+SELECT is((SELECT count(*) FROM tarpaulin_194 WHERE order_id IS NOT NULL),3::bigint,'three Tarpaulin orders exist for queue-gap regression');
+UPDATE public.queue_entries SET position=9 WHERE order_id=(SELECT order_id FROM tarpaulin_194 WHERE n=3);
+UPDATE public.queue_entries SET position=5 WHERE order_id=(SELECT order_id FROM tarpaulin_194 WHERE n=2);
+UPDATE public.queue_entries SET position=2 WHERE order_id=(SELECT order_id FROM tarpaulin_194 WHERE n=1);
+SELECT is((SELECT array_agg(position ORDER BY position) FROM public.queue_entries WHERE order_id IN(SELECT order_id FROM tarpaulin_194)),ARRAY[2,5,9],'persisted Tarpaulin FIFO evidence retains gaps');
+
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000194013","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT is(jsonb_array_length(public.get_branch_tarpaulin_queue()),0,'other-branch staff cannot view Tarpaulin queue');
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000194012","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT array_agg((row->>'position')::integer ORDER BY (row->>'position')::integer) FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row),ARRAY[1,2,3],'active persisted gaps 2/5/9 display as ranks 1/2/3');
+SELECT is((SELECT (row->>'position')::integer FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE (row->>'id')::uuid=(SELECT order_id FROM tarpaulin_194 WHERE n=1)),1,'first active waiting Tarpaulin displays Queue #1');
+SELECT lives_ok($$SELECT public.start_next_tarpaulin_order(order_id) FROM tarpaulin_194 WHERE n=1$$,'Tarpaulin Start still chooses persisted FIFO first candidate');
+SELECT is((SELECT row->'position' FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE (row->>'id')::uuid=(SELECT order_id FROM tarpaulin_194 WHERE n=1)),'null'::jsonb,'Processing order has no waiting queue number');
+SELECT is((SELECT array_agg((row->>'position')::integer ORDER BY (row->>'position')::integer) FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE row->>'status'='confirmed'),ARRAY[1,2],'remaining waiting orders rerank contiguously');
+SELECT lives_ok($$SELECT public.mark_tarpaulin_order_ready(order_id) FROM tarpaulin_194 WHERE n=1$$,'print-ready order reaches Ready without changing Tarpaulin FIFO history');
+SELECT is((SELECT row->'position' FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE (row->>'id')::uuid=(SELECT order_id FROM tarpaulin_194 WHERE n=1)),'null'::jsonb,'Ready order has no waiting queue number');
+RESET ROLE;
+SELECT is((SELECT array_agg(position ORDER BY position) FROM public.queue_entries WHERE order_id IN(SELECT order_id FROM tarpaulin_194)),ARRAY[2,5,9],'display reads do not renumber persisted positions');
+SELECT is((SELECT count(*) FROM public.queue_entries WHERE branch_id='00000000-0000-4000-8000-000000194001' AND queue_lane='standard'),0::bigint,'Tarpaulin queue operations never create Standard lane entries');
+
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+SELECT ok((public.get_tarpaulin_revision_recording_state((SELECT order_id FROM tarpaulin_194 WHERE n=2),'tarpaulin-revisions/'||(SELECT order_id FROM tarpaulin_194 WHERE n=2)::text||'/test-194.pdf')->>'recording_eligible')::boolean,'paid unapproved layout order is eligible for revision recording');
+SELECT is((public.get_tarpaulin_revision_recording_state((SELECT order_id FROM tarpaulin_194 WHERE n=2),'tarpaulin-revisions/'||(SELECT order_id FROM tarpaulin_194 WHERE n=2)::text||'/test-194.pdf')->>'version')::integer,0,'revision-state reader returns current version without mutation');
+SELECT throws_ok($$SELECT public.get_tarpaulin_revision_recording_state('00000000-0000-4000-8000-000000194999','tarpaulin-revisions/00000000-0000-4000-8000-000000194999/test.pdf')$$,'P0002',NULL,'revision-state reader rejects missing order');
+RESET ROLE;
+INSERT INTO storage.objects(bucket_id,name) SELECT 'order-files','tarpaulin-revisions/'||order_id::text||'/test-194.pdf' FROM tarpaulin_194 WHERE n=2;
+SET LOCAL ROLE service_role;
+SELECT is((public.record_tarpaulin_layout_revision((SELECT order_id FROM tarpaulin_194 WHERE n=2),'00000000-0000-4000-8000-000000194012',0,'test-194.pdf','tarpaulin-revisions/'||(SELECT order_id FROM tarpaulin_194 WHERE n=2)::text||'/test-194.pdf','application/pdf',4096,repeat('c',64))->>'version')::integer,1,'frozen trusted revision recorder remains canonical authority');
+SELECT ok((public.get_tarpaulin_revision_recording_state((SELECT order_id FROM tarpaulin_194 WHERE n=2),'tarpaulin-revisions/'||(SELECT order_id FROM tarpaulin_194 WHERE n=2)::text||'/test-194.pdf')->>'is_canonical')::boolean,'reader identifies recorded canonical object before cleanup');
+SELECT ok(NOT (public.get_tarpaulin_revision_recording_state((SELECT order_id FROM tarpaulin_194 WHERE n=2),'tarpaulin-revisions/'||(SELECT order_id FROM tarpaulin_194 WHERE n=2)::text||'/other-194.pdf')->>'is_canonical')::boolean,'reader distinguishes unrecorded temporary object');
+SELECT throws_ok($$SELECT public.record_tarpaulin_layout_revision((SELECT order_id FROM tarpaulin_194 WHERE n=2),'00000000-0000-4000-8000-000000194012',0,'test-194.pdf','tarpaulin-revisions/'||(SELECT order_id FROM tarpaulin_194 WHERE n=2)::text||'/test-194.pdf','application/pdf',4096,repeat('c',64)) FROM tarpaulin_194 WHERE n=2$$,'40001',NULL,'expected-version replay remains rejected');
+RESET ROLE;
+SELECT is((SELECT tarpaulin_layout_revision_version FROM public.order_files WHERE order_id=(SELECT order_id FROM tarpaulin_194 WHERE n=2)),1,'state reads and stale replay leave canonical version unchanged');
+SELECT ok((SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN('public.order_files'::regclass,'public.orders'::regclass,'public.payments'::regclass,'public.queue_entries'::regclass)),'Tarpaulin evidence tables retain RLS');
+SELECT ok(NOT has_function_privilege('anon','public.get_branch_tarpaulin_queue()','EXECUTE') AND NOT has_function_privilege('service_role','public.get_branch_tarpaulin_queue()','EXECUTE'),'queue read remains authenticated Branch Admin only');
+SELECT * FROM finish();
+ROLLBACK;

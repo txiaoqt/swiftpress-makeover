@@ -13,6 +13,24 @@ export type GuestBwPrintState={status:'idle'|'error';message:string}
 export type GuestServiceConfigurationState={status:'idle'|'error';message:string}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 function integer(value:FormDataEntryValue|null){if(typeof value!=='string'||!/^(0|[1-9][0-9]*)$/.test(value))return null;const n=Number(value);return Number.isSafeInteger(n)?n:null}
+function laminationTargets(formData:FormData,copies:number){
+  const targets:Array<{file_id:string;page_number:number;quantity:number}>=[]
+  const keys=new Set<string>()
+  for(const [key,value] of formData.entries()){
+    if(!key.startsWith('lamination_quantity:'))continue
+    const parts=key.split(':')
+    const page=integer(parts[2]??null),count=integer(value)
+    if(parts.length!==3||!uuid.test(parts[1])||page===null||page<1||count===null||count<1||count>copies||keys.has(key))return null
+    keys.add(key);targets.push({file_id:parts[1],page_number:page,quantity:count})
+  }
+  return targets
+}
+function laminationError(message:string|undefined){
+  if(message?.includes('Lamination targets must be printable'))return 'Blank pages are skipped and cannot be selected for lamination.'
+  if(message?.includes('Lamination quantity is invalid'))return 'Lamination quantity must be a whole number from 1 through Copies.'
+  if(message?.includes('Lamination target analysis is unavailable')||message?.includes('Lamination targets are invalid'))return 'This page is not currently available for lamination. Refresh the analysis results and try again.'
+  return null
+}
 
 export async function saveGuestBookBindingConfiguration(submissionId:string,_previous:GuestBookBindingState,formData:FormData):Promise<GuestBookBindingState>{
   if(!uuid.test(submissionId)) return {status:'error',message:'This Guest order is unavailable.'}
@@ -36,10 +54,13 @@ export async function saveGuestBookBindingConfiguration(submissionId:string,_pre
 export async function saveGuestColoredPrintConfiguration(submissionId:string,_previous:GuestServiceConfigurationState,formData:FormData):Promise<GuestServiceConfigurationState>{
   if(!uuid.test(submissionId))return{status:'error',message:'This Guest order is unavailable.'}
   const paper=formData.get('paper_size'),stockRaw=formData.get('paper_stock'),stock=stockRaw===''?null:stockRaw,quantity=integer(formData.get('quantity')),finishing=formData.get('finishing_code'),folderRaw=formData.get('folder_quantity'),folder=folderRaw===null||folderRaw===''?null:integer(folderRaw)
-  if(!isColoredPaperSize(paper)||(stock!==null&&!isColoredPaperStock(stock))||!isValidColoredStockSize(stock,paper)||quantity===null||quantity<1||typeof finishing!=='string'||!['none','staple','folder'].includes(finishing)||(finishing==='folder'&&(folder===null||folder<1))||(finishing!=='folder'&&folder!==null))return{status:'error',message:'Review the Colored Print preferences and try again.'}
+  if(!isColoredPaperSize(paper)||(stock!==null&&!isColoredPaperStock(stock))||!isValidColoredStockSize(stock,paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','lamination'].includes(finishing)||(finishing==='folder'&&(folder===null||folder<1))||(finishing!=='folder'&&folder!==null))return{status:'error',message:'Review the Colored Print preferences and try again.'}
+  const targets=laminationTargets(formData,quantity)
+  if(targets===null)return{status:'error',message:'Lamination quantity must be a whole number from 1 through Copies.'}
+  if((finishing==='lamination')!==(targets.length>0))return{status:'error',message:'Select a page to laminate.'}
   const credentials=await readGuestCredentials();if(!credentials)redirect('/guest/session-ended');const admin=createAdminClient();const args={p_session_id:credentials.sessionId,p_access_token:credentials.token,p_submission_id:submissionId}
-  const saved=await admin.rpc('set_guest_colored_print_configuration',{...args,p_paper_size:paper,p_paper_stock:stock,p_quantity:quantity,p_finishing_code:finishing,p_folder_quantity:folder,p_lamination_targets:[]})
-  if(saved.error?.code==='28000')redirect('/guest/session-ended');if(saved.error||!parseColoredPrintConfiguration(saved.data))return{status:'error',message:'Colored Print preferences could not be saved.'}
+  const saved=await admin.rpc('set_guest_colored_print_configuration',{...args,p_paper_size:paper,p_paper_stock:stock,p_quantity:quantity,p_finishing_code:finishing,p_folder_quantity:folder,p_lamination_targets:targets})
+  if(saved.error?.code==='28000')redirect('/guest/session-ended');const targetError=laminationError(saved.error?.message);if(targetError)return{status:'error',message:targetError};if(saved.error||!parseColoredPrintConfiguration(saved.data))return{status:'error',message:'Colored Print preferences could not be saved.'}
   const cost=await admin.rpc('calculate_guest_colored_print_cost',args);if(cost.error?.code==='28000')redirect('/guest/session-ended');if(cost.error||!parseColoredCostPreview(cost.data))return{status:'error',message:'Preferences were saved, but the trusted cost could not be calculated.'};redirect(`/guest/order/draft/${submissionId}/review`)
 }
 
@@ -57,14 +78,15 @@ export async function saveGuestBwPrintConfiguration(submissionId:string,_previou
   const folder=folderRaw===null||folderRaw===''?null:integer(folderRaw)
   if(!isBwPaperSize(paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','lamination'].includes(finishing))return{status:'error',message:'Review the B&W Print preferences and try again.'}
   if((finishing==='folder'&&(folder===null||folder<1||folder>postgresIntegerMaximum))||(finishing!=='folder'&&folder!==null))return{status:'error',message:'Enter a valid Folder quantity.'}
-  const targets:Array<{file_id:string;page_number:number;quantity:number}>=[]
-  for(const [key,value] of formData.entries())if(key.startsWith('lamination_quantity:')&&value!==''){const parts=key.split(':');const page=Number(parts[2]);const count=integer(value);if(parts.length!==3||!uuid.test(parts[1])||!Number.isSafeInteger(page)||page<1||count===null||count<1||count>quantity)return{status:'error',message:'Select valid Lamination pages and quantities.'};targets.push({file_id:parts[1],page_number:page,quantity:count})}
+  const targets=laminationTargets(formData,quantity)
+  if(targets===null)return{status:'error',message:'Lamination quantity must be a whole number from 1 through Copies.'}
   if((finishing==='lamination')!==(targets.length>0))return{status:'error',message:'Select valid Lamination pages and quantities.'}
   const credentials=await readGuestCredentials();if(!credentials)redirect('/guest/session-ended')
   const admin=createAdminClient()
   const saved=await admin.rpc('set_guest_bw_print_configuration',{p_session_id:credentials.sessionId,p_access_token:credentials.token,p_submission_id:submissionId,p_paper_size:paper,p_quantity:quantity,p_finishing_code:finishing,p_folder_quantity:folder,p_lamination_targets:targets})
   if(saved.error?.code==='28000')redirect('/guest/session-ended')
-  if(saved.error?.message.includes('Lamination targets'))return{status:'error',message:'Blank pages are skipped and cannot be laminated.'}
+  const targetError=laminationError(saved.error?.message)
+  if(targetError)return{status:'error',message:targetError}
   if(saved.error||!parseBwPrintConfiguration(saved.data))return{status:'error',message:'B&W preferences could not be saved. Please try again.'}
   const cost=await admin.rpc('calculate_guest_bw_print_cost',{p_session_id:credentials.sessionId,p_access_token:credentials.token,p_submission_id:submissionId})
   if(cost.error?.code==='28000')redirect('/guest/session-ended')

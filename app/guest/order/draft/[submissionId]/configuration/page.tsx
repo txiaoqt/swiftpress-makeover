@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { readGuestCredentials } from '../../../../../../lib/auth/guest-session'
 import { parseRegisteredCustomerBookBindingConfiguration } from '../../../../../../lib/order/registered-customer-book-binding-configuration'
 import { parseBwAnalysisResults, parseBwPrintConfiguration } from '../../../../../../lib/order/registered-customer-bw-print'
-import { parseColoredPrintConfiguration } from '../../../../../../lib/order/registered-customer-colored-print'
+import { parseColoredAnalysisResults, parseColoredPrintConfiguration } from '../../../../../../lib/order/registered-customer-colored-print'
 import { parsePhotoConfiguration } from '../../../../../../lib/order/registered-customer-photo-print'
 import { createAdminClient } from '../../../../../../lib/supabase/admin'
 import { logGuestRpcDiagnostic } from '../../../../../../lib/guest/guest-rpc-diagnostic'
@@ -43,12 +43,22 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
   if (parsed && parsed.submission_id !== submissionId) logGuestRpcDiagnostic({ rpc, stage: 'identity_mismatch', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
   if (!parsed || parsed.service_code !== service || parsed.submission_id !== submissionId) throw new Error('SwiftPress could not load the Guest configuration')
   let blankPageKeys: string[] = []
+  let printablePageKeys: string[] = []
    if (bw) {
     const analysisResponse = await admin.rpc('get_guest_bw_print_analysis_results', args)
     if (analysisResponse.error?.code === '28000') redirect('/guest/session-ended')
     const analysis = analysisResponse.error ? null : parseBwAnalysisResults(analysisResponse.data)
     if (!analysis || analysis.submission_id !== submissionId) throw new Error('SwiftPress could not load trusted B&W analysis')
-    blankPageKeys = analysis.files.flatMap((file) => file.analysis?.pages.filter((page) => page.is_blank).map((page) => `${file.file_id}:${page.page_number}`) ?? [])
+    blankPageKeys = analysis.files.flatMap((file) => file.analysis?.status === 'completed' ? file.analysis.pages.filter((page) => page.is_blank).map((page) => `${file.file_id}:${page.page_number}`) : [])
+    printablePageKeys = analysis.files.flatMap((file) => file.analysis?.status === 'completed' ? file.analysis.pages.filter((page) => !page.is_blank).map((page) => `${file.file_id}:${page.page_number}`) : [])
+  }
+  let coloredPrintablePageKeys: string[] = []
+  if (colored) {
+    const analysisResponse = await admin.rpc('get_guest_colored_print_analysis_results', args)
+    if (analysisResponse.error?.code === '28000') redirect('/guest/session-ended')
+    const analysis = analysisResponse.error ? null : parseColoredAnalysisResults(analysisResponse.data)
+    if (!analysis || analysis.submission_id !== submissionId || analysis.service_code !== 'colored_print') throw new Error('SwiftPress could not load trusted Colored analysis')
+    coloredPrintablePageKeys = analysis.files.flatMap((file) => file.analysis?.status === 'completed' ? file.analysis.pages.filter((page) => !page.is_blank).map((page) => `${file.file_id}:${page.page_number}`) : [])
   }
   const title = bw ? 'B&W Print' : colored ? 'Colored Print' : photo ? 'Photo Print' : 'Book Binding'
   return <main className="min-h-screen bg-white px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
@@ -68,8 +78,8 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
         <p className="mt-3 text-lg text-slate-700">Set your {title} preferences. Your Guest branch remains fixed.</p>
       </header>
       {book ? <GuestBookBindingForm configuration={book} /> : null}
-      {bw ? <GuestBwPrintForm configuration={bw} blankPageKeys={blankPageKeys} /> : null}
-      {colored ? <GuestColoredPrintForm configuration={colored} /> : null}
+      {bw ? <GuestBwPrintForm configuration={bw} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} /> : null}
+      {colored ? <GuestColoredPrintForm configuration={colored} printablePageKeys={coloredPrintablePageKeys} /> : null}
       {photo ? <GuestPhotoPrintForm configuration={photo} /> : null}
     </div>
   </main>

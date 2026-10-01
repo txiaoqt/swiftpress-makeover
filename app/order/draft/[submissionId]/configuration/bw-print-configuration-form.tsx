@@ -34,7 +34,7 @@ const finishingOptions: Array<{ value: BwFinishingCode; label: string }> = [
   { value: 'folder', label: 'Folder' }, { value: 'lamination', label: 'Lamination' },
 ]
 
-export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys }: { initialConfiguration: BwPrintConfiguration | ColoredPrintConfiguration; blankPageKeys: string[] }) {
+export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, printablePageKeys }: { initialConfiguration: BwPrintConfiguration | ColoredPrintConfiguration; blankPageKeys: string[]; printablePageKeys: string[] }) {
   const router = useRouter()
   const isColored = initialConfiguration.service_code === 'colored_print'
   const inFlight = useRef(false)
@@ -46,13 +46,32 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys }
   const [finishing, setFinishing] = useState<BwFinishingCode>(initialConfiguration.finishing_items[0]?.finishing_code ?? 'none')
   const [folderQuantity, setFolderQuantity] = useState(String(initialConfiguration.finishing_items.find((item) => item.finishing_code === 'folder')?.quantity ?? 1))
   const blankPages = new Set(blankPageKeys)
-  const [lamination, setLamination] = useState<Record<string, number>>(() => Object.fromEntries(initialConfiguration.finishing_items.filter((item) => item.finishing_code === 'lamination' && item.target_file_id && item.target_page_number && !blankPages.has(`${item.target_file_id}:${item.target_page_number}`)).map((item) => [`${item.target_file_id}:${item.target_page_number}`, item.quantity])))
+  const printablePages = new Set(printablePageKeys)
+  const [lamination, setLamination] = useState<Record<string, number>>(() => Object.fromEntries(initialConfiguration.finishing_items.filter((item) => item.finishing_code === 'lamination' && item.target_file_id && item.target_page_number && printablePages.has(`${item.target_file_id}:${item.target_page_number}`)).map((item) => [`${item.target_file_id}:${item.target_page_number}`, item.quantity])))
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
 
   function changeCopies(delta: number) {
     const current = Number(copies)
-    setCopies(String(Number.isSafeInteger(current) ? Math.min(postgresIntegerMaximum, Math.max(1, current + delta)) : 1))
+    updateCopies(Number.isSafeInteger(current) ? Math.min(postgresIntegerMaximum, Math.max(1, current + delta)) : 1)
+  }
+
+  function updateCopies(next: number) {
+    if (!Number.isSafeInteger(next) || next < 1 || next > postgresIntegerMaximum) return
+    setCopies(String(next))
+    setLamination((current) => Object.fromEntries(Object.entries(current).map(([key, quantity]) => [key, Math.min(quantity, next)])))
+  }
+
+  function typeCopies(value: string) {
+    if (!/^[1-9][0-9]*$/.test(value)) return
+    updateCopies(Number(value))
+  }
+
+  function typeLaminationQuantity(key: string, value: string) {
+    if (!/^[1-9][0-9]*$/.test(value)) return
+    const quantity = Number(value)
+    if (!Number.isSafeInteger(quantity) || quantity > Number(copies)) return
+    setLamination((current) => ({ ...current, [key]: quantity }))
   }
 
   function changeFolderQuantity(delta: number) {
@@ -132,7 +151,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys }
           <label htmlFor="bw-copies" className="text-sm font-semibold text-slate-900">Copies</label>
           <div className="mt-3 flex w-full max-w-56 items-stretch">
             <button type="button" onClick={() => changeCopies(-1)} disabled={Number(copies) <= 1} className="flex size-11 shrink-0 items-center justify-center rounded-l-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Decrease copies">−</button>
-            <input id="bw-copies" value={copies} onChange={(event) => setCopies(event.target.value)} inputMode="numeric" className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30" />
+            <input id="bw-copies" value={copies} onChange={(event) => typeCopies(event.target.value)} inputMode="numeric" className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30" />
             <button type="button" onClick={() => changeCopies(1)} disabled={Number(copies) >= postgresIntegerMaximum} className="flex size-11 shrink-0 items-center justify-center rounded-r-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Increase copies">+</button>
           </div>
         </div>
@@ -155,21 +174,21 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys }
           <h3 className="text-sm font-semibold text-slate-900">Pages to laminate</h3>
           <p className="mt-1 text-sm text-slate-600">Select the pages you want laminated and set the quantity for each.</p>
           <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">{initialConfiguration.files.flatMap((file) => Array.from({ length: file.page_count }, (_, index) => {
-            const page = index + 1; const key = `${file.id}:${page}`; const isBlank = blankPages.has(key); const selected = key in lamination
+            const page = index + 1; const key = `${file.id}:${page}`; const isBlank = blankPages.has(key); const isPrintable = printablePages.has(key); const selected = isPrintable && key in lamination
             const laminationQuantity = lamination[key] ?? 0
             const copyCount = Number(copies)
             const maximumLaminationQuantity = Number.isSafeInteger(copyCount) && copyCount >= 1 ? Math.min(copyCount, postgresIntegerMaximum) : 1
             return <div key={key} className="grid gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center">
               <div className="flex min-w-0 items-start gap-3">
-                <input id={`laminate-${key}`} type="checkbox" disabled={isBlank} checked={selected} onChange={(event) => setLamination((current) => { const next = { ...current }; if (event.target.checked) next[key] = Math.max(1, Number(copies) || 1); else delete next[key]; return next })} className="mt-0.5 size-4 shrink-0 accent-[#315fdc] outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed" />
-                <label htmlFor={`laminate-${key}`} className={`min-w-0 break-words text-sm leading-5 ${isBlank ? 'text-slate-400' : 'text-slate-800'}`}>{file.original_file_name} — Page {page}{isBlank ? ' (blank — skipped)' : ''}</label>
+                <input id={`laminate-${key}`} type="checkbox" disabled={!isPrintable} checked={selected} onChange={(event) => setLamination((current) => { const next = { ...current }; if (event.target.checked) next[key] = Math.max(1, Number(copies) || 1); else delete next[key]; return next })} className="mt-0.5 size-4 shrink-0 accent-[#315fdc] outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed" />
+                <label htmlFor={`laminate-${key}`} className={`min-w-0 break-words text-sm leading-5 ${isPrintable ? 'text-slate-800' : 'text-slate-400'}`}>{file.original_file_name} — Page {page}{isBlank ? ' (blank — skipped)' : !isPrintable ? ' (analysis unavailable)' : ''}</label>
               </div>
               <div>
                 <label htmlFor={`lamination-quantity-${key}`} className="text-xs font-semibold text-slate-600">Quantity</label>
                 <div className="mt-1 flex w-full items-stretch">
-                  <button type="button" onClick={() => changeLaminationQuantity(key, -1)} disabled={!selected || isBlank || laminationQuantity <= 1} className="flex size-11 shrink-0 items-center justify-center rounded-l-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" aria-label={`Decrease lamination quantity for ${file.original_file_name} page ${page}`}>−</button>
-                  <input id={`lamination-quantity-${key}`} aria-label={`Lamination quantity for ${file.original_file_name} page ${page}`} disabled={!selected || isBlank} value={lamination[key] ?? ''} onChange={(event) => setLamination((current) => ({ ...current, [key]: Number(event.target.value) }))} inputMode="numeric" className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-2 text-center text-sm font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" />
-                  <button type="button" onClick={() => changeLaminationQuantity(key, 1)} disabled={!selected || isBlank || laminationQuantity >= maximumLaminationQuantity} className="flex size-11 shrink-0 items-center justify-center rounded-r-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" aria-label={`Increase lamination quantity for ${file.original_file_name} page ${page}`}>+</button>
+                  <button type="button" onClick={() => changeLaminationQuantity(key, -1)} disabled={!selected || !isPrintable || laminationQuantity <= 1} className="flex size-11 shrink-0 items-center justify-center rounded-l-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" aria-label={`Decrease lamination quantity for ${file.original_file_name} page ${page}`}>−</button>
+                  <input id={`lamination-quantity-${key}`} aria-label={`Lamination quantity for ${file.original_file_name} page ${page}`} disabled={!selected || !isPrintable} value={lamination[key] ?? ''} onChange={(event) => typeLaminationQuantity(key, event.target.value)} inputMode="numeric" className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-2 text-center text-sm font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" />
+                  <button type="button" onClick={() => changeLaminationQuantity(key, 1)} disabled={!selected || !isPrintable || laminationQuantity >= maximumLaminationQuantity} className="flex size-11 shrink-0 items-center justify-center rounded-r-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" aria-label={`Increase lamination quantity for ${file.original_file_name} page ${page}`}>+</button>
                 </div>
               </div>
             </div>

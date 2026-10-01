@@ -87,7 +87,9 @@ export function parseTarpaulinArtwork(value: unknown): TarpaulinArtwork | null {
 }
 export function parseTarpaulinQueue(value: unknown): TarpaulinQueueRow[] | null {
   if (!Array.isArray(value) || !value.every((v) => record(v) && typeof v.id === 'string' && tarpaulinUuid.test(v.id) && typeof v.order_reference === 'string' &&
-    typeof v.customer_name === 'string' && ['confirmed', 'processing', 'ready_for_claiming'].includes(String(v.status)) && parseTarpaulinArtwork(v.artwork) && record(v.estimate) &&
+    typeof v.customer_name === 'string' && ['confirmed', 'processing', 'ready_for_claiming'].includes(String(v.status)) &&
+    (v.status === 'confirmed' ? Number.isSafeInteger(v.position) && Number(v.position) > 0 : v.position === null) &&
+    parseTarpaulinArtwork(v.artwork) && record(v.estimate) &&
     Array.isArray(v.inventory) && v.inventory.every((i) => record(i) && typeof i.code === 'string' && numbers(i, ['required_units', 'available_units']) && typeof i.sufficient === 'boolean'))) return null
   return value as TarpaulinQueueRow[]
 }

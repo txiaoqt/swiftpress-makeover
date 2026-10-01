@@ -194,10 +194,9 @@ SELECT ok((SELECT count(*) FROM pg_proc WHERE oid IN(
    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
    WHERE n.nspname='public' AND p.proname=ANY(ARRAY[
      'prepare_payment_engine','get_payment_state_engine','attach_paymongo_checkout_engine',
-     'confirm_paymongo_payment_engine','confirm_paymongo_payment','select_guest_payment',
-     'get_guest_payment_state','attach_guest_paymongo_checkout'
+     'confirm_paymongo_payment_engine'
    ])
- ),'Registered Tarpaulin behavior remains present and DB-1A introduces no Guest payment RPCs');
+ ),'Registered Tarpaulin behavior remains present and rejected actor-neutral Guest payment engines remain absent');
 
 SELECT ok(NOT has_table_privilege('service_role','public.file_analyses','SELECT')
  AND NOT has_table_privilege('service_role','public.file_analyses','INSERT')

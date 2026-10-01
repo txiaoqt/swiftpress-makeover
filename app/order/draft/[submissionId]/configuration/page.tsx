@@ -110,13 +110,17 @@ export default async function OrderConfigurationPage({
   if (isColoredPrint && !coloredAnalysis) {
     throwConfigurationLoadError('get_registered_customer_colored_print_analysis_results', coloredAnalysisResult?.error ? 'rpc_error' : 'response_contract_rejected', coloredAnalysisResult?.error?.code)
   }
-  const blankPageKeys = new Set(
-    (bwAnalysis ?? coloredAnalysis)?.files.flatMap((file) =>
-      (file.analysis?.pages ?? [])
-        .filter((page) => page.is_blank)
-        .map((page) => `${file.file_id}:${page.page_number}`),
-    ) ?? [],
-  )
+  const trustedAnalysis = bwAnalysis ?? coloredAnalysis
+  const blankPageKeys = trustedAnalysis?.files.flatMap((file) =>
+    file.analysis?.status === 'completed'
+      ? file.analysis.pages.filter((page) => page.is_blank).map((page) => `${file.file_id}:${page.page_number}`)
+      : [],
+  ) ?? []
+  const printablePageKeys = trustedAnalysis?.files.flatMap((file) =>
+    file.analysis?.status === 'completed'
+      ? file.analysis.pages.filter((page) => !page.is_blank).map((page) => `${file.file_id}:${page.page_number}`)
+      : [],
+  ) ?? []
 
   const configuration = bookConfiguration ?? bwConfiguration ?? coloredConfiguration
   if (!configuration) {
@@ -156,8 +160,8 @@ export default async function OrderConfigurationPage({
             <p className="mt-3 text-lg text-slate-700">Set your {isBwPrint ? 'B&W Print' : isColoredPrint ? 'Colored Print' : 'Book Binding'} preferences</p>
           </section>
 
-          {bwConfiguration ? <BwPrintConfigurationForm initialConfiguration={bwConfiguration} blankPageKeys={[...blankPageKeys]} /> : null}
-          {coloredConfiguration ? <BwPrintConfigurationForm initialConfiguration={coloredConfiguration} blankPageKeys={[...blankPageKeys]} /> : null}
+          {bwConfiguration ? <BwPrintConfigurationForm initialConfiguration={bwConfiguration} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} /> : null}
+          {coloredConfiguration ? <BwPrintConfigurationForm initialConfiguration={coloredConfiguration} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} /> : null}
           {bookConfiguration ? (
             <section aria-labelledby="book-binding-options-heading" className="mt-8 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
               <h2 id="book-binding-options-heading" className="text-2xl font-bold text-[#19285f]">Book Binding Options</h2>

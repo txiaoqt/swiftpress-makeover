@@ -107,8 +107,8 @@ SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE order_id='00
 SELECT is((SELECT count(*) FROM public.release_records WHERE order_id='00000000-0000-0000-0000-000000550401'),1::bigint,'release audit remains idempotent');
 
 -- Set-level Staple remains per copy even when one source page is skipped.
-INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order_type,status,paper_size,quantity,total_pages,subtotal_amount,finishing_amount,addon_amount,total_amount,branch_locked_at,configuration_locked_at,calculation_snapshot)
-VALUES('00000000-0000-0000-0000-000000550102','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','converted','a4',2,2,3,0,0,3,now(),now(),'{"version":4}'::jsonb);
+INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order_type,status,paper_size,quantity,subtotal_amount,finishing_amount,addon_amount,total_amount,branch_locked_at)
+VALUES('00000000-0000-0000-0000-000000550102','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','draft','a4',2,0,0,0,0,now());
 INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,page_count,validation_status)
 VALUES('00000000-0000-0000-0000-000000550202','00000000-0000-0000-0000-000000550102',1,'registered','staple-055.pdf','application/pdf','pdf',2048,repeat('6',64),repeat('6',64),'order-files','test/055/staple.pdf',2,'valid');
 INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,total_pages,summary,started_at,completed_at)
@@ -120,13 +120,19 @@ FROM (VALUES
   (2,'bw_minimum',5.00::numeric,'{"algorithm_version":"bw-printable-visual-v8","is_blank":false,"commercial_coverage_pct":10,"visual_content_state":"NOT_DETECTED","visual_content_union_pct":0,"visual_surcharge_tier":null,"visual_only":false,"logo_coverage_pct":0,"logo_state":"NOT_DETECTED"}'::jsonb)
 ) AS configured(page_number,tier_code,black_coverage,payload)
 JOIN public.coverage_tiers AS tier ON tier.service_code='bw_print' AND tier.tier_code=configured.tier_code;
-INSERT INTO public.submission_finishing_items(submission_id,finishing_code,quantity) VALUES('00000000-0000-0000-0000-000000550102','staple',2);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000550011","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT public.set_registered_customer_bw_print_configuration('00000000-0000-0000-0000-000000550102','a4',2,'staple',NULL,'[]'::jsonb);
+SELECT public.calculate_registered_customer_bw_print_cost('00000000-0000-0000-0000-000000550102');
+SELECT public.proceed_registered_customer_bw_print_submission('00000000-0000-0000-0000-000000550102');
+RESET ROLE;
 INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,paper_size,total_pages,total_amount,customer_display_name_snapshot,service_display_name_snapshot,pricing_snapshot,created_at,confirmed_at)
-VALUES('00000000-0000-0000-0000-000000550402','ORD-055-STAPLE','00000000-0000-0000-0000-000000550102','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','confirmed','standard',2,'a4',2,3,'B&W Customer 055','Black-and-White Printing','{"version":4}',now(),now());
+SELECT '00000000-0000-0000-0000-000000550402','ORD-055-STAPLE',id,branch_id,customer_id,service_code,order_type,'confirmed','standard',quantity,paper_size,total_pages,total_amount,'B&W Customer 055','Black-and-White Printing',calculation_snapshot,now(),now()
+FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000550102';
 UPDATE public.order_files SET order_id='00000000-0000-0000-0000-000000550402' WHERE submission_id='00000000-0000-0000-0000-000000550102';
 INSERT INTO public.payments(id,submission_id,order_id,branch_id,method,status,amount,provider,idempotency_key,paid_at)
-VALUES('00000000-0000-0000-0000-000000550502','00000000-0000-0000-0000-000000550102','00000000-0000-0000-0000-000000550402','00000000-0000-0000-0000-000000550001','gcash_online','successful',3,'paymongo','payment-055-staple',now());
+SELECT '00000000-0000-0000-0000-000000550502',id,'00000000-0000-0000-0000-000000550402',branch_id,'gcash_online','successful',total_amount,'paymongo','payment-055-staple',now()
+FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000550102';
 INSERT INTO public.queue_entries(order_id,branch_id,queue_lane,position)
 VALUES('00000000-0000-0000-0000-000000550402','00000000-0000-0000-0000-000000550001','standard',1);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000550012","role":"authenticated"}',true);
@@ -157,15 +163,15 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000055
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.set_registered_customer_bw_print_configuration('00000000-0000-0000-0000-000000550103','a4',1,'folder',1,'[]'::jsonb)$$,'all-blank analysis may remain in the safe draft configuration lifecycle');
 SELECT lives_ok($$SELECT public.calculate_registered_customer_bw_print_cost('00000000-0000-0000-0000-000000550103')$$,'all-blank analysis remains truthfully costed before the output guard');
-SELECT throws_ok($$SELECT public.proceed_registered_customer_bw_print_submission('00000000-0000-0000-0000-000000550103')$$,'55000','SwiftPress B&W submission has no printable content','all-blank submission cannot Proceed');
+SELECT throws_ok($$SELECT public.proceed_registered_customer_bw_print_submission('00000000-0000-0000-0000-000000550103')$$,'55000','SwiftPress B&W production snapshot is invalid or has no printable content','all-blank submission cannot Proceed');
 RESET ROLE;
 SELECT is((SELECT status::text FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000550103'),'draft','all-blank submission remains an editable draft');
 SELECT throws_ok(
   $$INSERT INTO public.payments(submission_id,branch_id,method,status,amount,provider,idempotency_key) VALUES('00000000-0000-0000-0000-000000550103','00000000-0000-0000-0000-000000550001','gcash_online','pending',7,'paymongo','payment-055-all-blank')$$,
-  '55000','SwiftPress B&W submission has no printable content','all-blank submission cannot create a payment');
+  '55000','SwiftPress B&W production snapshot is invalid or has no printable content','all-blank submission cannot create a payment');
 SELECT throws_ok(
   $$INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,paper_size,total_pages,total_amount,customer_display_name_snapshot,service_display_name_snapshot,pricing_snapshot,confirmed_at) VALUES('00000000-0000-0000-0000-000000550403','ORD-055-BLANK','00000000-0000-0000-0000-000000550103','00000000-0000-0000-0000-000000550001','00000000-0000-0000-0000-000000550011','bw_print','registered','confirmed','standard',1,'a4',2,7,'B&W Customer 055','Black-and-White Printing','{"version":4}',now())$$,
-  '55000','SwiftPress B&W submission has no printable content','all-blank submission cannot create a confirmed zero-output order');
+  '55000','SwiftPress B&W production snapshot is invalid or has no printable content','all-blank submission cannot create a confirmed zero-output order');
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE order_id='00000000-0000-0000-0000-000000550403'),0::bigint,'all-blank submission creates no inventory deduction');
 
 SELECT * FROM finish();

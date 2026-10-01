@@ -29,6 +29,7 @@ import {
   isTarpaulinDirectImageFile,
   parseRegisteredCustomerUploadContext,
   preflightRegisteredCustomerFile,
+  tarpaulinInvalidFileMessage,
   uploadInputAccept,
   type RegisteredCustomerUploadContext,
 } from '../../../../lib/order/registered-customer-upload-context'
@@ -1019,7 +1020,7 @@ export function RegisteredCustomerFileUpload({
                   {context.allowed_extensions
                     .map((extension) => extension.toUpperCase())
                     .join(' or ')}{' '}
-                  · Up to 50 MB each
+                  · Up to {context.service_code === 'tarpaulin_printing' ? '100 MiB' : formatBytes(context.maximum_file_size_bytes)} each
                 </span>
               </span>
             </label>
@@ -1145,6 +1146,9 @@ export function RegisteredCustomerFileUpload({
                     </p>
                     {file.extension === 'docx' && file.validation_status === 'valid' ? (
                       <p className="mt-2 max-w-2xl text-sm text-amber-950">{DOCX_CANONICAL_WARNING}</p>
+                    ) : null}
+                    {context.service_code === 'tarpaulin_printing' && file.validation_status === 'invalid' ? (
+                      <p className="mt-2 max-w-2xl text-sm text-red-800">{tarpaulinInvalidFileMessage(file.validation_message)}</p>
                     ) : null}
                   </div>
 

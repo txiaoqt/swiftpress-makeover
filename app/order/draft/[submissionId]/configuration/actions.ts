@@ -14,7 +14,7 @@ import {
   registeredCustomerReviewPath,
 } from '../../../../../lib/order/registered-customer-submission'
 import { isBwPaperSize, parseBwCostPreview, parseBwPrintConfiguration } from '../../../../../lib/order/registered-customer-bw-print'
-import { isColoredPaperSize, isColoredPaperStock, isValidColoredStockSize, parseColoredCostPreview, parseColoredPrintConfiguration, type ColoredPaperStock } from '../../../../../lib/order/registered-customer-colored-print'
+import { isColoredPaperSize, isColoredPaperStock, isValidColoredStockSize, parseColoredAnalysisResults, parseColoredCostPreview, parseColoredPrintConfiguration, type ColoredPaperStock } from '../../../../../lib/order/registered-customer-colored-print'
 import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
 
 type ConfigurationField =
@@ -188,6 +188,9 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     if (typeof value.file_id !== 'string' || !Number.isSafeInteger(value.page_number) || Number(value.page_number) < 1 || !Number.isSafeInteger(value.quantity) || Number(value.quantity) < 1 || Number(value.quantity) > quantity) return null
     return { file_id: value.file_id, page_number: value.page_number, quantity: value.quantity }
   })
+  if (submitted.lamination_targets.some((target) => target && typeof target === 'object' && 'quantity' in target && (!Number.isSafeInteger((target as { quantity: unknown }).quantity) || Number((target as { quantity: unknown }).quantity) < 1 || Number((target as { quantity: unknown }).quantity) > quantity))) {
+    return { status: 'error', message: 'Lamination quantity must be a whole number from 1 through Copies.' }
+  }
   if (targets.some((target) => !target) || (finishing === 'lamination') !== (targets.length > 0)) {
     return { status: 'error', message: 'Select valid Lamination pages and quantities.' }
   }
@@ -197,6 +200,8 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
+  if (error?.message.includes('Lamination quantity is invalid')) return { status: 'error', message: 'Lamination quantity must be a whole number from 1 through Copies.' }
+  if (error?.message.includes('Lamination target analysis is unavailable') || error?.message.includes('Lamination targets are invalid')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
   if (error || !parseBwPrintConfiguration(data)) return { status: 'error', message: 'B&W preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_bw_print_cost', { p_submission_id: normalized })
   if (previewError) {
@@ -243,13 +248,30 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
     if (typeof value.file_id !== 'string' || !Number.isSafeInteger(value.page_number) || Number(value.page_number) < 1 || !Number.isSafeInteger(value.quantity) || Number(value.quantity) < 1 || Number(value.quantity) > quantity) return null
     return { file_id: value.file_id, page_number: value.page_number, quantity: value.quantity }
   })
+  if (submitted.lamination_targets.some((target) => target && typeof target === 'object' && (!Number.isSafeInteger((target as { quantity?: unknown }).quantity) || Number((target as { quantity: unknown }).quantity) < 1 || Number((target as { quantity: unknown }).quantity) > quantity))) {
+    return { status: 'error', message: 'Lamination quantity must be a whole number from 1 through Copies.' }
+  }
   if (targets.some((target) => !target) || (finishing === 'lamination') !== (targets.length > 0)) return { status: 'error', message: 'Select valid Lamination pages and quantities.' }
   const { supabase } = await requireRegisteredCustomer()
+  if (targets.length > 0) {
+    const analysisResponse = await supabase.rpc('get_registered_customer_colored_print_analysis_results', { p_submission_id: normalized })
+    const analysis = analysisResponse.error ? null : parseColoredAnalysisResults(analysisResponse.data)
+    const unavailableMessage = 'This page is not currently available for lamination. Refresh the analysis results and try again.'
+    if (!analysis || analysis.submission_id !== normalized) return { status: 'error', message: unavailableMessage }
+    for (const target of targets) {
+      if (!target) return { status: 'error', message: unavailableMessage }
+      const files = analysis.files.filter((file) => file.file_id === target.file_id)
+      if (files.length !== 1 || files[0].analysis?.status !== 'completed') return { status: 'error', message: unavailableMessage }
+      const pages = files[0].analysis.pages.filter((page) => page.page_number === target.page_number)
+      if (pages.length !== 1) return { status: 'error', message: unavailableMessage }
+      if (pages[0].is_blank) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
+    }
+  }
   const { data, error } = await supabase.rpc('set_registered_customer_colored_print_configuration', {
     p_submission_id: normalized, p_paper_size: submitted.paper_size, p_paper_stock: submitted.paper_stock, p_quantity: quantity,
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
-  if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
+  if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
   if (error || !parseColoredPrintConfiguration(data)) return { status: 'error', message: 'Colored Print preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_colored_print_cost', { p_submission_id: normalized })
   if (previewError) {

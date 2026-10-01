@@ -31,6 +31,22 @@ export type RegisteredCustomerUploadFile = {
   extension: string
   size_bytes: number
   validation_status: RegisteredCustomerFileValidationStatus
+  validation_message: string | null
+}
+
+const safeTarpaulinValidationReasons = new Set([
+  'Tarpaulin files must contain exactly one printable page or design.',
+  'This file does not match a supported format for the selected service.',
+  'SwiftPress could not read this file.',
+  'This file appears to be corrupted or unreadable.',
+  'Password-protected files are not supported.',
+  'SwiftPress could not generate a readable preview for this file.',
+])
+
+export function tarpaulinInvalidFileMessage(message: string | null) {
+  return safeTarpaulinValidationReasons.has(message ?? '')
+    ? `Invalid artwork. ${message}`
+    : 'Invalid artwork. Choose a readable file with exactly one printable page or design.'
 }
 
 export type RegisteredCustomerUploadContext = {
@@ -227,6 +243,7 @@ function parseUploadFile(
       'extension',
       'size_bytes',
       'validation_status',
+      'validation_message',
     ]) ||
     !isCanonicalUuid(value.id) ||
     !isPositiveSafeInteger(value.file_sequence) ||
@@ -237,7 +254,9 @@ function parseUploadFile(
     typeof value.extension !== 'string' ||
     value.extension.trim().length === 0 ||
     !isPositiveSafeInteger(value.size_bytes) ||
-    !isValidationStatus(value.validation_status)
+    !isValidationStatus(value.validation_status) ||
+    (value.validation_message !== null &&
+      (typeof value.validation_message !== 'string' || value.validation_message.trim().length === 0))
   ) {
     return null
   }
@@ -250,6 +269,7 @@ function parseUploadFile(
     extension: value.extension,
     size_bytes: value.size_bytes,
     validation_status: value.validation_status,
+    validation_message: value.validation_message as string | null,
   }
 }
 
@@ -403,6 +423,7 @@ export function preflightRegisteredCustomerFile(
     | 'allowed_extensions'
     | 'allowed_mime_types'
     | 'maximum_file_size_bytes'
+    | 'service_code'
   >,
 ): CandidateFilePreflight {
   const originalFileName = file.name.trim()
@@ -468,7 +489,7 @@ export function preflightRegisteredCustomerFile(
   if (file.size > context.maximum_file_size_bytes) {
     return {
       ok: false,
-      message: 'Choose a file no larger than 50 MB.',
+      message: `Choose a file no larger than ${context.service_code === 'tarpaulin_printing' ? '100 MiB' : formatBytes(context.maximum_file_size_bytes)}.`,
     }
   }
 

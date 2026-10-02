@@ -4,6 +4,7 @@ import { useActionState, useRef, useState } from 'react'
 import { StatusNotice } from '@/components/ui/status-notice'
 import type { BranchManagement } from '../../lib/super-admin/branch-management'
 import { activateBranchAction, createBranchAction, deactivateBranchAction, type BranchActionState } from '../../app/super-admin/branches/actions'
+import { StatusBadge as SharedStatusBadge } from './status-badge'
 
 const initial: BranchActionState = { status: 'idle', message: '' }
 
@@ -15,7 +16,7 @@ function branchNoticeTone(status: BranchActionState['status']): 'error' | 'warni
 const field = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 pl-10 font-normal text-slate-950 shadow-sm outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
 
 function StatusBadge({ active }: { active: boolean }) {
-  return <span className={`inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${active ? 'bg-teal-50 text-teal-800 ring-teal-200' : 'bg-slate-100 text-slate-700 ring-slate-200'}`}><span aria-hidden="true" className={`size-2 rounded-full ${active ? 'bg-teal-500' : 'bg-slate-400'}`}/>{active ? 'Active' : 'Inactive'}</span>
+  return <SharedStatusBadge tone={active ? 'teal' : 'slate'} dot>{active ? 'Active' : 'Inactive'}</SharedStatusBadge>
 }
 
 function StatusForm({ branchId, branchName, active }: { branchId: string; branchName: string; active: boolean }) {

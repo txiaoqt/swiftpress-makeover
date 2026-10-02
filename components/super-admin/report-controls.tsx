@@ -1,17 +1,25 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { ReportPeriod, SuperAdminReport } from '../../lib/super-admin/reporting-and-export'
 
 const control = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-teal-700'
 const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2'
 const secondaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-300 bg-slate-50 px-4 text-sm font-semibold text-[#17365d] outline-none transition-colors hover:border-slate-400 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2'
-const rangeButton = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 px-4 text-sm font-semibold text-teal-800 outline-none transition-colors hover:border-teal-300 hover:bg-teal-100 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2'
+const utilityButton = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-[#17365d] shadow-sm outline-none transition-colors hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2'
 
 function Chevron() {
   return <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500"><svg viewBox="0 0 20 20" fill="currentColor" className="size-4"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" /></svg></span>
+}
+
+function FilterIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16M7 12h10M10 19h4" /></svg>
+}
+
+function ExportIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>
 }
 
 function PrinterIcon() {
@@ -28,14 +36,91 @@ const datasets = [
   ['tarpaulin-production', 'Tarpaulin Production'], ['customer-activity', 'Customer Activity'],
 ] as const
 
+type OpenPanel = 'filters' | 'export' | null
+
 export function ReportControls({ report, period }: { report: Pick<SuperAdminReport, 'branches' | 'report'>; period: ReportPeriod }) {
   const scopeQuery = report.report.selected_branch_id ?? ''
-  const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriod['mode']>(period.mode)
+  const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
+  const [draftBranch, setDraftBranch] = useState(scopeQuery)
+  const [draftPeriod, setDraftPeriod] = useState<ReportPeriod['mode']>(period.mode)
+  const [draftFrom, setDraftFrom] = useState(period.mode === 'custom' ? period.startDate : '')
+  const [draftTo, setDraftTo] = useState(period.mode === 'custom' ? period.endDate : '')
+  const controlsRef = useRef<HTMLDivElement>(null)
+  const filtersButtonRef = useRef<HTMLButtonElement>(null)
+  const exportButtonRef = useRef<HTMLButtonElement>(null)
   const periodQuery = new URLSearchParams({ period: period.mode })
+
   if (scopeQuery) periodQuery.set('branch', scopeQuery)
   if (period.mode === 'custom') { periodQuery.set('from', period.startDate); periodQuery.set('to', period.endDate) }
 
-  return <section aria-label="Report controls" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(35rem,1fr)]"><div><h2 className="text-lg font-bold text-[#17365d]">Report Filters</h2><form action="/super-admin/reports" className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end"><label htmlFor="report-branch" className="text-sm font-semibold text-slate-700">Branch<span className="relative mt-1 block"><select id="report-branch" name="branch" defaultValue={scopeQuery} className={`${control} appearance-none pr-10`}><option value="">All branches</option>{report.branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name} ({branch.is_active ? 'Active' : 'Inactive'})</option>)}</select><Chevron /></span></label><label htmlFor="report-period" className="text-sm font-semibold text-slate-700">Reporting Period<span className="relative mt-1 block"><select id="report-period" name="period" value={selectedPeriod} onChange={event => setSelectedPeriod(event.target.value as ReportPeriod['mode'])} className={`${control} appearance-none pr-10`}><option value="day">Current Day</option><option value="week">Current Week</option><option value="month">Current Calendar Month</option><option value="custom">Custom Date Range</option></select><Chevron /></span></label><input type="hidden" name="from" value={period.startDate}/><input type="hidden" name="to" value={period.endDate}/><button type="submit" className={primaryButton}>Apply Filters</button></form>
-      {selectedPeriod === 'custom' ? <div className="mt-4 border-t border-slate-200 pt-3"><form action="/super-admin/reports" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"><input type="hidden" name="period" value="custom"/>{scopeQuery ? <input type="hidden" name="branch" value={scopeQuery}/> : null}<label htmlFor="report-from" className="text-sm font-semibold text-slate-700">From<input id="report-from" type="date" name="from" required defaultValue={period.mode === 'custom' ? period.startDate : ''} className={`${control} mt-1`} /></label><label htmlFor="report-to" className="text-sm font-semibold text-slate-700">To<input id="report-to" type="date" name="to" required defaultValue={period.mode === 'custom' ? period.endDate : ''} className={`${control} mt-1`} /></label><button type="submit" className={rangeButton}>Apply Range</button></form></div> : null}</div>
-      <div className="border-t border-slate-200 pt-4 xl:border-l xl:border-t-0 xl:pl-5 xl:pt-0"><h2 className="text-lg font-bold text-[#17365d]">Export Report</h2><div className="mt-3 grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-end"><div className="flex items-center gap-4"><Link href={`/super-admin/reports/print?${periodQuery}`} className={`${primaryButton} !text-white`}><PrinterIcon/>Print / Save as PDF</Link><span aria-hidden="true" className="hidden h-11 w-px shrink-0 bg-slate-200 sm:block"/></div><form action="/super-admin/reports/export" className="grid gap-3 sm:grid-cols-[minmax(10rem,1fr)_auto] sm:items-end"><input type="hidden" name="from" value={period.startDate}/><input type="hidden" name="to" value={period.endDate}/>{scopeQuery ? <input type="hidden" name="branch" value={scopeQuery}/> : null}<label htmlFor="report-dataset" className="text-sm font-semibold text-slate-700">Dataset<span className="relative mt-1 block"><select id="report-dataset" name="dataset" className={`${control} appearance-none pr-10`}>{datasets.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><Chevron /></span></label><button type="submit" className={secondaryButton}><DownloadIcon/>Download CSV</button></form></div></div></div></section>
+  const resetDraft = useCallback(() => {
+    setDraftBranch(scopeQuery)
+    setDraftPeriod(period.mode)
+    setDraftFrom(period.mode === 'custom' ? period.startDate : '')
+    setDraftTo(period.mode === 'custom' ? period.endDate : '')
+  }, [period.endDate, period.mode, period.startDate, scopeQuery])
+
+  const closePanel = useCallback((restoreFocus = false) => {
+    setOpenPanel(current => {
+      if (restoreFocus) {
+        const button = current === 'filters' ? filtersButtonRef.current : exportButtonRef.current
+        window.requestAnimationFrame(() => button?.focus())
+      }
+      return null
+    })
+    resetDraft()
+  }, [resetDraft])
+
+  useEffect(() => {
+    if (!openPanel) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!controlsRef.current?.contains(event.target as Node)) closePanel()
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closePanel(true)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [closePanel, openPanel])
+
+  function togglePanel(panel: Exclude<OpenPanel, null>) {
+    if (openPanel === panel) {
+      closePanel()
+      return
+    }
+    if (panel === 'filters') resetDraft()
+    setOpenPanel(panel)
+  }
+
+  return <div ref={controlsRef} aria-label="Report utilities" className="relative flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
+    <button ref={filtersButtonRef} type="button" aria-expanded={openPanel === 'filters'} aria-controls="report-filters-panel" onClick={() => togglePanel('filters')} className={utilityButton}><FilterIcon/>Filters</button>
+    <button ref={exportButtonRef} type="button" aria-expanded={openPanel === 'export'} aria-controls="report-export-panel" onClick={() => togglePanel('export')} className={utilityButton}><ExportIcon/>Export</button>
+
+    {openPanel === 'filters' ? <section id="report-filters-panel" aria-labelledby="report-filters-heading" className="absolute right-0 top-[calc(100%+0.5rem)] z-30 w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xl">
+      <div className="mb-3"><h2 id="report-filters-heading" className="font-bold text-[#17365d]">Report Filters</h2><p className="mt-0.5 text-xs text-slate-500">Choose a scope and reporting period, then apply.</p></div>
+      <form action="/super-admin/reports">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label htmlFor="report-branch" className="text-sm font-semibold text-slate-700">Branch<span className="relative mt-1 block"><select id="report-branch" name="branch" value={draftBranch} onChange={event => setDraftBranch(event.target.value)} className={`${control} appearance-none pr-10`}><option value="">All branches</option>{report.branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name} ({branch.is_active ? 'Active' : 'Inactive'})</option>)}</select><Chevron /></span></label>
+          <label htmlFor="report-period" className="text-sm font-semibold text-slate-700">Reporting Period<span className="relative mt-1 block"><select id="report-period" name="period" value={draftPeriod} onChange={event => setDraftPeriod(event.target.value as ReportPeriod['mode'])} className={`${control} appearance-none pr-10`}><option value="day">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="custom">Custom</option></select><Chevron /></span></label>
+        </div>
+        {draftPeriod === 'custom' ? <div className="mt-3 grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2"><label htmlFor="report-from" className="text-sm font-semibold text-slate-700">From<input id="report-from" type="date" name="from" required value={draftFrom} onChange={event => setDraftFrom(event.target.value)} className={`${control} mt-1`} /></label><label htmlFor="report-to" className="text-sm font-semibold text-slate-700">To<input id="report-to" type="date" name="to" required value={draftTo} onChange={event => setDraftTo(event.target.value)} className={`${control} mt-1`} /></label></div> : null}
+        <div className="mt-4 flex justify-end border-t border-slate-200 pt-3"><button type="submit" className={primaryButton}>Apply Filters</button></div>
+      </form>
+    </section> : null}
+
+    {openPanel === 'export' ? <section id="report-export-panel" aria-labelledby="report-export-heading" className="absolute right-0 top-[calc(100%+0.5rem)] z-30 w-[min(30rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xl">
+      <div className="mb-3"><h2 id="report-export-heading" className="font-bold text-[#17365d]">Export Report</h2><p className="mt-0.5 text-xs text-slate-500">Exports use the currently applied scope and period.</p></div>
+      <div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Full Report</p><Link href={`/super-admin/reports/print?${periodQuery}`} className={`${primaryButton} mt-2 w-full !text-white`}><PrinterIcon/>Print / Save as PDF</Link></div>
+      <div className="mt-4 border-t border-slate-200 pt-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">CSV Export</p>
+        <form action="/super-admin/reports/export" className="mt-2 grid min-w-0 gap-2 sm:grid-cols-[minmax(10rem,1fr)_auto] sm:items-end"><input type="hidden" name="from" value={period.startDate}/><input type="hidden" name="to" value={period.endDate}/>{scopeQuery ? <input type="hidden" name="branch" value={scopeQuery}/> : null}<label htmlFor="report-dataset" className="min-w-0 text-sm font-semibold text-slate-700">Dataset<span className="relative mt-1 block"><select id="report-dataset" name="dataset" className={`${control} appearance-none pr-10`}>{datasets.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><Chevron /></span></label><button type="submit" className={secondaryButton}><DownloadIcon/>Download CSV</button></form>
+      </div>
+    </section> : null}
+  </div>
 }

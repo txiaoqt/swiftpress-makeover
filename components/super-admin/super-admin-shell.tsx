@@ -64,6 +64,8 @@ const configurationNavigation = [
   ] },
 ]
 
+const configurationSectionIds = configurationNavigation.flatMap((group) => group.links.map((link) => link.id))
+
 const desktopSidebarStorageKey = 'swiftpress-super-admin-sidebar-collapsed'
 const desktopSidebarSubscribers = new Set<() => void>()
 
@@ -102,13 +104,38 @@ function Sidebar({ close, openLogout, collapsed = false, toggleCollapsed }: { cl
 
   useEffect(() => {
     if (pathname !== '/super-admin/configuration') return
-    const updateActiveSection = () => {
-      const section = window.location.hash.slice(1) || 'shop'
-      setActiveConfigurationSection(section)
+    const validSections = new Set(configurationSectionIds)
+    const updateActiveSectionFromHash = () => {
+      const section = window.location.hash.slice(1)
+      setActiveConfigurationSection(validSections.has(section) ? section : 'shop')
     }
-    updateActiveSection()
-    window.addEventListener('hashchange', updateActiveSection)
-    return () => window.removeEventListener('hashchange', updateActiveSection)
+    updateActiveSectionFromHash()
+
+    const visibleSections = new Map<string, IntersectionObserverEntry>()
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) visibleSections.set(entry.target.id, entry)
+        else visibleSections.delete(entry.target.id)
+      })
+      const activeSection = [...visibleSections.values()]
+        .sort((left, right) => Math.abs(left.boundingClientRect.top - 88) - Math.abs(right.boundingClientRect.top - 88))[0]
+        ?.target.id
+      if (!activeSection) return
+      setActiveConfigurationSection(activeSection)
+      if (window.location.hash !== `#${activeSection}`) {
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#${activeSection}`)
+      }
+    }, { root: null, rootMargin: '-88px 0px -65% 0px', threshold: [0, 0.01] })
+
+    configurationSectionIds.forEach((id) => {
+      const section = document.getElementById(id)
+      if (section) observer.observe(section)
+    })
+    window.addEventListener('hashchange', updateActiveSectionFromHash)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('hashchange', updateActiveSectionFromHash)
+    }
   }, [pathname])
 
   return <div className="flex h-full flex-col bg-white">

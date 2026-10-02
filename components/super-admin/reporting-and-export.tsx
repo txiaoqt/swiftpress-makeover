@@ -4,11 +4,14 @@ import type { ReportPeriod, SuperAdminReport } from '../../lib/super-admin/repor
 import { ReportControls } from './report-controls'
 import { DailySalesTable, InventoryStatusTable } from './reporting-data-tables'
 import { ReportSectionNavigation } from './report-section-navigation'
+import { SUPER_ADMIN_STAT_CARD_SURFACE, SUPER_ADMIN_STAT_ICON } from './stat-card-styles'
+import { StatusBadge } from './status-badge'
 
 const money = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
 const quantity = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 4 })
 const dateTime = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })
 const calendarDate = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', dateStyle: 'medium' })
+const calendarDateWithoutYear = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', month: 'short', day: 'numeric' })
 
 type ReportIconName = 'scope' | 'calendar' | 'clock' | 'orders' | 'completed' | 'revenue' | 'customers' | 'queue' | 'warning'
 
@@ -45,9 +48,9 @@ function Table<T>({ rows, columns, empty }: { rows: T[]; columns: Array<{ label:
 }
 
 function Metric({ label, value, icon, context, tone = 'normal' }: { label: string; value: ReactNode; icon: ReportIconName; context: string; tone?: 'normal' | 'revenue' | 'warning' | 'queue' }) {
-  const appearance = tone === 'warning' ? 'border-amber-200 bg-amber-50/60' : tone === 'revenue' ? 'border-emerald-200 bg-emerald-50/60' : tone === 'queue' ? 'border-sky-200 bg-sky-50/60' : 'border-slate-200 bg-white'
-  const iconAppearance = tone === 'warning' ? 'bg-amber-100 text-amber-600' : tone === 'revenue' ? 'bg-emerald-100 text-emerald-600' : tone === 'queue' ? 'bg-sky-100 text-sky-600' : 'bg-blue-50 text-blue-600'
-  return <div className={`rounded-xl border p-4 ${appearance}`}><div className="flex items-center gap-3"><span className={`grid size-10 shrink-0 place-items-center rounded-full ${iconAppearance}`}><ReportIcon name={icon}/></span><div className="min-w-0"><p className="text-xs font-medium text-slate-600">{label}</p><p className="mt-0.5 text-2xl font-extrabold tabular-nums text-[#0f2856]">{value}</p></div></div><p className="mt-3 text-xs text-slate-500">{context}</p></div>
+  const railAppearance = tone === 'warning' ? 'bg-amber-500' : tone === 'revenue' ? 'bg-emerald-600' : tone === 'queue' ? 'bg-sky-600' : 'bg-blue-600'
+  const iconAppearance = tone === 'warning' ? 'bg-amber-50 text-amber-700 ring-amber-200 group-hover:bg-amber-100 group-hover:ring-amber-300' : tone === 'revenue' ? 'bg-emerald-50 text-emerald-700 ring-emerald-100 group-hover:bg-emerald-100 group-hover:ring-emerald-200' : tone === 'queue' ? 'bg-sky-50 text-sky-700 ring-sky-100 group-hover:bg-sky-100 group-hover:ring-sky-200' : 'bg-blue-50 text-blue-700 ring-blue-100 group-hover:bg-blue-100 group-hover:ring-blue-200'
+  return <div className={`${SUPER_ADMIN_STAT_CARD_SURFACE} p-4`}><div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className={`h-6 w-1 shrink-0 rounded-full ${railAppearance}`}/><p className="min-w-0 text-xs font-medium leading-5 text-slate-600">{label}</p></div><span className={`grid size-10 place-items-center rounded-full ${SUPER_ADMIN_STAT_ICON} ${iconAppearance}`}><ReportIcon name={icon}/></span></div><p className="mt-3 text-2xl font-extrabold tabular-nums text-[#0f2856]">{value}</p><p className="mt-auto pt-3 text-xs leading-5 text-slate-500">{context}</p></div>
 }
 
 function MiniStat({ label, value }: { label: string; value: ReactNode }) {
@@ -55,12 +58,18 @@ function MiniStat({ label, value }: { label: string; value: ReactNode }) {
 }
 
 function Badge({ children, tone }: { children: ReactNode; tone: 'green' | 'amber' | 'red' | 'gray' | 'blue' }) {
-  const styles = tone === 'green' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : tone === 'amber' ? 'bg-amber-100 text-amber-900 ring-amber-300' : tone === 'red' ? 'bg-red-50 text-red-800 ring-red-200' : tone === 'blue' ? 'bg-sky-50 text-sky-800 ring-sky-200' : 'bg-slate-100 text-slate-700 ring-slate-200'
-  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${styles}`}>{children}</span>
+  return <StatusBadge tone={tone === 'green' ? 'emerald' : tone === 'gray' ? 'slate' : tone}>{children}</StatusBadge>
 }
 
 function unit(value: string): string { return value.replaceAll('_', ' ') }
 function dateLabel(value: string): string { return calendarDate.format(new Date(`${value}T00:00:00Z`)) }
+function periodLabel(startDate: string, endDate: string): string {
+  if (startDate === endDate) return dateLabel(startDate)
+  const start = new Date(`${startDate}T00:00:00Z`)
+  const end = new Date(`${endDate}T00:00:00Z`)
+  if (start.getUTCFullYear() === end.getUTCFullYear()) return `${calendarDateWithoutYear.format(start)} – ${calendarDate.format(end)}`
+  return `${calendarDate.format(start)} – ${calendarDate.format(end)}`
+}
 function duration(value: number | null): string {
   if (value === null) return 'Not available'
   const seconds = Math.round(value)
@@ -78,11 +87,9 @@ export function ReportingAndExport({ report, period, printMode = false }: { repo
   const tarpaulinHasActivity = report.tarpaulin_production.orders_received > 0 || report.tarpaulin_production.completed_orders > 0 || report.tarpaulin_production.pieces_received > 0 || report.tarpaulin_production.square_feet_received > 0
 
   return <div className={printMode ? 'space-y-5' : 'mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-8'}>
-    {!printMode ? <header><h1 className="text-3xl font-extrabold tracking-tight text-[#0f2856]">Reporting &amp; Export</h1><p className="mt-1 text-slate-600">Monitor sales, operations, inventory, and customer activity across SwiftPress.</p></header> : null}
+    {!printMode ? <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl lg:text-[2.5rem]">Reporting &amp; Export</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">Monitor sales, operations, inventory, and customer activity across SwiftPress.</p></div><ReportControls key={`${period.mode}:${period.startDate}:${period.endDate}`} report={report} period={period}/></header> : null}
 
-    {!printMode ? <ReportControls key={`${period.mode}:${period.startDate}:${period.endDate}`} report={report} period={period}/> : null}
-
-    <section aria-label="Report context" className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><dl className="grid gap-4 sm:grid-cols-3 sm:divide-x sm:divide-slate-200"><div className="flex items-center gap-3 sm:px-4 sm:first:pl-0"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50 text-[#17365d]"><ReportIcon name="scope"/></span><MiniStat label="Scope" value={scope}/></div><div className="flex items-center gap-3 sm:px-4"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50 text-[#17365d]"><ReportIcon name="calendar"/></span><MiniStat label="Reporting Period" value={`${dateLabel(period.startDate)} – ${dateLabel(period.endDate)} (inclusive)`}/></div><div className="flex items-center gap-3 sm:px-4"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50 text-[#17365d]"><ReportIcon name="clock"/></span><MiniStat label="Generated" value={dateTime.format(new Date(report.report.generated_at))}/></div></dl></section>
+    <section aria-label="Report context" className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><dl className="grid gap-4 sm:grid-cols-3 sm:divide-x sm:divide-slate-200"><div className="flex items-center gap-3 sm:px-4 sm:first:pl-0"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50 text-[#17365d]"><ReportIcon name="scope"/></span><MiniStat label="Scope" value={scope}/></div><div className="flex items-center gap-3 sm:px-4"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50 text-[#17365d]"><ReportIcon name="calendar"/></span><MiniStat label="Reporting Period" value={periodLabel(period.startDate, period.endDate)}/></div><div className="flex items-center gap-3 sm:px-4"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50 text-[#17365d]"><ReportIcon name="clock"/></span><MiniStat label="Generated" value={dateTime.format(new Date(report.report.generated_at))}/></div></dl></section>
 
     <ReportSectionNavigation printMode={printMode} overview={<><section aria-labelledby="overview-heading"><h2 id="overview-heading" className="text-2xl font-extrabold text-[#0f2856]">Overview</h2><p className="mt-1 text-sm text-slate-600">Key metrics and activity summary for the selected period.</p><div className="mt-4 grid gap-4 xl:grid-cols-[2fr_1fr]"><div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="mb-3 flex items-center justify-between gap-3"><h3 className="font-bold text-[#0f2856]">Business Performance</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">Selected period</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Orders Received" value={quantity.format(k.orders_received)} icon="orders" context="Total orders in selected period"/><Metric label="Completed Orders" value={quantity.format(k.completed_orders)} icon="completed" context="Orders completed and released"/><Metric label="Collected Revenue" value={money.format(k.collected_revenue)} icon="revenue" context="Successful payments" tone="revenue"/><Metric label="Customers Served" value={quantity.format(k.total_customers_served)} icon="customers" context="Registered customers and Walk-Ins"/></div></div><div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="mb-3 flex items-center justify-between gap-3"><h3 className="font-bold text-[#0f2856]">Current Status</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">Live snapshot</span></div><div className="grid gap-3 sm:grid-cols-2"><Metric label="Standard Queue" value={quantity.format(k.current_standard_queue_count)} icon="queue" context="Orders in queue" tone="queue"/><Metric label="Low Stock" value={quantity.format(k.low_stock_items)} icon="warning" context="Items below minimum stock" tone="warning"/></div></div></div></section>
 

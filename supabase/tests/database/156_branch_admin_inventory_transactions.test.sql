@@ -367,7 +367,7 @@ SELECT throws_ok(
 
 SELECT lives_ok(
   $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 5.2500,
+    '00000000-0000-0000-0000-000000156201', 5.0000,
     '15600000-0000-4000-8000-000000000011', 'Counted unopened stock'
   )$$,
   'positive adjustment is accepted for the assigned branch'
@@ -375,7 +375,7 @@ SELECT lives_ok(
 
 SELECT lives_ok(
   $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', -2.1250,
+    '00000000-0000-0000-0000-000000156201', -2.0000,
     '15600000-0000-4000-8000-000000000012', 'Corrected damaged stock'
   )$$,
   'negative adjustment is accepted when stock remains nonnegative'
@@ -393,7 +393,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156203', 0.0001,
+    '00000000-0000-0000-0000-000000156203', 1.0000,
     '15600000-0000-4000-8000-000000000014', 'Would overflow'
   )$$,
   '22003',
@@ -405,7 +405,7 @@ SELECT is(
   (
     public.adjust_branch_inventory(
       '00000000-0000-0000-0000-000000156201',
-      -2.1250,
+      -2.0000,
       '15600000-0000-4000-8000-000000000012',
       'Corrected damaged stock'
     )->>'already_applied'
@@ -440,7 +440,7 @@ SELECT is(
     WHERE branch_id = '00000000-0000-0000-0000-000000156001'
       AND inventory_item_id = '00000000-0000-0000-0000-000000156201'
   ),
-  14.1250::numeric,
+  14.0000::numeric,
   'successful adjustments and restock update the balance exactly once'
 );
 
@@ -477,9 +477,9 @@ SELECT results_eq(
   $$,
   $$
     VALUES (
-      15.2500::numeric,
-      -2.1250::numeric,
-      13.1250::numeric,
+      15.0000::numeric,
+      -2.0000::numeric,
+      13.0000::numeric,
       '00000000-0000-0000-0000-000000156102'::uuid,
       'Corrected damaged stock'::text
     )
@@ -693,6 +693,16 @@ SELECT is(
   40::bigint,
   'BA-6 preserves exactly 40 public application tables'
 );
+
+
+RESET ROLE;
+INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,reason,metadata,created_at)
+VALUES('00000000-0000-0000-0000-000000156001','00000000-0000-0000-0000-000000156201','system_adjustment',1,-0.0001,0.9999,'test156-system','Trusted normalization','{"source":"inventory_finishing_semantics_correction","protected_internal":"hidden"}',(SELECT max(created_at)+interval '1 second' FROM public.inventory_transactions));
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000156102","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT ok(EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_branch_inventory_transactions(1)->'items') x WHERE x->>'transaction_type'='system_adjustment' AND x->>'actor_source'='System'),'System source is projected in assigned branch');
+SELECT ok(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_branch_inventory_transactions(1)->'items') x WHERE x ? 'metadata' OR x ? 'performed_by'),'Branch System projection preserves safe keys');
+RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;

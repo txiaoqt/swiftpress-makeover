@@ -1,5 +1,7 @@
 'use server'
 
+import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
+
 import { redirect } from 'next/navigation'
 import { readGuestCredentials } from '../../../../../../lib/auth/guest-session'
 import { isBookBindingPaperSize, postgresIntegerMaximum, postgresSmallintMaximum } from '../../../../../../lib/order/registered-customer-book-binding-configuration'
@@ -53,8 +55,9 @@ export async function saveGuestBookBindingConfiguration(submissionId:string,_pre
 
 export async function saveGuestColoredPrintConfiguration(submissionId:string,_previous:GuestServiceConfigurationState,formData:FormData):Promise<GuestServiceConfigurationState>{
   if(!uuid.test(submissionId))return{status:'error',message:'This Guest order is unavailable.'}
+  if(formData.get('finishing_capability')==='physical'&&formData.get('finishing_code')==='folder')return{status:'error',message:'Choose Short or Long for Folder before continuing.'}
   const paper=formData.get('paper_size'),stockRaw=formData.get('paper_stock'),stock=stockRaw===''?null:stockRaw,quantity=integer(formData.get('quantity')),finishing=formData.get('finishing_code'),folderRaw=formData.get('folder_quantity'),folder=folderRaw===null||folderRaw===''?null:integer(folderRaw)
-  if(!isColoredPaperSize(paper)||(stock!==null&&!isColoredPaperStock(stock))||!isValidColoredStockSize(stock,paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','lamination'].includes(finishing)||(finishing==='folder'&&(folder===null||folder<1))||(finishing!=='folder'&&folder!==null))return{status:'error',message:'Review the Colored Print preferences and try again.'}
+  if(!isColoredPaperSize(paper)||(stock!==null&&!isColoredPaperStock(stock))||!isValidColoredStockSize(stock,paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','lamination','folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short'].includes(finishing)||((finishing === 'folder' || isPhysicalFinishing(finishing))&&(folder===null||folder<1))||(!(finishing === 'folder' || isPhysicalFinishing(finishing))&&folder!==null))return{status:'error',message:'Review the Colored Print preferences and try again.'}
   const targets=laminationTargets(formData,quantity)
   if(targets===null)return{status:'error',message:'Lamination quantity must be a whole number from 1 through Copies.'}
   if((finishing==='lamination')!==(targets.length>0))return{status:'error',message:'Select a page to laminate.'}
@@ -74,10 +77,11 @@ export async function saveGuestPhotoPrintConfiguration(submissionId:string,input
 
 export async function saveGuestBwPrintConfiguration(submissionId:string,_previous:GuestBwPrintState,formData:FormData):Promise<GuestBwPrintState>{
   if(!uuid.test(submissionId))return{status:'error',message:'This Guest order is unavailable.'}
+  if(formData.get('finishing_capability')==='physical'&&formData.get('finishing_code')==='folder')return{status:'error',message:'Choose Short or Long for Folder before continuing.'}
   const paper=formData.get('paper_size'),quantity=integer(formData.get('quantity')),finishing=formData.get('finishing_code'),folderRaw=formData.get('folder_quantity')
   const folder=folderRaw===null||folderRaw===''?null:integer(folderRaw)
-  if(!isBwPaperSize(paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','lamination'].includes(finishing))return{status:'error',message:'Review the B&W Print preferences and try again.'}
-  if((finishing==='folder'&&(folder===null||folder<1||folder>postgresIntegerMaximum))||(finishing!=='folder'&&folder!==null))return{status:'error',message:'Enter a valid Folder quantity.'}
+  if(!isBwPaperSize(paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','lamination','folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short'].includes(finishing))return{status:'error',message:'Review the B&W Print preferences and try again.'}
+  if(((finishing === 'folder' || isPhysicalFinishing(finishing))&&(folder===null||folder<1||folder>postgresIntegerMaximum))||(!(finishing === 'folder' || isPhysicalFinishing(finishing))&&folder!==null))return{status:'error',message:'Enter a valid Folder quantity.'}
   const targets=laminationTargets(formData,quantity)
   if(targets===null)return{status:'error',message:'Lamination quantity must be a whole number from 1 through Copies.'}
   if((finishing==='lamination')!==(targets.length>0))return{status:'error',message:'Select valid Lamination pages and quantities.'}

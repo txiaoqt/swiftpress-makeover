@@ -210,5 +210,9 @@ SELECT is((SELECT row(orders_count,payments_count,queue_count,releases_count,inv
  'report invocation does not mutate representative operational records');
 SELECT ok(NOT has_schema_privilege('swiftpress_registered_order_owner','public','CREATE'),'protected owner does not retain schema CREATE');
 
+
+SELECT ok(NOT EXISTS(SELECT 1 FROM ba7_result CROSS JOIN LATERAL jsonb_array_elements(report->'resource_utilization') item WHERE NOT item ? 'system_adjustment'),'Branch report includes signed System category');
+SELECT ok(NOT EXISTS(SELECT 1 FROM ba7_result CROSS JOIN LATERAL jsonb_array_elements(report->'resource_utilization') item WHERE (item->>'net_movement')::numeric<>(item->>'manual_restock')::numeric+(item->>'manual_adjustment')::numeric+(item->>'system_adjustment')::numeric-(item->>'automatic_consumption')::numeric),'Branch report net arithmetic includes System');
+
 SELECT * FROM finish();
 ROLLBACK;

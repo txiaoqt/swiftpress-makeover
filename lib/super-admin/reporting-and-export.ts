@@ -122,7 +122,7 @@ const reportSpec: Spec = {
     percentage_of_orders: 'amount', completed_orders: 'count', successful_payments: 'count', collected_revenue: 'amount',
     average_order_value: 'amount', output_quantity: 'nullableAmount', output_unit: 'text' }],
   branch_performance: [branchMetricSpec],
-  resource_utilization: [{ ...itemSpec, manual_restock: 'amount', manual_adjustment: 'signed', automatic_consumption: 'amount',
+  resource_utilization: [{ ...itemSpec, manual_restock: 'amount', manual_adjustment: 'signed', system_adjustment: 'signed', automatic_consumption: 'amount',
     consumption_in_reporting_unit: 'nullableAmount', net_movement: 'signed', transaction_count: 'count' }],
   inventory_status: [{ ...itemSpec, quantity_on_hand: 'amount', minimum_threshold: 'amount', stock_status: ['out_of_stock', 'low_stock', 'in_stock'] }],
   queue_performance: { ...queueMetricSpec, branches: [{ branch_id: 'uuid', branch_name: 'text', ...queueMetricSpec }] },
@@ -139,10 +139,24 @@ export type SuperAdminReport = {
   daily_sales: Array<{ date: string; orders_received: number; successful_payments: number; collected_revenue: number }>
   service_performance: Array<{ service_code: string; service_display_name: string; orders_received: number; percentage_of_orders: number; completed_orders: number; successful_payments: number; collected_revenue: number; average_order_value: number; output_quantity: number | null; output_unit: string }>
   branch_performance: Array<{ branch_id: string; branch_name: string; branch_is_active: boolean; orders_received: number; confirmed_orders: number; completed_orders: number; registered_orders: number; walk_in_orders: number; successful_payments: number; collected_revenue: number; average_order_value: number; released_orders: number; inventory_transaction_count: number; active_orders: number; current_standard_queue_count: number; low_stock_items: number; out_of_stock_items: number }>
-  resource_utilization: Array<{ branch_id: string; branch_name: string; item_code: string; item_display_name: string; category: string; base_unit: string; reporting_unit: string | null; units_per_reporting_unit: number; manual_restock: number; manual_adjustment: number; automatic_consumption: number; consumption_in_reporting_unit: number | null; net_movement: number; transaction_count: number }>
+  resource_utilization: Array<{ branch_id: string; branch_name: string; item_code: string; item_display_name: string; category: string; base_unit: string; reporting_unit: string | null; units_per_reporting_unit: number; manual_restock: number; manual_adjustment: number; system_adjustment: number; automatic_consumption: number; consumption_in_reporting_unit: number | null; net_movement: number; transaction_count: number }>
   inventory_status: Array<{ branch_id: string; branch_name: string; item_code: string; item_display_name: string; category: string; base_unit: string; reporting_unit: string | null; units_per_reporting_unit: number; quantity_on_hand: number; minimum_threshold: number; stock_status: 'out_of_stock' | 'low_stock' | 'in_stock' }>
   queue_performance: { queue_entries: number; current_standard_queue_count: number; average_queue_wait_seconds: number | null; longest_queue_wait_seconds: number | null; average_job_duration_seconds: number | null; average_confirmation_to_ready_seconds: number | null; branches: Array<{ branch_id: string; branch_name: string; queue_entries: number; current_standard_queue_count: number; average_queue_wait_seconds: number | null; longest_queue_wait_seconds: number | null; average_job_duration_seconds: number | null; average_confirmation_to_ready_seconds: number | null }> }
   tarpaulin_production: { orders_received: number; completed_orders: number; pieces_received: number; square_feet_received: number; branches: Array<{ branch_id: string; branch_name: string; orders_received: number; completed_orders: number; pieces_received: number; square_feet_received: number }> }
+}
+
+function normalizeLegacyReport(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const report = value as Record<string, unknown>
+  if (!Array.isArray(report.resource_utilization)) return value
+  const newKeys = Object.keys(((reportSpec as Record<string, Spec>).resource_utilization as [Record<string, Spec>])[0])
+  const oldKeys = newKeys.filter(key => key !== 'system_adjustment')
+  return { ...report, resource_utilization: report.resource_utilization.map(row => {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return row
+    const keys = Object.keys(row)
+    return keys.length === oldKeys.length && oldKeys.every(key => Object.hasOwn(row, key))
+      ? { ...row, system_adjustment: 0 } : row
+  }) }
 }
 
 export async function getSuperAdminReport(branch: string | null, period: ReportPeriod): Promise<SuperAdminReport> {
@@ -151,7 +165,7 @@ export async function getSuperAdminReport(branch: string | null, period: ReportP
     p_branch_id: branch, p_start_date: period.startDate, p_end_date: period.endDate,
   })
   if (error) throw new Error('SwiftPress could not load the protected Super Admin report.')
-  const result = parse(reportSpec, data) as SuperAdminReport
+  const result = parse(reportSpec, normalizeLegacyReport(data)) as SuperAdminReport
   if (result.report.start_date !== period.startDate || result.report.end_date !== period.endDate ||
       result.report.selected_branch_id !== branch || result.service_performance.length !== 5 ||
       new Set(result.service_performance.map((row) => row.service_code)).size !== 5 ||

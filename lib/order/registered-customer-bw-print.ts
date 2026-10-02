@@ -1,3 +1,5 @@
+import { parseFinishingAvailability, type FinishingAvailability, type PhysicalFinishingCode } from './finishing-semantics'
+
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 type JsonRecord = Record<string, unknown>
@@ -13,13 +15,14 @@ function money(value: unknown) {
 }
 
 export type BwPaperSize = 'short' | 'a4' | 'long'
-export type BwFinishingCode = 'none' | 'staple' | 'folder' | 'lamination'
+export type BwFinishingCode = 'none' | 'staple' | 'folder' | 'lamination' | PhysicalFinishingCode
 
 export type BwPrintConfiguration = {
   submission_id: string
   service_code: 'bw_print'
   paper_size: BwPaperSize | null
   quantity: number
+  finishing_availability: FinishingAvailability[] | null
   finishing_items: Array<{
     finishing_code: Exclude<BwFinishingCode, 'none'>
     quantity: number
@@ -42,8 +45,10 @@ export function parseBwPrintConfiguration(value: unknown): BwPrintConfiguration 
   if (!isRecord(value) || !uuidPattern.test(String(value.submission_id)) || value.service_code !== 'bw_print') return null
   if (value.paper_size !== null && !isBwPaperSize(value.paper_size)) return null
   if (!Number.isSafeInteger(value.quantity) || Number(value.quantity) <= 0 || !Array.isArray(value.finishing_items) || !Array.isArray(value.files)) return null
+  const availability = Object.hasOwn(value, 'finishing_availability') ? parseFinishingAvailability(value.finishing_availability) : null
+  if (Object.hasOwn(value, 'finishing_availability') && availability === null) return null
   const finishingItems = value.finishing_items.map((item) => {
-    if (!isRecord(item) || !['staple', 'folder', 'lamination'].includes(String(item.finishing_code)) || !Number.isSafeInteger(item.quantity) || Number(item.quantity) <= 0) return null
+    if (!isRecord(item) || !['staple', 'folder', 'lamination', 'folder_long', 'folder_short', 'expanding_envelope_long', 'expanding_envelope_short', 'brown_envelope_long', 'brown_envelope_short'].includes(String(item.finishing_code)) || !Number.isSafeInteger(item.quantity) || Number(item.quantity) <= 0) return null
     if (item.target_file_id !== null && (typeof item.target_file_id !== 'string' || !uuidPattern.test(item.target_file_id))) return null
     if (item.target_page_number !== null && (!Number.isSafeInteger(item.target_page_number) || Number(item.target_page_number) <= 0)) return null
     return item as BwPrintConfiguration['finishing_items'][number]
@@ -53,7 +58,7 @@ export function parseBwPrintConfiguration(value: unknown): BwPrintConfiguration 
     return file as BwPrintConfiguration['files'][number]
   })
   if (finishingItems.some((item) => !item) || files.some((file) => !file)) return null
-  return { ...value, finishing_items: finishingItems, files } as BwPrintConfiguration
+  return { ...value, finishing_availability: availability, finishing_items: finishingItems, files } as BwPrintConfiguration
 }
 
 export type BwAnalysisResults = {

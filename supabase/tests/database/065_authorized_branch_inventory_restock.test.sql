@@ -202,7 +202,7 @@ SELECT throws_ok(
 );
 SELECT lives_ok(
   $$SELECT public.restock_branch_inventory(
-    '00000000-0000-0000-0000-000000650201', 5.2500,
+    '00000000-0000-0000-0000-000000650201', 5.0000,
     '65000000-0000-4000-8000-000000000005', 'Supplier delivery'
   )$$,
   'the assigned Branch Admin can restock own-branch inventory'
@@ -216,7 +216,7 @@ SELECT is(
     WHERE branch_id = '00000000-0000-0000-0000-000000650001'
       AND inventory_item_id = '00000000-0000-0000-0000-000000650201'
   ),
-  15.2500::numeric,
+  15.0000::numeric,
   'own-branch balance increases by the exact restock quantity'
 );
 
@@ -241,8 +241,8 @@ SELECT results_eq(
     VALUES (
       'manual_restock'::text,
       10.0000::numeric,
-      5.2500::numeric,
-      15.2500::numeric,
+      5.0000::numeric,
+      15.0000::numeric,
       '00000000-0000-0000-0000-000000650102'::uuid,
       'Supplier delivery'::text
     )
@@ -259,7 +259,7 @@ SELECT pg_catalog.set_config(
 SET LOCAL ROLE authenticated;
 SELECT throws_ok(
   $$SELECT public.restock_branch_inventory(
-    '00000000-0000-0000-0000-000000650201', 5.2500,
+    '00000000-0000-0000-0000-000000650201', 5.0000,
     '65000000-0000-4000-8000-000000000005', 'Supplier delivery'
   )$$,
   '23505',
@@ -290,7 +290,7 @@ SELECT is(
   (
     public.restock_branch_inventory(
       '00000000-0000-0000-0000-000000650201',
-      5.2500,
+      5.0000,
       '65000000-0000-4000-8000-000000000005',
       'Supplier delivery'
     )->>'already_applied'
@@ -307,7 +307,7 @@ SELECT is(
     WHERE branch_id = '00000000-0000-0000-0000-000000650001'
       AND inventory_item_id = '00000000-0000-0000-0000-000000650201'
   ),
-  15.2500::numeric,
+  15.0000::numeric,
   'a legitimate retry does not double-restock the balance'
 );
 

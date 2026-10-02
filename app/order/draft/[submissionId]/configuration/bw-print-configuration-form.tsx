@@ -1,5 +1,8 @@
 'use client'
 
+import { FinishingSelection } from '@/components/order/finishing-selection'
+import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
+
 import { useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
@@ -30,10 +33,6 @@ const optionalPaperStocks: Array<{ value: ColoredPaperStock; label: string }> = 
   { value: 'c2s_glossy_150', label: 'C2S Glossy — 150 gsm' },
   { value: 'c2s_matte_150', label: 'C2S Matte — 150 gsm' },
 ]
-const finishingOptions: Array<{ value: BwFinishingCode; label: string }> = [
-  { value: 'none', label: 'None' }, { value: 'staple', label: 'Staple' },
-  { value: 'folder', label: 'Folder' }, { value: 'lamination', label: 'Lamination' },
-]
 
 export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, printablePageKeys }: { initialConfiguration: BwPrintConfiguration | ColoredPrintConfiguration; blankPageKeys: string[]; printablePageKeys: string[] }) {
   const router = useRouter()
@@ -45,7 +44,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
   )
   const [copies, setCopies] = useState(String(initialConfiguration.quantity))
   const [finishing, setFinishing] = useState<BwFinishingCode>(initialConfiguration.finishing_items[0]?.finishing_code ?? 'none')
-  const [folderQuantity, setFolderQuantity] = useState(String(initialConfiguration.finishing_items.find((item) => item.finishing_code === 'folder')?.quantity ?? 1))
+  const [folderQuantity, setFolderQuantity] = useState(String(initialConfiguration.finishing_items.find((item) => (item.finishing_code === 'folder' || isPhysicalFinishing(item.finishing_code)))?.quantity ?? 1))
   const blankPages = new Set(blankPageKeys)
   const printablePages = new Set(printablePageKeys)
   const [lamination, setLamination] = useState<Record<string, number>>(() => Object.fromEntries(initialConfiguration.finishing_items.filter((item) => item.finishing_code === 'lamination' && item.target_file_id && item.target_page_number && printablePages.has(`${item.target_file_id}:${item.target_page_number}`)).map((item) => [`${item.target_file_id}:${item.target_page_number}`, item.quantity])))
@@ -76,10 +75,6 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
     setLamination((current) => ({ ...current, [key]: quantity }))
   }
 
-  function changeFolderQuantity(delta: number) {
-    const current = Number(folderQuantity)
-    setFolderQuantity(String(Number.isSafeInteger(current) ? Math.min(postgresIntegerMaximum, Math.max(1, current + delta)) : 1))
-  }
 
   function changeLaminationQuantity(key: string, delta: number) {
     const copyCount = Number(copies)
@@ -103,6 +98,9 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (inFlight.current) return
+    if (initialConfiguration.finishing_availability !== null && finishing === 'folder') {
+      setMessageTone('error'); setMessage('Choose Short or Long for Folder before continuing.'); return
+    }
     inFlight.current = true; setSaving(true); setMessageTone('info'); setMessage('Saving preferences and calculating the trusted cost...')
     const targets = Object.entries(lamination).filter(([, quantity]) => quantity > 0).map(([key, quantity]) => {
       const [fileId, page] = key.split(':')
@@ -115,7 +113,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
       const result = await save(initialConfiguration.submission_id, {
         paper_size: paperSize, quantity: copies, finishing_code: finishing,
         paper_stock: isColored ? paperStock : null,
-        folder_quantity: finishing === 'folder' ? folderQuantity : null,
+        folder_quantity: (finishing === 'folder' || isPhysicalFinishing(finishing)) ? folderQuantity : null,
         lamination_targets: finishing === 'lamination' ? targets : [],
       })
       if (result.status === 'error') { setMessageTone('error'); setMessage(result.message); return }
@@ -158,19 +156,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
           </div>
         </div>
 
-        <div>
-          <label htmlFor="bw-finishing" className="block text-sm font-semibold text-slate-900">Finishing</label>
-          <select id="bw-finishing" value={finishing} onChange={(event) => setFinishing(event.target.value as BwFinishingCode)} className="mt-3 min-h-11 w-full max-w-md rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30">{finishingOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-        </div>
-
-        {finishing === 'folder' ? <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-4">
-          <label htmlFor="folder-quantity" className="text-sm font-semibold text-slate-900">Folder quantity</label>
-          <div className="mt-3 flex w-full max-w-56 items-stretch">
-            <button type="button" onClick={() => changeFolderQuantity(-1)} disabled={Number(folderQuantity) <= 1} className="flex size-11 shrink-0 items-center justify-center rounded-l-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Decrease folder quantity">−</button>
-            <input id="folder-quantity" value={folderQuantity} onChange={(event) => setFolderQuantity(event.target.value)} inputMode="numeric" className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30" />
-            <button type="button" onClick={() => changeFolderQuantity(1)} disabled={Number(folderQuantity) >= postgresIntegerMaximum} className="flex size-11 shrink-0 items-center justify-center rounded-r-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Increase folder quantity">+</button>
-          </div>
-        </div> : null}
+        <FinishingSelection value={finishing} onChange={value => setFinishing(value as BwFinishingCode)} availability={initialConfiguration.finishing_availability} quantity={folderQuantity} onQuantityChange={setFolderQuantity} />
 
         {finishing === 'lamination' ? <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-4 sm:p-5">
           <h3 className="text-sm font-semibold text-slate-900">Pages to laminate</h3>

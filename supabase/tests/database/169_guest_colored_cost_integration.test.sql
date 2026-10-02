@@ -338,6 +338,9 @@ VALUES
   ('00000000-0000-4000-8000-000000169002',
    'Colored Other Branch 169', 'QA Other 169', true);
 
+-- Explicit isolated fixture stock for the current physical finishing selection.
+UPDATE public.branch_inventory SET quantity_on_hand=10 WHERE branch_id='00000000-0000-4000-8000-000000169001' AND inventory_item_id=(SELECT id FROM public.inventory_items WHERE code='folder_long');
+
 INSERT INTO auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -582,7 +585,7 @@ BEGIN
       pg_catalog.current_setting('swiftpress.test169_owner_session_id')::uuid,
       pg_catalog.current_setting('swiftpress.test169_owner_access_token'),
       pg_catalog.current_setting('swiftpress.test169_owner_submission_id')::uuid,
-      'a4', NULL, 2, 'folder', 2, '[]'::jsonb
+      'a4', NULL, 2, 'folder_long', 2, '[]'::jsonb
     );
     PERFORM pg_catalog.set_config(
       'swiftpress.test169_configuration', captured_configuration::text, true
@@ -730,7 +733,7 @@ SELECT extensions.is(
   (pg_catalog.current_setting('swiftpress.test169_preview')::jsonb
     ->>'finishing_amount')::numeric,
   14.00::numeric,
-  'two folders at the frozen rate derive exact finishing amount'
+  'two Long Folders at the approved rate derive exact finishing amount'
 );
 
 SELECT extensions.is(

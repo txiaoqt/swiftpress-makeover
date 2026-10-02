@@ -81,9 +81,10 @@ function RestockForm({ item, instanceId, requestKey, onSuccess }: { item: Invent
     <input type="hidden" name="branch_id" value={item.branch_id} /><input type="hidden" name="inventory_item_id" value={item.inventory_item_id} />
     <input type="hidden" name="idempotency_key" value={state.idempotencyKey} />
     <h3 className="text-lg font-bold text-[#17365d]">Restock {item.display_name}</h3>
+    <p className="text-sm text-slate-600">Adds physically received stock to the recorded balance. This does not overwrite the balance.</p>
     <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Quantity
-      <input className={`${control} mt-1`} name="quantity" inputMode="decimal" required value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="0.0000" />
-    </label><label className="block text-sm font-semibold">Stock unit
+      <input className={`${control} mt-1`} name="quantity" type="number" min={1} max={9999999999} step={1} inputMode="numeric" required value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="0" />
+    </label><label className="block text-sm font-semibold">Restock unit
       <span className="relative mt-1 block"><select className={`${control} appearance-none pr-10`} name="stock_unit" value={selectedUnit} onChange={e => setSelectedUnit(e.target.value)}>
         <option value={item.base_unit}>{unit(item.base_unit)}</option>
         {item.reporting_unit && item.reporting_unit !== item.base_unit && <option value={item.reporting_unit}>{unit(item.reporting_unit)}</option>}
@@ -100,7 +101,7 @@ function AdjustmentForm({ item, instanceId, requestKey, onSuccess }: { item: Inv
   const dialogRef = useRef<HTMLDialogElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const confirmedSubmission = useRef(false)
-  const [confirmation, setConfirmation] = useState({ direction: 'increase', quantity: '', reason: '' })
+  const [confirmation, setConfirmation] = useState({ direction: 'increase', quantity: '', reason: '', adjustmentUnit: item.base_unit })
   const submitAdjustment = async (previousState: InventoryActionState, formData: FormData) => {
     const result = await adjustSuperAdminInventoryAction(previousState, formData)
     if (result.status === 'success') onSuccess(result.message)
@@ -111,7 +112,7 @@ function AdjustmentForm({ item, instanceId, requestKey, onSuccess }: { item: Inv
     if (confirmedSubmission.current) { confirmedSubmission.current = false; return }
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
-    setConfirmation({ direction: String(formData.get('direction') ?? 'increase'), quantity: String(formData.get('quantity') ?? ''), reason: String(formData.get('reason') ?? '') })
+    setConfirmation({ direction: String(formData.get('direction') ?? 'increase'), quantity: String(formData.get('quantity') ?? ''), reason: String(formData.get('reason') ?? ''), adjustmentUnit: String(formData.get('adjustment_unit') ?? '') })
     dialogRef.current?.showModal()
   }
   const confirmAdjustment = () => { dialogRef.current?.close(); confirmedSubmission.current = true; formRef.current?.requestSubmit() }
@@ -122,12 +123,17 @@ function AdjustmentForm({ item, instanceId, requestKey, onSuccess }: { item: Inv
     <p className="text-sm text-slate-600">Use a manual adjustment to correct a recorded balance. Use Restock for routine stock additions.</p>
     <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Direction
       <span className="relative mt-1 block"><select className={`${control} appearance-none pr-10`} name="direction"><option value="increase">Increase</option><option value="decrease">Decrease</option></select><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500"><svg viewBox="0 0 20 20" fill="currentColor" className="size-4"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" /></svg></span></span>
-    </label><label className="block text-sm font-semibold">Quantity ({unit(item.base_unit)})
-      <input className={`${control} mt-1`} name="quantity" inputMode="decimal" required placeholder="0.0000" />
+    </label><label className="block text-sm font-semibold">Adjustment unit
+      <select className={`${control} mt-1`} name="adjustment_unit" defaultValue={item.base_unit}>
+        <option value={item.base_unit}>{humanLabel(item.base_unit)}</option>
+        {item.reporting_unit && item.reporting_unit !== item.base_unit ? <option value={item.reporting_unit}>{humanLabel(item.reporting_unit)}</option> : null}
+      </select>
+    </label><label className="block text-sm font-semibold">Quantity
+      <input className={`${control} mt-1`} name="quantity" type="number" min={1} max={9999999999} step={1} inputMode="numeric" required placeholder="0" />
     </label></div>
     <label className="block text-sm font-semibold">Reason (required)<textarea className={`${control} mt-1`} name="reason" maxLength={200} required rows={2} /></label>
     <Submit>Record correction</Submit><Feedback state={state} />
-    <dialog ref={dialogRef} aria-labelledby={`${instanceId}-adjustment-title`} aria-describedby={`${instanceId}-adjustment-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-adjustment-title`} className="text-lg font-extrabold text-[#17365d]">Record this inventory correction?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-adjustment-description`} className="mt-2 text-sm leading-6 text-slate-600">This will {confirmation.direction === 'decrease' ? 'decrease' : 'increase'} stock by {confirmation.quantity || 'the entered quantity'} {unit(item.base_unit)} and record the correction in inventory movement history.</p><p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600"><span className="font-semibold text-slate-700">Reason:</span> {confirmation.reason}</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmAdjustment} disabled={pending} className={button}>Confirm correction</button></div></dialog>
+    <dialog ref={dialogRef} aria-labelledby={`${instanceId}-adjustment-title`} aria-describedby={`${instanceId}-adjustment-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-adjustment-title`} className="text-lg font-extrabold text-[#17365d]">Record this inventory correction?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-adjustment-description`} className="mt-2 text-sm leading-6 text-slate-600">This will {confirmation.direction === 'decrease' ? 'decrease' : 'increase'} stock by {confirmation.quantity || 'the entered quantity'} {unit(confirmation.adjustmentUnit)} and record the correction in inventory movement history.</p><p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600"><span className="font-semibold text-slate-700">Reason:</span> {confirmation.reason}</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmAdjustment} disabled={pending} className={button}>Confirm correction</button></div></dialog>
   </form>
 }
 function ThresholdForm({ item, instanceId, onSuccess }: { item: InventoryBalance; instanceId: string; onSuccess: (message: string) => void }) {
@@ -156,7 +162,7 @@ function ThresholdForm({ item, instanceId, onSuccess }: { item: InventoryBalance
     <h3 className="text-lg font-bold text-[#17365d]">Minimum threshold for {item.display_name}</h3>
     <p className="text-sm text-slate-600">Current threshold: {number(item.minimum_threshold)} {unit(item.base_unit)}. Low stock means quantity on hand is less than or equal to this threshold.</p>
     <label className="block text-sm font-semibold">New threshold ({unit(item.base_unit)})
-      <input className={`${control} mt-1`} name="target_threshold" inputMode="decimal" required defaultValue={item.minimum_threshold} />
+      <input className={`${control} mt-1`} name="target_threshold" type="number" min={0} max={9999999999} step={1} inputMode="numeric" required defaultValue={item.minimum_threshold} />
     </label>
     <Submit>Update threshold</Submit><Feedback state={state} />
     <dialog ref={dialogRef} aria-labelledby={`${instanceId}-threshold-title`} aria-describedby={`${instanceId}-threshold-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-threshold-title`} className="text-lg font-extrabold text-[#17365d]">Update minimum threshold?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-threshold-description`} className="mt-2 text-sm leading-6 text-slate-600">This will change the minimum threshold from {number(item.minimum_threshold)} to {target || 'the entered value'} {unit(item.base_unit)}. The current stock quantity will not change.</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmThreshold} disabled={pending} className={button}>Confirm update</button></div></dialog>

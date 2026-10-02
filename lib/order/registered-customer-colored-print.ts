@@ -1,3 +1,5 @@
+import { parseFinishingAvailability, type FinishingAvailability, type PhysicalFinishingCode } from './finishing-semantics'
+
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 type JsonRecord = Record<string, unknown>
@@ -14,7 +16,7 @@ function money(value: unknown) {
 
 export type ColoredPaperSize = 'short' | 'a4' | 'long' | 'a5'
 export type ColoredPaperStock = 'c2s_glossy_120' | 'c2s_glossy_150' | 'c2s_matte_150'
-export type ColoredFinishingCode = 'none' | 'staple' | 'folder' | 'lamination'
+export type ColoredFinishingCode = 'none' | 'staple' | 'folder' | 'lamination' | PhysicalFinishingCode
 export type ColoredPageClassification = 'BLANK' | 'SCANNED' | 'MONOCHROME' | 'ACTUAL_COLOR'
 
 export type ColoredPrintConfiguration = {
@@ -23,6 +25,7 @@ export type ColoredPrintConfiguration = {
   paper_size: ColoredPaperSize | null
   paper_stock: ColoredPaperStock | null
   quantity: number
+  finishing_availability: FinishingAvailability[] | null
   finishing_items: Array<{
     finishing_code: Exclude<ColoredFinishingCode, 'none'>
     quantity: number
@@ -46,13 +49,15 @@ export function isValidColoredStockSize(stock: ColoredPaperStock | null, size: C
 
 export function parseColoredPrintConfiguration(value: unknown): ColoredPrintConfiguration | null {
   if (!isRecord(value) || !uuidPattern.test(String(value.submission_id)) || value.service_code !== 'colored_print' || (value.paper_size !== null && !isColoredPaperSize(value.paper_size)) || (value.paper_stock !== null && !isColoredPaperStock(value.paper_stock)) || (value.paper_size !== null && !isValidColoredStockSize(value.paper_stock as ColoredPaperStock | null, value.paper_size)) || !Number.isSafeInteger(value.quantity) || Number(value.quantity) <= 0 || !Array.isArray(value.finishing_items) || !Array.isArray(value.files)) return null
+  const availability = Object.hasOwn(value, 'finishing_availability') ? parseFinishingAvailability(value.finishing_availability) : null
+  if (Object.hasOwn(value, 'finishing_availability') && availability === null) return null
   for (const item of value.finishing_items) {
-    if (!isRecord(item) || !['staple', 'folder', 'lamination'].includes(String(item.finishing_code)) || !Number.isSafeInteger(item.quantity) || Number(item.quantity) <= 0 || (item.target_file_id !== null && !uuidPattern.test(String(item.target_file_id))) || (item.target_page_number !== null && (!Number.isSafeInteger(item.target_page_number) || Number(item.target_page_number) <= 0))) return null
+    if (!isRecord(item) || !['staple', 'folder', 'lamination', 'folder_long', 'folder_short', 'expanding_envelope_long', 'expanding_envelope_short', 'brown_envelope_long', 'brown_envelope_short'].includes(String(item.finishing_code)) || !Number.isSafeInteger(item.quantity) || Number(item.quantity) <= 0 || (item.target_file_id !== null && !uuidPattern.test(String(item.target_file_id))) || (item.target_page_number !== null && (!Number.isSafeInteger(item.target_page_number) || Number(item.target_page_number) <= 0))) return null
   }
   for (const file of value.files) {
     if (!isRecord(file) || !uuidPattern.test(String(file.id)) || !Number.isSafeInteger(file.file_sequence) || typeof file.original_file_name !== 'string' || !Number.isSafeInteger(file.page_count) || Number(file.page_count) <= 0) return null
   }
-  return value as unknown as ColoredPrintConfiguration
+  return { ...value, finishing_availability: availability } as unknown as ColoredPrintConfiguration
 }
 
 export type ColoredAnalysisResults = {

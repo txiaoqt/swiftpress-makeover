@@ -96,7 +96,7 @@ export async function updateConfigurationAction(_state: ConfigurationActionState
         break
       case 'finishing_active': {
         const code = read(form, 'code')
-        if (!['staple', 'folder', 'lamination'].includes(code)) throw new Error('Invalid finishing option.')
+        if (!['staple', 'folder', 'lamination', 'folder_long', 'folder_short', 'expanding_envelope_long', 'expanding_envelope_short', 'brown_envelope_long', 'brown_envelope_short'].includes(code)) throw new Error('Invalid finishing option.')
         rpcName = 'set_super_admin_finishing_active'
         args = { p_code: code, p_expected: bool(form, 'expected'), p_target: bool(form, 'target') }
         break

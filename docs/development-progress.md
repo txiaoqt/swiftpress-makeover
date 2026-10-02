@@ -1,5 +1,346 @@
 # SwiftPress Development Progress Report
 
+## Complete Inventory + Finishing Semantics Correction — October 2, 2026
+
+Correction Pass 2 deployment requires **application first, database second**.
+The compatible application accepts both baseline and corrected configuration
+responses: absent finishing availability retains the legacy None/Staple/Folder/
+Lamination selector and Folder quantity; present availability enables physical
+Short/Long finishing families. The database remains authoritative for generic
+Folder retirement after migration. Exact old report rows lacking only
+`system_adjustment` normalize it to zero before strict new-contract validation.
+Physical ink setup appears only when all four physical item definitions exist.
+The Human deploys the compatible app, verifies baseline functionality, then
+applies `20261002120000` and `20261002121000` and verifies corrected functionality.
+Capabilities become active through database responses with the same deployed app.
+Old application plus new database is not an approved transition.
+Pre-migration unlocked drafts with generic Folder retain their selection and
+quantity. Once physical finishing availability appears, resaving or recalculating
+requires an explicit Short or Long choice; no size or price is inferred.
+Locked historical snapshots remain unchanged.
+
+Release physical-model inspection uses a shared transaction advisory lock;
+cutover retains the exclusive lock on the same key. Ledger provenance is required
+only for fractional quantity normalization. Threshold-only normalization is
+ledger-independent, preserves quantity and creates no movement.
+
+**IMPLEMENTED LOCALLY — AWAITING ARCHITECTURE REVIEW**. The Human-approved
+complete correction fixture is implemented on `module-inventory-finishing-corrections`
+from clean baseline `81fffac145b91cd46d5d1fbe73550b859676d2aa`.
+The additive migrations are
+`20261002120000_extend_inventory_finishing_enum_contract.sql` and
+`20261002121000_correct_inventory_finishing_semantics.sql`. They are local;
+this record does not claim hosted application, database, or deployment acceptance.
+The public application base-table contract remains exactly 40.
+
+Human restock quantities and adjustment magnitudes are positive whole numbers;
+Human thresholds are nonnegative whole numbers. Automatic item-specific decimal
+consumption and balances remain valid. Base Unit is the ledger unit, Reporting
+Unit is an optional configured package, and Restock Unit is the selected input
+unit. Protected server actions load the current configured conversion and use
+exact decimal arithmetic. Manual Adjustment may use Base or a configured Reporting/Package unit.
+Human magnitude is whole in the selected unit; trusted server conversion produces
+a canonical whole Base-unit delta, failing without rounding if invalid.
+Threshold remains a whole Base-unit value.
+No reporting package is invented for Lamination or physical finishing pieces.
+
+Only Lamination and the five Tarpaulin stock identities are normalized: existing
+balances are floored and thresholds are ceiled. A balance change appends an exact
+`system_adjustment` before/delta/after reconciliation, including discarded residue.
+An inconsistent latest ledger or nonzero balance without a ledger fails the transaction. `System` is not a user:
+System rows have NULL actor/order/release, nonzero delta, nonblank reason and
+nonempty metadata. Branch and Super Admin transaction projections identify System;
+reports, print views and exports include signed System Adjustment and reconcile
+`net = restock + manual adjustment + system adjustment - automatic consumption`.
+There is no Human System adjustment control.
+
+Binding Material inventory/rules are retired; Book Binding paper deduction stays.
+Staple inventory/rules are retired; Staple remains a finishing option without stock.
+Historical generic Folder records and cost identity remain, but new generic Folder
+selection/reactivation is blocked. Six distinct active manual-quantity options use
+physical piece inventory, initial stock zero and default threshold one:
+
+| Cost / finishing identity | Description | PHP per selected piece |
+| --- | --- | ---: |
+| `folder_long` | Folder - Long | 7 |
+| `folder_short` | Folder - Short | 6 |
+| `expanding_envelope_long` | Expanding Envelope - Long | 5 |
+| `expanding_envelope_short` | Expanding Envelope - Short | 4 |
+| `brown_envelope_long` | Brown Envelope - Long | 5 |
+| `brown_envelope_short` | Brown Envelope - Short | 4 |
+
+Configuration uses a finishing-family dropdown, Short/Long selection, and whole
+physical quantity with +/- controls, without prices. Inactive/missing configuration
+is NOT AVAILABLE; active insufficient branch stock is OUT OF STOCK. Server
+configuration/cost validation and protected release enforce availability. Costs
+use each exact additive `cost_item_type`, quantity × configured rate and exact
+description. Release deducts selected pieces without multiplying by copies.
+Lamination retains printable-page targeting, copy bounds and pricing; only its
+inventory package meaning changes to pieces. Protected Tarpaulin behavior remains.
+
+`inventory_unit` gains bottle/pack/cartridge capability without fabricated SKUs
+or package sizes. Black/Cyan/Magenta/Yellow physical ink starts inactive,
+uncalibrated and at zero stock; legacy page-yield rules remain authoritative.
+The Super Admin one-time protected cutover requires explicit bottle capacities,
+Black and equal C/M/Y per-channel coverage calibrations, whole-mL thresholds, and
+whole-mL openings for every branch. One transaction activates all four inks/rules,
+records positive openings as NULL-actor System ledger movements and retires legacy
+rules/items while retaining their history. No page-yield balance is converted to mL.
+The existing physical coverage ÷ 5 × copies convention feeds configured provisional
+mL estimation. Black uses provisional Black coverage estimation, with no equal-CMY
+policy. Only Cyan/Magenta/Yellow use equal provisional C/M/Y estimation. Ink
+metadata is isolated from non-ink deductions. Aggregate ACTUAL_COLOR coverage yields equal C/M/Y estimates;
+no exact channel measurement or invented Black component is claimed. Branch color
+cards disclose provisional estimation. Partial physical configuration fails closed.
+Future branch initialization serializes with cutover and starts at zero.
+
+The analyzer, applied Lamination/Tarpaulin migrations, Test 193, package files,
+queue/payment/claim-token boundaries, global CSS and navigation are unchanged.
+Permanent Test 195 exercises the correction with isolated synthetic calibration;
+those test constants are not production defaults. Architecture review and any
+subsequent independent verification/Human Git closure remain separate steps.
+
+
+### Architecture correction pass 1 ? October 3, 2026
+
+Implemented locally only; awaiting ChatGPT Architecture re-review. The intentionally
+dirty package was preserved on `module-inventory-finishing-corrections`; HEAD and
+`origin/database-architecture` remain `81fffac145b91cd46d5d1fbe73550b859676d2aa`.
+No staged changes, Git writes, deployment or hosted mutations occurred.
+
+Both Manual Adjustment forms now offer Base and configured Reporting/Package units.
+Current trusted server inventory metadata determines conversion using exact arithmetic;
+the resulting Base magnitude must be whole, with no rounding. Sign is applied after
+conversion. Threshold remains Base-only; Restock behavior is preserved.
+Normalization rejects nonzero stock without ledger provenance, retaining mismatch
+rejection, exact coherent-ledger System reconciliation and zero-stock threshold-only
+normalization. Black rules and transactions identify `black_coverage_provisional`;
+only C/M/Y use `equal_cmy_per_channel`. Physical model validation preserves atomic
+cutover and equal C/M/Y calibration. Release metadata constructs semantic keys once
+and excludes ink-specific claims from paper and physical finishing deductions.
+
+Fresh CLI 2.116.0 `supabase db reset --local` succeeded; both new migrations applied
+in order. Catalog has exactly 40 public base tables. Protected ownership/search paths,
+strict System constraints and browser stock-write denial pass.
+
+| Test | Pass / assertions |
+| --- | ---: |
+| 012 | 62/62 |
+| 023 | 93/93 |
+| 050 | 30/30 |
+| 051 | 68/68 |
+| 059 | 95/95 |
+| 065 | 21/21 |
+| 156 | 51/51 |
+| 157 | 77/77 |
+| 184 | 74/74 |
+| 185 | 77/77 |
+| 193 (unchanged) | 35/35 |
+| 194 (unchanged) | 43/43 |
+| 195 | 179/179 |
+
+Required tests: 905/905. Supabase CLI ran Tests 012?194 successfully; the first Test
+195 run stopped after 155 passing assertions on a newly added source-lookup assertion.
+That assertion was corrected. A subsequent CLI connection timed out; direct local
+Docker `psql` completed every required file, including Test 195 with no failure or
+SQL error and a complete TAP plan. Separate unchanged Test 049 remains 80/83,
+failing only assertions 20, 25 and 29 as previously recorded.
+
+TypeScript and focused ESLint pass. New adjustment-action tests pass 18/18; existing
+Colored/shared analysis parser tests pass 5/5 (23/23 together). Direct B&W/Colored
+finishing parser checks pass 15/15 across all six physical variants, duplicate
+availability rejection, generic Folder exclusion and fractional quantity rejection. Existing Guest
+regression remains 30/33 with the same stale label/navigation assertions on unchanged
+source. The single production build compiled and completed TypeScript, then failed
+prerendering `/branch-selection` and `/staff/colored-print` with:
+`Supabase public environment variables are not configured.` No environment values
+were fabricated. `git diff --check` passes.
+
+Exactly these files changed during this correction pass (the pre-existing package
+manifest below is broader):
+
+- `app/staff/inventory/actions.ts`
+- `app/staff/inventory/inventory-restock-card.tsx`
+- `app/super-admin/inventory/actions.ts`
+- `components/super-admin/inventory-administration.tsx`
+- `lib/staff/inventory-adjustment-actions.test.mjs` (new)
+- `supabase/migrations/20261002121000_correct_inventory_finishing_semantics.sql`
+- `supabase/tests/database/195_inventory_finishing_semantics_correction.test.sql`
+- `AGENTS.md`
+- `docs/architecture/physical-database-schema.md`
+- `docs/development-progress.md`
+- `docs/vertical-implementation-plan.md`
+
+File hashes confirm that the analyzer, Tests 193/194, applied Lamination/Tarpaulin
+migrations, package files, queue/payment/file-removal/recovery, CSS and navigation
+were preserved. Final intentionally dirty working-tree manifest:
+
+```text
+ M AGENTS.md
+ M app/guest/order/draft/[submissionId]/configuration/actions.ts
+ M app/guest/order/draft/[submissionId]/configuration/bw-print-form.tsx
+ M app/guest/order/draft/[submissionId]/configuration/colored-print-form.tsx
+ M app/order/draft/[submissionId]/configuration/actions.ts
+ M app/order/draft/[submissionId]/configuration/bw-print-configuration-form.tsx
+ M app/staff/inventory-transactions/page.tsx
+ M app/staff/inventory/actions.ts
+ M app/staff/inventory/inventory-restock-card.tsx
+ M app/staff/reports/page.tsx
+ M app/super-admin/configuration/actions.ts
+ M app/super-admin/inventory/actions.ts
+ M app/super-admin/inventory/page.tsx
+ M app/super-admin/reports/export/route.ts
+ M app/super-admin/reports/print/page.tsx
+ M components/super-admin/inventory-administration.tsx
+ M components/super-admin/reporting-and-export.tsx
+ M docs/architecture/physical-database-schema.md
+ M docs/development-progress.md
+ M docs/vertical-implementation-plan.md
+ M lib/order/registered-customer-bw-print.ts
+ M lib/order/registered-customer-colored-print.test.mjs
+ M lib/order/registered-customer-colored-print.ts
+ M lib/staff/branch-admin-reports.ts
+ M lib/super-admin/global-configuration.ts
+ M lib/super-admin/inventory-administration.ts
+ M lib/super-admin/reporting-and-export.ts
+ M supabase/tests/database/012_submission_cost_items.test.sql
+ M supabase/tests/database/023_inventory_transactions.test.sql
+ M supabase/tests/database/050_registered_customer_book_binding_vertical.test.sql
+ M supabase/tests/database/051_registered_customer_bw_print_vertical.test.sql
+ M supabase/tests/database/059_registered_customer_colored_print_vertical.test.sql
+ M supabase/tests/database/065_authorized_branch_inventory_restock.test.sql
+ M supabase/tests/database/156_branch_admin_inventory_transactions.test.sql
+ M supabase/tests/database/157_branch_admin_reports.test.sql
+ M supabase/tests/database/169_guest_colored_cost_integration.test.sql
+ M supabase/tests/database/184_super_admin_inventory_administration.test.sql
+ M supabase/tests/database/185_super_admin_reporting_and_export.test.sql
+?? components/order/finishing-selection.tsx
+?? components/super-admin/physical-ink-cutover.tsx
+?? lib/order/finishing-semantics.ts
+?? lib/staff/inventory-adjustment-actions.test.mjs
+?? supabase/migrations/20261002120000_extend_inventory_finishing_enum_contract.sql
+?? supabase/migrations/20261002121000_correct_inventory_finishing_semantics.sql
+?? supabase/tests/database/195_inventory_finishing_semantics_correction.test.sql
+```
+
+### Local implementation evidence — October 2, 2026
+
+Local Supabase CLI 2.116.0 reset applied every migration successfully, including
+both additive correction migrations. Final focused verification ran all 27 tests:
+1,605 assertions, 1,602 passed, three failed, all within unchanged Test 049.
+The other 26 files passed all 1,522 assertions. Individual results:
+
+| Permanent test | Assertions | Result |
+| --- | ---: | --- |
+| 007 | 59 | PASS |
+| 012 | 62 | PASS |
+| 021 | 48 | PASS |
+| 022 | 87 | PASS |
+| 023 | 93 | PASS |
+| 025 | 36 | PASS |
+| 026 | 38 | PASS |
+| 049 | 83 | 80/83; fails 20, 25, 29 |
+| 050 | 30 | PASS |
+| 051 | 68 | PASS |
+| 059 | 95 | PASS |
+| 065 | 21 | PASS |
+| 156 | 51 | PASS |
+| 157 | 77 | PASS |
+| 160 | 46 | PASS |
+| 168 | 49 | PASS |
+| 169 | 52 | PASS |
+| 173 | 8 | PASS |
+| 174 | 30 | PASS |
+| 176 | 41 | PASS |
+| 177 | 34 | PASS |
+| 183 | 100 | PASS |
+| 184 | 74 | PASS |
+| 185 | 77 | PASS |
+| 193 | 35 | PASS |
+| 194 | 43 | PASS |
+| 195 | 168 | PASS |
+
+Test 049 assertions 20/25/29 retain outdated cumulative privilege assumptions.
+Pre-existing migration `20260916131000_integrate_guest_analysis_configuration.sql`
+lines 1373–1374 grants the configuration owner narrow AFA reads; lines 3938–3939
+grants Photo configuration money/snapshot updates. This package does not change
+those grants or Test 049. The failures remain disclosed for Architecture.
+Tests 050/051/059/065/169 received narrow current-contract fixture/assertion updates
+for retired inventory, six variants, whole Human restocks, and Long Folder stock.
+Test 012 also isolates its Tarpaulin size/rate fixtures from current seed identities.
+Test 193 and Test 194 are unchanged (35/35 and 43/43).
+
+TypeScript passed. Focused ESLint passed for the changed TS/TSX files. The affected
+Colored parser suite passed 3/3. An isolated authenticated CSV-route check passed:
+negative System Adjustment is exported numerically and reconciles net movement.
+The existing Guest regression suite has 30/33 passing; three stale label/navigation
+assertions concern unchanged source. Existing Registered RPC diagnostics has 3/6
+passing; failures concern its missing Tarpaulin mock and old webhook RPC name in
+unchanged source. These suites were preserved, rather than changing unrelated flow.
+
+The single production build compiled and completed TypeScript, then failed during
+prerendering `/account` and `/staff/bw-print`: `Supabase public environment variables
+are not configured.` No deployment or browser acceptance is claimed.
+Catalog verification returned 40 public base tables, all six new functions owned
+by safe `swiftpress_inventory_finishing_owner` with SECURITY DEFINER and exact
+`search_path=pg_catalog`, zero unsafe persistent memberships and no remaining
+public-schema CREATE privilege for that owner. Test 195 verifies browser stock-write
+denial, internal EXECUTE boundaries and Super Admin cutover role enforcement.
+
+Exact local change manifest (38 modified, 6 created):
+
+- `AGENTS.md`
+- `app/guest/order/draft/[submissionId]/configuration/actions.ts`
+- `app/guest/order/draft/[submissionId]/configuration/bw-print-form.tsx`
+- `app/guest/order/draft/[submissionId]/configuration/colored-print-form.tsx`
+- `app/order/draft/[submissionId]/configuration/actions.ts`
+- `app/order/draft/[submissionId]/configuration/bw-print-configuration-form.tsx`
+- `app/staff/inventory-transactions/page.tsx`
+- `app/staff/inventory/actions.ts`
+- `app/staff/inventory/inventory-restock-card.tsx`
+- `app/staff/reports/page.tsx`
+- `app/super-admin/configuration/actions.ts`
+- `app/super-admin/inventory/actions.ts`
+- `app/super-admin/inventory/page.tsx`
+- `app/super-admin/reports/export/route.ts`
+- `app/super-admin/reports/print/page.tsx`
+- `components/super-admin/inventory-administration.tsx`
+- `components/super-admin/reporting-and-export.tsx`
+- `docs/architecture/physical-database-schema.md`
+- `docs/development-progress.md`
+- `docs/vertical-implementation-plan.md`
+- `lib/order/registered-customer-bw-print.ts`
+- `lib/order/registered-customer-colored-print.test.mjs`
+- `lib/order/registered-customer-colored-print.ts`
+- `lib/staff/branch-admin-reports.ts`
+- `lib/super-admin/global-configuration.ts`
+- `lib/super-admin/inventory-administration.ts`
+- `lib/super-admin/reporting-and-export.ts`
+- `supabase/tests/database/012_submission_cost_items.test.sql`
+- `supabase/tests/database/023_inventory_transactions.test.sql`
+- `supabase/tests/database/050_registered_customer_book_binding_vertical.test.sql`
+- `supabase/tests/database/051_registered_customer_bw_print_vertical.test.sql`
+- `supabase/tests/database/059_registered_customer_colored_print_vertical.test.sql`
+- `supabase/tests/database/065_authorized_branch_inventory_restock.test.sql`
+- `supabase/tests/database/156_branch_admin_inventory_transactions.test.sql`
+- `supabase/tests/database/157_branch_admin_reports.test.sql`
+- `supabase/tests/database/169_guest_colored_cost_integration.test.sql`
+- `supabase/tests/database/184_super_admin_inventory_administration.test.sql`
+- `supabase/tests/database/185_super_admin_reporting_and_export.test.sql`
+- `components/order/finishing-selection.tsx`
+- `components/super-admin/physical-ink-cutover.tsx`
+- `lib/order/finishing-semantics.ts`
+- `supabase/migrations/20261002120000_extend_inventory_finishing_enum_contract.sql`
+- `supabase/migrations/20261002121000_correct_inventory_finishing_semantics.sql`
+- `supabase/tests/database/195_inventory_finishing_semantics_correction.test.sql`
+
+Git inspection confirms the starting branch and HEAD are unchanged, nothing is
+staged, and diff whitespace checks pass. Applied migrations, analyzer source,
+package files and protected Tests 193/194 are unchanged. No Git write, GitHub
+mutation, hosted Supabase mutation, Vercel deployment/mutation or Azure mutation
+was performed. This is implementation evidence for Architecture review, not
+independent verification or Human-controlled Git/deployment closure.
+
 ## Branch Admin Order Detail Queue Projection Production QA Correction — September 30, 2026
 
 **IMPLEMENTED LOCALLY / AWAITING ARCHITECTURE REVIEW**. Commit

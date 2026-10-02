@@ -1,5 +1,7 @@
 'use server'
 
+import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
+
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
 import { parseBookBindingCostPreview } from '../../../../../lib/order/registered-customer-book-binding-cost'
 import {
@@ -176,10 +178,10 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
   const quantity = parseIntegerText(submitted.quantity)
   const folderQuantity = submitted.folder_quantity === null ? null : parseIntegerText(submitted.folder_quantity)
   const finishing = submitted.finishing_code
-  if (!normalized || !isBwPaperSize(submitted.paper_size) || quantity === null || quantity < 1 || quantity > postgresIntegerMaximum || !['none', 'staple', 'folder', 'lamination'].includes(String(finishing)) || !Array.isArray(submitted.lamination_targets)) {
+  if (!normalized || !isBwPaperSize(submitted.paper_size) || quantity === null || quantity < 1 || quantity > postgresIntegerMaximum || !['none', 'staple', 'folder', 'lamination', 'folder_long', 'folder_short', 'expanding_envelope_long', 'expanding_envelope_short', 'brown_envelope_long', 'brown_envelope_short'].includes(String(finishing)) || !Array.isArray(submitted.lamination_targets)) {
     return { status: 'error', message: 'Review the B&W print preferences and try again.' }
   }
-  if ((finishing === 'folder' && (folderQuantity === null || folderQuantity < 1 || folderQuantity > postgresIntegerMaximum)) || (finishing !== 'folder' && folderQuantity !== null)) {
+  if (((finishing === 'folder' || isPhysicalFinishing(finishing)) && (folderQuantity === null || folderQuantity < 1 || folderQuantity > postgresIntegerMaximum)) || (!(finishing === 'folder' || isPhysicalFinishing(finishing)) && folderQuantity !== null)) {
     return { status: 'error', message: 'Enter a valid Folder quantity.' }
   }
   const targets = submitted.lamination_targets.map((target) => {
@@ -236,10 +238,10 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
   const quantity = parseIntegerText(submitted.quantity)
   const folderQuantity = submitted.folder_quantity === null ? null : parseIntegerText(submitted.folder_quantity)
   const finishing = submitted.finishing_code
-  if (!normalized || !isColoredPaperSize(submitted.paper_size) || (submitted.paper_stock !== null && !isColoredPaperStock(submitted.paper_stock)) || !isValidColoredStockSize(submitted.paper_stock as ColoredPaperStock | null, submitted.paper_size) || quantity === null || quantity < 1 || quantity > postgresIntegerMaximum || !['none', 'staple', 'folder', 'lamination'].includes(String(finishing)) || !Array.isArray(submitted.lamination_targets)) {
+  if (!normalized || !isColoredPaperSize(submitted.paper_size) || (submitted.paper_stock !== null && !isColoredPaperStock(submitted.paper_stock)) || !isValidColoredStockSize(submitted.paper_stock as ColoredPaperStock | null, submitted.paper_size) || quantity === null || quantity < 1 || quantity > postgresIntegerMaximum || !['none', 'staple', 'folder', 'lamination', 'folder_long', 'folder_short', 'expanding_envelope_long', 'expanding_envelope_short', 'brown_envelope_long', 'brown_envelope_short'].includes(String(finishing)) || !Array.isArray(submitted.lamination_targets)) {
     return { status: 'error', message: 'Review the Colored Print preferences and try again.' }
   }
-  if ((finishing === 'folder' && (folderQuantity === null || folderQuantity < 1 || folderQuantity > postgresIntegerMaximum)) || (finishing !== 'folder' && folderQuantity !== null)) {
+  if (((finishing === 'folder' || isPhysicalFinishing(finishing)) && (folderQuantity === null || folderQuantity < 1 || folderQuantity > postgresIntegerMaximum)) || (!(finishing === 'folder' || isPhysicalFinishing(finishing)) && folderQuantity !== null)) {
     return { status: 'error', message: 'Enter a valid Folder quantity.' }
   }
   const targets = submitted.lamination_targets.map((target) => {

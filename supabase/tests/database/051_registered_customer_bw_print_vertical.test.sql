@@ -21,8 +21,8 @@ SELECT results_eq(
 );
 SELECT is((SELECT count(*) FROM public.document_print_rates WHERE service_code='bw_print' AND is_active AND paper_size IS NOT NULL),0::bigint,'B&W rates remain paper-size independent');
 SELECT results_eq(
-  $$SELECT finishing_code,amount FROM public.finishing_rates WHERE is_active ORDER BY finishing_code$$,
-  $$VALUES ('folder',7.00::numeric),('lamination',30.00::numeric),('staple',0.00::numeric)$$,
+  $$SELECT r.finishing_code,r.amount FROM public.finishing_rates r JOIN public.finishing_options f ON f.code=r.finishing_code WHERE r.is_active AND f.is_active ORDER BY r.finishing_code$$,
+  $$VALUES ('brown_envelope_long',5.00::numeric),('brown_envelope_short',4.00::numeric),('expanding_envelope_long',5.00::numeric),('expanding_envelope_short',4.00::numeric),('folder_long',7.00::numeric),('folder_short',6.00::numeric),('lamination',30.00::numeric),('staple',0.00::numeric)$$,
   'standard finishing rates match the approved configuration'
 );
 
@@ -146,7 +146,7 @@ SELECT results_eq(
   $$VALUES ('finishing_folder',30),('finishing_lamination',180),('finishing_staple',30)$$,
   'finishing ETC configuration is present'
 );
-SELECT is((SELECT count(*) FROM public.inventory_usage_rules WHERE service_code='bw_print' AND is_active),6::bigint,'B&W has three paper, toner, Staple, and Lamination rules');
+SELECT is((SELECT count(*) FROM public.inventory_usage_rules WHERE service_code='bw_print' AND is_active),11::bigint,'B&W retains three paper, legacy toner and Lamination rules plus six physical finishing variants');
 SELECT is((SELECT count(*) FROM public.inventory_usage_rules WHERE service_code='bw_print' AND finishing_code='folder'),0::bigint,'Folder has no inventory rule');
 SELECT is((SELECT formula_parameters->>'coverage_divisor_pct' FROM public.inventory_usage_rules AS usage_record JOIN public.inventory_items AS item_record ON item_record.id=usage_record.inventory_item_id WHERE usage_record.service_code='bw_print' AND item_record.code='black_toner_yield' AND usage_record.is_active),'5','toner rule records the approved 5-percent yield divisor');
 SELECT is((SELECT base_unit::text FROM public.inventory_items WHERE code='black_toner_yield'),'page_yield_unit','toner uses normalized page-yield units');

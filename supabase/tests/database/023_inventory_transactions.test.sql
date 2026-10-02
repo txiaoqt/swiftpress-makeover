@@ -66,7 +66,8 @@ SELECT is(
   ARRAY[
     'automatic_deduction',
     'manual_restock',
-    'manual_adjustment'
+    'manual_adjustment',
+    'system_adjustment'
   ]::text[],
   'inventory_transaction_type contains exactly the approved labels in approved order'
 );
@@ -701,9 +702,11 @@ SELECT is(
       AND constraint_record.contype = 'c'
   ),
   ARRAY[
+    'metadata',
     'order_id',
     'performed_by',
     'quantity_delta',
+    'reason',
     'release_record_id',
     'transaction_type'
   ]::text[],
@@ -2113,6 +2116,19 @@ SELECT throws_ok(
   NULL::text,
   'actor profile referenced by inventory_transactions cannot be deleted'
 );
+
+
+-- Non-human System ledger has no fabricated actor/order/release.
+SELECT lives_ok($$INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,reason,metadata)
+VALUES('00000000-0000-0000-0000-000000230001','00000000-0000-0000-0000-000000230101','system_adjustment',2,-1,1,'test023-system-valid','Trusted correction','{"source":"test023"}')$$,'valid negative System adjustment accepted');
+SELECT throws_ok($$INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,performed_by,order_id,release_record_id,reason,metadata) VALUES('00000000-0000-0000-0000-000000230001','00000000-0000-0000-0000-000000230101','system_adjustment',0,1,1,'test023-system-actor','00000000-0000-0000-0000-000000230003',NULL,NULL,'reason','{"source":"test023"}')$$,'23514',NULL::text,'System rejects actor');
+SELECT throws_ok($$INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,performed_by,order_id,release_record_id,reason,metadata) VALUES('00000000-0000-0000-0000-000000230001','00000000-0000-0000-0000-000000230101','system_adjustment',0,1,1,'test023-system-order',NULL,(SELECT id FROM public.orders LIMIT 1),NULL,'reason','{"source":"test023"}')$$,'23514',NULL::text,'System rejects order');
+SELECT throws_ok($$INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,performed_by,order_id,release_record_id,reason,metadata) VALUES('00000000-0000-0000-0000-000000230001','00000000-0000-0000-0000-000000230101','system_adjustment',0,1,1,'test023-system-release',NULL,NULL,(SELECT id FROM public.release_records LIMIT 1),'reason','{"source":"test023"}')$$,'23514',NULL::text,'System rejects release');
+SELECT throws_ok($$INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,performed_by,order_id,release_record_id,reason,metadata) VALUES('00000000-0000-0000-0000-000000230001','00000000-0000-0000-0000-000000230101','system_adjustment',0,1,1,'test023-system-reason-null',NULL,NULL,NULL,NULL,'{"source":"test023"}')$$,'23514',NULL::text,'System rejects reason-null');
+SELECT throws_ok($$INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,performed_by,order_id,release_record_id,reason,metadata) VALUES('00000000-0000-0000-0000-000000230001','00000000-0000-0000-0000-000000230101','system_adjustment',0,1,1,'test023-system-reason-blank',NULL,NULL,NULL,'  ','{"source":"test023"}')$$,'23514',NULL::text,'System rejects reason-blank');
+SELECT throws_ok($$INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,performed_by,order_id,release_record_id,reason,metadata) VALUES('00000000-0000-0000-0000-000000230001','00000000-0000-0000-0000-000000230101','system_adjustment',0,1,1,'test023-system-metadata-empty',NULL,NULL,NULL,'reason','{}')$$,'23514',NULL::text,'System rejects metadata-empty');
+SELECT throws_ok($$INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,reason,metadata) VALUES('00000000-0000-0000-0000-000000230001','00000000-0000-0000-0000-000000230101','system_adjustment',0,0,0,'test023-system-0-0','reason','{"source":"test023"}')$$,'23514',NULL::text,'System rejects zero delta');
+SELECT throws_ok($$INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,reason,metadata) VALUES('00000000-0000-0000-0000-000000230001','00000000-0000-0000-0000-000000230101','system_adjustment',0,1,2,'test023-system-1-2','reason','{"source":"test023"}')$$,'23514',NULL::text,'System rejects invalid arithmetic');
 
 SELECT * FROM finish();
 

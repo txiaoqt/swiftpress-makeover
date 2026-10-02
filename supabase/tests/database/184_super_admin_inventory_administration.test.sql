@@ -1,7 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = extensions, public, pg_catalog;
-SELECT plan(71);
+SELECT plan(74);
 
 SELECT is((SELECT count(*)::int FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),40,'SA-4 preserves forty public tables');
 SELECT ok(EXISTS(SELECT 1 FROM pg_roles WHERE rolname='swiftpress_super_admin_inventory_owner'),'SA-4 owner exists');
@@ -111,23 +111,27 @@ SELECT throws_ok($$SELECT public.restock_super_admin_branch_inventory('00000000-
 SELECT throws_ok($$SELECT public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',-1,'00000000-0000-4000-8000-000000184204',NULL)$$,'22023','Invalid restock quantity','negative restock rejected');
 SELECT throws_ok($$SELECT public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',0.00001,'00000000-0000-4000-8000-000000184205',NULL)$$,'22023','Invalid restock quantity','restock excess precision rejected');
 
-SELECT ok((public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',2.5,'00000000-0000-4000-8000-000000184206',' new stock ')->>'already_applied')::boolean=false,'restock creates movement');
-SELECT ok((SELECT quantity_on_hand=2.5 FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000184010' AND inventory_item_id='00000000-0000-4000-8000-000000184101'),'restock updates exact balance');
-SELECT ok((SELECT count(*)=1 AND min(quantity_before)=0 AND min(quantity_delta)=2.5 AND min(quantity_after)=2.5
+
+SELECT throws_ok($$SELECT public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',0.5,'00000000-0000-4000-8000-000000184290',NULL)$$,'22023','Invalid restock quantity','fractional Human restock rejects');
+SELECT throws_ok($$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',0.5,'00000000-0000-4000-8000-000000184291','reason')$$,'22023','Invalid adjustment quantity','fractional Human adjustment rejects');
+SELECT throws_ok($$SELECT public.set_super_admin_inventory_minimum_threshold('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',1,0.5)$$,'22023','Invalid threshold','fractional Human threshold rejects');
+SELECT ok((public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',3,'00000000-0000-4000-8000-000000184206',' new stock ')->>'already_applied')::boolean=false,'restock creates movement');
+SELECT ok((SELECT quantity_on_hand=3 FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000184010' AND inventory_item_id='00000000-0000-4000-8000-000000184101'),'restock updates exact balance');
+SELECT ok((SELECT count(*)=1 AND min(quantity_before)=0 AND min(quantity_delta)=3 AND min(quantity_after)=3
   AND bool_and(performed_by='00000000-0000-4000-8000-000000184001'::uuid)
   FROM public.inventory_transactions WHERE idempotency_key='00000000-0000-4000-8000-000000184206'),
   'restock appends one correct actor and arithmetic row');
-SELECT ok((public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',2.5,'00000000-0000-4000-8000-000000184206','new stock')->>'already_applied')::boolean,'identical restock replay reported');
-SELECT ok((SELECT quantity_on_hand=2.5 FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000184010' AND inventory_item_id='00000000-0000-4000-8000-000000184101'),'restock replay does not double stock');
-SELECT throws_ok($$SELECT public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',3,'00000000-0000-4000-8000-000000184206','new stock')$$,'23505','Request identifier already used','conflicting restock replay rejected');
+SELECT ok((public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',3,'00000000-0000-4000-8000-000000184206','new stock')->>'already_applied')::boolean,'identical restock replay reported');
+SELECT ok((SELECT quantity_on_hand=3 FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000184010' AND inventory_item_id='00000000-0000-4000-8000-000000184101'),'restock replay does not double stock');
+SELECT throws_ok($$SELECT public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',4,'00000000-0000-4000-8000-000000184206','new stock')$$,'23505','Request identifier already used','conflicting restock replay rejected');
 SELECT throws_ok($$SELECT public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',9999999999,'00000000-0000-4000-8000-000000184207',NULL)$$,'22003','Balance exceeds supported range','restock overflow rejected');
 
 SELECT ok((public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',1,'00000000-0000-4000-8000-000000184208','count correction')->>'already_applied')::boolean=false,'positive adjustment succeeds');
-SELECT ok((public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',-0.5,'00000000-0000-4000-8000-000000184209','count correction')->>'already_applied')::boolean=false,'negative adjustment succeeds');
+SELECT ok((public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',-1,'00000000-0000-4000-8000-000000184209','count correction')->>'already_applied')::boolean=false,'negative adjustment succeeds');
 SELECT ok((SELECT quantity_on_hand=3 FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000184010' AND inventory_item_id='00000000-0000-4000-8000-000000184101'),'adjustments leave correct balance');
-SELECT ok((SELECT count(*)=2 AND sum(quantity_delta)=0.5 AND bool_and(transaction_type='manual_adjustment'::public.inventory_transaction_type)
+SELECT ok((SELECT count(*)=2 AND sum(quantity_delta)=0 AND bool_and(transaction_type='manual_adjustment'::public.inventory_transaction_type)
   FROM public.inventory_transactions WHERE idempotency_key IN ('00000000-0000-4000-8000-000000184208','00000000-0000-4000-8000-000000184209')),'two exact adjustment ledger rows');
-SELECT ok((public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',-0.5,'00000000-0000-4000-8000-000000184209','count correction')->>'already_applied')::boolean,'adjustment replay safe');
+SELECT ok((public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',-1,'00000000-0000-4000-8000-000000184209','count correction')->>'already_applied')::boolean,'adjustment replay safe');
 SELECT throws_ok($$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',1,'00000000-0000-4000-8000-000000184209','count correction')$$,'23505','Request identifier already used','conflicting adjustment replay denied');
 SELECT throws_ok($$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',0,'00000000-0000-4000-8000-000000184210','reason')$$,'22023','Invalid adjustment quantity','zero adjustment rejected');
 SELECT throws_ok($$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',0.00001,'00000000-0000-4000-8000-000000184211','reason')$$,'22023','Invalid adjustment quantity','adjustment excess precision rejected');

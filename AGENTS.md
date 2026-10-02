@@ -6,6 +6,103 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # SwiftPress Codex Instructions
 
+## Complete Inventory + Finishing Semantics Correction — October 2, 2026
+
+**IMPLEMENTED LOCALLY — AWAITING ARCHITECTURE REVIEW**. The Human-approved
+complete correction fixture is implemented on `module-inventory-finishing-corrections`
+from clean baseline `81fffac145b91cd46d5d1fbe73550b859676d2aa`.
+The additive migrations are
+`20261002120000_extend_inventory_finishing_enum_contract.sql` and
+`20261002121000_correct_inventory_finishing_semantics.sql`. They are local;
+this record does not claim hosted application, database, or deployment acceptance.
+The public application base-table contract remains exactly 40.
+
+Correction Pass 2 deployment requires **application first, database second**.
+The compatible application accepts both baseline and corrected configuration
+responses: absent finishing availability retains the legacy None/Staple/Folder/
+Lamination selector and Folder quantity; present availability enables physical
+Short/Long finishing families. The database remains authoritative for generic
+Folder retirement after migration. Exact old report rows lacking only
+`system_adjustment` normalize it to zero before strict new-contract validation.
+Physical ink setup appears only when all four physical item definitions exist.
+The Human deploys the compatible app, verifies baseline functionality, then
+applies `20261002120000` and `20261002121000` and verifies corrected functionality.
+Capabilities become active through database responses with the same deployed app.
+Old application plus new database is not an approved transition.
+
+Release physical-model inspection uses a shared transaction advisory lock;
+cutover retains the exclusive lock on the same key. Ledger provenance is required
+only for fractional quantity normalization. Threshold-only normalization is
+ledger-independent, preserves quantity and creates no movement.
+
+Human restock quantities and adjustment magnitudes are positive whole numbers;
+Human thresholds are nonnegative whole numbers. Automatic item-specific decimal
+consumption and balances remain valid. Base Unit is the ledger unit, Reporting
+Unit is an optional configured package, and Restock Unit is the selected input
+unit. Protected server actions load the current configured conversion and use
+exact decimal arithmetic. Manual Adjustment may use Base or a configured Reporting/Package unit.
+Human magnitude is whole in the selected unit; trusted server conversion produces
+a canonical whole Base-unit delta, failing without rounding if invalid.
+Threshold remains a whole Base-unit value.
+No reporting package is invented for Lamination or physical finishing pieces.
+
+Only Lamination and the five Tarpaulin stock identities are normalized: existing
+balances are floored and thresholds are ceiled. A balance change appends an exact
+`system_adjustment` before/delta/after reconciliation, including discarded residue.
+An inconsistent latest ledger or nonzero balance without a ledger fails the transaction. `System` is not a user:
+System rows have NULL actor/order/release, nonzero delta, nonblank reason and
+nonempty metadata. Branch and Super Admin transaction projections identify System;
+reports, print views and exports include signed System Adjustment and reconcile
+`net = restock + manual adjustment + system adjustment - automatic consumption`.
+There is no Human System adjustment control.
+
+Binding Material inventory/rules are retired; Book Binding paper deduction stays.
+Staple inventory/rules are retired; Staple remains a finishing option without stock.
+Historical generic Folder records and cost identity remain, but new generic Folder
+selection/reactivation is blocked. Six distinct active manual-quantity options use
+physical piece inventory, initial stock zero and default threshold one:
+
+| Cost / finishing identity | Description | PHP per selected piece |
+| --- | --- | ---: |
+| `folder_long` | Folder - Long | 7 |
+| `folder_short` | Folder - Short | 6 |
+| `expanding_envelope_long` | Expanding Envelope - Long | 5 |
+| `expanding_envelope_short` | Expanding Envelope - Short | 4 |
+| `brown_envelope_long` | Brown Envelope - Long | 5 |
+| `brown_envelope_short` | Brown Envelope - Short | 4 |
+
+Configuration uses a finishing-family dropdown, Short/Long selection, and whole
+physical quantity with +/- controls, without prices. Inactive/missing configuration
+is NOT AVAILABLE; active insufficient branch stock is OUT OF STOCK. Server
+configuration/cost validation and protected release enforce availability. Costs
+use each exact additive `cost_item_type`, quantity × configured rate and exact
+description. Release deducts selected pieces without multiplying by copies.
+Lamination retains printable-page targeting, copy bounds and pricing; only its
+inventory package meaning changes to pieces. Protected Tarpaulin behavior remains.
+
+`inventory_unit` gains bottle/pack/cartridge capability without fabricated SKUs
+or package sizes. Black/Cyan/Magenta/Yellow physical ink starts inactive,
+uncalibrated and at zero stock; legacy page-yield rules remain authoritative.
+The Super Admin one-time protected cutover requires explicit bottle capacities,
+Black and equal C/M/Y per-channel coverage calibrations, whole-mL thresholds, and
+whole-mL openings for every branch. One transaction activates all four inks/rules,
+records positive openings as NULL-actor System ledger movements and retires legacy
+rules/items while retaining their history. No page-yield balance is converted to mL.
+The existing physical coverage ÷ 5 × copies convention feeds configured provisional
+mL estimation. Black uses provisional Black coverage estimation, with no equal-CMY
+policy. Only Cyan/Magenta/Yellow use equal provisional C/M/Y estimation. Ink
+metadata is isolated from non-ink deductions. Aggregate ACTUAL_COLOR coverage yields equal C/M/Y estimates;
+no exact channel measurement or invented Black component is claimed. Branch color
+cards disclose provisional estimation. Partial physical configuration fails closed.
+Future branch initialization serializes with cutover and starts at zero.
+
+The analyzer, applied Lamination/Tarpaulin migrations, Test 193, package files,
+queue/payment/claim-token boundaries, global CSS and navigation are unchanged.
+Permanent Test 195 exercises the correction with isolated synthetic calibration;
+those test constants are not production defaults. Architecture review and any
+subsequent independent verification/Human Git closure remain separate steps.
+
+
 ## Branch Admin Order Detail Queue Projection Production QA Correction — September 30, 2026
 
 **IMPLEMENTED LOCALLY / AWAITING ARCHITECTURE REVIEW**. Commit

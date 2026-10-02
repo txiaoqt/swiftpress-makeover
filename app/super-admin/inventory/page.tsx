@@ -1,3 +1,4 @@
+import { PhysicalInkCutover } from '../../../components/super-admin/physical-ink-cutover'
 import { randomUUID } from 'node:crypto'
 
 import { InventoryAdministration } from '../../../components/super-admin/inventory-administration'
@@ -14,5 +15,5 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const workspace = await getInventoryAdministration(branchId, page)
   const requestKeys = Object.fromEntries(workspace.inventory.items.map(item => [item.inventory_item_id,
     { restock: randomUUID(), adjustment: randomUUID() }]))
-  return <InventoryAdministration workspace={workspace} requestKeys={requestKeys} />
+  return <><InventoryAdministration workspace={workspace} requestKeys={requestKeys} />{['black_ink','cyan_ink','magenta_ink','yellow_ink'].every(code => workspace.inventory.items.some(item => item.code === code)) ? <PhysicalInkCutover branches={workspace.inventory.branches} requestId={randomUUID()} active={workspace.inventory.items.some(item => item.code === 'black_ink' && item.item_is_active)} /> : null}</>
 }

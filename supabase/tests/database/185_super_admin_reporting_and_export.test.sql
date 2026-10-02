@@ -1,7 +1,7 @@
 ﻿BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
-SELECT plan(75);
+SELECT plan(77);
 SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),40::bigint,'40 public tables');
 SELECT ok(EXISTS(SELECT 1 FROM pg_roles WHERE rolname='swiftpress_super_admin_reporting_owner'),'SA-5 owner exists');
 SELECT ok(NOT (SELECT rolcanlogin OR rolinherit OR rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls FROM pg_roles WHERE rolname='swiftpress_super_admin_reporting_owner'),'owner has seven safe attributes');
@@ -185,4 +185,8 @@ SELECT ok(position('Reports Branch B' in (public.get_super_admin_reports('000000
 SELECT ok(position('Reports Branch B' in (public.get_super_admin_reports('00000000-0000-0000-0000-000000185001','2026-09-01','2026-09-01')->'tarpaulin_production')::text)=0,'branch A Tarpaulin excludes B');
 SELECT is((public.get_super_admin_reports('00000000-0000-0000-0000-000000185001','2026-09-01','2026-09-01')->'order_operations'->'current_status_counts'->>'completed')::int,2,'current status snapshot counts completed');
 SELECT is((SELECT count(*) FROM public.orders WHERE id::text LIKE '%1852%'),6::bigint,'report read did not mutate orders');
+
+SELECT ok(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_super_admin_reports('00000000-0000-0000-0000-000000185001','2026-09-01','2026-09-01')->'resource_utilization') x WHERE NOT x ? 'system_adjustment'),'Super Admin report includes signed System category');
+SELECT ok(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_super_admin_reports('00000000-0000-0000-0000-000000185001','2026-09-01','2026-09-01')->'resource_utilization') x WHERE (x->>'net_movement')::numeric<>(x->>'manual_restock')::numeric+(x->>'manual_adjustment')::numeric+(x->>'system_adjustment')::numeric-(x->>'automatic_consumption')::numeric),'Super Admin report net reconciles every ledger category');
+
 ROLLBACK;

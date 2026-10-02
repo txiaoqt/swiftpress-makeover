@@ -94,9 +94,9 @@ export async function restockBranchInventoryAction(
     )
   }
 
-  if (!/^(?:\d+(?:\.\d{1,4})?|\.\d{1,4})$/.test(quantityText)) {
+  if (!/^\d+$/.test(quantityText)) {
     return errorState(
-      'Enter a positive restock quantity with up to four decimal places.',
+      'Enter a positive whole restock quantity.',
       idempotencyKey,
     )
   }
@@ -130,7 +130,7 @@ export async function restockBranchInventoryAction(
   const reportingUnit = trustedItem.reporting_unit
   const conversion = fixedFour(trustedItem.units_per_reporting_unit)
   if (selectedUnit !== baseUnit && (reportingUnit === null || selectedUnit !== reportingUnit)) {
-    return errorState('Choose an available stock unit for this item.', idempotencyKey)
+    return errorState('Choose an available restock unit for this item.', idempotencyKey)
   }
 
   let baseQuantity = enteredQuantity
@@ -227,15 +227,16 @@ export async function adjustBranchInventoryAction(
     return errorState('Choose whether to increase or decrease the recorded balance.', idempotencyKey)
   }
 
-  if (!/^(?:\d+(?:\.\d{1,4})?|\.\d{1,4})$/.test(quantityText)) {
+  if (!/^\d+$/.test(quantityText)) {
     return errorState(
-      'Enter a positive adjustment quantity with up to four decimal places.',
+      'Enter a positive whole adjustment quantity.',
       idempotencyKey,
     )
   }
 
-  const quantity = Number(quantityText)
-  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 9_999_999_999.9999) {
+  const enteredMagnitude = fixedFour(quantityText)
+  if (enteredMagnitude === null || !/[1-9]/.test(enteredMagnitude)
+      || decimalIntegerGreaterThan(enteredMagnitude, maximumCanonicalQuantity)) {
     return errorState('Enter a positive adjustment quantity within the supported range.', idempotencyKey)
   }
 
@@ -247,8 +248,33 @@ export async function adjustBranchInventoryAction(
     return errorState('The adjustment reason must be 200 characters or fewer.', idempotencyKey)
   }
 
-  const quantityDelta = direction === 'decrease' ? `-${quantityText}` : quantityText
   const { supabase } = await requireBranchAdmin()
+  const { data: inventory, error: inventoryError } = await supabase.rpc('get_branch_inventory')
+  const item = !inventoryError && Array.isArray(inventory)
+    ? inventory.find((entry) => entry?.inventory_item_id === inventoryItemId) : null
+  if (!item || typeof item.base_unit !== 'string') {
+    return errorState('The adjustment item is unavailable. Refresh and retry.', idempotencyKey)
+  }
+  const selectedUnit = readText(formData, 'adjustment_unit')
+  if (selectedUnit !== item.base_unit && (typeof item.reporting_unit !== 'string' || selectedUnit !== item.reporting_unit)) {
+    return errorState('Choose an available adjustment unit for this item.', idempotencyKey)
+  }
+  let baseMagnitude = enteredMagnitude
+  if (selectedUnit !== item.base_unit) {
+    const conversion = fixedFour(item.units_per_reporting_unit)
+    if (conversion === null || !/[1-9]/.test(conversion)) {
+      return errorState('The configured reporting-unit conversion is unavailable.', idempotencyKey)
+    }
+    const product = multiplyDecimalIntegers(baseMagnitude, conversion).padStart(9, '0')
+    if (!product.endsWith('00000000')) {
+      return errorState('The configured conversion must produce a whole base-unit adjustment. No rounding was applied.', idempotencyKey)
+    }
+    baseMagnitude = product.slice(0, -4).replace(/^0+(?=\d)/, '')
+  }
+  if (!/[1-9]/.test(baseMagnitude) || decimalIntegerGreaterThan(baseMagnitude, maximumCanonicalQuantity)) {
+    return errorState('The converted adjustment is outside the supported range.', idempotencyKey)
+  }
+  const quantityDelta = `${direction === 'decrease' ? '-' : ''}${fixedFourText(baseMagnitude)}`
   const { data, error } = await supabase.rpc('adjust_branch_inventory', {
     p_inventory_item_id: inventoryItemId,
     p_quantity_delta: quantityDelta,

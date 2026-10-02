@@ -34,8 +34,8 @@ SELECT is(
 SELECT is(
   (SELECT count(*) FROM public.inventory_usage_rules
    WHERE service_code='book_binding' AND is_active),
-  4::bigint,
-  'Book Binding has paper-size and binding-material inventory rules'
+  3::bigint,
+  'Book Binding retains its three paper-size rules after Binding Material retirement'
 );
 
 SELECT ok(
@@ -239,7 +239,7 @@ SELECT lives_ok(
 RESET ROLE;
 SELECT is((SELECT status::text FROM public.orders WHERE id=(SELECT id FROM order_050)), 'completed', 'release completes the order');
 SELECT is((SELECT status::text FROM public.claim_tokens WHERE order_id=(SELECT id FROM order_050)), 'invalidated', 'release invalidates the token');
-SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE order_id=(SELECT id FROM order_050)), 2::bigint, 'release records exactly the applicable paper and binding deductions');
+SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE order_id=(SELECT id FROM order_050)), 1::bigint, 'release records exactly the applicable paper deduction after Binding Material retirement');
 SELECT ok((SELECT bool_and(retention_delete_at IS NOT NULL) FROM public.order_files WHERE order_id=(SELECT id FROM order_050)), 'release schedules Registered files for 30-day retention');
 SELECT is((SELECT count(*) FROM public.release_records WHERE order_id=(SELECT id FROM order_050)), 1::bigint, 'release creates exactly one permanent release record');
 

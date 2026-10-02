@@ -62,7 +62,13 @@ SELECT is(
     'tarpaulin_print',
     'tarpaulin_eyelets',
     'tarpaulin_hemming',
-    'tarpaulin_layout_design'
+    'tarpaulin_layout_design',
+    'folder_long',
+    'folder_short',
+    'expanding_envelope_long',
+    'expanding_envelope_short',
+    'brown_envelope_long',
+    'brown_envelope_short'
   ]::text[],
   'cost_item_type contains exactly the approved labels in order'
 );
@@ -1175,9 +1181,9 @@ INSERT INTO public.tarpaulin_sizes (
 )
 VALUES (
   '00000000-0000-0000-0000-000000120018',
-  '1x1_012',
+  '1x2_012',
   1.00,
-  1.00,
+  2.00,
   '1 × 1 ft Test 012'
 )
 ON CONFLICT (id) DO NOTHING;
@@ -1223,6 +1229,8 @@ VALUES (
   false
 )
 ON CONFLICT (code) DO NOTHING;
+
+UPDATE public.tarpaulin_addon_rates SET is_active=false WHERE addon_code='layout_design' AND is_active;
 
 INSERT INTO public.tarpaulin_addon_rates (
   id,

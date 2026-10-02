@@ -154,7 +154,7 @@ function RestockForm({
       <fieldset disabled={mutationLocked}>
         <legend className="sr-only">Restock this item</legend>
         <p className="text-sm text-slate-600">
-          Adds newly received or purchased stock. This does not overwrite the balance.
+          Adds physically received stock to the recorded balance. This does not overwrite the balance.
         </p>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] lg:items-end">
@@ -164,10 +164,10 @@ function RestockForm({
               name="quantity"
               type="number"
               required
-              min="0.0001"
+              min="1"
               max="9999999999.9999"
-              step="0.0001"
-              inputMode="decimal"
+              step="1"
+              inputMode="numeric"
               placeholder="0"
               value={quantityText}
               onChange={(event) => setQuantityText(event.target.value)}
@@ -176,7 +176,7 @@ function RestockForm({
           </label>
 
           <label className="text-sm font-semibold text-slate-800">
-            Stock unit
+            Restock unit
             <span className="relative mt-2 block">
               <select
                 name="stock_unit"
@@ -291,8 +291,15 @@ function AdjustmentForm({
 
       <fieldset disabled={mutationLocked}>
         <legend className="sr-only">Manual Adjustment</legend>
+        <label className="block text-sm font-semibold text-slate-800">
+          Adjustment unit
+          <select name="adjustment_unit" defaultValue={item.baseUnit} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4">
+            <option value={item.baseUnit}>{unitLabel(item.baseUnit)}</option>
+            {item.reportingUnit && item.reportingUnit !== item.baseUnit ? <option value={item.reportingUnit}>{unitLabel(item.reportingUnit)}</option> : null}
+          </select>
+        </label>
         <p className="text-sm text-amber-900/80">
-          An audit transaction is recorded and history is preserved.
+          An audit transaction is recorded and history is preserved. Enter a whole quantity in the selected Adjustment unit; it is converted to {readableUnit(item.baseUnit)} (base unit).
         </p>
 
         <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] md:items-end">
@@ -319,10 +326,10 @@ function AdjustmentForm({
               name="quantity"
               type="number"
               required
-              min="0.0001"
+              min="1"
               max="9999999999.9999"
-              step="0.0001"
-              inputMode="decimal"
+              step="1"
+              inputMode="numeric"
               placeholder="0"
               className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 font-mono focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
             />
@@ -399,10 +406,11 @@ export function InventoryRestockCard({ item, onBalanceChange }: { item: BranchIn
       </div>
       <h2 className="mt-3 text-xl font-bold text-[#19285f]">{item.displayName}</h2>
 
+      {['cyan_ink','magenta_ink','yellow_ink'].includes(item.code) ? <p className="mt-3 text-sm text-slate-600"><strong>Provisional Estimation.</strong> Automatic color-ink consumption is estimated from analyzed color coverage and distributed equally across Cyan, Magenta, and Yellow. This is not printer-sensor measurement.</p> : item.code === 'black_ink' ? <p className="mt-3 text-sm text-slate-600">Black ink consumption uses provisional coverage estimation, not printer-sensor measurement.</p> : ['black_toner_yield','colored_toner_yield'].includes(item.code) ? <p className="mt-3 text-sm text-slate-600">Legacy page-yield allowance; this is not measured physical ink.</p> : null}
       <dl className="mt-3 grid min-w-0 divide-y divide-slate-200 text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:first:pl-0"><dt className="text-xs font-medium text-slate-500">On Hand</dt><dd className="mt-1 text-3xl font-extrabold tabular-nums text-[#19285f]">{formatQuantity(displayedBalance)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit)}{displayedBalance === 1 ? '' : 's'}</p></div>
         <div className="flex flex-col justify-start py-2.5 sm:px-4"><dt className="text-xs font-medium text-slate-500">Minimum Threshold</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-[#19285f]">{formatQuantity(item.minimumThreshold)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit)}{item.minimumThreshold === 1 ? '' : 's'}</p></div>
-        <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:last:pr-0"><dt className="text-xs font-medium text-slate-500">Reporting Unit</dt><dd className="mt-1 text-xl font-semibold text-[#19285f]">{readableUnit(item.reportingUnit ?? item.baseUnit)}</dd></div>
+        <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:last:pr-0"><dt className="text-xs font-medium text-slate-500">Reporting / Package Unit</dt><dd className="mt-1 text-xl font-semibold text-[#19285f]">{item.reportingUnit ? readableUnit(item.reportingUnit) : 'Not configured'}</dd></div>
       </dl>
 
       <div className="mt-3 space-y-2.5">

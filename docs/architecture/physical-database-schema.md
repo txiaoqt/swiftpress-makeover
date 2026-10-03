@@ -20,6 +20,94 @@
 
 ## Current Approved Post-v3.2 Implementation Amendments
 
+## Inventory Physical Units and Printer Ink Correction - October 3, 2026
+
+**LOCAL IMPLEMENTATION - AWAITING ARCHITECTURE REVIEW.** This Human-approved
+package starts at `47a724fd91d356a7f5d9e2f2b73fba06017648a2` on
+`module-inventory-physical-units-correction`. Git closure, independent verification,
+Vercel deployment, hosted Supabase migration and production acceptance are separate.
+
+The additive migrations are `20261003120000_extend_inventory_meter_unit.sql`
+(enum first) and `20261003121000_correct_physical_inventory_units.sql`. The public
+application contract remains exactly 40 base tables. Applied migrations are immutable.
+Permanent Test 196 adds physical-unit, calibration, stock, ledger and authority checks;
+Test 195 changes only superseded metadata/calibration fixtures and service scopes.
+Tests 075, 193 and 194 retain their existing protected assertions and source.
+
+Physical semantics are item-specific. Whole-sheet cleanup targets only Short, Long
+and A4 Bond plus the six A4/A5 C2S document-paper identities. It does **not** select
+all `sheet` items. Photo's A4 Matte/Glossy stock and fractional deterministic
+A4-equivalent coefficients remain unchanged, including 0.6000 consumption and a
+99.4000 balance from 100.0000 in Test 075. Human selected-unit magnitudes stay whole;
+automatic Photo paper, ink and Hem Tape consumption can be decimal.
+
+Document paper retains its trusted item-specific ream conversions. Lamination
+supersedes the October 2 piece metadata with sheet/ream and an initial configurable
+100 sheets per ream; one selected physical Lamination unit still consumes one sheet.
+Six finishing identities use piece/piece/1 without duplicate restock choices. Eyelets
+use piece/pack (staff label Package), initially 100 pieces per configurable package.
+Vinyl stays square-foot-only with NULL reporting unit. No vinyl Roll is introduced.
+
+The original `tarpaulin_hem_tape` identity and ledger retain linear feet and become
+inactive. `tarpaulin_hem_tape_meter` is the new active meter identity. Physical stock
+transfers at exactly 0.3048 meters per foot with linked System movements; thresholds
+ceil the physical conversion to whole Base meters. Roll remains unconfigured until
+an explicit meters-per-roll value is supplied. Customer Hemming pricing remains
+per linear foot and Tarpaulin dimensions remain feet. Release maps old locked Hem
+snapshots to the new physical identity without rewriting the historical snapshot.
+
+Missing zero-start provenance for the approved fabricated stock correction uses an
+explicit System baseline; a baseline for an existing nonzero ledger start is dated
+immediately before the first existing movement. No historical row is rewritten.
+Established chain breaks and latest/current mismatches fail. Corrections and physical
+openings use nonzero System movements with NULL Human actor/order/release, nonblank
+reason and explicit metadata. General reconciliation remains strict and unchanged.
+
+Global Configuration > Printing preserves Standard Pricing, Book Binding Rules,
+Photo Print and Finishing, then adds Ink Configuration and Inventory Units. Inventory
+Administration retains balances, thresholds, restock, adjustment, history and
+reconciliation. Inactive stock is identified as history and has no normal stock action.
+Branch categories reflect active response items. NULL packages display an em dash; unit labels
+handle feet correctly and quantity formatting preserves meaningful decimals.
+
+Standard Black/Cyan/Magenta/Yellow share one milliliter stock pool across B&W,
+Colored, Book Binding and Photo. Every channel independently configures Bottle,
+Package or Cartridge and an explicit whole-mL capacity/threshold. B&W and Colored
+retain the October 2 trusted coverage / 5 * copies provisional model and unchanged
+analyzers/pricing. Book Binding uses locked production pages * copies * the supplied
+medium total mL/page coefficient: half Black and one sixth each C/M/Y. Photo remains
+outside AFA and independently adds ink by locked produced size/component counts and
+supplied per-size, per-channel mL/piece coefficients. Its paper deduction is unchanged.
+Automatic ink estimates retain the existing four-decimal ledger quantization;
+Human package conversion is exact and rejects unrepresentable values without rounding.
+
+Tarpaulin has a separate inactive, zero-stock physical C/M/Y/K pool. Each channel
+requires its own explicit mL/square-foot coefficient and container capacity. The old
+aggregate allowance remains authoritative until complete atomic cutover; its balance
+is never split or converted to channels. Standard page-yield balances are likewise
+never converted to mL. Both cutovers require all branch openings, authorization and
+an idempotent request. No container capacities, roll sizes, ink coefficients or ink
+openings are seeded. Test calibrations are isolated synthetic values, not defaults.
+Active calibration maintenance preserves stock/openings and uses expected-state
+validation. Inventory Units permits only whitelisted item/package relationships;
+Base units are not generally editable, and no Photo package conversion is invented.
+
+Database release and cutover inspection use the existing shared/exclusive advisory
+lock key; future branch initialization uses that same key, creates all current/history
+rows at zero and inherits current item thresholds. Protected selected-unit mutations
+lock current inventory metadata and perform exact database conversion. Browser callers
+submit only unit and whole quantity, never a conversion factor or authoritative balance.
+Customers receive no new calibration or inventory-estimation UI/snapshot fields.
+
+Deployment remains application first, database second. The configuration loader probes
+the single additive configuration RPC and returns unavailable only for missing-function
+responses (`PGRST202`/`42883`); other errors or malformed present responses fail closed.
+Existing inventory projections optionally signal `unit_contract_version: 1`; actions
+use new selected-unit RPCs only with that signal and otherwise retain the baseline
+server conversion/RPC path. The new application can render against the pre-correction
+contract without a hosted migration. No hosted mutation is part of this package.
+
+
 ### Complete Inventory + Finishing Semantics Correction — October 2, 2026
 
 Correction Pass 2 deployment requires **application first, database second**.

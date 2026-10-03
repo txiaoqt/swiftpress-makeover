@@ -52,6 +52,8 @@ const configurationNavigation = [
     { id: 'book', label: 'Book Binding Rules' },
     { id: 'photo', label: 'Photo Print' },
     { id: 'finishing', label: 'Finishing' },
+    { id: 'ink-configuration', label: 'Ink Configuration' },
+    { id: 'inventory-units', label: 'Inventory Units' },
   ] },
   { id: 'tarpaulin', group: 'Tarpaulin', links: [
     { id: 'tarpaulin-settings', label: 'Tarpaulin Settings' },

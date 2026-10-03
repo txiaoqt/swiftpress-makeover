@@ -1,5 +1,8 @@
 'use client'
 
+import { PhysicalInventoryPrinting } from './physical-inventory-printing'
+import type { PhysicalInventoryConfiguration } from '../../lib/super-admin/physical-inventory-configuration'
+
 import { Fragment, useActionState, useEffect, useRef, useState } from 'react'
 import { StatusNotice } from '@/components/ui/status-notice'
 import { updateConfigurationAction, type ConfigurationActionState } from '../../app/super-admin/configuration/actions'
@@ -1471,7 +1474,7 @@ function ProvisionalReviewSection({ items, total }: { items: ProvisionalReviewIt
   </Section>
 }
 
-export function GlobalConfigurationManagement({ configuration: c }: { configuration: GlobalConfiguration }) {
+export function GlobalConfigurationManagement({ configuration: c, physicalInventory, requestIds }: { configuration: GlobalConfiguration; physicalInventory: PhysicalInventoryConfiguration | null; requestIds: { standard: string; tarpaulin: string } }) {
   const activeMaterials = c.tarpaulin_materials.filter((row) => asBoolean(row.is_active))
   const activeSizes = c.tarpaulin_sizes.filter((row) => asBoolean(row.is_active))
   const tierById = new Map(c.coverage_tiers.map((row) => [String(row.id), row]))
@@ -1549,6 +1552,7 @@ export function GlobalConfigurationManagement({ configuration: c }: { configurat
 
     <ServiceAvailabilitySection services={c.services} />
 
+    <section aria-labelledby="printing-heading" className="space-y-6"><h2 id="printing-heading" className="text-2xl font-bold text-[#17365d]">Printing</h2>
     <StandardPricingSection tiers={c.coverage_tiers} rates={c.document_print_rates} />
 
     <BookBindingRulesSection rules={c.book_binding_rates} />
@@ -1556,6 +1560,9 @@ export function GlobalConfigurationManagement({ configuration: c }: { configurat
     <PhotoPrintSection options={c.photo_print_options} rates={c.photo_print_rates} />
 
     <FinishingConfigurationSection options={c.finishing_options} rates={c.finishing_rates} />
+
+    <PhysicalInventoryPrinting configuration={physicalInventory} requestIds={requestIds} />
+    </section>
 
     <TarpaulinSettingsSection settings={c.tarpaulin_settings} />
 

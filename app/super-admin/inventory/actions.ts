@@ -33,7 +33,7 @@ function asText(value: bigint) {
 function fail(message: string, key: string): InventoryActionState {
   return { status: 'error', message, idempotencyKey: key }
 }
-function validResult(data: unknown, branchId: string, itemId: string): data is { already_applied: boolean } {
+function validResult(data: unknown, branchId: string, itemId: string): data is { already_applied: boolean; quantity_added?: number } {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false
   const result = data as Record<string, unknown>
   const balance = result.quantity_on_hand
@@ -85,18 +85,20 @@ export async function restockSuperAdminInventoryAction(state: InventoryActionSta
     baseQuantity = product / BigInt(10000)
   }
   if (baseQuantity <= BigInt(0) || baseQuantity > maxScaled) return fail('The converted quantity is outside the supported range.', key)
-  const { data, error } = await supabase.rpc('restock_super_admin_branch_inventory', {
+  const { data, error } = item.unit_contract_version === 1
+    ? await supabase.rpc('restock_physical_inventory_unit', { p_branch_id: branchId, p_item_id: itemId, p_unit: unit, p_quantity: read(form, 'quantity'), p_request_id: key, p_reason: reason || null })
+    : await supabase.rpc('restock_super_admin_branch_inventory', {
     p_branch_id: branchId, p_inventory_item_id: itemId, p_quantity: asText(baseQuantity),
     p_idempotency_key: key, p_reason: reason || null,
   })
   if (error) return fail(failureMessage(error.code, 'restock'), error.code === '23505' ? randomUUID() : key)
-  if (!validResult(data, branchId, itemId)) {
+  if (!validResult(data, branchId, itemId) || (item.unit_contract_version === 1 && (typeof data.quantity_added !== 'number' || !Number.isFinite(data.quantity_added) || data.quantity_added <= 0 || data.quantity_added > 9999999999.9999))) {
     return fail('The result could not be confirmed. Retry this request.', key)
   }
   revalidatePath('/super-admin/inventory')
   return { status: 'success', idempotencyKey: randomUUID(), message: data.already_applied
     ? 'This restock was already recorded. The balance was not increased again.'
-    : `Restock recorded: ${asText(baseQuantity)} ${item.base_unit.replaceAll('_', ' ')} added.` }
+    : `Restock recorded: ${item.unit_contract_version === 1 ? String(data.quantity_added) : asText(baseQuantity)} ${item.base_unit.replaceAll('_', ' ')} added.` }
 }
 
 export async function adjustSuperAdminInventoryAction(state: InventoryActionState, form: FormData): Promise<InventoryActionState> {
@@ -132,13 +134,18 @@ export async function adjustSuperAdminInventoryAction(state: InventoryActionStat
     const conversion = decimal(String(item.units_per_reporting_unit))
     if (conversion === null || conversion <= BigInt(0)) return fail('The configured conversion is unavailable.', key)
     const product = magnitude * conversion
-    if (product % BigInt(100000000) !== BigInt(0)) {
-      return fail('The configured conversion must produce a whole base-unit adjustment. No rounding was applied.', key)
+    const decimalBaseAllowed = item.unit_contract_version === 1 && ['meter', 'milliliter'].includes(item.base_unit)
+    if (product % BigInt(decimalBaseAllowed ? 10000 : 100000000) !== BigInt(0)) {
+      return fail(decimalBaseAllowed
+        ? 'The configured conversion must produce an exact base-unit adjustment within four decimal places. No rounding was applied.'
+        : 'The configured conversion must produce a whole base-unit adjustment. No rounding was applied.', key)
     }
     baseMagnitude = product / BigInt(10000)
   }
   if (baseMagnitude <= BigInt(0) || baseMagnitude > maxScaled) return fail('The converted adjustment is outside the supported range.', key)
-  const { data, error } = await supabase.rpc('adjust_super_admin_branch_inventory', {
+  const { data, error } = item.unit_contract_version === 1
+    ? await supabase.rpc('adjust_physical_inventory_unit', { p_branch_id: branchId, p_item_id: itemId, p_unit: selectedUnit, p_quantity: read(form, 'quantity'), p_request_id: key, p_reason: reason, p_direction: direction })
+    : await supabase.rpc('adjust_super_admin_branch_inventory', {
     p_branch_id: branchId, p_inventory_item_id: itemId,
     p_quantity_delta: `${direction === 'decrease' ? '-' : ''}${asText(baseMagnitude)}`,
     p_idempotency_key: key, p_reason: reason,
@@ -172,43 +179,4 @@ export async function updateSuperAdminInventoryThresholdAction(_state: Threshold
   }
   revalidatePath('/super-admin/inventory')
   return { status: 'success', message: 'Minimum threshold updated. Stock quantity was unchanged.' }
-}
-
-
-export async function configurePhysicalInkAction(_state: ThresholdActionState, form: FormData): Promise<ThresholdActionState> {
-  const { supabase } = await requireSuperAdmin()
-  const requestId = read(form, 'request_id')
-  const codes = ['black_ink','cyan_ink','magenta_ink','yellow_ink'] as const
-  const configuration: Record<string, unknown> = {}
-  if (!uuid.test(requestId)) return { status: 'error', message: 'Invalid cutover request. Refresh and retry.' }
-  for (const code of codes) {
-    const capacity = whole(read(form, `${code}_bottle_ml`))
-    const threshold = whole(read(form, `${code}_minimum_threshold_ml`))
-    if (capacity === null || capacity <= BigInt(0) || threshold === null) return { status: 'error', message: 'Enter each bottle capacity and whole-mL minimum threshold.' }
-    configuration[code] = { bottle_ml: asText(capacity), minimum_threshold_ml: asText(threshold) }
-  }
-  for (const field of ['black_ml_per_coverage_equivalent','equal_cmy_ml_per_channel_coverage_equivalent']) {
-    const calibration = decimal(read(form, field))
-    if (calibration === null || calibration <= BigInt(0)) return { status: 'error', message: 'Enter both positive provisional coverage calibrations, with up to four decimal places.' }
-    configuration[field] = asText(calibration)
-  }
-  const inventory = await supabase.rpc('get_super_admin_inventory', { p_branch_id: null })
-  if (inventory.error || !inventory.data || !Array.isArray(inventory.data.branches)) return { status: 'error', message: 'Unable to verify all current branches.' }
-  const openings: Array<Record<string,string>> = []
-  for (const branch of inventory.data.branches) {
-    if (!branch || !uuid.test(branch.id)) return { status: 'error', message: 'Invalid branch response.' }
-    const opening: Record<string,string> = { branch_id: branch.id }
-    for (const code of codes) {
-      const quantity = whole(read(form, `${branch.id}_${code}`))
-      if (quantity === null) return { status: 'error', message: 'Enter explicit whole-mL opening stock for every ink in every branch. Refresh if the branch list changed.' }
-      opening[code] = asText(quantity)
-    }
-    openings.push(opening)
-  }
-  const { data, error } = await supabase.rpc('configure_super_admin_physical_ink_cutover', { p_configuration: configuration, p_branch_openings: openings, p_request_id: requestId })
-  if (error || data?.activated !== true || data?.request_id !== requestId) return { status: 'error', message: error?.code === '55000' ? 'Physical ink is already active or its opening state changed. Refresh and inspect the ledger.' : 'Physical ink cutover could not be confirmed. Verify the configuration and refresh.' }
-  revalidatePath('/super-admin/inventory')
-  revalidatePath('/staff/inventory')
-  revalidatePath('/staff/inventory-transactions')
-  return { status: 'success', message: 'Physical ink activated atomically. Explicit openings are recorded as System ledger movements; legacy history is retained.' }
 }

@@ -23,6 +23,10 @@ function readText(formData: FormData, name: string) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+function validUnitContract(item: Record<string, unknown>) {
+  return !Object.prototype.hasOwnProperty.call(item, 'unit_contract_version') || item.unit_contract_version === 1
+}
+
 function errorState(message: string, idempotencyKey: string | null): RestockActionState {
   return { status: 'error', message, quantityOnHand: null, idempotencyKey }
 }
@@ -67,8 +71,9 @@ function multiplyDecimalIntegers(left: string, right: string) {
 }
 
 function readableUnit(value: string, quantity: string) {
+  const labels: Record<string, [string,string]> = { square_foot: ['square foot','square feet'], linear_foot: ['linear foot','linear feet'], pack: ['package','packages'] }
   const label = value.replaceAll('_', ' ')
-  return quantity === oneScaled ? label : `${label}s`
+  return (labels[value] ?? [label, `${label}s`])[quantity === oneScaled ? 0 : 1]
 }
 
 function formattedQuantity(value: string) {
@@ -111,7 +116,7 @@ export async function restockBranchInventoryAction(
     return errorState('The restock note must be 200 characters or fewer.', idempotencyKey)
   }
 
-  const { supabase } = await requireBranchAdmin()
+  const { supabase, branchId } = await requireBranchAdmin()
   const { data: inventoryData, error: inventoryError } = await supabase.rpc('get_branch_inventory')
   const trustedItem = !inventoryError && Array.isArray(inventoryData)
     ? inventoryData.find((entry) => (
@@ -127,6 +132,9 @@ export async function restockBranchInventoryAction(
   }
 
   const baseUnit = trustedItem.base_unit
+  if (!validUnitContract(trustedItem)) {
+    return errorState('The inventory unit contract could not be verified. Refresh and retry.', idempotencyKey)
+  }
   const reportingUnit = trustedItem.reporting_unit
   const conversion = fixedFour(trustedItem.units_per_reporting_unit)
   if (selectedUnit !== baseUnit && (reportingUnit === null || selectedUnit !== reportingUnit)) {
@@ -134,7 +142,7 @@ export async function restockBranchInventoryAction(
   }
 
   let baseQuantity = enteredQuantity
-  if (selectedUnit === reportingUnit) {
+  if (selectedUnit !== baseUnit && selectedUnit === reportingUnit) {
     if (conversion === null || !/[1-9]/.test(conversion)) {
       return errorState('The configured reporting-unit conversion is unavailable.', idempotencyKey)
     }
@@ -155,7 +163,9 @@ export async function restockBranchInventoryAction(
   }
 
   const baseQuantityText = fixedFourText(baseQuantity)
-  const { data, error } = await supabase.rpc('restock_branch_inventory', {
+  const { data, error } = trustedItem.unit_contract_version === 1
+    ? await supabase.rpc('restock_physical_inventory_unit', { p_branch_id: branchId, p_item_id: inventoryItemId, p_unit: selectedUnit, p_quantity: quantityText, p_request_id: idempotencyKey, p_reason: reason || null })
+    : await supabase.rpc('restock_branch_inventory', {
     p_inventory_item_id: inventoryItemId,
     p_quantity: baseQuantityText,
     p_idempotency_key: idempotencyKey,
@@ -193,6 +203,7 @@ export async function restockBranchInventoryAction(
     )
   }
 
+  const confirmedBaseQuantity = trustedItem.unit_contract_version === 1 && result ? fixedFour(result.quantity_added) ?? baseQuantity : baseQuantity
   revalidatePath('/staff/inventory')
   revalidatePath('/staff/inventory-transactions')
 
@@ -200,7 +211,7 @@ export async function restockBranchInventoryAction(
     status: 'success',
     message: result?.already_applied === true
       ? 'This restock was already recorded. The balance was not increased again.'
-      : `Restock recorded: ${formattedQuantity(enteredQuantity)} ${readableUnit(selectedUnit, enteredQuantity)} = ${formattedQuantity(baseQuantity)} ${readableUnit(baseUnit, baseQuantity)} added.`,
+      : `Restock recorded: ${formattedQuantity(enteredQuantity)} ${readableUnit(selectedUnit, enteredQuantity)} = ${formattedQuantity(confirmedBaseQuantity)} ${readableUnit(baseUnit, confirmedBaseQuantity)} added.`,
     quantityOnHand: updatedBalance,
     idempotencyKey: randomUUID(),
   }
@@ -248,7 +259,7 @@ export async function adjustBranchInventoryAction(
     return errorState('The adjustment reason must be 200 characters or fewer.', idempotencyKey)
   }
 
-  const { supabase } = await requireBranchAdmin()
+  const { supabase, branchId } = await requireBranchAdmin()
   const { data: inventory, error: inventoryError } = await supabase.rpc('get_branch_inventory')
   const item = !inventoryError && Array.isArray(inventory)
     ? inventory.find((entry) => entry?.inventory_item_id === inventoryItemId) : null
@@ -256,6 +267,9 @@ export async function adjustBranchInventoryAction(
     return errorState('The adjustment item is unavailable. Refresh and retry.', idempotencyKey)
   }
   const selectedUnit = readText(formData, 'adjustment_unit')
+  if (!validUnitContract(item)) {
+    return errorState('The inventory unit contract could not be verified. Refresh and retry.', idempotencyKey)
+  }
   if (selectedUnit !== item.base_unit && (typeof item.reporting_unit !== 'string' || selectedUnit !== item.reporting_unit)) {
     return errorState('Choose an available adjustment unit for this item.', idempotencyKey)
   }
@@ -266,8 +280,11 @@ export async function adjustBranchInventoryAction(
       return errorState('The configured reporting-unit conversion is unavailable.', idempotencyKey)
     }
     const product = multiplyDecimalIntegers(baseMagnitude, conversion).padStart(9, '0')
-    if (!product.endsWith('00000000')) {
-      return errorState('The configured conversion must produce a whole base-unit adjustment. No rounding was applied.', idempotencyKey)
+    const decimalBaseAllowed = item.unit_contract_version === 1 && ['meter', 'milliliter'].includes(item.base_unit)
+    if (!product.endsWith(decimalBaseAllowed ? '0000' : '00000000')) {
+      return errorState(decimalBaseAllowed
+        ? 'The configured conversion must produce an exact base-unit adjustment within four decimal places. No rounding was applied.'
+        : 'The configured conversion must produce a whole base-unit adjustment. No rounding was applied.', idempotencyKey)
     }
     baseMagnitude = product.slice(0, -4).replace(/^0+(?=\d)/, '')
   }
@@ -275,7 +292,9 @@ export async function adjustBranchInventoryAction(
     return errorState('The converted adjustment is outside the supported range.', idempotencyKey)
   }
   const quantityDelta = `${direction === 'decrease' ? '-' : ''}${fixedFourText(baseMagnitude)}`
-  const { data, error } = await supabase.rpc('adjust_branch_inventory', {
+  const { data, error } = item.unit_contract_version === 1
+    ? await supabase.rpc('adjust_physical_inventory_unit', { p_branch_id: branchId, p_item_id: inventoryItemId, p_unit: selectedUnit, p_quantity: quantityText, p_request_id: idempotencyKey, p_reason: reason, p_direction: direction })
+    : await supabase.rpc('adjust_branch_inventory', {
     p_inventory_item_id: inventoryItemId,
     p_quantity_delta: quantityDelta,
     p_idempotency_key: idempotencyKey,

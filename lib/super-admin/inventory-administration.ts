@@ -8,7 +8,7 @@ export type InventoryBalance = {
   branch_id: string; branch_name: string; branch_is_active: boolean
   inventory_item_id: string; code: string; display_name: string; category: string
   base_unit: string; reporting_unit: string | null; units_per_reporting_unit: number
-  item_is_active: boolean; item_is_provisional: boolean
+  unit_contract_version?: 1; item_is_active: boolean; item_is_provisional: boolean
   quantity_on_hand: number; minimum_threshold: number; is_low_stock: boolean; stock_status: StockStatus
 }
 export type InventorySummary = {
@@ -72,6 +72,7 @@ function isBranch(v: unknown): v is InventoryBranch {
 }
 function isBalance(v: unknown): v is InventoryBalance {
   if (!obj(v) || !id(v.branch_id) || !str(v.branch_name) || !bool(v.branch_is_active) ||
+    (Object.prototype.hasOwnProperty.call(v, 'unit_contract_version') && v.unit_contract_version !== 1) ||
     !id(v.inventory_item_id) || !str(v.code) || !str(v.display_name) || !str(v.category) ||
     !str(v.base_unit) || (v.reporting_unit !== null && !str(v.reporting_unit)) ||
     !quantity(v.units_per_reporting_unit) || v.units_per_reporting_unit <= 0 ||

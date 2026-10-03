@@ -1,5 +1,7 @@
 'use client'
 
+import { inventoryQuantity as formatQuantity, inventoryUnit as readableUnit, inventoryUnitLabel as unitLabel, restockUnits } from '../../../lib/inventory/unit-presentation'
+
 import { useActionState, useCallback, useEffect, useRef, useState } from 'react'
 
 import {
@@ -31,21 +33,6 @@ export type BranchInventoryItem = {
 }
 
 type InventoryMutation = 'restock' | 'adjustment'
-
-function formatQuantity(value: number) {
-  return new Intl.NumberFormat('en-PH', {
-    maximumFractionDigits: 4,
-  }).format(value)
-}
-
-function readableUnit(value: string) {
-  return value.replaceAll('_', ' ')
-}
-
-function unitLabel(value: string) {
-  const readable = readableUnit(value)
-  return readable.charAt(0).toUpperCase() + readable.slice(1)
-}
 
 const categoryPresentation: Record<string, { label: string; style: string }> = {
   binding: { label: 'Binding', style: 'bg-violet-50 text-violet-700' },
@@ -178,6 +165,7 @@ function RestockForm({
           <label className="text-sm font-semibold text-slate-800">
             Restock unit
             <span className="relative mt-2 block">
+              {restockUnits(item.baseUnit, item.reportingUnit).length === 1 ? <><input type="hidden" name="stock_unit" value={item.baseUnit} /><span className="flex min-h-11 items-center rounded-lg border border-slate-300 bg-slate-50 px-4">{unitLabel(item.baseUnit)}</span></> : <>
               <select
                 name="stock_unit"
                 required
@@ -185,10 +173,10 @@ function RestockForm({
                 onChange={(event) => setStockUnit(event.target.value)}
                 className="min-h-11 w-full appearance-none rounded-lg border border-slate-300 bg-white py-2 pl-4 pr-10 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
               >
-                {item.reportingUnit ? <option value={item.reportingUnit}>{unitLabel(item.reportingUnit)}</option> : null}
-                <option value={item.baseUnit}>{unitLabel(item.baseUnit)}</option>
+                {restockUnits(item.baseUnit, item.reportingUnit).map(unit => <option key={unit} value={unit}>{unitLabel(unit)}</option>)}
               </select>
               <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 fill-none stroke-slate-500 stroke-[1.75]" strokeLinecap="round" strokeLinejoin="round"><path d="m5 7 5 5 5-5"/></svg>
+              </>}
             </span>
           </label>
 
@@ -214,12 +202,12 @@ function RestockForm({
           </div>
         </div>
         {item.reportingUnit ? <p className="mt-2.5 text-sm text-slate-600">
-          1 {readableUnit(item.reportingUnit)} = {formatQuantity(item.unitsPerReportingUnit)} {readableUnit(item.baseUnit)}{item.unitsPerReportingUnit === 1 ? '' : 's'}
+          1 {readableUnit(item.reportingUnit)} = {formatQuantity(item.unitsPerReportingUnit)} {readableUnit(item.baseUnit, item.unitsPerReportingUnit)}
         </p> : null}
         <p className="mt-2 text-sm font-semibold text-[#19285f]" aria-live="polite">
           Preview: {previewQuantity === null
             ? `Enter a quantity to see the ${readableUnit(item.baseUnit)} total.`
-            : `This will add ${formatQuantity(previewQuantity)} ${readableUnit(item.baseUnit)}${previewQuantity === 1 ? '' : 's'}.`}
+            : `This will add ${formatQuantity(previewQuantity)} ${readableUnit(item.baseUnit, previewQuantity)}.`}
         </p>
       </fieldset>
 
@@ -408,9 +396,9 @@ export function InventoryRestockCard({ item, onBalanceChange }: { item: BranchIn
 
       {['cyan_ink','magenta_ink','yellow_ink'].includes(item.code) ? <p className="mt-3 text-sm text-slate-600"><strong>Provisional Estimation.</strong> Automatic color-ink consumption is estimated from analyzed color coverage and distributed equally across Cyan, Magenta, and Yellow. This is not printer-sensor measurement.</p> : item.code === 'black_ink' ? <p className="mt-3 text-sm text-slate-600">Black ink consumption uses provisional coverage estimation, not printer-sensor measurement.</p> : ['black_toner_yield','colored_toner_yield'].includes(item.code) ? <p className="mt-3 text-sm text-slate-600">Legacy page-yield allowance; this is not measured physical ink.</p> : null}
       <dl className="mt-3 grid min-w-0 divide-y divide-slate-200 text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:first:pl-0"><dt className="text-xs font-medium text-slate-500">On Hand</dt><dd className="mt-1 text-3xl font-extrabold tabular-nums text-[#19285f]">{formatQuantity(displayedBalance)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit)}{displayedBalance === 1 ? '' : 's'}</p></div>
-        <div className="flex flex-col justify-start py-2.5 sm:px-4"><dt className="text-xs font-medium text-slate-500">Minimum Threshold</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-[#19285f]">{formatQuantity(item.minimumThreshold)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit)}{item.minimumThreshold === 1 ? '' : 's'}</p></div>
-        <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:last:pr-0"><dt className="text-xs font-medium text-slate-500">Reporting / Package Unit</dt><dd className="mt-1 text-xl font-semibold text-[#19285f]">{item.reportingUnit ? readableUnit(item.reportingUnit) : 'Not configured'}</dd></div>
+        <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:first:pl-0"><dt className="text-xs font-medium text-slate-500">On Hand</dt><dd className="mt-1 text-3xl font-extrabold tabular-nums text-[#19285f]">{formatQuantity(displayedBalance)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit, displayedBalance)}</p></div>
+        <div className="flex flex-col justify-start py-2.5 sm:px-4"><dt className="text-xs font-medium text-slate-500">Minimum Threshold</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-[#19285f]">{formatQuantity(item.minimumThreshold)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit, item.minimumThreshold)}</p></div>
+        <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:last:pr-0"><dt className="text-xs font-medium text-slate-500">Reporting / Package Unit</dt><dd className="mt-1 text-xl font-semibold text-[#19285f]">{item.reportingUnit ? readableUnit(item.reportingUnit) : '—'}</dd></div>
       </dl>
 
       <div className="mt-3 space-y-2.5">

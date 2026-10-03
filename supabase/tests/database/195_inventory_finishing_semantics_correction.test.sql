@@ -131,7 +131,7 @@ SELECT is((SELECT count(*) FROM public.inventory_items WHERE code IN ('binding_m
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_usage_rules r JOIN public.inventory_items i ON i.id=r.inventory_item_id WHERE i.code IN ('binding_material','staple_piece') AND r.is_active),'retired stock rules are inactive');
 SELECT ok((SELECT is_active FROM public.finishing_options WHERE code='staple'),'Staple remains a finishing option');
 SELECT ok(EXISTS(SELECT 1 FROM public.inventory_usage_rules WHERE service_code='book_binding' AND consumption_basis='per_printed_page' AND is_active),'Book Binding actual paper rules remain active');
-SELECT ok((SELECT base_unit='piece' AND reporting_unit IS NULL AND units_per_reporting_unit=1 FROM public.inventory_items WHERE code='lamination_unit'),'Lamination uses pieces without invented pack conversion');
+SELECT ok((SELECT base_unit='sheet' AND reporting_unit='ream' AND units_per_reporting_unit=100 FROM public.inventory_items WHERE code='lamination_unit'),'Lamination uses the approved sheet/ream/100 initial conversion');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_items WHERE base_unit='cartridge' AND is_active),'cartridge support creates no active invented SKU');
 SELECT is((SELECT count(*) FROM public.inventory_items WHERE code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink') AND base_unit='milliliter' AND reporting_unit IS NULL AND NOT is_active AND is_provisional),4::bigint,'physical ink is prepared inert and uncalibrated');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.branch_inventory b JOIN public.inventory_items i ON i.id=b.inventory_item_id WHERE i.code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink') AND b.quantity_on_hand<>0),'no physical opening stock is fabricated');
@@ -231,7 +231,7 @@ SELECT public.restock_branch_inventory(i.inventory_item_id,10,gen_random_uuid():
 RESET ROLE;
 
 SELECT ok((SELECT f.is_active AND f.charging_basis='manual_quantity' AND r.amount=7 FROM public.finishing_options f JOIN public.finishing_rates r ON r.finishing_code=f.code AND r.is_active WHERE f.code='folder_long'),'folder_long has the approved exact active rate');
-SELECT ok((SELECT base_unit='piece' AND reporting_unit IS NULL AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='folder_long'),'folder_long uses physical pieces and neutral package semantics');
+SELECT ok((SELECT base_unit='piece' AND reporting_unit='piece' AND units_per_reporting_unit=1 AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='folder_long'),'folder_long uses physical pieces and neutral package semantics');
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 SET LOCAL ROLE service_role;
 SELECT lives_ok(format('SELECT public.set_guest_colored_print_configuration(%L,%L,%L,''a4'',NULL,2,''folder_long'',2,''[]'')',current_setting('swiftpress.test195_guest_session'),current_setting('swiftpress.test195_guest_token'),current_setting('swiftpress.test195_guest_colored')),'folder_long selected as two physical pieces');
@@ -241,7 +241,7 @@ SELECT ok(EXISTS(SELECT 1 FROM public.submission_cost_items WHERE submission_id=
 SELECT is((SELECT finishing_amount FROM public.order_submissions WHERE id=current_setting('swiftpress.test195_guest_colored')::uuid),14::numeric,'folder_long contributes its complete finishing amount');
 
 SELECT ok((SELECT f.is_active AND f.charging_basis='manual_quantity' AND r.amount=6 FROM public.finishing_options f JOIN public.finishing_rates r ON r.finishing_code=f.code AND r.is_active WHERE f.code='folder_short'),'folder_short has the approved exact active rate');
-SELECT ok((SELECT base_unit='piece' AND reporting_unit IS NULL AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='folder_short'),'folder_short uses physical pieces and neutral package semantics');
+SELECT ok((SELECT base_unit='piece' AND reporting_unit='piece' AND units_per_reporting_unit=1 AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='folder_short'),'folder_short uses physical pieces and neutral package semantics');
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 SET LOCAL ROLE service_role;
 SELECT lives_ok(format('SELECT public.set_guest_colored_print_configuration(%L,%L,%L,''a4'',NULL,2,''folder_short'',2,''[]'')',current_setting('swiftpress.test195_guest_session'),current_setting('swiftpress.test195_guest_token'),current_setting('swiftpress.test195_guest_colored')),'folder_short selected as two physical pieces');
@@ -251,7 +251,7 @@ SELECT ok(EXISTS(SELECT 1 FROM public.submission_cost_items WHERE submission_id=
 SELECT is((SELECT finishing_amount FROM public.order_submissions WHERE id=current_setting('swiftpress.test195_guest_colored')::uuid),12::numeric,'folder_short contributes its complete finishing amount');
 
 SELECT ok((SELECT f.is_active AND f.charging_basis='manual_quantity' AND r.amount=5 FROM public.finishing_options f JOIN public.finishing_rates r ON r.finishing_code=f.code AND r.is_active WHERE f.code='expanding_envelope_long'),'expanding_envelope_long has the approved exact active rate');
-SELECT ok((SELECT base_unit='piece' AND reporting_unit IS NULL AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='expanding_envelope_long'),'expanding_envelope_long uses physical pieces and neutral package semantics');
+SELECT ok((SELECT base_unit='piece' AND reporting_unit='piece' AND units_per_reporting_unit=1 AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='expanding_envelope_long'),'expanding_envelope_long uses physical pieces and neutral package semantics');
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 SET LOCAL ROLE service_role;
 SELECT lives_ok(format('SELECT public.set_guest_colored_print_configuration(%L,%L,%L,''a4'',NULL,2,''expanding_envelope_long'',2,''[]'')',current_setting('swiftpress.test195_guest_session'),current_setting('swiftpress.test195_guest_token'),current_setting('swiftpress.test195_guest_colored')),'expanding_envelope_long selected as two physical pieces');
@@ -261,7 +261,7 @@ SELECT ok(EXISTS(SELECT 1 FROM public.submission_cost_items WHERE submission_id=
 SELECT is((SELECT finishing_amount FROM public.order_submissions WHERE id=current_setting('swiftpress.test195_guest_colored')::uuid),10::numeric,'expanding_envelope_long contributes its complete finishing amount');
 
 SELECT ok((SELECT f.is_active AND f.charging_basis='manual_quantity' AND r.amount=4 FROM public.finishing_options f JOIN public.finishing_rates r ON r.finishing_code=f.code AND r.is_active WHERE f.code='expanding_envelope_short'),'expanding_envelope_short has the approved exact active rate');
-SELECT ok((SELECT base_unit='piece' AND reporting_unit IS NULL AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='expanding_envelope_short'),'expanding_envelope_short uses physical pieces and neutral package semantics');
+SELECT ok((SELECT base_unit='piece' AND reporting_unit='piece' AND units_per_reporting_unit=1 AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='expanding_envelope_short'),'expanding_envelope_short uses physical pieces and neutral package semantics');
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 SET LOCAL ROLE service_role;
 SELECT lives_ok(format('SELECT public.set_guest_colored_print_configuration(%L,%L,%L,''a4'',NULL,2,''expanding_envelope_short'',2,''[]'')',current_setting('swiftpress.test195_guest_session'),current_setting('swiftpress.test195_guest_token'),current_setting('swiftpress.test195_guest_colored')),'expanding_envelope_short selected as two physical pieces');
@@ -271,7 +271,7 @@ SELECT ok(EXISTS(SELECT 1 FROM public.submission_cost_items WHERE submission_id=
 SELECT is((SELECT finishing_amount FROM public.order_submissions WHERE id=current_setting('swiftpress.test195_guest_colored')::uuid),8::numeric,'expanding_envelope_short contributes its complete finishing amount');
 
 SELECT ok((SELECT f.is_active AND f.charging_basis='manual_quantity' AND r.amount=5 FROM public.finishing_options f JOIN public.finishing_rates r ON r.finishing_code=f.code AND r.is_active WHERE f.code='brown_envelope_long'),'brown_envelope_long has the approved exact active rate');
-SELECT ok((SELECT base_unit='piece' AND reporting_unit IS NULL AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='brown_envelope_long'),'brown_envelope_long uses physical pieces and neutral package semantics');
+SELECT ok((SELECT base_unit='piece' AND reporting_unit='piece' AND units_per_reporting_unit=1 AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='brown_envelope_long'),'brown_envelope_long uses physical pieces and neutral package semantics');
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 SET LOCAL ROLE service_role;
 SELECT lives_ok(format('SELECT public.set_guest_colored_print_configuration(%L,%L,%L,''a4'',NULL,2,''brown_envelope_long'',2,''[]'')',current_setting('swiftpress.test195_guest_session'),current_setting('swiftpress.test195_guest_token'),current_setting('swiftpress.test195_guest_colored')),'brown_envelope_long selected as two physical pieces');
@@ -281,7 +281,7 @@ SELECT ok(EXISTS(SELECT 1 FROM public.submission_cost_items WHERE submission_id=
 SELECT is((SELECT finishing_amount FROM public.order_submissions WHERE id=current_setting('swiftpress.test195_guest_colored')::uuid),10::numeric,'brown_envelope_long contributes its complete finishing amount');
 
 SELECT ok((SELECT f.is_active AND f.charging_basis='manual_quantity' AND r.amount=4 FROM public.finishing_options f JOIN public.finishing_rates r ON r.finishing_code=f.code AND r.is_active WHERE f.code='brown_envelope_short'),'brown_envelope_short has the approved exact active rate');
-SELECT ok((SELECT base_unit='piece' AND reporting_unit IS NULL AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='brown_envelope_short'),'brown_envelope_short uses physical pieces and neutral package semantics');
+SELECT ok((SELECT base_unit='piece' AND reporting_unit='piece' AND units_per_reporting_unit=1 AND default_minimum_threshold=1 FROM public.inventory_items WHERE code='brown_envelope_short'),'brown_envelope_short uses physical pieces and neutral package semantics');
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 SET LOCAL ROLE service_role;
 SELECT lives_ok(format('SELECT public.set_guest_colored_print_configuration(%L,%L,%L,''a4'',NULL,2,''brown_envelope_short'',2,''[]'')',current_setting('swiftpress.test195_guest_session'),current_setting('swiftpress.test195_guest_token'),current_setting('swiftpress.test195_guest_colored')),'brown_envelope_short selected as two physical pieces');
@@ -305,11 +305,12 @@ SELECT throws_ok($$SELECT public.configure_super_admin_physical_ink_cutover('{}'
 RESET ROLE;
 SELECT ok((SELECT bool_and(is_active) FROM public.inventory_items WHERE code IN ('black_toner_yield','colored_toner_yield')),'failed cutover leaves legacy yield active');
 CREATE TEMP TABLE ink_195_configuration AS SELECT jsonb_build_object(
-'black_ink',jsonb_build_object('bottle_ml',100,'minimum_threshold_ml',10),
-'cyan_ink',jsonb_build_object('bottle_ml',100,'minimum_threshold_ml',10),
-'magenta_ink',jsonb_build_object('bottle_ml',100,'minimum_threshold_ml',10),
-'yellow_ink',jsonb_build_object('bottle_ml',100,'minimum_threshold_ml',10),
-'black_ml_per_coverage_equivalent',0.25,'equal_cmy_ml_per_channel_coverage_equivalent',0.5) configuration,
+'black_ink',jsonb_build_object('container_type','bottle','capacity_ml',100,'minimum_threshold_ml',10),
+'cyan_ink',jsonb_build_object('container_type','bottle','capacity_ml',100,'minimum_threshold_ml',10),
+'magenta_ink',jsonb_build_object('container_type','bottle','capacity_ml',100,'minimum_threshold_ml',10),
+'yellow_ink',jsonb_build_object('container_type','bottle','capacity_ml',100,'minimum_threshold_ml',10),
+'black_ml_per_coverage_equivalent',0.25,'equal_cmy_ml_per_channel_coverage_equivalent',0.5,
+'book_binding_medium_ml_per_page',0.6,'photo_ml_per_piece',(SELECT jsonb_object_agg(size_code,jsonb_build_object('black_ink',0.1,'cyan_ink',0.2,'magenta_ink',0.3,'yellow_ink',0.4)) FROM (VALUES('1x1'),('2x2'),('passport'),('loose_cute'),('loose_wallet'),('loose_3r'),('loose_4r'),('loose_5r'),('loose_8r')) sizes(size_code))) configuration,
 (SELECT jsonb_agg(jsonb_build_object('branch_id',id,'black_ink',100,'cyan_ink',100,'magenta_ink',100,'yellow_ink',100)) FROM public.branches) openings;
 GRANT SELECT ON ink_195_configuration TO authenticated;
 SET LOCAL ROLE authenticated;
@@ -320,7 +321,7 @@ SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_items WHERE code IN ('black_
 SELECT is((SELECT count(*) FROM public.inventory_items WHERE code IN ('black_toner_yield','colored_toner_yield') AND base_unit='page_yield_unit'),2::bigint,'legacy yield identity and rows remain');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.branch_inventory b JOIN public.inventory_items i ON i.id=b.inventory_item_id WHERE i.code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink') AND (quantity_on_hand<>100 OR minimum_threshold<>10)),'physical balances and explicit safety thresholds are applied');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_transactions WHERE metadata->>'source'='physical_ink_cutover' AND (transaction_type<>'system_adjustment' OR performed_by IS NOT NULL OR order_id IS NOT NULL OR release_record_id IS NOT NULL OR quantity_before<>0 OR quantity_after<>100 OR metadata->>'provisional'<>'true')),'physical opening movements are non-human System rows');
-SELECT is((SELECT count(*) FROM public.inventory_usage_rules r JOIN public.inventory_items i ON i.id=r.inventory_item_id WHERE i.code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink') AND r.is_active),5::bigint,'Black has B&W and Colored rules and each color has a Colored rule');
+SELECT is((SELECT count(*) FROM public.inventory_usage_rules r JOIN public.inventory_items i ON i.id=r.inventory_item_id WHERE i.code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink') AND r.is_active),13::bigint,'Standard ink retains five B&W/Colored rules and adds four each for Book Binding and Photo');
 SELECT is((SELECT count(DISTINCT r.formula_parameters->>'ml_per_coverage_equivalent') FROM public.inventory_usage_rules r JOIN public.inventory_items i ON i.id=r.inventory_item_id WHERE i.code IN ('cyan_ink','magenta_ink','yellow_ink') AND r.is_active),1::bigint,'C/M/Y share one coherent equal per-channel calibration');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_usage_rules r JOIN public.inventory_items i ON i.id=r.inventory_item_id WHERE i.code IN ('cyan_ink','magenta_ink','yellow_ink') AND (r.formula_parameters->>'provisional'<>'true' OR r.formula_parameters->>'color_policy'<>'equal_cmy_per_channel')),'color calibration records the provisional estimation policy');
 GRANT swiftpress_inventory_finishing_owner TO postgres WITH INHERIT FALSE,SET TRUE;
@@ -423,7 +424,7 @@ SELECT lives_ok(format('SELECT public.release_bw_print_order(%L,''123456'',''pin
 SELECT ok(EXISTS(SELECT 1 FROM public.inventory_transactions t JOIN public.inventory_items i ON i.id=t.inventory_item_id WHERE t.order_id=(SELECT order_id FROM release_195_orders WHERE code='black_calibration') AND i.code='black_ink' AND t.quantity_delta=-0.5 AND t.metadata->>'provisional'='true'),'physical Black uses coverage-equivalent calibration and preserves decimal consumption');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_transactions t JOIN public.inventory_items i ON i.id=t.inventory_item_id WHERE t.order_id=(SELECT order_id FROM release_195_orders WHERE code='black_calibration') AND i.code IN ('staple_piece','black_toner_yield','colored_toner_yield','cyan_ink','magenta_ink','yellow_ink')),'B&W Staple release uses neither retired Staple nor mixed ink models');
 
-SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_usage_rules r JOIN public.inventory_items i ON i.id=r.inventory_item_id WHERE i.code='black_ink' AND (r.formula_parameters ? 'color_policy' OR r.formula_parameters->>'estimation_policy' IS DISTINCT FROM 'black_coverage_provisional')),'Black rules identify provisional Black estimation without equal-CMY policy');
+SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_usage_rules r JOIN public.inventory_items i ON i.id=r.inventory_item_id WHERE i.code='black_ink' AND r.service_code IN ('bw_print','colored_print') AND (r.formula_parameters ? 'color_policy' OR r.formula_parameters->>'estimation_policy' IS DISTINCT FROM 'black_coverage_provisional')),'Black rules identify provisional Black estimation without equal-CMY policy');
 SELECT ok(EXISTS(SELECT 1 FROM public.inventory_transactions t JOIN public.inventory_items i ON i.id=t.inventory_item_id WHERE t.order_id=(SELECT order_id FROM release_195_orders WHERE code='black_calibration') AND i.code='black_ink' AND t.metadata->>'ink_model'='physical_provisional' AND t.metadata->>'provisional'='true' AND t.metadata->>'estimation_policy'='black_coverage_provisional' AND NOT (t.metadata ? 'color_policy')),'Black release metadata truthfully identifies provisional Black estimation');
 SELECT is((SELECT count(DISTINCT i.code) FROM public.inventory_transactions t JOIN public.inventory_items i ON i.id=t.inventory_item_id WHERE t.order_id=(SELECT order_id FROM release_195_orders WHERE code='folder_long') AND i.code IN ('cyan_ink','magenta_ink','yellow_ink') AND t.metadata->>'color_policy'='equal_cmy_per_channel' AND t.metadata->>'ink_model'='physical_provisional' AND t.metadata->>'provisional'='true' AND t.quantity_delta=-0.4),3::bigint,'each C/M/Y release has equal deductions and the equal-CMY policy');
 SELECT ok(EXISTS(SELECT 1 FROM public.inventory_transactions t JOIN public.inventory_items i ON i.id=t.inventory_item_id WHERE t.order_id=(SELECT order_id FROM release_195_orders WHERE code='folder_long') AND i.code='a4_bond_paper') AND NOT EXISTS(SELECT 1 FROM public.inventory_transactions t JOIN public.inventory_items i ON i.id=t.inventory_item_id WHERE t.order_id IN (SELECT order_id FROM release_195_orders) AND i.code='a4_bond_paper' AND (t.metadata ? 'ink_model' OR t.metadata ? 'color_policy' OR t.metadata ? 'estimation_policy' OR t.metadata ? 'provisional')),'paper metadata contains no physical ink claims');

@@ -14,6 +14,164 @@
 
 ## Current Approved Post-v3.1 Implementation Amendments
 
+## V5 Physical Ink, Defaults, ETC and Customer Analysis — October 4, 2026
+
+**IMPLEMENTED LOCALLY — AWAITING ARCHITECTURE/HUMAN REVIEW.** Approved baseline:
+`database-architecture` at `cb13bbc79537db27da95adc820c26fe24aaa530a`.
+The additive migration is `20261004120000_v5_physical_ink_etc_defaults_correction.sql`;
+permanent Test 197 covers V5. Exactly 40 public base tables remain. This amendment
+supersedes the October 3 physical coverage-divided-by-five model and Photo ETC.
+It does not change historical Version 3.1 text, immutable V4 migrations, analyzer
+algorithms/identities, customer pricing, or the Standard queue fairness policy.
+No Git closure, hosted migration, deployment, or production acceptance is claimed.
+
+### Provenance and reasoning
+
+| Category | Meaning and V5 basis |
+| --- | --- |
+| A — Epson reference fact | The reviewed Epson Philippines **L3210** source supplies 003-family context: approximately 4,500 Black pages and 7,500 composite color yield, with ISO/content/settings/use caveats. It is not an L3250 product-page citation. |
+| B — Derived arithmetic | Human/JCM's 65 mL shop basis divided by 4,500 gives approximately 0.0144 mL; divided by 7,500 gives approximately 0.0087 mL. These references anchor provisional estimates, not exact measured channel usage. |
+| C — SwiftPress provisional assumption | Four physical tiers, equal ACTUAL_COLOR CMYK allocation, Book allocation, Photo estimates, Tarpaulin estimates and operational ETC are Human-approved V5 defaults pending shop measurement. |
+| D — Human/JCM physical fact | Standard shop Bottle capacity is 65 mL. The pooled low-stock threshold reference is 65 mL per channel. Openings are separately counted; capacity never fabricates stock. |
+
+The 90-second Photo/4R anchor is a Human-approved provisional operational reference;
+this package does not invent an Epson declaration or source citation for it.
+Tarpaulin 0.1750 mL/channel/square foot and Photo mL/piece are engineering estimates,
+not Epson-declared consumption. The composite color yield does not declare a real
+25/25/25/25 printer-channel split.
+
+### Physical page ink defaults
+
+| Physical tier | Existing page coverage | B&W Black mL/page | ACTUAL_COLOR total mL/page | ACTUAL_COLOR mL per K/C/M/Y channel |
+| --- | --- | ---: | ---: | ---: |
+| Minimum | 0.00–25.00% | 0.0144 | 0.0348 | 0.0087 |
+| Quarter Page | over 25.00–50.00% | 0.0288 | 0.0696 | 0.0174 |
+| Half Page | over 50.00–75.00% | 0.0432 | 0.1044 | 0.0261 |
+| Whole Page | over 75.00–100.00% | 0.0576 | 0.1392 | 0.0348 |
+
+Choose a fixed physical tier per nonblank page, then multiply by copies. The
+1×/2×/3×/4× escalation is SwiftPress policy. Genuine blank pages consume zero ink.
+B&W uses existing `black_coverage_pct` to choose its physical tier. Colored
+MONOCHROME uses that B&W tier and Black only. ACTUAL_COLOR and compatibility
+SCANNED pages use existing `colored_coverage_pct` and equal estimated K/C/M/Y.
+Whole-page grayscale `black_coverage_pct` is not exact K usage for ACTUAL_COLOR.
+`colored_pricing_coverage_pct` and its existing pricing boundaries are unchanged.
+
+### Book, Photo and Tarpaulin ink
+
+Book Binding consumes locked production pages × copies × **0.0288 total mL/page**:
+Black **0.0144** (50%), Cyan/Magenta/Yellow **0.0048 each** (one sixth each).
+Printing/binding pricing stays unchanged.
+
+| Photo produced physical size | Each K/C/M/Y channel mL/piece | Total CMYK mL/piece |
+| --- | ---: | ---: |
+| 1×1 | 0.0021 | 0.0084 |
+| 2×2 | 0.0083 | 0.0332 |
+| Passport 35×45 mm | 0.0051 | 0.0204 |
+| Cute 2×3 | 0.0125 | 0.0500 |
+| Wallet 2.5×3.5 | 0.0182 | 0.0728 |
+| 3R | 0.0365 | 0.1460 |
+| 4R | 0.0500 | 0.2000 |
+| 5R | 0.0729 | 0.2916 |
+| 8R | 0.1667 | 0.6668 |
+
+Photo stays outside AFA. Packages consume locked component counts; Combination
+remains two 2×2 plus six 1×1 pieces per set, with no separate Combination ink SKU.
+Existing Photo paper A4-equivalent coefficients remain: package 1×1 **0.0796**,
+2×2 **0.2000**, Passport **0.1389**, Combination **0.1682**, Cute **0.0834**,
+Wallet **0.1112**, 3R **0.2500**, 4R/5R **0.5000**, 8R **1.0000**.
+Tests retain a 0.6000 paper deduction and 99.4000 from 100.0000.
+
+Tarpaulin uses its separate pool: **0.1750 mL per square foot per K/C/M/Y channel**,
+**0.7000 total**, multiplied by locked printed area and order quantity. Its
+historical aggregate allowance is never split or converted into physical channels.
+
+### Materialized defaults, custom estimates and pooled stock
+
+Blank consumption estimates mean use the system provisional default; invalid
+nonblank values reject. Saving/cutover materializes numbers into existing rule
+JSON, with `source=system_default`, `default_version=1`, `provisional=true`, or
+`source=custom`. Photo records provenance per size/channel. V5 ledger metadata
+records the effective model/provenance. Runtime never dynamically substitutes a
+later default for already materialized numeric values.
+
+Migration preserves sensible V4 custom values; invalid/nonfinite/nonpositive,
+unrepresentable or physically oversized values fall back to the V5 default.
+Validation uses trustworthy configured physical container capacity. The largest
+mapped tier must fit its channel's container; Book checks its allocated channel
+amounts and Photo/Tarpaulin check each consumption-unit estimate. Missing trusted
+capacity uses defaults when migrating legacy data. B&W/equal-color legacy custom
+baselines become the Minimum reference with fixed 1×/2×/3×/4× tiers. Valid explicit
+Book, Photo and Tarpaulin estimates remain custom. Stocks, thresholds, valid
+containers, physical openings, historical ledger rows and locked snapshots remain.
+
+Standard Black/Cyan/Magenta/Yellow share one **pooled branch mL balance** across
+B&W, Colored, Book and Photo. Three 65 mL bottles mean 195 mL pooled stock, including
+ink in use. Thresholds compare pooled remaining mL, never one installed/open bottle.
+Package metadata supports conversion, restock and reporting; no individual-container
+tracking is introduced. For a shop-confirmed SC-S7130 800 mL Pack, the reference
+package/pooled threshold is 800 mL; this repository contains no independently
+confirmed shop package capacity, so Tarpaulin container inputs remain explicit.
+No Tarpaulin capacity, opening balance or historical conversion is manufactured.
+
+Inactive physical pools retain legacy authority until explicit atomic four-channel
+cutover with counted openings for every branch; zero must be explicit. Positive
+openings use existing System ledger rules. Expected-state maintenance and the
+shared/exclusive physical-ink advisory lock remain. Human whole-selected-unit
+conversion stays exact; automatic ink is quantized once per item/order to four decimals.
+
+### One authoritative operational ETC path
+
+| Service | Setup/manual component | Print component |
+| --- | --- | --- |
+| B&W | 60 seconds/order | 6 seconds/printed page/copy |
+| Colored | 60 seconds/order | 12 seconds/printed page/copy |
+| Book Binding | Existing setup/binding labor, initially 900 seconds, plus existing finishing labor | 12 seconds/locked production page/copy |
+| Tarpaulin | Existing approval anchoring, separate lane, pause and add-on window behavior | 86,400-second minimum and maximum production window |
+
+| Photo production option | Print seconds |
+| --- | ---: |
+| Each 1×1, 2×2, Passport or Combination package set | 90 |
+| Cute loose piece | 45 |
+| Wallet loose piece | 45 |
+| 3R loose piece | 60 |
+| 4R loose piece | 90 |
+| 5R loose piece | 120 |
+| 8R loose piece | 180 |
+
+Package ETC is **420 seconds/order preparation + existing selected add-on seconds
++ 90 × sets**; included physical pieces do not multiply grouped print time.
+Existing add-ons retain **240 seconds each once per order**. One set without
+add-ons is 510 seconds, two sets 600. Loose Photo has no package preparation.
+
+Photo option JSON (`per_set_seconds`/`per_piece_seconds`, `preparation_seconds`)
+is the single editable runtime authority. Global Configuration > Photo Details
+exposes protected expected-state ETC editing in V5. Generic Photo preparation and
+per-piece ETC baselines are retired as history. Both Registered and Guest costing
+read the same option configuration and lock `etc_seconds`; duration continues to
+read the locked value. Existing locked submissions/orders are not recalculated.
+
+### Customer presentation and compatibility
+
+Registered and Guest B&W combine technical columns into **Page Content**:
+`[actual tier] content — [pricing coverage]% detected`; blank is
+`Blank — no content detected`. Actual visual-only tiers remain visible. Visual
+Content and Logo remain separate with unchanged surcharge semantics.
+
+Colored combines analysis/coverage into **Color on Page**:
+`[actual current pricing tier] color — [pricing coverage]% detected`, without a
+redundant “Color color” label. MONOCHROME reads `Black & white only — no color detected`;
+BLANK reads `Blank — no color detected`. Pricing stays a separate column.
+Both paths explain that detected color coverage is used for pricing.
+
+Deploy the compatible application first, then the additive database migration.
+The version-1 physical configuration response additively signals
+`physical_model_version=5` and canonical defaults. Without that signal, V4 controls
+remain; V5 blank/default and Photo ETC editing stay gated. Only PGRST202/42883
+missing-function responses mean unavailable; malformed present responses and
+other errors fail closed. No new customer-facing physical-ink snapshot fields,
+base tables, browser table grants or service-role authority are introduced.
+
 ## Inventory Physical Units and Printer Ink Correction - October 3, 2026
 
 **LOCAL IMPLEMENTATION - AWAITING ARCHITECTURE REVIEW.** This Human-approved

@@ -138,8 +138,8 @@ SELECT ok(NOT has_table_privilege('authenticated','public.submission_cost_items'
 
 SELECT results_eq(
   $$SELECT baseline_code,maximum_duration_seconds FROM public.etc_baselines WHERE is_active AND baseline_code IN ('bw_print_per_page','bw_print_setup') ORDER BY baseline_code$$,
-  $$VALUES ('bw_print_per_page',3),('bw_print_setup',60)$$,
-  'B&W ETC uses configured 3-second pages and 60-second setup'
+  $$VALUES ('bw_print_per_page',6),('bw_print_setup',60)$$,
+  'B&W ETC uses V5 configured 6-second pages and 60-second setup'
 );
 SELECT results_eq(
   $$SELECT baseline_code,maximum_duration_seconds FROM public.etc_baselines WHERE is_active AND baseline_code IN ('finishing_folder','finishing_lamination','finishing_staple') ORDER BY baseline_code$$,

@@ -1,5 +1,82 @@
 # SwiftPress Development Progress Report
 
+## V5 Physical Ink, Defaults, ETC and Customer Analysis - October 4, 2026
+
+**LOCAL IMPLEMENTATION - AWAITING ARCHITECTURE REVIEW.** Human-approved starting
+branch `database-architecture`, HEAD/origin
+`cb13bbc79537db27da95adc820c26fe24aaa530a`. Initial local state was only
+`?? supabase/snippets/`; its existing SQL snippet remains untouched.
+
+New files: `supabase/migrations/20261004120000_v5_physical_ink_etc_defaults_correction.sql`
+and `supabase/tests/database/197_v5_physical_ink_etc_defaults_correction.test.sql`.
+V4 migrations remain byte-identical; the public base-table contract remains 40.
+No analyzer, pricing, payment, claim-token, queue fairness, Storage or Azure
+deployment change is included. No Git write or hosted mutation was performed.
+
+V5 materializes approved provisional defaults and custom provenance in existing
+rule JSON, preserves sensible V4 custom values, and replaces invalid legacy
+estimates. Blank new estimate inputs select defaults; invalid nonblank inputs
+reject. Page ink uses fixed four-tier physical magnitudes, Colored actual/scanned
+uses equal provisional CMYK including Black, and monochrome remains Black only.
+Book, Photo and Tarpaulin retain their approved locked production quantities.
+Stock remains pooled mL; counted openings, atomic cutover, exact selected-unit
+conversion, existing containers and historical ledger/snapshot preservation remain.
+
+The authoritative ETC paths now use B&W 6 seconds/page, Colored/Book 12 seconds/page,
+and Photo preparation 420 seconds plus 90 seconds/package set, with the approved
+loose-piece times and once-order add-ons. The protected expected-state Photo ETC
+editor updates that same configuration. Tarpaulin's one-day window is unchanged.
+Registered and Guest analysis share the approved Page Content/Color on Page wording.
+The specification's `V5 Physical Ink, Defaults, ETC and Customer Analysis` amendment
+records exact values, arithmetic, provisional assumptions and Human/shop facts.
+
+Local verification preserves QA data: `npx supabase migration up --local` applied
+the additive migration; final migration source was also executed with its terminal
+`COMMIT` replaced by `ROLLBACK`, followed by the final local Photo RPC replacement.
+The requested full reset was rejected by automatic approval review; the Human
+explicitly chose additive verification instead. No database reset was performed.
+
+Focused SQL verification uses UTF-8 source piped to
+`docker exec -i supabase_db_swiftpress psql -U postgres -d postgres -v ON_ERROR_STOP=1 -At`.
+Each suite rolls back its fixtures. All 12 pass, totaling **953 assertions**:
+
+| Test | Assertions |
+| --- | ---: |
+| 051 | 68 |
+| 053 | 63 |
+| 075 | 72 |
+| 153 | 64 |
+| 166 | 60 |
+| 178 | 43 |
+| 183 | 104 |
+| 193 | 35 |
+| 194 | 43 |
+| 195 | 185 |
+| 196 | 88 |
+| 197 | 128 |
+
+The original 1,049 total was an arithmetic reporting error: the original suites
+summed to 949. This correction adds four Photo ETC security checks in Test 183,
+bringing the aggregate to 953; only the affected suites were rerun.
+
+Only superseded ETC/calibration/metadata expectations were updated in Tests 051,
+075, 183, 195 and 196. Tests 193/194 are unchanged; Photo paper still deducts
+0.6000 and leaves 99.4000 from 100.0000.
+
+`node --test --test-isolation=none lib/inventory/physical-inventory-configuration.test.mjs lib/order/registered-customer-colored-print.test.mjs lib/order/registered-customer-photo-print.test.mjs`
+passes 37 tests. The parameterized-route B&W helper is run with
+`node -e "import('./app/order/draft/%5BsubmissionId%5D/analysis/bw-page-base-analysis-label.test.mjs')"`
+and passes nine tests. `npx tsc --noEmit`, `npm run lint`, `npm run build` and
+`git diff --check` pass. The build generates all 47 static pages, using only local
+public Supabase configuration in process memory; no environment file was changed.
+Catalog checks confirm 40 tables, 17 existing RLS-enabled tables, internal V5
+helpers unavailable to browser roles, and no temporary CREATE/SET/INHERIT owner
+authority. Baseline Supabase administration memberships are preserved.
+
+Architecture review, independent verification when requested, Human browser QA,
+Human Git closure and application-first/database-second hosted release remain
+separate. This entry does not approve its own implementation.
+
 ## Inventory Physical Units and Printer Ink Correction - October 3, 2026
 
 **LOCAL IMPLEMENTATION - AWAITING ARCHITECTURE REVIEW.** This Human-approved
@@ -340,7 +417,7 @@ The other 26 files passed all 1,522 assertions. Individual results:
 | 174 | 30 | PASS |
 | 176 | 41 | PASS |
 | 177 | 34 | PASS |
-| 183 | 100 | PASS |
+| 183 | 104 | PASS |
 | 184 | 74 | PASS |
 | 185 | 77 | PASS |
 | 193 | 35 | PASS |

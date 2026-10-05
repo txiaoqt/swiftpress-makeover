@@ -8,7 +8,7 @@ import { formatPhp } from '../../../../lib/order/registered-customer-book-bindin
 import { photoAddOnLabel, type PhotoAddOnCode, type PhotoConfiguration, type PhotoMaterial, type PhotoMode } from '../../../../lib/order/registered-customer-photo-print'
 import { savePhotoConfiguration } from './photo-actions'
 
-export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfiguration }) {
+export function PhotoPrintSetup({ configuration, showPricing }: { configuration: PhotoConfiguration; showPricing: boolean }) {
   const router = useRouter()
   const initialOption = configuration.options.find((option) => option.code === configuration.selected_option_code)
   const [mode, setMode] = useState<PhotoMode>(initialOption?.category ?? 'package')
@@ -116,7 +116,7 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
                   <span className="block font-bold text-[#19285f]">{option.display_name}</span>
                   <span className="mt-1 block text-sm leading-5 text-slate-600">{option.description}</span>
                 </span>
-                <span className="shrink-0 pl-2 text-right text-sm font-semibold text-slate-900">{rate ? formatPhp(rate.amount) : mode === 'loose_print' ? 'Choose material' : ''}</span>
+                {showPricing ? <span className="shrink-0 pl-2 text-right text-sm font-semibold text-slate-900">{rate ? formatPhp(rate.amount) : mode === 'loose_print' ? 'Choose material' : ''}</span> : null}
               </label>
             })}
           </div>
@@ -143,7 +143,7 @@ export function PhotoPrintSetup({ configuration }: { configuration: PhotoConfigu
         <h3 aria-hidden="true" className="text-lg font-bold text-[#19285f]">Optional editing add-ons</h3>
         <p className="mt-1 text-sm leading-6 text-slate-600">Add-ons apply once per uploaded photo. Formal Attire and Toga cannot be combined.</p>
         <div className="mt-4 grid gap-3">
-          {(['with_name', 'formal_attire', 'toga'] as const).map((code) => <label key={code} className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg border bg-white px-4 py-3 outline-none transition-colors focus-within:ring-2 focus-within:ring-[#315fdc] focus-within:ring-offset-2 ${addOns.includes(code) ? 'border-[#315fdc] bg-blue-50/40' : 'border-slate-200 hover:border-blue-300'}`}><span className="flex min-w-0 items-center gap-3"><input type="checkbox" checked={addOns.includes(code)} onChange={() => toggleAddOn(code)} className="size-5 shrink-0 accent-[#315fdc]" /><span className="font-medium text-slate-900">{photoAddOnLabel(code)}</span></span><span className="shrink-0 font-semibold text-[#19285f]">+{formatPhp(authoritativePackageAddOns[code]?.amount ?? 0)}</span></label>)}
+          {(['with_name', 'formal_attire', 'toga'] as const).map((code) => <label key={code} className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg border bg-white px-4 py-3 outline-none transition-colors focus-within:ring-2 focus-within:ring-[#315fdc] focus-within:ring-offset-2 ${addOns.includes(code) ? 'border-[#315fdc] bg-blue-50/40' : 'border-slate-200 hover:border-blue-300'}`}><span className="flex min-w-0 items-center gap-3"><input type="checkbox" checked={addOns.includes(code)} onChange={() => toggleAddOn(code)} className="size-5 shrink-0 accent-[#315fdc]" /><span className="font-medium text-slate-900">{photoAddOnLabel(code)}</span></span>{showPricing ? <span className="shrink-0 font-semibold text-[#19285f]">+{formatPhp(authoritativePackageAddOns[code]?.amount ?? 0)}</span> : null}</label>)}
         </div>
         {addOns.includes('with_name') ? <label className="mt-4 block font-semibold text-[#19285f]">Name to Display<input value={nameToDisplay} maxLength={120} required onChange={(event) => setNameToDisplay(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-950 outline-none focus:border-[#315fdc] focus:ring-2 focus:ring-[#315fdc]/20" /><span className="mt-1 block text-xs font-normal text-slate-600">Capitalization will be kept exactly as entered.</span></label> : null}
       </fieldset> : null}

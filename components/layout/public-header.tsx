@@ -2,13 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { ActionLink } from "@/components/ui/action-link";
 
-export function PublicHeader() {
+export function PublicHeader({ shopName = "SwiftPress" }: { shopName?: string }) {
   return (
     <header className="sticky top-0 z-50 border-b border-white/45 bg-white/40 shadow-[0_1px_0_rgba(255,255,255,0.30)] backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
         <Link
           href="/"
-          aria-label="SwiftPress home"
+          aria-label={`${shopName} home`}
           className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
         >
           <Image
@@ -19,7 +19,7 @@ export function PublicHeader() {
             priority
           />
           <span className="text-xl font-bold tracking-tight text-[#123f5a]">
-            SwiftPress
+            {shopName}
           </span>
         </Link>
 

@@ -13,6 +13,8 @@ export function TarpaulinConfigurationForm({ catalog }: { catalog: TarpaulinCata
   const [sizeId, setSizeId] = useState(catalog.draft?.size_id ?? catalog.sizes[0]?.id ?? '')
   const [materialId, setMaterialId] = useState(catalog.draft?.material_id ?? catalog.materials.find((m) => m.is_default)?.id ?? '')
   const [landscape, setLandscape] = useState(catalog.draft?.landscape ?? false)
+  const [layout, setLayout] = useState(catalog.draft?.layout_design ?? false)
+  const [instructions, setInstructions] = useState(catalog.draft?.layout_design_instructions ?? '')
   const size = catalog.sizes.find((s) => s.id === sizeId)
   const available = catalog.rates.some((r) => r.size_id === sizeId && r.material_id === materialId)
   const inputClass = 'mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30'
@@ -23,7 +25,7 @@ export function TarpaulinConfigurationForm({ catalog }: { catalog: TarpaulinCata
       const result = await saveTarpaulinConfiguration(catalog.submission_id, {
         size_id: sizeId, material_id: materialId, landscape, quantity: Number(form.get('quantity')),
         eyelets: form.get('eyelets') as 'four_corner_eyelets' | 'perimeter_eyelets',
-        hemming: form.get('hemming') === 'on', layout_design: form.get('layout') === 'on',
+        hemming: form.get('hemming') === 'on', layout_design: layout, layout_design_instructions: layout ? instructions : null,
       })
       if (result.reviewPath) router.push(result.reviewPath)
       else setMessage(result.error ?? 'Unable to save configuration.')
@@ -66,9 +68,14 @@ export function TarpaulinConfigurationForm({ catalog }: { catalog: TarpaulinCata
           <span className="flex flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4"><span><span className="block font-semibold text-slate-900">Hemming all sides</span><span className="block text-sm text-slate-600">Reinforces all edges of the tarpaulin.</span></span><span className="text-sm font-medium text-slate-600 sm:text-right">₱{catalog.addons.find((a) => a.code === 'hemming_all_sides')?.amount} per linear foot</span></span>
         </label> : null}
         {catalog.addons.some((a) => a.code === 'layout_design') ? <label className="flex min-h-16 cursor-pointer items-start gap-3 rounded-lg border border-slate-300 p-4 transition hover:border-blue-400 has-[:checked]:border-blue-600 has-[:checked]:bg-[#edf0ff] has-[:checked]:ring-2 has-[:checked]:ring-blue-600/15">
-          <input className="mt-1 size-4 accent-blue-600 outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2" type="checkbox" name="layout" defaultChecked={catalog.draft?.layout_design} />
-          <span className="flex flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4"><span><span className="block font-semibold text-slate-900">Layout / Design</span><span className="block text-sm leading-5 text-slate-600">Staff prepares the revised artwork after payment.<br />You approve the revision before production starts.</span></span><span className="text-sm font-medium text-slate-600 sm:text-right">₱{catalog.addons.find((a) => a.code === 'layout_design')?.amount} once per submission</span></span>
+          <input className="mt-1 size-4 accent-blue-600 outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2" type="checkbox" name="layout" checked={layout} onChange={(e) => setLayout(e.target.checked)} />
+          <span className="flex flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4"><span><span className="block font-semibold text-slate-900">Layout / Design</span><span className="block text-sm leading-5 text-slate-600">Staff will prepare your tarpaulin artwork based on your instructions.<br />You may request revisions until you approve the final design.</span></span><span className="text-sm font-medium text-slate-600 sm:text-right">₱{catalog.addons.find((a) => a.code === 'layout_design')?.amount} one-time design fee per order</span></span>
         </label> : null}
+        {layout && catalog.addons.some((a) => a.code === 'layout_design') ? <div>
+          <label htmlFor="layout-design-instructions" className="font-semibold text-slate-900">Layout / Design Instructions</label>
+          <p id="layout-design-instructions-help" className="mt-1 text-sm leading-6 text-slate-600">Describe how you want the artwork prepared, including text, colors, placement, and other design requests.</p>
+          <textarea id="layout-design-instructions" name="layout_design_instructions" aria-describedby="layout-design-instructions-help" className={`${inputClass} min-h-32 py-3`} maxLength={1000} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Example: Use a green theme, place the logo at the top, and make the event title larger." />
+        </div> : null}
       </div>
     </section>
 

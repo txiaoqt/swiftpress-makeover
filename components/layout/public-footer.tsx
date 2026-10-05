@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-export function PublicFooter() {
+export function PublicFooter({ shopName = "SwiftPress" }: { shopName?: string }) {
   return (
     <footer className="border-t border-blue-900 bg-[#0b1f3a] text-slate-300">
       <div className="mx-auto grid w-full max-w-7xl gap-8 px-5 py-10 sm:px-8 md:grid-cols-2 lg:grid-cols-[1.5fr_0.7fr_0.7fr] lg:gap-12 lg:px-10">
@@ -15,7 +15,7 @@ export function PublicFooter() {
 
           <Link
             href="/"
-            aria-label="SwiftPress home"
+            aria-label={`${shopName} home`}
             className="mt-4 inline-flex items-center gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b1f3a]"
           >
             <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-white p-1">
@@ -27,13 +27,13 @@ export function PublicFooter() {
               />
             </span>
             <span className="text-xl font-bold tracking-tight text-white">
-              SwiftPress
+              {shopName}
             </span>
           </Link>
 
           <p className="mt-4 max-w-md text-sm leading-6 text-slate-400">
             Convenient printing for Registered and walk-in customers across
-            active SwiftPress branches.
+            active {shopName} branches.
           </p>
         </section>
 

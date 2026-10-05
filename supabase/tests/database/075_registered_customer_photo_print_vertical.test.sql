@@ -87,7 +87,7 @@ DO $do$ BEGIN PERFORM public.set_registered_customer_photo_print_configuration('
 SELECT is((public.calculate_registered_customer_photo_print_cost('00000000-0000-0000-0000-000000750101')->>'total_amount')::numeric,170.00::numeric,'2x2 x3 plus Formal Attire totals 170');
 SELECT is((SELECT line_amount FROM public.submission_cost_items WHERE submission_id='00000000-0000-0000-0000-000000750101' AND metadata->>'add_on_code'='formal_attire'),20.00::numeric,'Package add-on is charged once per order');
 SELECT is((SELECT (calculation_snapshot->'photo_configuration'->>'total_physical_pieces')::integer FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000750101'),12,'three 2x2 sets produce twelve pieces');
-SELECT is((SELECT (calculation_snapshot->'photo_configuration'->>'etc_seconds')::integer FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000750101'),1200,'Package ETC uses preparation, one add-on, and physical pieces with no generic setup');
+SELECT is((SELECT (calculation_snapshot->'photo_configuration'->>'etc_seconds')::integer FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000750101'),930,'V5 Package ETC uses preparation, one add-on, and three grouped sets');
 SELECT is((SELECT count(*) FROM public.file_analyses a JOIN public.order_files f ON f.id=a.file_id WHERE f.submission_id='00000000-0000-0000-0000-000000750101'),0::bigint,'Photo creates no fabricated AFA row');
 DO $do$ BEGIN PERFORM public.set_registered_customer_photo_print_configuration('00000000-0000-0000-0000-000000750101','package','package_2x2',NULL,3,'["with_name","formal_attire"]','Juan Dela Cruz'); PERFORM public.calculate_registered_customer_photo_print_cost('00000000-0000-0000-0000-000000750101'); END $do$;
 SELECT ok((SELECT total_amount=180.00 AND calculation_snapshot->'photo_configuration'->>'name_to_display'='Juan Dela Cruz' FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000750101'),'combined add-ons remain once-per-order and preserve exact Name to Display');
@@ -96,7 +96,7 @@ SELECT throws_ok($$SELECT public.set_registered_customer_photo_print_configurati
 SELECT is((public.get_or_create_registered_customer_paymongo_payment('00000000-0000-0000-0000-000000750101')->>'amount')::numeric,180.00::numeric,'existing PayMongo path uses locked Photo total');
 DO $do$ BEGIN PERFORM public.set_registered_customer_photo_print_configuration('00000000-0000-0000-0000-000000750102','loose_print','loose_5r','matte',3,'[]',NULL); END $do$;
 DO $do$ BEGIN PERFORM public.calculate_registered_customer_photo_print_cost('00000000-0000-0000-0000-000000750102'); END $do$;
-SELECT ok((SELECT total_amount=54.00 AND (calculation_snapshot->'photo_configuration'->>'etc_seconds')::integer=135 FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000750102'),'5R Matte x3 totals 54 and ETC is 135 seconds');
+SELECT ok((SELECT total_amount=54.00 AND (calculation_snapshot->'photo_configuration'->>'etc_seconds')::integer=360 FROM public.order_submissions WHERE id='00000000-0000-0000-0000-000000750102'),'5R Matte x3 totals 54 and V5 ETC is 360 seconds');
 
 CREATE TEMP TABLE lifecycle_075(payment_id uuid,order_id uuid,claim_pin text);
 GRANT SELECT,INSERT,UPDATE ON lifecycle_075 TO authenticated,service_role;
@@ -112,7 +112,7 @@ RESET ROLE;
 UPDATE lifecycle_075 SET order_id=(SELECT id FROM public.orders WHERE submission_id='00000000-0000-0000-0000-000000750101');
 SELECT is((SELECT count(*) FROM public.orders WHERE id=(SELECT order_id FROM lifecycle_075) AND service_code='photo_print' AND status='confirmed' AND queue_lane='standard'),1::bigint,'finalization creates one confirmed Standard Photo order');
 SELECT is((SELECT count(*) FROM public.queue_entries WHERE order_id=(SELECT order_id FROM lifecycle_075) AND removed_at IS NULL),1::bigint,'finalization creates one active Standard queue entry');
-SELECT ok((SELECT status='available' AND job_duration_seconds=1440 FROM public.order_estimates WHERE order_id=(SELECT order_id FROM lifecycle_075)),'finalization creates the exact Photo ETC estimate');
+SELECT ok((SELECT status='available' AND job_duration_seconds=1170 FROM public.order_estimates WHERE order_id=(SELECT order_id FROM lifecycle_075)),'finalization creates the exact Photo ETC estimate');
 SET LOCAL ROLE service_role;
 SELECT lives_ok($$SELECT public.confirm_registered_customer_paymongo_payment((SELECT payment_id FROM lifecycle_075),'cs_photo075','pay_photo075',18000,now(),'evt_photo075',false)$$,'repeated Photo webhook delivery is idempotent');
 RESET ROLE;

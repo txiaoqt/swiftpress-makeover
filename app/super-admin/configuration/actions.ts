@@ -153,6 +153,15 @@ export async function updateConfigurationAction(_state: ConfigurationActionState
         rpcName = 'replace_super_admin_tarpaulin_addon_rate'
         args = { p_id: identifier(form, 'id'), p_amount: money(form, 'amount'), p_min_seconds: integer(form, 'minimum_extra_seconds'), p_max_seconds: integer(form, 'maximum_extra_seconds'), p_provisional: bool(form, 'is_provisional') }
         break
+      case 'photo_etc': {
+        const { getPhysicalInventoryConfiguration } = await import('../../../lib/super-admin/physical-inventory-configuration')
+        if ((await getPhysicalInventoryConfiguration())?.physical_model_version !== 5) throw new Error('Photo ETC editing requires V5 configuration.')
+        let expected: unknown
+        try { expected = JSON.parse(read(form, 'expected')) } catch { throw new Error('Invalid Photo ETC request.') }
+        rpcName = 'set_super_admin_photo_etc'
+        args = { p_id: identifier(form, 'id'), p_print_seconds: integer(form, 'print_seconds', 1), p_preparation_seconds: read(form, 'mode') === 'package' ? integer(form, 'preparation_seconds', 1) : null, p_expected: expected }
+        break
+      }
       case 'etc':
         rpcName = 'replace_super_admin_global_etc_baseline'
         args = { p_id: identifier(form, 'id'), p_min_seconds: integer(form, 'minimum_duration_seconds'), p_max_seconds: integer(form, 'maximum_duration_seconds'), p_provisional: bool(form, 'is_provisional') }
@@ -178,5 +187,11 @@ export async function updateConfigurationAction(_state: ConfigurationActionState
   if (error) return { status: 'error', message: error.code === '40001' ? 'Configuration changed. Refresh the page and retry.' : 'Unable to save configuration. Check the current values and try again.' }
   revalidatePath('/super-admin')
   revalidatePath('/super-admin/configuration')
+  if (read(form, 'operation') === 'shop') {
+    revalidatePath('/')
+    revalidatePath('/dashboard')
+    revalidatePath('/order/draft/[submissionId]', 'page')
+    revalidatePath('/guest/order/draft/[submissionId]/configuration', 'page')
+  }
   return { status: 'success', message: 'Global configuration saved.' }
 }

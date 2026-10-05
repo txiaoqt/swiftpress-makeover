@@ -149,3 +149,10 @@ export function coloredPageBusinessLabel(page: { page_classification: ColoredPag
   if (page.colored_pricing_coverage_pct <= 40.97) return 'Medium Color'
   return 'Whole Color'
 }
+
+// Customer presentation consumes the existing pricing label and coverage.
+export function coloredPageContentLabel(page: { page_classification: ColoredPageClassification; colored_pricing_coverage_pct: number }) {
+  if (page.page_classification === 'BLANK') return 'Blank — no color detected'
+  if (page.page_classification === 'MONOCHROME') return 'Black & white only — no color detected'
+  return `${coloredPageBusinessLabel(page).replace(/ Color$/, '')} color — ${page.colored_pricing_coverage_pct.toFixed(2)}% detected`
+}

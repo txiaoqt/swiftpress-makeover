@@ -12,6 +12,7 @@ import { GuestBookBindingForm } from './book-binding-form'
 import { GuestBwPrintForm } from './bw-print-form'
 import { GuestColoredPrintForm } from './colored-print-form'
 import { GuestPhotoPrintForm } from './photo-print-form'
+import { getPublicShopBranding } from '../../../../../../lib/public/shop-branding'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -37,6 +38,7 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
   const bw = service === 'bw_print' ? parseBwPrintConfiguration(response.data) : null
   const colored = service === 'colored_print' ? parseColoredPrintConfiguration(response.data) : null
   const photo = service === 'photo_print' ? parsePhotoConfiguration(response.data) : null
+  const branding = photo ? await getPublicShopBranding() : null
   const parsed = book ?? bw ?? colored ?? photo
   if (!parsed) logGuestRpcDiagnostic({ rpc, stage: 'parser_rejection', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
   if (parsed && parsed.service_code !== service) logGuestRpcDiagnostic({ rpc, stage: 'service_mismatch', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
@@ -80,7 +82,7 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
       {book ? <GuestBookBindingForm configuration={book} /> : null}
       {bw ? <GuestBwPrintForm configuration={bw} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} /> : null}
       {colored ? <GuestColoredPrintForm configuration={colored} printablePageKeys={coloredPrintablePageKeys} /> : null}
-      {photo ? <GuestPhotoPrintForm configuration={photo} /> : null}
+      {photo ? <GuestPhotoPrintForm configuration={photo} showPricing={branding!.show_pricing} /> : null}
     </div>
   </main>
 }

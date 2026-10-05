@@ -4,7 +4,10 @@ import { revalidatePath } from 'next/cache'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { getPhysicalInventoryConfiguration } from '../../../lib/super-admin/physical-inventory-configuration'
 
-export type PhysicalConfigurationState = { status: 'idle' | 'error' | 'success'; message: string }
+export type PhysicalConfigurationState = {
+  status: 'idle' | 'error' | 'success'; message: string
+  savedPackage?: { reporting_unit: string; capacity: number }
+}
 const read = (form: FormData, key: string) => typeof form.get(key) === 'string' ? String(form.get(key)).trim() : ''
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 function numeric(form: FormData, key: string, whole: boolean, positive: boolean): string {
@@ -35,7 +38,10 @@ export async function updateInventoryPackageAction(_state: PhysicalConfiguration
   })
   if (error) return fail(error.code === '40001' ? 'The conversion changed. Refresh before editing.' : 'The inventory package conversion could not be updated.')
   refresh()
-  return { status: 'success', message: 'Package conversion updated. Stock and history were preserved.' }
+  return { status: 'success', message: 'Package conversion updated. Stock and history were preserved.',
+    // The successful RPC validates and stores these exact inputs without rounding.
+    savedPackage: { reporting_unit: read(form, 'reporting_unit'), capacity: Number(capacity) },
+  }
 }
 
 export async function configurePrinterInkAction(_state: PhysicalConfigurationState, form: FormData): Promise<PhysicalConfigurationState> {
@@ -46,6 +52,8 @@ export async function configurePrinterInkAction(_state: PhysicalConfigurationSta
   if (!['standard','tarpaulin'].includes(pool) || !uuid.test(requestId)) return fail('Invalid cutover request. Refresh and retry.')
   const codes = ['black_ink','cyan_ink','magenta_ink','yellow_ink'].map(code => pool === 'standard' ? code : `tarpaulin_${code}`)
   const active = codes.every(code => capabilities.items.some(item => item.code === code && item.is_active))
+  const v5 = capabilities.physical_model_version === 5
+  const estimate = (key: string) => v5 && read(form, key) === '' ? null : numeric(form, key, false, true)
   const configuration: Record<string, unknown> = {}
   let openings: Record<string, string>[]
   try {
@@ -55,14 +63,14 @@ export async function configurePrinterInkAction(_state: PhysicalConfigurationSta
       if (!container || !['bottle','pack','cartridge'].includes(container)) return fail('Select Bottle, Package, or Cartridge for each channel.')
       configuration[code] = { container_type: container, capacity_ml: active ? String(item?.units_per_reporting_unit) : numeric(form, `${code}_capacity_ml`, true, true),
         minimum_threshold_ml: active ? '0' : numeric(form, `${code}_minimum_threshold_ml`, true, false),
-        ...(pool === 'tarpaulin' ? { ml_per_square_foot: numeric(form, `${code}_ml_per_square_foot`, false, true) } : {}) }
+        ...(pool === 'tarpaulin' ? { ml_per_square_foot: estimate(`${code}_ml_per_square_foot`) } : {}) }
     }
     if (pool === 'standard') {
       for (const key of ['black_ml_per_coverage_equivalent','equal_cmy_ml_per_channel_coverage_equivalent','book_binding_medium_ml_per_page']) {
-        configuration[key] = numeric(form, key, false, true)
+        configuration[key] = estimate(key)
       }
       configuration.photo_ml_per_piece = Object.fromEntries(capabilities.photo_sizes.map(size => [size,
-        Object.fromEntries(codes.map(code => [code, numeric(form, `photo_${size}_${code}`, false, true)]))]))
+        Object.fromEntries(codes.map(code => [code, estimate(`photo_${size}_${code}`)]))]))
     }
     openings = active ? [] : capabilities.branches.map(branch => ({ branch_id: branch.id,
       ...Object.fromEntries(codes.map(code => [code, numeric(form, `${branch.id}_${code}`, true, false)])) }))

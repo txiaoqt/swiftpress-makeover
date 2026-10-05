@@ -34,7 +34,7 @@ function Section({ number, title, children }: { number: number; title: string; c
 }
 function Table({ label, columns, rows, footer }: { label: string; columns: string[]; rows: ReactNode[][]; footer?: ReactNode[] }) {
   return <div className="staff-formal-table-wrap"><table aria-label={label}>
-    <thead><tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+    <thead><tr>{columns.map((column, columnIndex) => <th scope="col" key={`${column}-${columnIndex}`}>{column}</th>)}</tr></thead>
     <tbody>{rows.length ? rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)
       : <tr><td colSpan={columns.length}>No records for the selected reporting scope.</td></tr>}</tbody>
     {footer ? <tfoot><tr>{footer.map((cell, index) => <th key={index}>{cell}</th>)}</tr></tfoot> : null}

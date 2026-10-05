@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { getPublicShopBranding } from '../../lib/public/shop-branding'
 
 const documentBlackWhite = [
   ['Minimum Text Only (No Logo)', '₱1.50'],
@@ -42,7 +43,9 @@ function TableHeading({ children }: { children: ReactNode }) {
   return <th className="break-words px-2 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">{children}</th>
 }
 
-export function ServicePricingGuide() {
+export async function ServicePricingGuide() {
+  const branding = await getPublicShopBranding()
+  if (!branding.show_pricing) return null
   return (
     <section aria-labelledby="service-pricing-heading" className="mx-auto w-full rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-start">

@@ -71,8 +71,8 @@ SELECT throws_ok($$SELECT public.configure_super_admin_printer_ink_cutover('stan
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000196013","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
-SELECT throws_ok($$SELECT public.configure_super_admin_printer_ink_cutover('standard',standard-'book_binding_medium_ml_per_page',openings,gen_random_uuid()) FROM cal196$$,'22023',NULL::text,'missing Book calibration fails closed');
-SELECT throws_ok($$SELECT public.configure_super_admin_printer_ink_cutover('standard',standard-'photo_ml_per_piece',openings,gen_random_uuid()) FROM cal196$$,'22023',NULL::text,'missing Photo calibration fails closed');
+SELECT throws_ok($$SELECT public.configure_super_admin_printer_ink_cutover('standard',jsonb_set(standard,'{book_binding_medium_ml_per_page}','-1'),openings,gen_random_uuid()) FROM cal196$$,'22023',NULL::text,'invalid nonblank Book estimate fails closed');
+SELECT throws_ok($$SELECT public.configure_super_admin_printer_ink_cutover('standard',jsonb_set(standard,'{photo_ml_per_piece,1x1,black_ink}','-1'),openings,gen_random_uuid()) FROM cal196$$,'22023',NULL::text,'invalid nonblank Photo estimate fails closed');
 SELECT throws_ok($$SELECT public.configure_super_admin_printer_ink_cutover('standard',jsonb_set(standard,'{black_ink,container_type}','"roll"'),openings,gen_random_uuid()) FROM cal196$$,'22023',NULL::text,'invalid container fails closed');
 RESET ROLE;
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_items WHERE code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink') AND is_active),'failed cutovers leave all channels inactive');

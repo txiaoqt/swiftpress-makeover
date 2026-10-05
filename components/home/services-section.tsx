@@ -32,7 +32,7 @@ const services = [
   },
 ] as const;
 
-export function ServicesSection() {
+export function ServicesSection({ shopName = "SwiftPress" }: { shopName?: string }) {
   return (
     <section
       id="services"
@@ -54,7 +54,7 @@ export function ServicesSection() {
           </h2>
 
           <p className="mt-4 text-base leading-7 text-slate-600">
-            Explore five printing services available through SwiftPress.
+            Explore five printing services available through {shopName}.
             Options may vary by customer access and active branch offerings.
           </p>
         </div>

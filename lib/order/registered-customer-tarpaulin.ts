@@ -1,6 +1,7 @@
 export type TarpaulinSelection = {
   size_id: string; material_id: string; landscape: boolean; quantity: number
   eyelets: 'four_corner_eyelets' | 'perimeter_eyelets'; hemming: boolean; layout_design: boolean
+  layout_design_instructions?: string | null
 }
 export const tarpaulinOrientationLabels = {
   portrait: 'Portrait · short side wide',
@@ -18,6 +19,7 @@ export type TarpaulinInstructions = {
   requested_width_ft: number; requested_height_ft: number; area_sq_ft: number; perimeter_ft: number
   material_name_snapshot: string; quantity: number; orientation: string
   eyelets: string; eyelet_installed_units: number; eyelet_chargeable_units: number; hemming_units: number
+  layout_design_instructions?: string | null
   layout_design: boolean; recommended_resolution_dpi: number; selected_add_ons: string[]
 }
 export type TarpaulinCost = {
@@ -50,10 +52,13 @@ function record(value: unknown): value is Record<string, unknown> {
 function numbers(value: Record<string, unknown>, fields: string[]) {
   return fields.every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]) && Number(value[key]) >= 0)
 }
+function optionalInstructions(value: unknown) {
+  return value === undefined || value === null || typeof value === 'string'
+}
 function instructions(value: unknown): value is TarpaulinInstructions {
   return record(value) && numbers(value, ['requested_width_ft', 'requested_height_ft', 'area_sq_ft', 'perimeter_ft', 'quantity', 'eyelet_installed_units', 'eyelet_chargeable_units', 'hemming_units', 'recommended_resolution_dpi']) &&
     typeof value.material_name_snapshot === 'string' && typeof value.orientation === 'string' && typeof value.eyelets === 'string' &&
-    typeof value.layout_design === 'boolean' && Array.isArray(value.selected_add_ons) && value.selected_add_ons.every((v) => typeof v === 'string')
+    typeof value.layout_design === 'boolean' && optionalInstructions(value.layout_design_instructions) && Array.isArray(value.selected_add_ons) && value.selected_add_ons.every((v) => typeof v === 'string')
 }
 export function parseTarpaulinCatalog(value: unknown): TarpaulinCatalog | null {
   if (!record(value) || typeof value.submission_id !== 'string' || !tarpaulinUuid.test(value.submission_id) || !record(value.settings) ||
@@ -62,6 +67,7 @@ export function parseTarpaulinCatalog(value: unknown): TarpaulinCatalog | null {
     !value.materials.every((v) => record(v) && typeof v.id === 'string' && typeof v.display_name === 'string' && typeof v.is_default === 'boolean') ||
     !value.rates.every((v) => record(v) && typeof v.size_id === 'string' && typeof v.material_id === 'string' && numbers(v, ['amount'])) ||
     !value.addons.every((v) => record(v) && typeof v.code === 'string' && typeof v.display_name === 'string' && numbers(v, ['amount']))) return null
+  if (record(value.draft) && !optionalInstructions(value.draft.layout_design_instructions)) return null
   return value as unknown as TarpaulinCatalog
 }
 export function parseTarpaulinCost(value: unknown): TarpaulinCost | null {

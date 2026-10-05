@@ -14,6 +14,7 @@ import { RegisteredCustomerFileUpload } from './registered-customer-file-upload'
 import { ActiveOrderExit } from '../../../../components/order/active-order-exit'
 import { parsePhotoConfiguration } from '../../../../lib/order/registered-customer-photo-print'
 import { PhotoPrintSetup } from './photo-print-setup'
+import { getPublicShopBranding } from '../../../../lib/public/shop-branding'
 
 type DraftUploadPageProps = {
   params: Promise<{
@@ -203,6 +204,7 @@ export default async function DraftUploadPage({
   if (context.service_code === 'photo_print' && !parsedPhotoConfiguration) {
     throw new Error('SwiftPress could not load the Photo Print configuration.')
   }
+  const branding = parsedPhotoConfiguration ? await getPublicShopBranding() : null
 
   return (
     <div className={inter.className}>
@@ -331,7 +333,7 @@ export default async function DraftUploadPage({
               </div>
               )}
               cardFooter={parsedPhotoConfiguration ? (
-                <PhotoPrintSetup configuration={parsedPhotoConfiguration} />
+                <PhotoPrintSetup configuration={parsedPhotoConfiguration} showPricing={branding!.show_pricing} />
               ) : null}
               cancelAction={(
                 <ActiveOrderExit

@@ -1,6 +1,6 @@
 import { ActionLink } from "@/components/ui/action-link";
 
-export function HeroSection() {
+export function HeroSection({ shopName = "SwiftPress", tagline }: { shopName?: string; tagline?: string | null }) {
   return (
     <section className="overflow-hidden bg-[linear-gradient(to_bottom,transparent_0%,rgba(255,255,255,0.10)_38%,rgba(255,255,255,0.48)_66%,rgba(255,255,255,0.86)_86%,#ffffff_100%)]">
       <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:px-10 lg:py-20">
@@ -15,8 +15,7 @@ export function HeroSection() {
           </h1>
 
           <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">
-            Prepare your order online, choose how you want it printed, and
-            track it until it is ready to claim.
+            {tagline?.trim() || "Prepare your order online, choose how you want it printed, and track it until it is ready to claim."}
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -36,7 +35,7 @@ export function HeroSection() {
         </div>
 
         <aside
-          aria-label="SwiftPress access options"
+          aria-label={`${shopName} access options`}
           className="mx-auto w-full max-w-lg"
         >
           <div className="space-y-3 rounded-xl border border-white/70 bg-white/55 p-4 shadow-xl shadow-blue-950/10 backdrop-blur-md sm:p-5">
@@ -55,7 +54,7 @@ export function HeroSection() {
               </div>
 
               <p className="mt-2 text-sm leading-6 text-slate-600">
-                Sign in to your SwiftPress account, choose an active branch
+                Sign in to your {shopName} account, choose an active branch
                 before ordering, then prepare, pay for, and track your order.
               </p>
             </section>
@@ -75,7 +74,7 @@ export function HeroSection() {
               </div>
 
               <p className="mt-2 text-sm leading-6 text-slate-600">
-                Scan the QR code displayed at the physical SwiftPress branch.
+                Scan the QR code displayed at the physical {shopName} branch.
                 That branch stays selected throughout the walk-in session.
               </p>
             </section>

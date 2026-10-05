@@ -15,5 +15,8 @@ export function TarpaulinInstructions({ configuration: c }: { configuration: Ins
   ]
   return <dl className="grid gap-4 sm:grid-cols-2">{rows.map(([label, value]) => <div key={label}>
     <dt className="text-sm text-slate-500">{label}</dt><dd className="mt-1 font-semibold text-[#19285f]">{value}</dd>
-  </div>)}</dl>
+  </div>)}{c.layout_design && typeof c.layout_design_instructions === 'string' && c.layout_design_instructions.trim() ? <div className="sm:col-span-2">
+    <dt className="text-sm text-slate-500">Layout / Design Instructions</dt>
+    <dd className="mt-1 whitespace-pre-wrap break-words font-semibold text-[#19285f]">{c.layout_design_instructions}</dd>
+  </div> : null}</dl>
 }

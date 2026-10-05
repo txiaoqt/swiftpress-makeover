@@ -142,7 +142,7 @@ SELECT throws_ok($$SELECT public.adjust_super_admin_branch_inventory('00000000-0
 SELECT ok((public.set_super_admin_inventory_minimum_threshold('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',1,3)->>'is_low_stock')::boolean,'threshold changes derived low-stock state');
 SELECT ok((SELECT quantity_on_hand=3 AND minimum_threshold=3 FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000184010' AND inventory_item_id='00000000-0000-4000-8000-000000184101'),'threshold leaves quantity unchanged');
 SELECT ok((SELECT count(*)=3 FROM public.inventory_transactions WHERE branch_id='00000000-0000-4000-8000-000000184010' AND inventory_item_id='00000000-0000-4000-8000-000000184101'),'threshold creates no ledger movement');
-SELECT throws_ok($$SELECT public.set_super_admin_inventory_minimum_threshold('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',1,4)$$,'40001','Inventory threshold changed; refresh and retry','stale threshold rejected');
+SELECT throws_ok($$SELECT public.set_super_admin_inventory_minimum_threshold('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',1,4)$$,'PT409','Inventory threshold changed; refresh and retry','stale threshold rejected');
 SELECT throws_ok($$SELECT public.set_super_admin_inventory_minimum_threshold('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',3,-1)$$,'22023','Invalid threshold','negative threshold rejected');
 SELECT throws_ok($$SELECT public.set_super_admin_inventory_minimum_threshold('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',3,0.00001)$$,'22023','Invalid threshold','threshold excess precision rejected');
 

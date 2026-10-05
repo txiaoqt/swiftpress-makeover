@@ -89,7 +89,7 @@ CREATE TEMP TABLE sa3_photo_etc_before ON COMMIT DROP AS SELECT id,configuration
 GRANT SELECT ON sa3_photo_etc_before TO authenticated;
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.set_super_admin_photo_etc(id,95,420,configuration) FROM sa3_photo_etc_before$$,'active authenticated Super Admin edits Photo ETC with valid expected state');
-SELECT throws_ok($$SELECT public.set_super_admin_photo_etc(id,96,420,configuration) FROM sa3_photo_etc_before$$,'40001','Photo ETC changed; refresh and retry','stale Photo ETC expected state fails');
+SELECT throws_ok($$SELECT public.set_super_admin_photo_etc(id,96,420,configuration) FROM sa3_photo_etc_before$$,'PT409','Photo ETC changed; refresh and retry','stale Photo ETC expected state fails');
 RESET ROLE;
 SELECT is(pg_catalog.jsonb_array_length(public.get_super_admin_global_configuration()->'services'),5,'exactly five services projected');
 SELECT ok((SELECT array_agg(value->>'code' ORDER BY ordinal)=array_agg(value->>'code' ORDER BY (value->>'sort_order')::integer,value->>'code') FROM jsonb_array_elements(public.get_super_admin_global_configuration()->'services') WITH ORDINALITY e(value,ordinal)),'services projected in deterministic order');
@@ -102,12 +102,12 @@ CREATE TEMP TABLE sa3_shop_before ON COMMIT DROP AS SELECT updated_at,logo_bucke
 SELECT public.update_super_admin_shop_settings('  SwiftPress SA3  ','  Test tagline  ',true,(SELECT updated_at FROM sa3_shop_before));
 SELECT ok((SELECT shop_name='SwiftPress SA3' AND tagline='Test tagline' AND currency_code='PHP' FROM public.shop_settings WHERE id=1),'shop update normalizes and preserves PHP');
 SELECT ok((SELECT s.logo_bucket IS NOT DISTINCT FROM b.logo_bucket AND s.logo_object_path IS NOT DISTINCT FROM b.logo_object_path FROM public.shop_settings s,sa3_shop_before b WHERE s.id=1),'shop logo references unchanged');
-SELECT throws_ok($$SELECT public.update_super_admin_shop_settings('Again','',true,'2000-01-01'::timestamptz)$$,'40001','Shop settings changed; refresh and retry','stale shop timestamp rejected');
+SELECT throws_ok($$SELECT public.update_super_admin_shop_settings('Again','',true,'2000-01-01'::timestamptz)$$,'PT409','Shop settings changed; refresh and retry','stale shop timestamp rejected');
 
 SELECT public.set_super_admin_service_active('bw_print',true,false);
 SELECT ok((SELECT NOT is_active FROM public.services WHERE code='bw_print'),'service deactivated');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.public_service_catalog WHERE code='bw_print'),'inactive service hidden from public catalog');
-SELECT throws_ok($$SELECT public.set_super_admin_service_active('bw_print',true,true)$$,'40001','Service changed; refresh and retry','stale service state rejected');
+SELECT throws_ok($$SELECT public.set_super_admin_service_active('bw_print',true,true)$$,'PT409','Service changed; refresh and retry','stale service state rejected');
 SELECT public.set_super_admin_service_active('bw_print',false,true);
 SELECT ok(EXISTS(SELECT 1 FROM public.public_service_catalog WHERE code='bw_print'),'service restored to public catalog');
 SELECT throws_ok($$SELECT public.set_super_admin_service_active('unknown',true,false)$$,'22023','Invalid service activation','unknown service rejected');
@@ -151,7 +151,7 @@ CREATE TEMP TABLE sa3_document_before ON COMMIT DROP AS SELECT r.* FROM public.d
 CREATE TEMP TABLE sa3_document_new ON COMMIT DROP AS SELECT public.replace_super_admin_document_print_rate((SELECT id FROM sa3_document_before),(SELECT amount+1 FROM sa3_document_before),true) AS id;
 SELECT ok((SELECT NOT is_active FROM public.document_print_rates WHERE id=(SELECT id FROM sa3_document_before)),'old document rate retained inactive');
 SELECT ok((SELECT n.is_active AND n.service_code=b.service_code AND n.paper_size IS NOT DISTINCT FROM b.paper_size AND n.coverage_tier_id=b.coverage_tier_id AND n.amount=b.amount+1 FROM public.document_print_rates n,sa3_document_before b WHERE n.id=(SELECT id FROM sa3_document_new)),'new document rate keeps selector and changes amount');
-SELECT throws_ok($$SELECT public.replace_super_admin_document_print_rate((SELECT id FROM sa3_document_before),1,false)$$,'40001','Rate changed; refresh and retry','stale document rate rejected');
+SELECT throws_ok($$SELECT public.replace_super_admin_document_print_rate((SELECT id FROM sa3_document_before),1,false)$$,'PT409','Rate changed; refresh and retry','stale document rate rejected');
 SELECT throws_ok($$SELECT public.replace_super_admin_document_print_rate((SELECT r.id FROM public.document_print_rates r JOIN public.coverage_tiers t ON t.id=r.coverage_tier_id WHERE t.tier_code='bw_blank' AND r.is_active LIMIT 1),1,false)$$,'55000','Fixed document rate cannot be replaced','B&W blank fixed');
 SELECT throws_ok($$SELECT public.replace_super_admin_document_print_rate((SELECT r.id FROM public.document_print_rates r JOIN public.coverage_tiers t ON t.id=r.coverage_tier_id WHERE t.tier_code='bw_logo' AND r.is_active LIMIT 1),1,false)$$,'55000','Fixed document rate cannot be replaced','B&W logo fixed');
 SELECT throws_ok($$SELECT public.replace_super_admin_document_print_rate((SELECT r.id FROM public.document_print_rates r JOIN public.coverage_tiers t ON t.id=r.coverage_tier_id WHERE t.tier_code='colored_blank' AND r.is_active LIMIT 1),1,false)$$,'55000','Fixed document rate cannot be replaced','Colored blank fixed');
@@ -223,12 +223,12 @@ CREATE TEMP TABLE sa3_etc_before ON COMMIT DROP AS SELECT * FROM public.etc_base
 CREATE TEMP TABLE sa3_etc_new ON COMMIT DROP AS SELECT public.replace_super_admin_global_etc_baseline((SELECT id FROM sa3_etc_before),60,120,true) AS id;
 SELECT ok((SELECT NOT is_active FROM public.etc_baselines WHERE id=(SELECT id FROM sa3_etc_before)) AND (SELECT is_active AND branch_id IS NULL AND minimum_duration_seconds=60 AND maximum_duration_seconds=120 FROM public.etc_baselines WHERE id=(SELECT id FROM sa3_etc_new)),'global ETC baseline versioned');
 CREATE TEMP TABLE sa3_branch_etc ON COMMIT DROP AS WITH inserted AS (INSERT INTO public.etc_baselines(baseline_code,branch_id,baseline_type,service_code,finishing_code,queue_lane,calculation_mode,calculation_basis,minimum_duration_seconds,maximum_duration_seconds,is_active,is_provisional) SELECT baseline_code,'00000000-0000-4000-8000-000000183010',baseline_type,service_code,finishing_code,queue_lane,calculation_mode,calculation_basis,minimum_duration_seconds,maximum_duration_seconds,true,true FROM sa3_etc_before RETURNING id) SELECT id FROM inserted;
-SELECT throws_ok($$SELECT public.replace_super_admin_global_etc_baseline((SELECT id FROM sa3_branch_etc),1,2,false)$$,'40001','Global ETC baseline changed; refresh and retry','branch-specific ETC baseline rejected');
-SELECT throws_ok($$SELECT public.replace_super_admin_global_etc_baseline('00000000-0000-4000-8000-000000183099',1,2,false)$$,'40001','Global ETC baseline changed; refresh and retry','noncurrent ETC baseline rejected');
+SELECT throws_ok($$SELECT public.replace_super_admin_global_etc_baseline((SELECT id FROM sa3_branch_etc),1,2,false)$$,'PT409','Global ETC baseline changed; refresh and retry','branch-specific ETC baseline rejected');
+SELECT throws_ok($$SELECT public.replace_super_admin_global_etc_baseline('00000000-0000-4000-8000-000000183099',1,2,false)$$,'PT409','Global ETC baseline changed; refresh and retry','noncurrent ETC baseline rejected');
 SELECT public.promote_super_admin_configuration_item('tarpaulin_rate',(SELECT id::text FROM sa3_tarp_rate_new));
 SELECT ok((SELECT NOT is_provisional FROM public.tarpaulin_rates WHERE id=(SELECT id FROM sa3_tarp_rate_new)),'current provisional value promoted');
-SELECT throws_ok($$SELECT public.promote_super_admin_configuration_item('tarpaulin_rate',(SELECT id::text FROM sa3_tarp_rate_new))$$,'40001','Provisional item changed; refresh and retry','promoted value cannot be demoted or re-promoted');
-SELECT throws_ok($$SELECT public.promote_super_admin_configuration_item('tarpaulin_rate',(SELECT id::text FROM sa3_tarp_rate_before))$$,'40001','Provisional item changed; refresh and retry','inactive historical rate cannot promote');
+SELECT throws_ok($$SELECT public.promote_super_admin_configuration_item('tarpaulin_rate',(SELECT id::text FROM sa3_tarp_rate_new))$$,'PT409','Provisional item changed; refresh and retry','promoted value cannot be demoted or re-promoted');
+SELECT throws_ok($$SELECT public.promote_super_admin_configuration_item('tarpaulin_rate',(SELECT id::text FROM sa3_tarp_rate_before))$$,'PT409','Provisional item changed; refresh and retry','inactive historical rate cannot promote');
 SELECT throws_ok($$SELECT public.promote_super_admin_configuration_item('all','1')$$,'22023','Invalid provisional identifier','bulk promotion unavailable');
 
 SELECT * FROM finish();

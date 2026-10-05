@@ -88,7 +88,7 @@ RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000196013","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.update_super_admin_printer_ink_calibration('standard',standard,(SELECT jsonb_agg(x ORDER BY x->>'item_code',x->>'service_code') FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'rules') x WHERE x->>'item_code' IN ('black_ink','cyan_ink','magenta_ink','yellow_ink'))) FROM cal196$$,'active calibration can be maintained without another cutover');
-SELECT throws_ok($$SELECT public.update_super_admin_printer_ink_calibration('standard',standard,'[]') FROM cal196$$,'40001',NULL::text,'stale calibration update rejects');
+SELECT throws_ok($$SELECT public.update_super_admin_printer_ink_calibration('standard',standard,'[]') FROM cal196$$,'PT409',NULL::text,'stale calibration update rejects');
 RESET ROLE;
 SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000196001' AND inventory_item_id=(SELECT id FROM public.inventory_items WHERE code='black_ink')),100::numeric,'calibration maintenance preserves physical stock');
 SELECT is((SELECT reporting_unit::text FROM public.inventory_items WHERE code='black_ink'),'cartridge','Black container is item-specific');

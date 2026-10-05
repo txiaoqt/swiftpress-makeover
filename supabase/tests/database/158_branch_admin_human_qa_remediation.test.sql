@@ -146,8 +146,8 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000015
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.request_tarpaulin_layout_revision_changes('00000000-0000-0000-0000-000000158201',1,repeat('b',64),'   ')$$,'22023',NULL,'whitespace-only request is rejected');
 SELECT throws_ok($$SELECT public.request_tarpaulin_layout_revision_changes('00000000-0000-0000-0000-000000158201',1,repeat('b',64),repeat('x',1001))$$,'22023',NULL,'over-limit request is rejected');
-SELECT throws_ok($$SELECT public.request_tarpaulin_layout_revision_changes('00000000-0000-0000-0000-000000158201',2,repeat('b',64),'change')$$,'40001',NULL,'wrong revision version is rejected');
-SELECT throws_ok($$SELECT public.request_tarpaulin_layout_revision_changes('00000000-0000-0000-0000-000000158201',1,repeat('c',64),'change')$$,'40001',NULL,'wrong revision SHA is rejected');
+SELECT throws_ok($$SELECT public.request_tarpaulin_layout_revision_changes('00000000-0000-0000-0000-000000158201',2,repeat('b',64),'change')$$,'PT409',NULL,'wrong revision version is rejected');
+SELECT throws_ok($$SELECT public.request_tarpaulin_layout_revision_changes('00000000-0000-0000-0000-000000158201',1,repeat('c',64),'change')$$,'PT409',NULL,'wrong revision SHA is rejected');
 SELECT lives_ok($$SELECT public.request_tarpaulin_layout_revision_changes('00000000-0000-0000-0000-000000158201',1,repeat('b',64),'  Move the title higher.  ')$$,'owning customer requests changes on exact revision');
 RESET ROLE;
 SELECT is((SELECT tarpaulin_layout_revision_change_request FROM public.order_files WHERE id='00000000-0000-0000-0000-000000158301'),'Move the title higher.','request text is normalized and trimmed');
@@ -155,7 +155,7 @@ SELECT ok((SELECT tarpaulin_layout_revision_changes_requested_by='00000000-0000-
 SET LOCAL ROLE authenticated;
 SELECT ok(NOT (public.get_tarpaulin_order_artwork('00000000-0000-0000-0000-000000158201')->>'production_ready')::boolean,'production remains blocked after Request Changes');
 SELECT is(public.get_tarpaulin_order_artwork('00000000-0000-0000-0000-000000158201')->>'change_request','Move the title higher.','customer reader exposes current requested changes');
-SELECT throws_ok($$SELECT public.approve_tarpaulin_layout_revision('00000000-0000-0000-0000-000000158201',1,repeat('b',64))$$,'40001',NULL,'changes-requested revision cannot be approved');
+SELECT throws_ok($$SELECT public.approve_tarpaulin_layout_revision('00000000-0000-0000-0000-000000158201',1,repeat('b',64))$$,'PT409',NULL,'changes-requested revision cannot be approved');
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000158011","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
@@ -181,7 +181,7 @@ SET LOCAL ROLE service_role;
 SELECT throws_ok($$SELECT public.record_tarpaulin_layout_revision(
  '00000000-0000-0000-0000-000000158201','00000000-0000-0000-0000-000000158011',2,
  'later.pdf','tarpaulin-revisions/00000000-0000-0000-0000-000000158201/revision-v1.pdf',
- 'application/pdf',4096,repeat('d',64))$$,'40001',NULL,'approved revision remains immutable');
+ 'application/pdf',4096,repeat('d',64))$$,'PT409',NULL,'approved revision remains immutable');
 RESET ROLE;
 
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000158012","role":"authenticated"}',true);

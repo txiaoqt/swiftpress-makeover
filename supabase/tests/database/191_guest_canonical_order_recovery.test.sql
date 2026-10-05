@@ -147,7 +147,7 @@ SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object('sub',admin_id
 SET LOCAL ROLE authenticated;
 CREATE TEMP TABLE recovery_191_result AS SELECT public.regenerate_branch_admin_walk_in_claim_credential((SELECT order_id FROM recovery_191_orders WHERE label='book'),1) value;
 GRANT SELECT ON recovery_191_result TO authenticated;
-SELECT throws_ok(format('SELECT public.regenerate_branch_admin_walk_in_claim_credential(%L,1)',(SELECT order_id FROM recovery_191_orders WHERE label='book')),'40001',NULL,'stale generation replay fails closed');
+SELECT throws_ok(format('SELECT public.regenerate_branch_admin_walk_in_claim_credential(%L,1)',(SELECT order_id FROM recovery_191_orders WHERE label='book')),'PT409',NULL,'stale generation replay fails closed');
 RESET ROLE;
 
 SELECT is((SELECT (value->>'generation_number')::integer FROM recovery_191_result),2,'regeneration returns generation two');

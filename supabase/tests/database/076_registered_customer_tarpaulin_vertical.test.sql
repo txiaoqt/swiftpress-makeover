@@ -106,7 +106,7 @@ SELECT is((public.record_tarpaulin_layout_revision(
 SELECT throws_ok($$SELECT public.record_tarpaulin_layout_revision(
  (SELECT order_id FROM lifecycle_076 WHERE n=1),'00000000-0000-0000-0000-000000760013',1,
  'stale.pdf','tarpaulin-revisions/'||(SELECT order_id FROM lifecycle_076 WHERE n=1)::text||'/revision-v1.pdf',
- 'application/pdf',4096,repeat('c',64))$$,'40001',NULL,'Stale revision replacement is rejected');
+ 'application/pdf',4096,repeat('c',64))$$,'PT409',NULL,'Stale revision replacement is rejected');
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000760013","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
@@ -118,8 +118,8 @@ SELECT throws_ok($$SELECT public.approve_tarpaulin_layout_revision((SELECT order
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000760011","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
-SELECT throws_ok($$SELECT public.approve_tarpaulin_layout_revision((SELECT order_id FROM lifecycle_076 WHERE n=1),1,repeat('c',64))$$,'40001',NULL,'Customer cannot approve a superseded revision');
-SELECT throws_ok($$SELECT public.approve_tarpaulin_layout_revision((SELECT order_id FROM lifecycle_076 WHERE n=1),2,repeat('c',64))$$,'40001',NULL,'Customer approval requires the exact latest hash');
+SELECT throws_ok($$SELECT public.approve_tarpaulin_layout_revision((SELECT order_id FROM lifecycle_076 WHERE n=1),1,repeat('c',64))$$,'PT409',NULL,'Customer cannot approve a superseded revision');
+SELECT throws_ok($$SELECT public.approve_tarpaulin_layout_revision((SELECT order_id FROM lifecycle_076 WHERE n=1),2,repeat('c',64))$$,'PT409',NULL,'Customer approval requires the exact latest hash');
 SELECT lives_ok($$SELECT public.approve_tarpaulin_layout_revision((SELECT order_id FROM lifecycle_076 WHERE n=1),2,repeat('d',64))$$,'Owning customer approves the exact revision identity');
 SELECT ok((SELECT (public.get_tarpaulin_order_artwork(order_id)->>'production_ready')::boolean FROM lifecycle_076 WHERE n=1),'Approved revision makes layout order production-ready');
 RESET ROLE;
@@ -133,7 +133,7 @@ SET LOCAL ROLE service_role;
 SELECT throws_ok($$SELECT public.record_tarpaulin_layout_revision(
  (SELECT order_id FROM lifecycle_076 WHERE n=1),'00000000-0000-0000-0000-000000760013',2,
  'post-approval.pdf','tarpaulin-revisions/'||(SELECT order_id FROM lifecycle_076 WHERE n=1)::text||'/revision-v1.pdf',
- 'application/pdf',4096,repeat('e',64))$$,'40001',NULL,'Approved production artwork is immutable');
+ 'application/pdf',4096,repeat('e',64))$$,'PT409',NULL,'Approved production artwork is immutable');
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000760013","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-const read = (relative) => readFileSync(new URL(relative, import.meta.url), 'utf8')
+const read = (relative) => readFileSync(new URL(relative, import.meta.url), 'utf8').replace(/\r\n?/g, '\n')
 
 test('MAIN, Choose a Service, and explicit CANCEL share the approved STAY / LEAVE dialog and server action', () => {
   const component = read('../../../../components/order/active-order-exit.tsx')

@@ -15,6 +15,9 @@ const windowsPathPattern = /\b[A-Z]:\\[^\r\n"'<>]+/gi
 
 type GuestRpcName =
   | 'get_guest_submission'
+  | 'get_guest_file_analysis_results'
+  | 'get_guest_bw_print_analysis_results'
+  | 'get_guest_colored_print_analysis_results'
   | 'get_guest_book_binding_configuration'
   | 'get_guest_bw_print_configuration'
   | 'get_guest_colored_print_configuration'

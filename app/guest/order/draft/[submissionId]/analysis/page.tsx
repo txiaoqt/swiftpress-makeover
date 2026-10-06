@@ -6,6 +6,7 @@ import { parseBwAnalysisResults } from '../../../../../../lib/order/registered-c
 import { coloredPageContentLabel, parseColoredAnalysisResults } from '../../../../../../lib/order/registered-customer-colored-print'
 import { bwPageBaseAnalysisLabel } from '../../../../../order/draft/[submissionId]/analysis/bw-page-base-analysis-label'
 import { createAdminClient } from '../../../../../../lib/supabase/admin'
+import { logGuestRpcDiagnostic } from '../../../../../../lib/guest/guest-rpc-diagnostic'
 import { guestServiceLabel } from '../../../../../../lib/guest/presentation'
 import { guestAnalysisObservationState } from '../../../../../../lib/guest/guest-analysis-observation'
 import { GuestCanonicalPreview } from '../../../../canonical-preview'
@@ -22,32 +23,49 @@ export default async function GuestAnalysisPage({ params }: { params: Promise<{ 
   const admin = createAdminClient()
   const args = { p_session_id: credentials.sessionId, p_access_token: credentials.token, p_submission_id: submissionId }
   const { data, error } = await admin.rpc('get_guest_file_analysis_results', args)
+  if (error) logGuestRpcDiagnostic({ rpc: 'get_guest_file_analysis_results', stage: 'rpc_error', error, data })
   if (error?.code === '28000') redirect('/guest/session-ended')
   if (error || !data) notFound()
   const results = parseRegisteredCustomerAnalysisResults(data)
-  if (!results || results.submission_id !== submissionId) notFound()
+  if (!results) {
+    logGuestRpcDiagnostic({ rpc: 'get_guest_file_analysis_results', stage: 'parser_rejection', error: null, data })
+    notFound()
+  }
+  if (results.submission_id !== submissionId) {
+    logGuestRpcDiagnostic({ rpc: 'get_guest_file_analysis_results', stage: 'identity_mismatch', error: null, data })
+    notFound()
+  }
   const isBwPrint = results.service_code === 'bw_print'
   const isColoredPrint = results.service_code === 'colored_print'
   const isBookBinding = results.service_code === 'book_binding'
-  if (!isBwPrint && !isColoredPrint && !isBookBinding) notFound()
+  if (!isBwPrint && !isColoredPrint && !isBookBinding) {
+    logGuestRpcDiagnostic({ rpc: 'get_guest_file_analysis_results', stage: 'service_mismatch', error: null, data })
+    notFound()
+  }
   if (guestAnalysisObservationState(results) !== 'completed') redirect(`/guest/order/draft/${submissionId}`)
   const complete = true
   let bw: ReturnType<typeof parseBwAnalysisResults> = null
   let colored: ReturnType<typeof parseColoredAnalysisResults> = null
   if (complete && isBwPrint) {
     const response = await admin.rpc('get_guest_bw_print_analysis_results', args)
+    if (response.error) logGuestRpcDiagnostic({ rpc: 'get_guest_bw_print_analysis_results', stage: 'rpc_error', error: response.error, data: response.data, serviceCode: 'bw_print' })
     if (response.error?.code === '28000') redirect('/guest/session-ended')
     if (response.error) throw new Error('SwiftPress could not load the B&W Print analysis')
     bw = parseBwAnalysisResults(response.data)
-    if (!bw || bw.submission_id !== submissionId || bw.service_code !== 'bw_print') {
+    const stage = !bw ? 'parser_rejection' : bw.submission_id !== submissionId ? 'identity_mismatch' : bw.service_code !== 'bw_print' ? 'service_mismatch' : null
+    if (stage) {
+      if (response.data != null) logGuestRpcDiagnostic({ rpc: 'get_guest_bw_print_analysis_results', stage, error: null, data: response.data, serviceCode: 'bw_print' })
       throw new Error('SwiftPress rejected an invalid B&W Print analysis response')
     }
   } else if (complete && isColoredPrint) {
     const response = await admin.rpc('get_guest_colored_print_analysis_results', args)
+    if (response.error) logGuestRpcDiagnostic({ rpc: 'get_guest_colored_print_analysis_results', stage: 'rpc_error', error: response.error, data: response.data, serviceCode: 'colored_print' })
     if (response.error?.code === '28000') redirect('/guest/session-ended')
     if (response.error) throw new Error('SwiftPress could not load the Colored Print analysis')
     colored = parseColoredAnalysisResults(response.data)
-    if (!colored || colored.submission_id !== submissionId || colored.service_code !== 'colored_print') {
+    const stage = !colored ? 'parser_rejection' : colored.submission_id !== submissionId ? 'identity_mismatch' : colored.service_code !== 'colored_print' ? 'service_mismatch' : null
+    if (stage) {
+      if (response.data != null) logGuestRpcDiagnostic({ rpc: 'get_guest_colored_print_analysis_results', stage, error: null, data: response.data, serviceCode: 'colored_print' })
       throw new Error('SwiftPress rejected an invalid Colored Print analysis response')
     }
   }

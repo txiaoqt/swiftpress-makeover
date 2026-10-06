@@ -26,7 +26,7 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
   const submission = await admin.rpc('get_guest_submission', args)
   if (submission.error) logGuestRpcDiagnostic({ rpc: 'get_guest_submission', stage: 'rpc_error', error: submission.error, data: submission.data })
   if (submission.error?.code === '28000') redirect('/guest/session-ended')
-  if (submission.error?.code === 'P0002' || !submission.data || typeof submission.data !== 'object') notFound()
+  if (submission.error || !submission.data || typeof submission.data !== 'object') notFound()
   const service = (submission.data as Record<string, unknown>).service_code
   if (!['book_binding', 'bw_print', 'colored_print', 'photo_print'].includes(String(service))) notFound()
   const rpc = service === 'bw_print' ? 'get_guest_bw_print_configuration' : service === 'colored_print' ? 'get_guest_colored_print_configuration' : service === 'photo_print' ? 'get_guest_photo_print_configuration' : 'get_guest_book_binding_configuration'
@@ -34,13 +34,14 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
   if (response.error) logGuestRpcDiagnostic({ rpc, stage: 'rpc_error', error: response.error, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
   if (response.error?.code === '28000') redirect('/guest/session-ended')
   if (response.error?.code === 'P0002') notFound()
+  if (response.error) throw new Error('SwiftPress could not load the Guest configuration')
   const book = service === 'book_binding' ? parseRegisteredCustomerBookBindingConfiguration(response.data) : null
   const bw = service === 'bw_print' ? parseBwPrintConfiguration(response.data) : null
   const colored = service === 'colored_print' ? parseColoredPrintConfiguration(response.data) : null
   const photo = service === 'photo_print' ? parsePhotoConfiguration(response.data) : null
   const branding = photo ? await getPublicShopBranding() : null
   const parsed = book ?? bw ?? colored ?? photo
-  if (!parsed) logGuestRpcDiagnostic({ rpc, stage: 'parser_rejection', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
+  if (!parsed && response.data != null) logGuestRpcDiagnostic({ rpc, stage: 'parser_rejection', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
   if (parsed && parsed.service_code !== service) logGuestRpcDiagnostic({ rpc, stage: 'service_mismatch', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
   if (parsed && parsed.submission_id !== submissionId) logGuestRpcDiagnostic({ rpc, stage: 'identity_mismatch', error: null, data: response.data, serviceCode: service as 'book_binding' | 'bw_print' | 'colored_print' | 'photo_print' })
   if (!parsed || parsed.service_code !== service || parsed.submission_id !== submissionId) throw new Error('SwiftPress could not load the Guest configuration')
@@ -48,18 +49,26 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
   let printablePageKeys: string[] = []
    if (bw) {
     const analysisResponse = await admin.rpc('get_guest_bw_print_analysis_results', args)
+    if (analysisResponse.error) logGuestRpcDiagnostic({ rpc: 'get_guest_bw_print_analysis_results', stage: 'rpc_error', error: analysisResponse.error, data: analysisResponse.data, serviceCode: 'bw_print' })
     if (analysisResponse.error?.code === '28000') redirect('/guest/session-ended')
-    const analysis = analysisResponse.error ? null : parseBwAnalysisResults(analysisResponse.data)
-    if (!analysis || analysis.submission_id !== submissionId) throw new Error('SwiftPress could not load trusted B&W analysis')
+    if (analysisResponse.error) throw new Error('SwiftPress could not load trusted B&W analysis')
+    const analysis = parseBwAnalysisResults(analysisResponse.data)
+    const stage = !analysis ? 'parser_rejection' : analysis.submission_id !== submissionId ? 'identity_mismatch' : analysis.service_code !== 'bw_print' ? 'service_mismatch' : null
+    if (stage && analysisResponse.data != null) logGuestRpcDiagnostic({ rpc: 'get_guest_bw_print_analysis_results', stage, error: null, data: analysisResponse.data, serviceCode: 'bw_print' })
+    if (!analysis || stage) throw new Error('SwiftPress could not load trusted B&W analysis')
     blankPageKeys = analysis.files.flatMap((file) => file.analysis?.status === 'completed' ? file.analysis.pages.filter((page) => page.is_blank).map((page) => `${file.file_id}:${page.page_number}`) : [])
     printablePageKeys = analysis.files.flatMap((file) => file.analysis?.status === 'completed' ? file.analysis.pages.filter((page) => !page.is_blank).map((page) => `${file.file_id}:${page.page_number}`) : [])
   }
   let coloredPrintablePageKeys: string[] = []
   if (colored) {
     const analysisResponse = await admin.rpc('get_guest_colored_print_analysis_results', args)
+    if (analysisResponse.error) logGuestRpcDiagnostic({ rpc: 'get_guest_colored_print_analysis_results', stage: 'rpc_error', error: analysisResponse.error, data: analysisResponse.data, serviceCode: 'colored_print' })
     if (analysisResponse.error?.code === '28000') redirect('/guest/session-ended')
-    const analysis = analysisResponse.error ? null : parseColoredAnalysisResults(analysisResponse.data)
-    if (!analysis || analysis.submission_id !== submissionId || analysis.service_code !== 'colored_print') throw new Error('SwiftPress could not load trusted Colored analysis')
+    if (analysisResponse.error) throw new Error('SwiftPress could not load trusted Colored analysis')
+    const analysis = parseColoredAnalysisResults(analysisResponse.data)
+    const stage = !analysis ? 'parser_rejection' : analysis.submission_id !== submissionId ? 'identity_mismatch' : analysis.service_code !== 'colored_print' ? 'service_mismatch' : null
+    if (stage && analysisResponse.data != null) logGuestRpcDiagnostic({ rpc: 'get_guest_colored_print_analysis_results', stage, error: null, data: analysisResponse.data, serviceCode: 'colored_print' })
+    if (!analysis || stage) throw new Error('SwiftPress could not load trusted Colored analysis')
     coloredPrintablePageKeys = analysis.files.flatMap((file) => file.analysis?.status === 'completed' ? file.analysis.pages.filter((page) => !page.is_blank).map((page) => `${file.file_id}:${page.page_number}`) : [])
   }
   const title = bw ? 'B&W Print' : colored ? 'Colored Print' : photo ? 'Photo Print' : 'Book Binding'

@@ -56,7 +56,8 @@ SELECT is(
   ARRAY[
     'confirmed',
     'ready_for_claiming',
-    'completed'
+    'completed',
+    'processing'
   ]::text[],
   'notification_type contains exactly the approved labels'
 );

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Inter } from 'next/font/google'
-import { CustomerHeader } from '../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../components/layout/customer-notification-header'
 import { requireRegisteredCustomerBranch } from '../../../lib/auth/registered-customer-branch'
 import { ServiceSelectionForm } from './service-selection-form'
 

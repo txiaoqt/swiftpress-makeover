@@ -1,5 +1,81 @@
 # SwiftPress Vertical Implementation Plan
 
+## Current Approved Notifications Amendment ? October 5, 2026
+
+**CONTROLLED LOCAL INTEGRATION - AWAITING ARCHITECTURE REVIEW.** The source
+Notifications delta and camera commit `5296cf6aedfda75fad90ffb2c0ec402b1cbf1a07`
+are preserved in `D:\CAPSTONE\swiftpress-notifications-camera-integration`.
+The October 6 integration uses a new worktree,
+`D:\CAPSTONE\swiftpress-notifications-camera-post-retry-safety`, on
+`integration-notifications-camera-post-retry-safety`, based exactly on canonical
+`685ed598bb108ecfa31ac674b6d3473a654d6b12`. Camera behavior is ported as a local
+delta; no integration commit or hosted acceptance is claimed.
+
+Migration `20261005190000_eliminate_application_40001_retry_hazards.sql` remains
+immutable. Application routines must never manually raise SQLSTATE `40001`;
+business stale/concurrency conflicts use `PT409`. Notifications migration
+`20261005201000` starts from the final post-190000 configuration definitions,
+adds transactional events, and preserves protected function metadata and grants.
+Temporary owner authority preserves existing ADMIN-only Supabase memberships.
+Permanent Test 202 remains unchanged and applies after Notifications.
+
+The Human-approved current public application contract is exactly **41 base
+tables**. The sole new application table, **Table 41**, is
+`public.staff_notifications`, shared by Branch Admin and Super Admin recipients.
+Customer notifications continue to use `public.notifications`. Historical
+40-table checkpoints and archival Version 3.2 material remain point-in-time records.
+No separate Branch Admin/Super Admin notification table is introduced.
+
+Registered Customers receive exactly one persistent notification per actual
+Confirmed, Processing, Ready for Claiming or Completed lifecycle transition.
+The existing Confirmed/Ready/Completed producers and Walk-in suppression remain;
+a narrow status-update observer supplies only missing Processing generation.
+Guest/Walk-in customers receive no persistent customer rows in this package.
+
+Branch Admin events are customer Tarpaulin revision approval/change request,
+affected-branch Low Stock/Out of Stock entry, and approved Super Admin operational
+global configuration changes. Tarpaulin/inventory events reach active Branch
+Admins assigned to the affected active branch; configuration events reach every
+active Branch Admin assigned to an active branch, with the recipient's assigned
+branch recorded. Super Admin events are Low Stock/Out of Stock entry in any active
+branch, with explicit branch identity. Each logical staff event shares one
+`event_id` across recipients. Zero staff recipients never block a customer action.
+
+Generation stays in the authoritative database transaction. Inventory observes
+updates to quantity/threshold and emits only entry into a different Low Stock or
+Out of Stock state; initial inserts and same-state updates emit nothing.
+Configuration RPCs compare authoritative operational values and emit one event
+containing every typed old/new change. Failed, stale, no-op and provisional-only
+changes emit nothing. Branding/display-only Shop Settings, staff/branch management,
+reports, physical ink calibration and Inventory Units are excluded from these
+configuration events; threshold edits follow only the inventory transition rule.
+
+There is no polling, timer, Realtime subscription, notification worker, push,
+email or SMS. Indexed bounded reads occur during normal rendering/navigation or
+an explicit notification opening. The customer, Branch Admin and Super Admin UI
+provides a bell, unread badge, compact panel, full notification page and own-row
+mark-read control. Configuration full views display every structured change.
+Protected RPCs enforce active role/profile, recipient ownership and the current
+active assigned branch for Branch Admins. Normal authenticated users have no
+staff-table access or arbitrary content mutation. Dedicated NOLOGIN ownership,
+fixed search paths, RLS and narrow RPC grants retain database authority.
+
+Application-first/database-second compatibility remains mandatory. Only missing
+RPC codes `PGRST202`/`42883` produce a temporary missing-contract state; other
+errors and malformed present responses fail closed. Mark-read absence returns a
+user-safe unavailable result. These additive integration migrations are for disposable local replay only:
+
+- `20261005200000_notification_read_contracts_and_staff_notifications.sql`
+- `20261005201000_notification_event_generation.sql`
+
+Permanent Tests 200/201 cover read/security and event generation. The October 5
+Architecture completion decision authorizes Test 019's appended Processing enum
+expectation and Test 154's current-schema count, four captured pre-Notifications
+release hashes and rollback-safe existing-Super-Admin fixture reuse. The release
+hash assertions/signatures and 84-assertion plan remain; no release/claim function
+is changed. Final mechanical evidence is reported separately; Architecture
+review and Human browser QA/Git/deployment closure remain pending.
+
 ## Inventory Physical Units and Printer Ink Correction - October 3, 2026
 
 **LOCAL IMPLEMENTATION - AWAITING ARCHITECTURE REVIEW.** This Human-approved

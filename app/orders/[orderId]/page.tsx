@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import QRCode from 'qrcode'
 
-import { CustomerHeader } from '../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../components/layout/customer-notification-header'
 import { CanonicalPdfPreview } from '../../../components/order/canonical-pdf-preview'
 import { requireRegisteredCustomer } from '../../../lib/auth/registered-customer'
 import { formatPhp } from '../../../lib/order/registered-customer-book-binding-cost'

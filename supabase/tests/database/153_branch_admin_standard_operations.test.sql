@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT plan(64);
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'BA-3 preserves exactly 40 application tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'BA-3 preserves exactly 41 application tables');
 SELECT is((SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20260915003000'),1::bigint,'migration 03000 is applied exactly once');
 SELECT has_function('public','swiftpress_standard_lane_requires_registered',ARRAY['uuid'],'fairness predicate exists');
 SELECT is((SELECT prosecdef FROM pg_proc WHERE oid='public.swiftpress_standard_lane_requires_registered(uuid)'::regprocedure),false,'fairness predicate is SECURITY INVOKER');

@@ -1,6 +1,6 @@
 import { Inter } from 'next/font/google'
 
-import { CustomerHeader } from '../../components/layout/customer-header'
+import { CustomerHeader } from '../../components/layout/customer-notification-header'
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
 import { ChangePasswordDialog } from './change-password-dialog'
 

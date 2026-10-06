@@ -54,6 +54,7 @@ VALUES
   ('claim_tokens'),
   ('release_records'),
   ('notifications'),
+  ('staff_notifications'),
   ('push_subscriptions'),
   ('branch_inventory'),
   ('inventory_usage_rules'),
@@ -64,8 +65,8 @@ SELECT is(
     SELECT count(*)
     FROM expected_application_tables
   ),
-  40::bigint,
-  'the access-lockdown contract contains exactly 40 application tables'
+  41::bigint,
+  'the access-lockdown contract contains exactly 41 application tables'
 );
 
 SELECT is(
@@ -79,8 +80,8 @@ SELECT is(
       )
     ) IS NOT NULL
   ),
-  40::bigint,
-  'all 40 approved application tables exist'
+  41::bigint,
+  'all 41 approved application tables exist'
 );
 
 -- ============================================================
@@ -118,7 +119,7 @@ SELECT is(
       )
   ),
   0::bigint,
-  'PUBLIC, anon, and authenticated have no direct table ACL on the 40 application tables'
+  'PUBLIC, anon, and authenticated have no direct table ACL on the 41 application tables'
 );
 
 SELECT is(

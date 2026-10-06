@@ -1,5 +1,8 @@
 'use client'
 
+import { NotificationBadge, NotificationList } from '../notifications/notification-list'
+import type { NotificationSnapshot } from '../../lib/notifications/types'
+
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -165,8 +168,8 @@ function Sidebar({ close, openLogout, collapsed = false, toggleCollapsed }: { cl
   </div>
 }
 
-export function SuperAdminShell({ displayName, signOutAction, children }: {
-  displayName: string; signOutAction: () => Promise<void>; children: React.ReactNode
+export function SuperAdminShell({ displayName, signOutAction, children, notifications }: {
+  notifications: NotificationSnapshot; displayName: string; signOutAction: () => Promise<void>; children: React.ReactNode
 }) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -198,7 +201,7 @@ export function SuperAdminShell({ displayName, signOutAction, children }: {
       setNotificationsOpen(false)
     }
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setNotificationsOpen(false)
+      if (event.key === 'Escape') { setNotificationsOpen(false); notificationButtonRef.current?.querySelector('button')?.focus() }
     }
     document.addEventListener('pointerdown', closeOnOutsideClick, true)
     document.addEventListener('keydown', closeOnEscape)
@@ -232,7 +235,7 @@ export function SuperAdminShell({ displayName, signOutAction, children }: {
     <header className="sticky top-0 z-20 flex min-h-[4.5rem] items-center gap-3 border-b border-white/10 bg-[#103955]/[0.94] px-4 text-white shadow-sm backdrop-blur-sm supports-[backdrop-filter]:bg-[#103955]/[0.92] sm:gap-4 sm:px-6 lg:px-8">
       <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen} className="grid size-11 shrink-0 place-items-center rounded-lg outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955] lg:hidden"><Icon name="menu" /></button>
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <div ref={notificationButtonRef} className="relative"><button type="button" onClick={() => { setAccountMenuOpen(false); setNotificationsOpen((open) => !open) }} aria-label="Notifications" aria-expanded={notificationsOpen} aria-controls="super-admin-notifications" className="grid size-11 shrink-0 place-items-center rounded-lg text-blue-100 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><Icon name="bell" /></button></div>
+        <div ref={notificationButtonRef} className="relative"><button type="button" onClick={() => { setAccountMenuOpen(false); setNotificationsOpen((open) => !open) }} aria-label="Notifications" aria-expanded={notificationsOpen} aria-controls="super-admin-notifications" className="relative grid size-11 shrink-0 place-items-center rounded-lg text-blue-100 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><Icon name="bell" /><NotificationBadge count={notifications.unreadCount} /></button></div>
         <span aria-hidden="true" className="h-7 w-px bg-white/20"/>
         <div ref={accountMenuRef} className="relative">
           <button ref={accountTriggerRef} type="button" title={displayName} aria-haspopup="menu" aria-expanded={accountMenuOpen} aria-controls="super-admin-account-menu" onClick={() => { setNotificationsOpen(false); setAccountMenuOpen((open) => !open) }} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1.5 outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955] ${accountMenuOpen ? 'bg-white/10' : ''}`}><span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[#dff3f0] text-xs font-extrabold text-[#123f5b]">{initials(displayName)}</span><span className="hidden min-w-0 sm:block"><span className="block max-w-48 truncate text-sm font-semibold">{displayName}</span><span className="block text-xs text-blue-100">Super Admin</span></span><span className={`shrink-0 transition-transform ${accountMenuOpen ? 'rotate-180' : ''}`}><Icon name="chevron" /></span></button>
@@ -246,7 +249,7 @@ export function SuperAdminShell({ displayName, signOutAction, children }: {
     </header>
     {notificationsOpen ? <><div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-slate-950/15 backdrop-blur-[1px]"/><section ref={notificationPanelRef} id="super-admin-notifications" aria-labelledby="super-admin-notifications-title" className="fixed right-4 top-[4.75rem] z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl sm:right-40">
       <div className="flex items-center justify-between gap-3"><h2 id="super-admin-notifications-title" className="text-base font-extrabold text-[#19285f]">Notifications</h2><button type="button" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications" className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 outline-none transition-colors hover:bg-slate-100 hover:text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><Icon name="close" /></button></div>
-      <div className="mt-4 rounded-xl bg-slate-50 px-5 py-7 text-center"><span aria-hidden="true" className="mx-auto grid size-11 place-items-center rounded-full bg-blue-50 text-blue-700"><Icon name="bell" /></span><p className="mt-3 text-sm font-bold text-slate-800">No notifications yet</p><p className="mt-1 text-sm leading-6 text-slate-500">New notifications will appear here.</p></div>
+      <NotificationList snapshot={notifications} role="super_admin" compact onNavigate={() => setNotificationsOpen(false)} />
     </section></> : null}
     <div>{children}</div>
     <dialog ref={dialogRef} aria-labelledby="super-admin-logout-title" className="m-auto w-[min(22rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60">

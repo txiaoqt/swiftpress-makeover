@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { CustomerHeader } from '../../components/layout/customer-header'
+import { CustomerHeader } from '../../components/layout/customer-notification-header'
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
 import { parseCustomerOrders } from '../../lib/order/registered-customer-orders'
 import { OrdersList } from './orders-list'

@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT plan(84);
 
-SELECT is((SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r'),40,'BA-5 creates no application table');
+SELECT is((SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r'),41,'current final schema contains 41 application tables');
 SELECT has_function('public','suppress_registered_notification_for_walk_in_completed',ARRAY[]::text[],'Completed compatibility function exists');
 SELECT has_function('public','throttle_branch_admin_claim_verification',ARRAY[]::text[],'claim throttle exists');
 SELECT has_function('public','get_branch_admin_release_records',ARRAY['integer'],'release-record reader exists');
@@ -47,17 +47,17 @@ SELECT is((SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.relea
 SELECT is((SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.release_book_binding_order(uuid,text,verification_method)'::regprocedure),'swiftpress_registered_order_owner','Book release owner unchanged');
 SELECT is((SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.release_photo_print_order(uuid,text,verification_method)'::regprocedure),'swiftpress_registered_order_owner','Photo release owner unchanged');
 SELECT is((SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.release_tarpaulin_order(uuid,text,verification_method)'::regprocedure),'swiftpress_registered_order_owner','Tarpaulin release owner unchanged');
-SELECT is(md5(pg_get_functiondef('public.release_bw_print_order(uuid,text,verification_method)'::regprocedure)),'f323197b8e4cb9bf84a237d2042b60ac','B&W release definition unchanged');
-SELECT is(md5(pg_get_functiondef('public.release_colored_print_order(uuid,text,verification_method)'::regprocedure)),'647a8ed602cd0bb74e033522ca57475d','Colored release definition unchanged');
-SELECT is(md5(pg_get_functiondef('public.release_book_binding_order(uuid,text,verification_method)'::regprocedure)),'c7bdf9ffa2d8b932d41f70fc4bb364f5','Book release definition unchanged');
-SELECT is(md5(pg_get_functiondef('public.release_photo_print_order(uuid,text,verification_method)'::regprocedure)),'3ab7f8a8f015f07937c80a1cce17cb53','Photo release definition unchanged');
+SELECT is(md5(pg_get_functiondef('public.release_bw_print_order(uuid,text,verification_method)'::regprocedure)),'94420bb79f10cd30d0b8c78bfdeceb24','B&W release definition unchanged');
+SELECT is(md5(pg_get_functiondef('public.release_colored_print_order(uuid,text,verification_method)'::regprocedure)),'4d15a4af3244a0c4a688d8c4aa71c399','Colored release definition unchanged');
+SELECT is(md5(pg_get_functiondef('public.release_book_binding_order(uuid,text,verification_method)'::regprocedure)),'04cc38507b3a925a575e992320fba7ce','Book release definition unchanged');
+SELECT is(md5(pg_get_functiondef('public.release_photo_print_order(uuid,text,verification_method)'::regprocedure)),'d6cb6a7bc8cc76b92c2a5b633eb6c0df','Photo release definition unchanged');
 SELECT is(md5(pg_get_functiondef('public.release_tarpaulin_order(uuid,text,verification_method)'::regprocedure)),'b7065a182c289c2572c310e60a7873a7','Tarpaulin release definition unchanged');
 SELECT ok(NOT has_table_privilege('authenticated','public.release_records','SELECT'),'authenticated has no direct release-record SELECT');
 SELECT ok(NOT has_table_privilege('authenticated','public.claim_tokens','SELECT'),'authenticated has no direct claim-token SELECT');
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.release_records'::regclass AND tgname='prevent_append_only_mutation'),'release records remain append-only');
 SELECT has_function('public','suppress_registered_notification_for_walk_in_ready',ARRAY[]::text[],'BA-3 Ready compatibility remains installed');
 
-CREATE TEMP TABLE ba5_fixture(branch_id uuid, admin_id uuid, customer_id uuid, walk_order uuid, registered_order uuid, cross_branch uuid, cross_order uuid);
+CREATE TEMP TABLE ba5_fixture(branch_id uuid, admin_id uuid, customer_id uuid, walk_order uuid, registered_order uuid, cross_branch uuid, cross_order uuid, super_admin_id uuid);
 GRANT SELECT ON ba5_fixture TO authenticated, swiftpress_registered_order_owner;
 ALTER TABLE public.branches DISABLE TRIGGER USER;
 ALTER TABLE public.profiles DISABLE TRIGGER USER;
@@ -66,14 +66,20 @@ ALTER TABLE public.order_submissions DISABLE TRIGGER USER;
 ALTER TABLE public.orders DISABLE TRIGGER USER;
 
 DO $fixture$
-DECLARE b uuid:=gen_random_uuid(); b2 uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); g uuid:=gen_random_uuid(); g2 uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); s2 uuid:=gen_random_uuid(); o uuid:=gen_random_uuid(); o2 uuid:=gen_random_uuid();
+DECLARE b uuid:=gen_random_uuid(); b2 uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); g uuid:=gen_random_uuid(); g2 uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); s2 uuid:=gen_random_uuid(); o uuid:=gen_random_uuid(); o2 uuid:=gen_random_uuid(); sa uuid;
 BEGIN
   INSERT INTO public.branches(id,name,address,is_active) VALUES(b,'BA5 Branch','Test',true),(b2,'BA5 Other','Test',true);
   INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
     (a,'authenticated','authenticated','admin@ba5.invalid','',now(),'{}','{}',now(),now()),
-    (c,'authenticated','authenticated','customer@ba5.invalid','',now(),'{}','{}',now(),now()),
-    ('00000000-0000-0000-0000-000000154999','authenticated','authenticated','super@ba5.invalid','',now(),'{}','{}',now(),now());
-  INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES(a,'BA5 Admin','branch_admin',b,true),(c,'BA5 Customer','customer',NULL,true),('00000000-0000-0000-0000-000000154999','BA5 Super','super_admin',NULL,true);
+    (c,'authenticated','authenticated','customer@ba5.invalid','',now(),'{}','{}',now(),now());
+  INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES(a,'BA5 Admin','branch_admin',b,true),(c,'BA5 Customer','customer',NULL,true);
+  SELECT id INTO sa FROM public.profiles WHERE role='super_admin' AND is_active;
+  IF sa IS NULL THEN
+    sa:='00000000-0000-0000-0000-000000154999';
+    INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+    VALUES(sa,'authenticated','authenticated','super@ba5.invalid','',now(),'{}','{}',now(),now());
+    INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES(sa,'BA5 Super','super_admin',NULL,true);
+  END IF;
   INSERT INTO public.guest_sessions(id,branch_id,access_token_hash,status,submission_expires_at) VALUES(g,b,'BA5-G','open',now()+interval '1 hour'),(g2,b2,'BA5-G2','open',now()+interval '1 hour');
   INSERT INTO public.order_submissions(id,branch_id,guest_session_id,service_code,order_type,status,paper_size,quantity,total_pages,subtotal_amount,total_amount,calculation_snapshot,configuration_locked_at) VALUES
     (s,b,g,'bw_print','walk_in','payment_pending','a4',1,1,10,10,'{}',now()),
@@ -81,7 +87,7 @@ BEGIN
   INSERT INTO public.orders(id,order_reference,submission_id,branch_id,guest_session_id,service_code,order_type,status,queue_lane,quantity,paper_size,total_pages,total_amount,customer_display_name_snapshot,service_display_name_snapshot,pricing_snapshot,created_at,confirmed_at,processing_started_at,ready_at,completed_at) VALUES
     (o,'BA5-OWN',s,b,g,'bw_print','walk_in','completed','standard',1,'a4',1,10,'Walk-in','B&W Print','{}',now()-interval '1 hour',now()-interval '50 min',now()-interval '40 min',now()-interval '30 min',now()-interval '20 min'),
     (o2,'BA5-CROSS',s2,b2,g2,'bw_print','walk_in','completed','standard',1,'a4',1,10,'Other Walk-in','B&W Print','{}',now()-interval '1 hour',now()-interval '50 min',now()-interval '40 min',now()-interval '30 min',now()-interval '20 min');
-  INSERT INTO ba5_fixture VALUES(b,a,c,o,NULL,b2,o2);
+  INSERT INTO ba5_fixture VALUES(b,a,c,o,NULL,b2,o2,sa);
 END;$fixture$;
 
 ALTER TABLE public.branches ENABLE TRIGGER USER;
@@ -164,6 +170,13 @@ SELECT runtime.submission_id,fixture.branch_id,runtime.guest_id,runtime.service_
         'color_detection_state','DETECTED','visual_surcharge_tier',NULL,
         'logo_state','NOT_DETECTED','visual_only',false))),
     'finishing_items','[]'::jsonb)
+  WHEN runtime.service_code='book_binding' THEN '{"total_pages_per_copy":1}'::jsonb
+  WHEN runtime.service_code='photo_print' THEN pg_catalog.jsonb_build_object(
+    'photo_configuration',pg_catalog.jsonb_build_object(
+          'mode','package','sets_or_pieces',1,'option_code','package_2x2',
+          'total_physical_pieces',4,
+          'components',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+            'size_code','2x2','quantity',4,'total_quantity',4))))
   ELSE '{}'::jsonb END,now()
 FROM ba5_walkin_runtime runtime CROSS JOIN ba5_fixture fixture;
 INSERT INTO public.orders(
@@ -192,9 +205,14 @@ SELECT runtime.order_id,'BA5-WALKIN-'||runtime.service_code,runtime.submission_i
     WHEN 'colored_print' THEN (
       SELECT submission.calculation_snapshot FROM public.order_submissions submission
       WHERE submission.id=runtime.submission_id)
+    WHEN 'book_binding' THEN '{"total_pages_per_copy":1}'::jsonb
     WHEN 'photo_print' THEN (
       SELECT pg_catalog.jsonb_build_object(
-        'photo_configuration',pg_catalog.jsonb_build_object('sets_or_pieces',1),
+        'photo_configuration',pg_catalog.jsonb_build_object(
+          'mode','package','sets_or_pieces',1,'option_code','package_2x2',
+          'total_physical_pieces',4,
+          'components',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+            'size_code','2x2','quantity',4,'total_quantity',4))),
         'inventory_usage',pg_catalog.jsonb_build_object(
           'is_provisional',true,'consumption_basis','per_printed_piece',
           'inventory_item_id',item.id,'inventory_item_code',item.code,
@@ -221,7 +239,7 @@ SELECT is((public.get_branch_admin_release_records(0)->>'current_page')::integer
 SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object('sub',customer_id,'role','authenticated')::text FROM ba5_fixture),true); SET LOCAL ROLE authenticated;
 SELECT throws_ok('SELECT public.throttle_branch_admin_claim_verification()','42501',NULL,'customer is denied by throttle');
 SELECT throws_ok('SELECT public.get_branch_admin_release_records(1)','42501',NULL,'customer is denied'); RESET ROLE;
-SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000154999","role":"authenticated"}',true); SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object('sub',super_admin_id,'role','authenticated')::text FROM ba5_fixture),true); SET LOCAL ROLE authenticated;
 SELECT throws_ok('SELECT public.get_branch_admin_release_records(1)','42501',NULL,'Super Admin is denied'); RESET ROLE;
 
 CREATE FUNCTION public.ba5_test_walk_in_completed_notification(p_order_id uuid) RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $f$ INSERT INTO public.notifications(customer_id,order_id,type,title,body,data) VALUES(NULL,p_order_id,'completed','Completed','Completed','{}'); $f$;
@@ -281,6 +299,13 @@ SELECT runtime.submission_id,fixture.branch_id,runtime.guest_id,runtime.service_
     'locked_at',now(),'locked_total_amount','10.00','source_pages_per_copy',1,
     'printable_pages_per_copy',1,'blank_pages_skipped_per_copy',0,
     'monochrome_pages_per_copy',0,'actual_color_pages_per_copy',1)
+  WHEN runtime.service_code='book_binding' THEN '{"total_pages_per_copy":1}'::jsonb
+  WHEN runtime.service_code='photo_print' THEN pg_catalog.jsonb_build_object(
+    'photo_configuration',pg_catalog.jsonb_build_object(
+          'mode','package','sets_or_pieces',1,'option_code','package_2x2',
+          'total_physical_pieces',4,
+          'components',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+            'size_code','2x2','quantity',4,'total_quantity',4))))
   ELSE '{}'::jsonb END,now()
 FROM ba5_walkin_runtime runtime CROSS JOIN ba5_fixture fixture
 WHERE NOT EXISTS(SELECT 1 FROM public.order_submissions existing WHERE existing.id=runtime.submission_id);
@@ -315,9 +340,14 @@ SELECT runtime.order_id,'BA5-WALKIN-'||runtime.service_code,runtime.submission_i
       'locked_at',now(),'locked_total_amount','10.00','source_pages_per_copy',1,
       'printable_pages_per_copy',1,'blank_pages_skipped_per_copy',0,
       'monochrome_pages_per_copy',0,'actual_color_pages_per_copy',1)
+    WHEN 'book_binding' THEN '{"total_pages_per_copy":1}'::jsonb
     WHEN 'photo_print' THEN (
       SELECT pg_catalog.jsonb_build_object(
-        'photo_configuration',pg_catalog.jsonb_build_object('sets_or_pieces',1),
+        'photo_configuration',pg_catalog.jsonb_build_object(
+          'mode','package','sets_or_pieces',1,'option_code','package_2x2',
+          'total_physical_pieces',4,
+          'components',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+            'size_code','2x2','quantity',4,'total_quantity',4))),
         'inventory_usage',pg_catalog.jsonb_build_object(
           'is_provisional',true,'consumption_basis','per_printed_piece',
           'inventory_item_id',item.id,'inventory_item_code',item.code,

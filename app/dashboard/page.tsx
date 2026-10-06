@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Inter } from 'next/font/google'
 import { ServicePricingGuide } from '../../components/dashboard/service-pricing-guide'
-import { CustomerHeader } from '../../components/layout/customer-header'
+import { CustomerHeader } from '../../components/layout/customer-notification-header'
 import { requireRegisteredCustomerBranch } from '../../lib/auth/registered-customer-branch'
 
 const inter = Inter({

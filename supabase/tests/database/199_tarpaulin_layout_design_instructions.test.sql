@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT no_plan();
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'exactly 40 application tables; no new table');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'exactly 41 application tables; no new table');
 SELECT is((SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND column_name='layout_design_instructions'),0::bigint,'instructions add no physical column');
 SELECT ok(to_regprocedure('public.set_registered_customer_tarpaulin_config_with_instructions(uuid,uuid,uuid,boolean,integer,text,boolean,boolean,text)') IS NOT NULL,'atomic configuration RPC exists');
 SELECT is((SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('set_registered_customer_tarpaulin_configuration_with_instructio','set_registered_customer_tarpaulin_config_with_instructions')),1::bigint,'exactly one intended instructions RPC exists');

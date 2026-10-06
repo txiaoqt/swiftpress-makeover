@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Inter } from 'next/font/google'
 import { notFound } from 'next/navigation'
-import { CustomerHeader } from '../../components/layout/customer-header'
+import { CustomerHeader } from '../../components/layout/customer-notification-header'
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
 import { getSelectedBranchId } from '../../lib/auth/selected-branch'
 import {

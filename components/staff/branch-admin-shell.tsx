@@ -1,5 +1,8 @@
 'use client'
 
+import { NotificationBadge, NotificationList } from '../notifications/notification-list'
+import type { NotificationSnapshot } from '../../lib/notifications/types'
+
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
@@ -91,7 +94,7 @@ function Sidebar({ close, openLogout, collapsed = false, toggleCollapsed }: { cl
   </div>
 }
 
-export function BranchAdminShell({ context, signOutAction, children }: { context: BranchAdminContext; signOutAction: () => Promise<void>; children: React.ReactNode }) {
+export function BranchAdminShell({ context, signOutAction, children, notifications }: { notifications: NotificationSnapshot; context: BranchAdminContext; signOutAction: () => Promise<void>; children: React.ReactNode }) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
   const desktopCollapsed = useSyncExternalStore(
@@ -117,7 +120,7 @@ export function BranchAdminShell({ context, signOutAction, children }: { context
       setNotificationsOpen(false)
     }
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setNotificationsOpen(false)
+      if (event.key === 'Escape') { setNotificationsOpen(false); notificationButtonRef.current?.querySelector('button')?.focus() }
     }
     document.addEventListener('pointerdown', closeOnOutsideClick, true)
     document.addEventListener('keydown', closeOnEscape)
@@ -134,7 +137,7 @@ export function BranchAdminShell({ context, signOutAction, children }: { context
       <div className="min-w-0"><p className="truncate text-sm font-extrabold sm:text-base">{context.branch.name}</p><p className="hidden truncate text-xs text-blue-100 min-[440px]:block">{context.branch.address}</p></div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <div ref={notificationButtonRef} className="relative">
-          <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-label="Notifications" aria-expanded={notificationsOpen} aria-controls="branch-admin-notifications" className="grid size-11 shrink-0 place-items-center rounded-lg text-blue-100 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><Icon name="bell" /></button>
+          <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-label="Notifications" aria-expanded={notificationsOpen} aria-controls="branch-admin-notifications" className="relative grid size-11 shrink-0 place-items-center rounded-lg text-blue-100 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><Icon name="bell" /><NotificationBadge count={notifications.unreadCount} /></button>
         </div>
         <span aria-hidden="true" className="h-7 w-px bg-white/20"/>
         <Link href="/staff/account" title={context.displayName} aria-current={pathname === '/staff/account' ? 'page' : undefined} className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[#dff3f0] text-xs font-extrabold text-[#123f5b]">{initials(context.displayName)}</span><span className="hidden text-sm font-semibold sm:inline">Branch Admin</span></Link>
@@ -142,7 +145,7 @@ export function BranchAdminShell({ context, signOutAction, children }: { context
     </header>
     {notificationsOpen ? <><div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-slate-950/15 backdrop-blur-[1px]"/><section ref={notificationPanelRef} id="branch-admin-notifications" aria-labelledby="branch-admin-notifications-title" className="fixed right-4 top-[4.75rem] z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl sm:right-40">
       <div className="flex items-center justify-between gap-3"><h2 id="branch-admin-notifications-title" className="text-base font-extrabold text-[#19285f]">Notifications</h2><button type="button" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications" className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 outline-none transition-colors hover:bg-slate-100 hover:text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><Icon name="close" /></button></div>
-      <div className="mt-4 rounded-xl bg-slate-50 px-5 py-7 text-center"><span aria-hidden="true" className="mx-auto grid size-11 place-items-center rounded-full bg-blue-50 text-blue-700"><Icon name="bell" /></span><p className="mt-3 text-sm font-bold text-slate-800">No notifications yet</p><p className="mt-1 text-sm leading-6 text-slate-500">New notifications will appear here.</p></div>
+      <NotificationList snapshot={notifications} role="branch_admin" compact onNavigate={() => setNotificationsOpen(false)} />
     </section></> : null}
     <div>{children}</div>
     <dialog id="branch-admin-logout-dialog" ref={dialogRef} aria-labelledby="logout-title" className="m-auto w-[min(22rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60">

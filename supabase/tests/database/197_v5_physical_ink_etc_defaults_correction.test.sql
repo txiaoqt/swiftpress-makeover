@@ -3,7 +3,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 GRANT USAGE ON SCHEMA extensions TO swiftpress_inventory_finishing_owner;
 SELECT plan(128);
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'exactly 40 public base tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'exactly 41 public base tables');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_items WHERE code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink','tarpaulin_black_ink','tarpaulin_cyan_ink','tarpaulin_magenta_ink','tarpaulin_yellow_ink') AND is_active),'V5 does not activate inactive physical pools');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.branch_inventory b JOIN public.inventory_items i ON i.id=b.inventory_item_id WHERE i.code LIKE '%ink' AND b.quantity_on_hand<>0),'defaults fabricate no opening stock');
 SELECT ok((SELECT bool_and(r.formula_parameters->>'physical_model_version'='5') FROM public.inventory_usage_rules r JOIN public.inventory_items i ON i.id=r.inventory_item_id WHERE i.code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink','tarpaulin_black_ink','tarpaulin_cyan_ink','tarpaulin_magenta_ink','tarpaulin_yellow_ink')),'inactive rules materialize V5 estimates without changing authority');
@@ -116,8 +116,24 @@ SELECT is((SELECT (configuration->>'per_piece_seconds')::integer FROM public.pho
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.etc_baselines WHERE service_code='photo_print' AND baseline_code IN ('photo_print_per_piece','photo_print_package_preparation') AND is_active),'no stale editable generic Photo ETC source');
 SELECT ok((SELECT bool_and(calculation_mode='production_window' AND minimum_duration_seconds=86400 AND maximum_duration_seconds=86400) FROM public.etc_baselines WHERE service_code='tarpaulin_printing' AND calculation_mode='production_window' AND is_active),'Tarpaulin retains one-day production window');
 INSERT INTO public.branches(id,name,address,is_active) VALUES('00000000-0000-4000-8000-000000197001','V5 QA','QA',true);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) SELECT ('00000000-0000-4000-8000-00000019701'||n)::uuid,'authenticated','authenticated','v5-'||n||'@example.invalid','',now(),'{}','{}',now(),now() FROM generate_series(1,3) n;
-INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES ('00000000-0000-4000-8000-000000197011','Customer','customer',NULL,true),('00000000-0000-4000-8000-000000197012','Staff','branch_admin','00000000-0000-4000-8000-000000197001',true),('00000000-0000-4000-8000-000000197013','Super','super_admin',NULL,true);
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) SELECT ('00000000-0000-4000-8000-00000019701'||n)::uuid,'authenticated','authenticated','v5-'||n||'@example.invalid','',now(),'{}','{}',now(),now() FROM generate_series(1,2) n;
+INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES ('00000000-0000-4000-8000-000000197011','Customer','customer',NULL,true),('00000000-0000-4000-8000-000000197012','Staff','branch_admin','00000000-0000-4000-8000-000000197001',true);
+CREATE TEMP TABLE v5_fixture(super_admin_id uuid NOT NULL);
+DO $fixture$
+DECLARE v_super_admin_id uuid;
+BEGIN
+  SELECT id INTO v_super_admin_id FROM public.profiles
+  WHERE role='super_admin' AND is_active ORDER BY id LIMIT 1;
+  IF v_super_admin_id IS NULL THEN
+    v_super_admin_id:='00000000-0000-4000-8000-000000197013';
+    INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+    VALUES(v_super_admin_id,'authenticated','authenticated','v5-3@example.invalid','',now(),'{}','{}',now(),now());
+    INSERT INTO public.profiles(id,full_name,role,branch_id,is_active)
+    VALUES(v_super_admin_id,'Super','super_admin',NULL,true);
+  END IF;
+  INSERT INTO v5_fixture(super_admin_id) VALUES(v_super_admin_id);
+END;
+$fixture$;
 CREATE TEMP TABLE v5_input AS SELECT jsonb_object_agg(code,jsonb_build_object('container_type','bottle','capacity_ml',65,'minimum_threshold_ml',65)) configuration FROM unnest(ARRAY['black_ink','cyan_ink','magenta_ink','yellow_ink']) code;
 CREATE TEMP TABLE v5_openings AS SELECT jsonb_agg(jsonb_build_object('branch_id',id,'black_ink',0,'cyan_ink',0,'magenta_ink',0,'yellow_ink',0)) value FROM public.branches;
 CREATE TEMP TABLE v5_tarp AS SELECT jsonb_object_agg('tarpaulin_'||code,jsonb_build_object('container_type','pack','capacity_ml',800,'minimum_threshold_ml',800)) configuration FROM unnest(ARRAY['black_ink','cyan_ink','magenta_ink','yellow_ink']) code;
@@ -125,7 +141,7 @@ CREATE TEMP TABLE v5_tarp_openings AS SELECT jsonb_agg(jsonb_build_object('branc
 -- 800 mL here is an explicit synthetic package fixture, not a seeded shop fact.
 GRANT SELECT ON v5_tarp,v5_tarp_openings TO authenticated;
 GRANT SELECT ON v5_input,v5_openings TO authenticated;
-SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000197013","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object('sub',super_admin_id,'role','authenticated')::text FROM v5_fixture),true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.get_super_admin_physical_inventory_configuration()->>'physical_model_version')::integer,5,'V5 compatible capability is explicit');
 SELECT lives_ok($$SELECT public.configure_super_admin_printer_ink_cutover('standard',(SELECT configuration FROM v5_input),(SELECT value FROM v5_openings),'00000000-0000-4000-8000-000000197901')$$,'blank/default estimates activate only through explicit counted-zero cutover');

@@ -13,6 +13,8 @@ function money(value: number) {
   return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(value)
 }
 
+type CameraSession = { scanner: Html5Qrcode | null; task: Promise<void> | null; cancelled: boolean; captured: boolean }
+
 export function OrderVerificationWorkspace({ branchName }: { branchName: string }) {
   const scannerElementId = `claim-scanner-${useId().replaceAll(':', '')}`
   const pinInputId = `claim-pin-${useId().replaceAll(':', '')}`
@@ -25,8 +27,12 @@ export function OrderVerificationWorkspace({ branchName }: { branchName: string 
   const [releasedReference, setReleasedReference] = useState('')
   const [cameraMessage, setCameraMessage] = useState('')
   const [cameraActive, setCameraActive] = useState(false)
+  const [cameraStarting, setCameraStarting] = useState(false)
   const [pending, startTransition] = useTransition()
-  const scannerRef = useRef<Html5Qrcode | null>(null)
+  const cameraSessionRef = useRef<CameraSession | null>(null)
+  const cameraBusyRef = useRef(false)
+  const cameraCleanupRef = useRef<Promise<void>>(Promise.resolve())
+  const mountedRef = useRef(true)
   const credentialRevisionRef = useRef(0)
 
   const invalidateMatch = useCallback(() => {
@@ -37,20 +43,32 @@ export function OrderVerificationWorkspace({ branchName }: { branchName: string 
   }, [])
 
   const stopCamera = useCallback(async () => {
-    const scanner = scannerRef.current
-    scannerRef.current = null
-    if (scanner) {
+    const session = cameraSessionRef.current
+    cameraSessionRef.current = null
+    if (session) session.cancelled = true
+    cameraBusyRef.current = false
+    setCameraActive(false)
+    setCameraStarting(false)
+    if (!session) return cameraCleanupRef.current
+    const cleanup = cameraCleanupRef.current.then(async () => {
+      try { await session.task } catch {}
+      const scanner = session.scanner
+      if (!scanner) return
       try {
         if (scanner.isScanning) await scanner.stop()
       } catch {
         // Resource cleanup remains best-effort after browser/device teardown.
       }
       try { scanner.clear() } catch {}
-    }
-    setCameraActive(false)
+    })
+    cameraCleanupRef.current = cleanup
+    await cleanup
   }, [])
 
-  useEffect(() => () => { void stopCamera() }, [stopCamera])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false; void stopCamera() }
+  }, [stopCamera])
 
   const reset = useCallback(() => {
     void stopCamera()
@@ -114,39 +132,66 @@ export function OrderVerificationWorkspace({ branchName }: { branchName: string 
   }
 
   const startCamera = async () => {
+    if (cameraBusyRef.current || cameraSessionRef.current) return
+    cameraBusyRef.current = true
     invalidateMatch()
     setCameraMessage('')
-    await stopCamera()
+    setCameraStarting(true)
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraMessage('A camera is unavailable in this browser. Enter the QR data manually below.')
+      cameraBusyRef.current = false
+      setCameraStarting(false)
+      setCameraMessage('Camera access requires a supported browser and a secure connection (HTTPS or localhost). Enter the QR data manually below.')
       return
     }
+    const session: CameraSession = { scanner: null, task: null, cancelled: false, captured: false }
+    cameraSessionRef.current = session
     try {
-      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode')
-      const scanner = new Html5Qrcode(scannerElementId, {
-        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-        useBarCodeDetectorIfSupported: true,
-        verbose: false,
-      })
-      scannerRef.current = scanner
-      await scanner.start(
-        { facingMode: { ideal: 'environment' } },
-        { fps: 10, qrbox: (width, height) => ({ width: Math.min(280, width * 0.7), height: Math.min(280, height * 0.7) }) },
-        (decodedText) => {
-          setQrPayload(decodedText)
-          invalidateMatch()
-          setCameraMessage('QR captured. Verify the claim to continue.')
-          void stopCamera()
-        },
-        () => undefined,
-      )
+      await cameraCleanupRef.current
+      if (session.cancelled) return
+      session.task = (async () => {
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode')
+        if (session.cancelled) return
+        if (!document.getElementById(scannerElementId)) throw new Error('Scanner container unavailable')
+        const scanner = new Html5Qrcode(scannerElementId, {
+          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+          useBarCodeDetectorIfSupported: true,
+          verbose: false,
+        })
+        session.scanner = scanner
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: (width, height) => ({ width: Math.min(280, width * 0.7), height: Math.min(280, height * 0.7) }) },
+          (decodedText) => {
+            if (session.cancelled || session.captured || !mountedRef.current) return
+            session.captured = true
+            setQrPayload(decodedText)
+            invalidateMatch()
+            setCameraMessage('QR captured. Verify the claim to continue.')
+            void stopCamera()
+          },
+          () => undefined,
+        )
+      })()
+      await session.task
+      if (session.cancelled || !mountedRef.current) return
       setCameraActive(true)
     } catch (cameraError) {
-      await stopCamera()
-      const message = cameraError instanceof Error ? cameraError.message.toLowerCase() : String(cameraError).toLowerCase()
-      setCameraMessage(message.includes('permission') || message.includes('notallowed')
-        ? 'Camera permission was denied. Allow camera access or enter the QR data manually.'
-        : 'The camera is unavailable. Check that it is connected and not being used by another app, or enter the QR data manually.')
+      if (!session.cancelled && mountedRef.current) {
+        const message = cameraError instanceof Error ? `${cameraError.name} ${cameraError.message}`.toLowerCase() : String(cameraError).toLowerCase()
+        setCameraMessage(message.includes('permission') || message.includes('notallowed') || message.includes('security')
+          ? 'Camera permission was denied or blocked. Allow camera access and use HTTPS or localhost, or enter the QR data manually.'
+          : message.includes('notfound') || message.includes('device not found')
+            ? 'No camera was found. Connect a camera or enter the QR data manually.'
+            : message.includes('notreadable') || message.includes('trackstart') || message.includes('in use')
+              ? 'The camera is in use or unavailable. Close other camera apps or enter the QR data manually.'
+              : 'The camera could not start. Enter the QR data manually below.')
+        void stopCamera()
+      }
+    } finally {
+      if (cameraSessionRef.current === session) {
+        cameraBusyRef.current = false
+        setCameraStarting(false)
+      }
     }
   }
 
@@ -160,7 +205,7 @@ export function OrderVerificationWorkspace({ branchName }: { branchName: string 
     <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
       <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Claim verification method">
         <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-200"><button type="button" onClick={() => switchMode('qr')} aria-pressed={mode === 'qr'} className={`inline-flex min-h-12 items-center justify-center gap-2 border-b-2 text-sm outline-none transition-colors focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-inset ${mode === 'qr' ? 'border-teal-600 bg-teal-50 font-semibold text-[#19285f]' : 'border-transparent bg-slate-50 font-normal text-slate-500 hover:bg-slate-100 hover:text-slate-700'}`}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM15 14h2M20 14v3M14 20h3M20 20h.01"/></svg>Scan QR</button><button type="button" onClick={() => switchMode('pin')} aria-pressed={mode === 'pin'} className={`inline-flex min-h-12 items-center justify-center gap-2 border-b-2 border-l border-l-slate-200 text-sm outline-none transition-colors focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-inset ${mode === 'pin' ? 'border-b-teal-600 bg-teal-50 font-semibold text-[#19285f]' : 'border-b-transparent bg-slate-50 font-normal text-slate-500 hover:bg-slate-100 hover:text-slate-700'}`}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></svg>Claim PIN</button></div>
-        {mode === 'qr' ? <div className="mt-4"><div className="relative min-h-52 overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 sm:min-h-56"><div id={scannerElementId} className="min-h-52 w-full sm:min-h-56" />{!cameraActive && !qrPayload ? <div className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center"><span aria-hidden="true" className="absolute left-4 top-4 size-7 border-l-2 border-t-2 border-teal-600/70"/><span aria-hidden="true" className="absolute right-4 top-4 size-7 border-r-2 border-t-2 border-teal-600/70"/><span aria-hidden="true" className="absolute bottom-4 left-4 size-7 border-b-2 border-l-2 border-teal-600/70"/><span aria-hidden="true" className="absolute bottom-4 right-4 size-7 border-b-2 border-r-2 border-teal-600/70"/><div><svg aria-hidden="true" viewBox="0 0 24 24" className="mx-auto size-10 fill-none stroke-slate-400 stroke-[1.5]" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 7 16 4h3l2 4v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l1.5 1Z"/><circle cx="12" cy="13" r="4"/></svg><p className="mt-3 font-semibold text-[#19285f]">Camera feed will appear here</p><p className="mt-1 text-sm text-slate-500">Click the button below to start scanning.</p></div></div> : null}</div><button type="button" onClick={cameraActive ? () => void stopCamera() : startCamera} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#315fdc] px-5 text-sm font-semibold text-white outline-none transition hover:bg-[#2449b5] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 7 16 4h3l2 4v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l1.5 1Z"/><circle cx="12" cy="13" r="4"/></svg>{cameraActive ? 'Stop camera' : 'Start camera'}</button>{cameraMessage ? <p className="mt-2.5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600" role="status">{cameraMessage}</p> : null}<div className="my-4 flex items-center gap-3" aria-hidden="true"><span className="h-px flex-1 bg-slate-200"/><span className="text-xs font-medium text-slate-400">or</span><span className="h-px flex-1 bg-slate-200"/></div><details className="group overflow-hidden rounded-lg border border-teal-100 bg-teal-50/50"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-[#19285f] outline-none hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-inset [&::-webkit-details-marker]:hidden"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] shrink-0 fill-none stroke-teal-700 stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM15 14h2M20 14v3M14 20h3M20 20h.01"/></svg><span>Can&apos;t scan? Enter QR data manually</span><svg aria-hidden="true" viewBox="0 0 16 16" className="ml-auto size-4 shrink-0 fill-none stroke-slate-500 stroke-[1.8] transition-transform group-open:rotate-180" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4"/></svg></summary><div className="border-t border-teal-100 p-3"><textarea aria-label="QR data" value={qrPayload} onChange={(event) => { setQrPayload(event.target.value); invalidateMatch() }} maxLength={500} rows={4} autoComplete="off" placeholder="Enter QR data" className="h-24 w-full resize-none overflow-y-auto rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm placeholder:text-slate-400 outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15" /></div></details></div>
+        {mode === 'qr' ? <div className="mt-4"><div className="relative min-h-52 overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 sm:min-h-56"><div id={scannerElementId} className="min-h-52 w-full sm:min-h-56" />{!cameraActive && !cameraStarting && !qrPayload ? <div className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center"><span aria-hidden="true" className="absolute left-4 top-4 size-7 border-l-2 border-t-2 border-teal-600/70"/><span aria-hidden="true" className="absolute right-4 top-4 size-7 border-r-2 border-t-2 border-teal-600/70"/><span aria-hidden="true" className="absolute bottom-4 left-4 size-7 border-b-2 border-l-2 border-teal-600/70"/><span aria-hidden="true" className="absolute bottom-4 right-4 size-7 border-b-2 border-r-2 border-teal-600/70"/><div><svg aria-hidden="true" viewBox="0 0 24 24" className="mx-auto size-10 fill-none stroke-slate-400 stroke-[1.5]" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 7 16 4h3l2 4v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l1.5 1Z"/><circle cx="12" cy="13" r="4"/></svg><p className="mt-3 font-semibold text-[#19285f]">Camera feed will appear here</p><p className="mt-1 text-sm text-slate-500">Click the button below to start scanning.</p></div></div> : null}</div><button type="button" onClick={cameraActive || cameraStarting ? () => void stopCamera() : startCamera} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#315fdc] px-5 text-sm font-semibold text-white outline-none transition hover:bg-[#2449b5] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 7 16 4h3l2 4v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l1.5 1Z"/><circle cx="12" cy="13" r="4"/></svg>{cameraActive || cameraStarting ? 'Stop camera' : 'Start camera'}</button>{cameraMessage ? <p className="mt-2.5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600" role="status">{cameraMessage}</p> : null}<div className="my-4 flex items-center gap-3" aria-hidden="true"><span className="h-px flex-1 bg-slate-200"/><span className="text-xs font-medium text-slate-400">or</span><span className="h-px flex-1 bg-slate-200"/></div><details className="group overflow-hidden rounded-lg border border-teal-100 bg-teal-50/50"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-[#19285f] outline-none hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-inset [&::-webkit-details-marker]:hidden"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] shrink-0 fill-none stroke-teal-700 stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM15 14h2M20 14v3M14 20h3M20 20h.01"/></svg><span>Can&apos;t scan? Enter QR data manually</span><svg aria-hidden="true" viewBox="0 0 16 16" className="ml-auto size-4 shrink-0 fill-none stroke-slate-500 stroke-[1.8] transition-transform group-open:rotate-180" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4"/></svg></summary><div className="border-t border-teal-100 p-3"><textarea aria-label="QR data" value={qrPayload} onChange={(event) => { setQrPayload(event.target.value); invalidateMatch() }} maxLength={500} rows={4} autoComplete="off" placeholder="Enter QR data" className="h-24 w-full resize-none overflow-y-auto rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm placeholder:text-slate-400 outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15" /></div></details></div>
         : <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/50 p-4 sm:p-5"><label htmlFor={pinInputId} className="block text-sm font-semibold text-slate-700">Customer Claim PIN</label><input id={pinInputId} type="password" value={pin} onChange={(event) => { setPin(event.target.value.replace(/\D/g, '').slice(0, 8)); invalidateMatch() }} inputMode="numeric" pattern="[0-9]{6,8}" autoComplete="off" placeholder="6–8 numeric digits" className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 font-mono placeholder:text-slate-400 outline-none focus:border-blue-700 focus:ring-1 focus:ring-blue-700/20"/></div>}
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center"><button type="button" onClick={verifyClaim} disabled={pending || (mode === 'qr' ? !qrPayload.trim() : pin.length < 6)} className="min-h-11 w-full rounded-lg bg-[#315fdc] px-6 text-sm font-bold text-white outline-none transition hover:bg-[#2449b5] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-400 sm:w-auto">{pending ? 'Checking…' : 'Verify Claim'}</button><button type="button" onClick={reset} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 sm:w-auto">Reset</button></div>
       </section>

@@ -1,0 +1,73 @@
+'use client'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useId, useRef, useState, useEffect, useTransition } from 'react'
+import { loadNotificationsAction, markNotificationReadAction } from '../../app/notifications/actions'
+import { emptySnapshot, notificationHref, type JsonValue, type NotificationRole, type NotificationSnapshot } from '../../lib/notifications/types'
+export function NotificationBadge({ count }: { count: number }) {
+  return count > 0 ? <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white"><span className="sr-only">Unread: </span>{count > 99 ? '99+' : count}</span> : null
+}
+function display(value: JsonValue): string { return value === null ? '—' : typeof value === 'boolean' ? (value ? 'Yes' : 'No') : typeof value === 'object' ? JSON.stringify(value) : String(value) }
+export function NotificationList({ snapshot, role, compact = false, onNavigate }: { snapshot: NotificationSnapshot; role: NotificationRole; compact?: boolean; onNavigate?: () => void }) {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
+  const inFlight = useRef(false)
+  const [feedback, setFeedback] = useState('')
+  const [readIds, setReadIds] = useState<Set<string>>(new Set())
+  const viewAll = role === 'customer' ? '/notifications' : role === 'branch_admin' ? '/staff/notifications' : '/super-admin/notifications'
+  function markRead(id: string) {
+    if (inFlight.current) return
+    inFlight.current = true
+    startTransition(async () => {
+      try {
+        const result = await markNotificationReadAction(role, id)
+        setFeedback(result.status === 'success' ? 'Marked as read.' : result.status === 'missing' ? 'Notifications are temporarily unavailable.' : 'Unable to mark this notification as read.')
+        if (result.status === 'success') { setReadIds(previous => new Set(previous).add(id)); router.refresh() }
+      } finally { inFlight.current = false }
+    })
+  }
+  return <div className="text-slate-800">
+    <p role="status" className="text-sm">{feedback}</p>
+    {snapshot.status !== 'loaded' ? <p className="py-6 text-sm">{snapshot.status === 'missing' ? 'Notifications are temporarily unavailable.' : 'Unable to load notifications. Please try again on your next visit.'}</p> : snapshot.notifications.length === 0 ? <p className="py-6 text-sm">No notifications yet.</p> : <ul className={compact ? 'max-h-[55vh] divide-y divide-slate-200 overflow-y-auto' : 'space-y-4'}>
+      {snapshot.notifications.slice(0, compact ? 5 : 50).map(item => {
+        const unread = item.readAt === null && !readIds.has(item.id)
+        const href = notificationHref(item, role)
+        return <li key={item.id} className={`py-4 ${compact ? '' : 'rounded-xl border border-slate-200 px-5'} ${unread ? 'bg-blue-50/60' : 'bg-white'}`}>
+          <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-bold">{item.title}</h3><span className="shrink-0 text-xs font-semibold">{unread ? 'Unread' : 'Read'}</span></div>
+          <p className="mt-1 text-sm leading-6">{item.body}</p><time dateTime={item.createdAt} className="text-xs text-slate-500">{item.createdLabel}</time>
+          {!compact && item.data.order_reference ? <p className="mt-2 text-sm">Order: {display(item.data.order_reference)}{role === 'customer' ? ` · ${item.type.replaceAll('_', ' ')}` : ` · Revision ${display(item.data.revision_version)}`}</p> : null}
+          {!compact && item.type === 'tarpaulin_changes_requested' ? <p className="mt-2 whitespace-pre-wrap text-sm">Requested changes: {display(item.data.change_request)}</p> : null}
+          {!compact && item.type.startsWith('inventory_') ? <p className="mt-2 text-sm">{display(item.data.branch_name)} · {display(item.data.item_display_name)} ({display(item.data.item_code)}) · Quantity {display(item.data.quantity_on_hand)} {display(item.data.base_unit)} · Threshold {display(item.data.minimum_threshold)} {display(item.data.base_unit)}</p> : null}
+          {!compact && item.changes.length > 0 ? <dl className="mt-3 space-y-2 text-sm">{item.changes.map(change => <div key={change.field}><dt className="font-semibold">{change.field_label}</dt><dd className="break-words">{display(change.old_value)} → {display(change.new_value)}{change.unit ? ` ${change.unit}` : ''}</dd></div>)}</dl> : null}
+          <div className="mt-3 flex flex-wrap gap-4 text-sm">{href ? <Link href={href} onClick={onNavigate} className="rounded font-semibold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600">{item.type.startsWith('inventory_') ? 'View inventory' : 'View order'}</Link> : null}{unread ? <button type="button" disabled={pending} onClick={() => markRead(item.id)} className="rounded font-semibold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Mark read</button> : null}</div>
+        </li>
+      })}
+    </ul>}
+    {compact ? <Link href={viewAll} onClick={onNavigate} className="mt-4 inline-block rounded text-sm font-bold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600">View all notifications</Link> : <p className="mt-4 text-xs text-slate-500">Showing up to 50 newest notifications.</p>}
+  </div>
+}
+export function NotificationBell({ role, initial = emptySnapshot }: { role: NotificationRole; initial?: NotificationSnapshot }) {
+  const [open, setOpen] = useState(false)
+  const [snapshot, setSnapshot] = useState(initial)
+  const [pending, startTransition] = useTransition()
+  const container = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
+  // Each opening permits one explicit refresh; there is no background fetch or timer.
+  function toggle() {
+    setOpen(!open)
+    if (!open && initial.status !== 'loaded') startTransition(async () => setSnapshot(await loadNotificationsAction(role)))
+  }
+  useEffect(() => {
+    if (!open) return
+    function outside(event: PointerEvent) { if (!container.current?.contains(event.target as Node)) setOpen(false) }
+    function escape(event: KeyboardEvent) { if (event.key === 'Escape') { setOpen(false); button.current?.focus() } }
+    document.addEventListener('pointerdown', outside); document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
+  }, [open])
+  const current = initial.status === 'loaded' ? initial : snapshot
+  return <div ref={container} className="relative">
+    <button ref={button} type="button" onClick={toggle} aria-label="Notifications" aria-expanded={open} aria-controls={panelId} className="relative grid size-11 place-items-center rounded-lg outline-none hover:bg-blue-100/20 focus-visible:ring-2 focus-visible:ring-current"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-5"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg><NotificationBadge count={current.unreadCount} /></button>
+    {open ? <section id={panelId} aria-label="Notifications" aria-busy={pending} className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl"><div className="flex justify-between"><h2 className="font-bold">Notifications</h2><button type="button" aria-label="Close notifications" onClick={() => { setOpen(false); button.current?.focus() }} className="rounded px-2 outline-none focus-visible:ring-2 focus-visible:ring-blue-600">×</button></div><NotificationList snapshot={current} role={role} compact onNavigate={() => setOpen(false)} /></section> : null}
+  </div>
+}

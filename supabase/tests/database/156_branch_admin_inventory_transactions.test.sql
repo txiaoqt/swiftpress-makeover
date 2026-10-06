@@ -690,8 +690,8 @@ SELECT is(
     WHERE table_schema = 'public'
       AND table_type = 'BASE TABLE'
   ),
-  40::bigint,
-  'BA-6 preserves exactly 40 public application tables'
+  41::bigint,
+  'BA-6 remains compatible with exactly 41 current public application tables'
 );
 
 

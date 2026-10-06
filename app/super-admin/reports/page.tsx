@@ -1,3 +1,4 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
 
 import { ReportingAndExport } from '../../../components/super-admin/reporting-and-export'
@@ -7,6 +8,7 @@ import { getSuperAdminReport, normalizeBranch, normalizeReportPeriod } from '../
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
 export default async function SuperAdminReportsPage({ searchParams }: { searchParams: SearchParams }) {
+  const { shop_name: shopName } = await getPublicShopBranding()
   await requireSuperAdmin()
   const query = await searchParams
   let branch: string | null
@@ -20,5 +22,5 @@ export default async function SuperAdminReportsPage({ searchParams }: { searchPa
       <Link href="/super-admin/reports" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#17365d] px-4 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">Return to reports</Link></main>
   }
   const report = await getSuperAdminReport(branch, period)
-  return <main><ReportingAndExport report={report} period={period}/></main>
+  return <main><ReportingAndExport shopName={shopName} report={report} period={period}/></main>
 }

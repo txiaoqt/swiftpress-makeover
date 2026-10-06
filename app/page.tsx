@@ -22,7 +22,7 @@ export default async function Home() {
         <main>
           <HeroSection shopName={branding.shop_name} tagline={branding.tagline} />
           <ServicesSection shopName={branding.shop_name} />
-          <HowItWorksSection />
+          <HowItWorksSection shopName={branding.shop_name} />
         </main>
       </div>
 

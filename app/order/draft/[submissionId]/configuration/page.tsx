@@ -1,7 +1,7 @@
 import { TarpaulinConfiguration } from './tarpaulin-configuration'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { CustomerHeader } from '../../../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
 import { parseRegisteredCustomerBookBindingConfiguration } from '../../../../../lib/order/registered-customer-book-binding-configuration'
 import {

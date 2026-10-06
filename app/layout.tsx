@@ -1,3 +1,4 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding';
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
@@ -7,14 +8,16 @@ const inter = Inter({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "SwiftPress | Printing Made Easier",
-    template: "%s | SwiftPress",
-  },
-  description:
-    "SwiftPress supports registered and branch walk-in printing workflows from file preparation through secure claiming.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { shop_name: shopName } = await getPublicShopBranding();
+  return {
+    title: {
+      default: `${shopName} | Printing Made Easier`,
+      template: `%s | ${shopName}`,
+    },
+    description: `${shopName} supports registered and branch walk-in printing workflows from file preparation through secure claiming.`,
+  };
+}
 
 export default function RootLayout({
   children,

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { CustomerHeader } from '../../../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { ActiveOrderExit } from '../../../../../components/order/active-order-exit'
 import { SecureArtifactPreview } from '../../../../../components/order/secure-artifact-preview'
 import { TarpaulinInstructions } from '../../../../../components/order/tarpaulin-instructions'

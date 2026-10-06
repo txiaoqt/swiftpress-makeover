@@ -11,13 +11,13 @@ export default function GlobalError({
 }) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
-      <title>Application Error | SwiftPress</title>
+      <title>Application Error</title>
 
       <body className="min-h-full bg-slate-50 text-slate-950 antialiased">
         <ErrorState
           eyebrow="Application error"
-          title="SwiftPress needs to reload this page"
-          description="An unexpected application error interrupted the page. Retry the request or return to the SwiftPress homepage."
+          title="This page needs to reload"
+          description="An unexpected application error interrupted the page. Retry the request or return to the homepage."
           onRetry={unstable_retry}
           retryLabel="Try Again"
           homeLabel="Return Home"

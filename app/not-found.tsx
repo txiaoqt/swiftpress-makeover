@@ -6,7 +6,7 @@ export default function NotFound() {
       tone="neutral"
       eyebrow="404"
       title="Page not found"
-      description="The page you tried to open does not exist or is not available from this SwiftPress route."
+      description="The page you tried to open does not exist or is not available from this route."
       homeLabel="Return Home"
     />
   );

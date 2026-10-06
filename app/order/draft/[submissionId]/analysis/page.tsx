@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { CustomerHeader } from '../../../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
 import { parseRegisteredCustomerAnalysisResults } from '../../../../../lib/order/registered-customer-analysis-results'
 import { registeredCustomerAnalysisObservationState } from '../../../../../lib/order/registered-customer-analysis-observation'

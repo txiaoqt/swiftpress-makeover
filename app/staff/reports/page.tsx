@@ -1,3 +1,4 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
 import Form from 'next/form'
 
@@ -207,7 +208,7 @@ function FormalTable({ children, label }: { children: React.ReactNode; label: st
   return <div className="staff-formal-table-wrap"><table aria-label={label}>{children}</table></div>
 }
 
-function FormalPrintReport({ report, preparedBy, documentTitle, returnUrl }: { report: BranchAdminReport; preparedBy: string; documentTitle: string; returnUrl: string }) {
+function FormalPrintReport({ shopName, report, preparedBy, documentTitle, returnUrl }: { shopName: string; report: BranchAdminReport; preparedBy: string; documentTitle: string; returnUrl: string }) {
   const status = report.orderOperations.currentStatusCounts
   const customerPhrase = `${report.kpis.uniqueRegisteredCustomers} registered customer${report.kpis.uniqueRegisteredCustomers === 1 ? '' : 's'} and ${report.kpis.walkInCustomerVisits} Walk-In customer visit${report.kpis.walkInCustomerVisits === 1 ? '' : 's'}`
   const mostFrequent = [...report.servicePerformance].sort((a, b) => b.ordersReceived - a.ordersReceived || a.serviceDisplayName.localeCompare(b.serviceDisplayName))[0]
@@ -221,7 +222,7 @@ function FormalPrintReport({ report, preparedBy, documentTitle, returnUrl }: { r
       <PrintReportControl returnUrl={returnUrl} title={documentTitle} />
       <article className="staff-report-document staff-formal-report">
         <header className="staff-formal-cover">
-          <p className="staff-formal-brand">SwiftPress</p>
+          <p className="staff-formal-brand">{shopName}</p>
           <h1>Branch Performance &amp; Operations Report</h1>
           <p className="staff-formal-classification">Internal Management Report</p>
           <dl className="staff-formal-metadata">
@@ -240,7 +241,7 @@ function FormalPrintReport({ report, preparedBy, documentTitle, returnUrl }: { r
         </section>
 
         <FormalSection number={1} title="Introduction and Report Purpose">
-          <p>This report presents the operational, sales, service, inventory, and production performance of {report.report.branchName} for {formatDate(report.report.startDate)} through {formatDate(report.report.endDate)}. It is intended to support branch-level management review using authoritative SwiftPress operational records.</p>
+          <p>This report presents the operational, sales, service, inventory, and production performance of {report.report.branchName} for {formatDate(report.report.startDate)} through {formatDate(report.report.endDate)}. It is intended to support branch-level management review using authoritative {shopName} operational records.</p>
         </FormalSection>
 
         <FormalSection number={2} title="Key Findings and Management Analysis">
@@ -310,7 +311,7 @@ function FormalPrintReport({ report, preparedBy, documentTitle, returnUrl }: { r
 
         <footer className="staff-formal-notes"><h2>Report Notes</h2><ul>
           <li>Current Snapshot values represent branch state at report generation and are not limited to the selected reporting period.</li>
-          <li>Collected Revenue includes successful SwiftPress payments based on payment date.</li>
+          <li>Collected Revenue includes successful {shopName} payments based on payment date.</li>
           <li>Walk-In Customer Visits represent order/session visits, not unique physical people.</li>
           <li>Material utilization is derived from inventory records and configured consumption rules, not physical printer-sensor measurements.</li>
           <li>Business-event dates use Asia/Manila calendar dates.</li>
@@ -321,6 +322,7 @@ function FormalPrintReport({ report, preparedBy, documentTitle, returnUrl }: { r
 }
 
 export async function BranchReportView({ searchParams, printMode = false }: { searchParams: SearchParams; printMode?: boolean }) {
+  const { shop_name: shopName } = await getPublicShopBranding()
   const params = await searchParams
   const period = normalizeReportPeriod({ period: params.period, from: params.from, to: params.to })
   const [context, report] = await Promise.all([getBranchAdminContext(), getBranchAdminReport(period)])
@@ -346,7 +348,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
     outOfStock: report.inventoryStatus.filter((item) => item.stockStatus === 'out_of_stock').length,
   }
 
-  if (printMode) return <FormalPrintReport report={report} preparedBy={context.displayName} documentTitle={documentTitle} returnUrl={reportsUrl} />
+  if (printMode) return <FormalPrintReport shopName={shopName} report={report} preparedBy={context.displayName} documentTitle={documentTitle} returnUrl={reportsUrl} />
 
   return <main className="px-4 py-8 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto max-w-[90rem]">
     <header><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">Reports</h1><p className="mt-2 text-slate-600">Monitor branch performance, operations, revenue, customers, and resources.</p></header>
@@ -628,7 +630,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
 
       <aside aria-labelledby="resource-utilization-note-heading" className="mt-4 flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3.5">
         <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-blue-700"><svg viewBox="0 0 24 24" className="size-[17px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span>
-        <div className="min-w-0"><h3 id="resource-utilization-note-heading" className="text-sm font-semibold text-[#19285f]">About resource utilization</h3><p className="mt-0.5 text-sm leading-6 text-slate-600">Movement values follow the selected reporting period, while Current Balance reflects the latest branch inventory snapshot. Utilization is derived from SwiftPress inventory records and configured consumption rules, not printer-sensor measurements.</p></div>
+        <div className="min-w-0"><h3 id="resource-utilization-note-heading" className="text-sm font-semibold text-[#19285f]">About resource utilization</h3><p className="mt-0.5 text-sm leading-6 text-slate-600">Movement values follow the selected reporting period, while Current Balance reflects the latest branch inventory snapshot. Utilization is derived from {shopName} inventory records and configured consumption rules, not printer-sensor measurements.</p></div>
       </aside>
     </Section>
 
@@ -684,7 +686,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
         <h2 className="flex items-center gap-2 font-semibold text-[#19285f]"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[17px] shrink-0 fill-none stroke-teal-700 stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About this report</h2>
         <ul className="mt-2.5 list-disc space-y-1.5 pl-5">
           <li>Current Snapshot values represent branch state at the time this report was generated and are not limited to the selected reporting period.</li>
-          <li>Collected Revenue includes successful SwiftPress payments based on payment date.</li>
+          <li>Collected Revenue includes successful {shopName} payments based on payment date.</li>
           <li>Walk-In Customer Visits represent Walk-In order/session visits and do not identify unique physical individuals.</li>
           <li>Material utilization is system-derived from inventory records and configured consumption rules, not printer sensor measurements.</li>
           <li>Orders Received, Confirmed, Completed, revenue, inventory movements, and releases use their respective business-event dates in Asia/Manila.</li>

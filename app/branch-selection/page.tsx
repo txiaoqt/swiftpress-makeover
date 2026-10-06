@@ -1,3 +1,4 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
 import { Inter } from 'next/font/google'
 import { notFound } from 'next/navigation'
@@ -30,6 +31,7 @@ const inter = Inter({
 export default async function BranchSelectionPage({
   searchParams,
 }: BranchSelectionPageProps) {
+  const { shop_name: shopName } = await getPublicShopBranding()
   const { supabase } =
     await requireRegisteredCustomer()
 
@@ -72,7 +74,7 @@ export default async function BranchSelectionPage({
           <div className="mx-auto w-full max-w-xl">
             <section role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-amber-950 shadow-sm sm:p-7">
               <p className="text-sm font-semibold uppercase tracking-[0.14em] text-amber-950">
-                SwiftPress
+                {shopName}
               </p>
 
               <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
@@ -80,7 +82,7 @@ export default async function BranchSelectionPage({
               </h1>
 
               <p className="mt-3 text-sm leading-6 text-slate-600">
-                SwiftPress could not load the active
+                {shopName} could not load the active
                 branch list. Please try again.
               </p>
 
@@ -135,13 +137,13 @@ export default async function BranchSelectionPage({
               className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl"
             >
               {submissionId
-                ? 'Select your SwiftPress branch'
+                ? `Select your ${shopName} branch`
                 : 'Select a branch'}
             </h1>
 
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
               {submissionId
-                ? 'Choose an active branch for this order setup. SwiftPress will perform the protected branch change before updating your current session branch.'
+                ? `Choose an active branch for this order setup. ${shopName} will perform the protected branch change before updating your current session branch.`
                 : 'Choose where your order will be processed. You can change branches before uploading your first file.'}
             </p>
 
@@ -168,7 +170,7 @@ export default async function BranchSelectionPage({
                   <p className="mt-3 text-sm leading-6 text-slate-700">
                     This is your current
                     ordering-session branch.
-                    SwiftPress is not presenting it
+                    {shopName} is not presenting it
                     as the stored branch of this
                     order setup.
                   </p>

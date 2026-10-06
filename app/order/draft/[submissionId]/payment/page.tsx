@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 
-import { CustomerHeader } from '../../../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { normalizeRegisteredCustomerSubmissionId, registeredCustomerReviewPath } from '../../../../../lib/order/registered-customer-submission'
 import { readRegisteredCustomerPaymentState } from './actions'
 import { PaymentPanel } from './payment-panel'

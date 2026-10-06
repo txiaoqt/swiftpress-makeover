@@ -1,3 +1,4 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '../../lib/supabase/server'
@@ -7,6 +8,7 @@ const passwordRecoveryCookieName =
   'swiftpress_password_recovery'
 
 export default async function ResetPasswordPage() {
+  const { shop_name: shopName } = await getPublicShopBranding()
   const cookieStore = await cookies()
 
   const recoveryMarker =
@@ -28,5 +30,5 @@ export default async function ResetPasswordPage() {
     redirect('/forgot-password')
   }
 
-  return <ResetPasswordForm />
+  return <ResetPasswordForm shopName={shopName} />
 }

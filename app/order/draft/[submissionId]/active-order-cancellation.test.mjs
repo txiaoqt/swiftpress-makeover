@@ -77,8 +77,8 @@ test('order header branding is not clickable and exposes no global customer navi
   const orderHeader = header.match(/if \(variant === 'order'\) \{([\s\S]*?)\n  \}\n\n  if \(variant === 'dashboard'\)/)?.[1] ?? ''
 
   assert.match(header, /variant\?: 'default' \| 'dashboard' \| 'order'/)
-  assert.match(orderHeader, /aria-label="SwiftPress"/)
-  assert.match(orderHeader, />\s*SwiftPress\s*</)
+  assert.match(orderHeader, /aria-label=\{shopName\}/)
+  assert.match(orderHeader, />\s*\{shopName\}\s*</)
   assert.doesNotMatch(orderHeader, /<Link\b|<nav\b|<form\b|<button\b/)
   assert.doesNotMatch(orderHeader, /href=|Upload|Home|Orders|Account|Sign out|Change branch/)
   assert.match(header, /if \(variant === 'dashboard'\)/)

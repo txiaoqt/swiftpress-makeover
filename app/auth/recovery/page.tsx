@@ -1,3 +1,4 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title:
-    'Continue password recovery | SwiftPress',
+    'Continue password recovery',
   robots: {
     index: false,
     follow: false,
@@ -28,6 +29,7 @@ type RecoveryPageProps = {
 export default async function RecoveryPage({
   searchParams,
 }: RecoveryPageProps) {
+  const { shop_name: shopName } = await getPublicShopBranding()
   const params = await searchParams
 
   const tokenHash =
@@ -48,7 +50,7 @@ export default async function RecoveryPage({
       <div className="mx-auto w-full max-w-md">
         <div className="mb-8 text-center">
           <p className="text-2xl font-bold tracking-tight text-slate-950">
-            SwiftPress
+            {shopName}
           </p>
 
           <h1 className="mt-8 text-3xl font-bold tracking-tight text-slate-950">
@@ -58,7 +60,7 @@ export default async function RecoveryPage({
           <p className="mt-3 text-sm leading-6 text-slate-600">
             Confirm that you want to
             continue resetting the password
-            for your SwiftPress account.
+            for your {shopName} account.
           </p>
         </div>
 

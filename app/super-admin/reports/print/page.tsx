@@ -1,3 +1,4 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import type { ReactNode } from 'react'
 
 import { ReportPrintControl } from '../../../../components/super-admin/report-print-control'
@@ -83,7 +84,7 @@ function actions(report: SuperAdminReport) {
   return result.slice(0, 4)
 }
 
-function FormalReport({ report, backHref }: { report: SuperAdminReport; backHref: string }) {
+function FormalReport({ shopName, report, backHref }: { shopName: string; report: SuperAdminReport; backHref: string }) {
   const selectedBranch = report.branches.find((row) => row.id === report.report.selected_branch_id)
   const scope = report.report.scope === 'all_branches' ? 'All branches' : report.report.selected_branch_name ?? selectedBranch?.name ?? 'Selected branch'
   const period = `${formatDate(report.report.start_date)} – ${formatDate(report.report.end_date)}`
@@ -101,7 +102,7 @@ function FormalReport({ report, backHref }: { report: SuperAdminReport; backHref
     <ReportPrintControl backHref={backHref} title={`SwiftPress Enterprise Management & Performance Report — ${scope}`}/>
     <article className="staff-formal-report">
       <header className="staff-formal-cover">
-        <p className="staff-formal-brand">SwiftPress</p>
+        <p className="staff-formal-brand">{shopName}</p>
         <h1>Enterprise Management &amp; Performance Report</h1>
         <p className="staff-formal-classification">Internal Management Report</p>
         <dl className="staff-formal-metadata">
@@ -117,11 +118,11 @@ function FormalReport({ report, backHref }: { report: SuperAdminReport; backHref
       </header>
 
       <section className="staff-formal-summary" aria-labelledby="executive-summary"><h2 id="executive-summary">Executive Summary</h2>
-        <p>For {period}, {report.report.scope === 'all_branches' ? 'SwiftPress across all branches' : scope} received <strong>{counted(report.kpis.orders_received, 'order')}</strong>, completed <strong>{counted(report.kpis.completed_orders, 'order')}</strong>, and recorded <strong>{currency.format(report.kpis.collected_revenue)}</strong> in collected revenue. {service ? `${service.service_display_name} had the highest service order volume. ` : 'No service orders were received. '}{report.report.scope === 'all_branches' && branch ? `${branch.branch_name} had the highest branch order volume. ` : ''}Customer activity comprised <strong>{counted(report.kpis.unique_registered_customers, 'unique registered customer')}</strong> and <strong>{counted(report.kpis.walk_in_customer_visits, 'Walk-In visit')}</strong>. At report generation, the Standard queue held <strong>{counted(report.kpis.current_standard_queue_count, 'order')}</strong>; inventory had <strong>{counted(report.kpis.low_stock_items, 'low-stock record')}</strong> and <strong>{counted(report.kpis.out_of_stock_items, 'out-of-stock record')}</strong>.</p>
+        <p>For {period}, {report.report.scope === 'all_branches' ? `${shopName} across all branches` : scope} received <strong>{counted(report.kpis.orders_received, 'order')}</strong>, completed <strong>{counted(report.kpis.completed_orders, 'order')}</strong>, and recorded <strong>{currency.format(report.kpis.collected_revenue)}</strong> in collected revenue. {service ? `${service.service_display_name} had the highest service order volume. ` : 'No service orders were received. '}{report.report.scope === 'all_branches' && branch ? `${branch.branch_name} had the highest branch order volume. ` : ''}Customer activity comprised <strong>{counted(report.kpis.unique_registered_customers, 'unique registered customer')}</strong> and <strong>{counted(report.kpis.walk_in_customer_visits, 'Walk-In visit')}</strong>. At report generation, the Standard queue held <strong>{counted(report.kpis.current_standard_queue_count, 'order')}</strong>; inventory had <strong>{counted(report.kpis.low_stock_items, 'low-stock record')}</strong> and <strong>{counted(report.kpis.out_of_stock_items, 'out-of-stock record')}</strong>.</p>
       </section>
 
       <Section number={1} title="Introduction and Report Purpose">
-        <p>This report presents SwiftPress operational performance, financial activity based on successful payments, service performance, branch performance where applicable, inventory and resource utilization, Standard queue performance, Tarpaulin production, and customer activity for {period}. It supports Super Admin management review of the selected reporting scope using authoritative SwiftPress operational records.</p>
+        <p>This report presents {shopName} operational performance, financial activity based on successful payments, service performance, branch performance where applicable, inventory and resource utilization, Standard queue performance, Tarpaulin production, and customer activity for {period}. It supports Super Admin management review of the selected reporting scope using authoritative {shopName} operational records.</p>
       </Section>
       <Section number={2} title="Key Findings and Management Analysis">
         <ol className="staff-formal-findings">{findings(report).map((finding) => <li key={finding}>{finding}</li>)}</ol>
@@ -143,7 +144,7 @@ function FormalReport({ report, backHref }: { report: SuperAdminReport; backHref
           ['Average order/payment value', currency.format(report.revenue_payments.average_order_value), 'Online GCash', currency.format(report.revenue_payments.by_payment_method.gcash_online)],
           ['Registered-order revenue', currency.format(report.revenue_payments.by_order_type.registered), 'Walk-In-order revenue', currency.format(report.revenue_payments.by_order_type.walk_in)],
         ]}/>
-        <p>Collected revenue includes successful SwiftPress payments only, based on payment date.</p>
+        <p>Collected revenue includes successful {shopName} payments only, based on payment date.</p>
       </Section>
       <Section number={5} title="Service Performance">
         <Table label="Service performance summary" columns={['Service', 'Orders', 'Completed', 'Collected Revenue']} rows={report.service_performance.map((row) => [row.service_display_name, row.orders_received, row.completed_orders, currency.format(row.collected_revenue)])}/>
@@ -245,7 +246,7 @@ function FormalReport({ report, backHref }: { report: SuperAdminReport; backHref
       <aside className="staff-formal-notes" aria-labelledby="report-notes"><h2 id="report-notes">Report Notes</h2>
         <ul>
           <li>Current Snapshot values represent state at report generation and are not limited to the selected reporting period.</li>
-          <li>Collected Revenue uses successful SwiftPress payments based on payment date.</li>
+          <li>Collected Revenue uses successful {shopName} payments based on payment date.</li>
           <li>Walk-In activity represents order/session visits and does not identify unique physical persons.</li>
           <li>Material utilization is derived from inventory records and configured consumption rules, not physical printer-sensor measurements.</li>
           <li>Business-event dates use Asia/Manila calendar dates.</li>
@@ -260,6 +261,7 @@ function FormalReport({ report, backHref }: { report: SuperAdminReport; backHref
 }
 
 export default async function SuperAdminReportPrintPage({ searchParams }: { searchParams: SearchParams }) {
+  const { shop_name: shopName } = await getPublicShopBranding()
   await requireSuperAdmin()
   const query = await searchParams
   const branch = normalizeBranch(query.branch)
@@ -268,5 +270,5 @@ export default async function SuperAdminReportPrintPage({ searchParams }: { sear
   const back = new URLSearchParams({ period: period.mode })
   if (branch) back.set('branch', branch)
   if (period.mode === 'custom') { back.set('from', period.startDate); back.set('to', period.endDate) }
-  return <FormalReport report={report} backHref={`/super-admin/reports?${back}`}/>
+  return <FormalReport shopName={shopName} report={report} backHref={`/super-admin/reports?${back}`}/>
 }

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { CustomerHeader } from '../../../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { ActiveOrderExit } from '../../../../../components/order/active-order-exit'
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
 import {

@@ -1,4 +1,4 @@
-import { CustomerHeader } from '../../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../../components/layout/customer-branding-header'
 
 export default function LoadingOrderUpload() {
   return (

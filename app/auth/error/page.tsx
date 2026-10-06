@@ -1,6 +1,8 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
 
-export default function AuthenticationErrorPage() {
+export default async function AuthenticationErrorPage() {
+  const { shop_name: shopName } = await getPublicShopBranding()
   return (
     <main className="min-h-screen bg-slate-50 px-5 py-12 sm:px-8">
       <div className="mx-auto w-full max-w-md">
@@ -10,7 +12,7 @@ export default function AuthenticationErrorPage() {
           className="rounded-2xl border border-red-300 bg-red-50 p-6 text-center text-red-950 shadow-sm sm:p-8"
         >
           <p className="text-sm font-semibold uppercase tracking-[0.14em] text-red-900">
-            SwiftPress
+            {shopName}
           </p>
 
           <h1
@@ -21,7 +23,7 @@ export default function AuthenticationErrorPage() {
           </h1>
 
           <p className="mt-4 text-sm leading-6 text-slate-600">
-            Return to sign in and try again. SwiftPress
+            Return to sign in and try again. {shopName}
             could not establish an approved Registered
             Customer session.
           </p>

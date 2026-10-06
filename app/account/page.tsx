@@ -1,3 +1,4 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import { Inter } from 'next/font/google'
 
 import { CustomerHeader } from '../../components/layout/customer-notification-header'
@@ -22,6 +23,7 @@ function getFullName(metadata: Record<string, unknown> | undefined) {
 }
 
 export default async function AccountPage() {
+  const { shop_name: shopName } = await getPublicShopBranding()
   const { supabase } = await requireRegisteredCustomer()
   const {
     data: { user },
@@ -44,7 +46,7 @@ export default async function AccountPage() {
               Account Settings
             </h1>
             <p className="mt-2 text-base text-slate-700">
-              View the information connected to your signed-in SwiftPress account.
+              View the information connected to your signed-in {shopName} account.
             </p>
 
           </section>
@@ -93,7 +95,7 @@ export default async function AccountPage() {
               </p>
             </div>
 
-            <ChangePasswordDialog email={email} />
+            <ChangePasswordDialog shopName={shopName} email={email} />
           </section>
         </div>
       </main>

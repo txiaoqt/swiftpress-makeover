@@ -6,11 +6,13 @@ import { useEffect, useRef, useState } from 'react'
 import { signOutRegisteredCustomerAction } from '../../lib/auth/customer-sign-out'
 
 type CustomerAccountMenuProps = {
+  shopName: string
   active: boolean
   activeSubmissionId?: string
 }
 
 export function CustomerAccountMenu({
+  shopName,
   active,
   activeSubmissionId,
 }: CustomerAccountMenuProps) {
@@ -156,7 +158,7 @@ export function CustomerAccountMenu({
               Are you sure you want to log out?
             </h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              You will need to sign in again to access your SwiftPress account.
+              You will need to sign in again to access your {shopName} account.
             </p>
 
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

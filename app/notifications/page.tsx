@@ -1,4 +1,4 @@
-import { CustomerHeader } from '../../components/layout/customer-header'
+import { CustomerHeader } from '../../components/layout/customer-branding-header'
 import { NotificationList } from '../../components/notifications/notification-list'
 import { getNotifications } from '../../lib/notifications/server'
 export default async function NotificationsPage() {

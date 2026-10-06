@@ -12,7 +12,7 @@ export default function Error({
     <ErrorState
       eyebrow="Something went wrong"
       title="We could not load this page"
-      description="SwiftPress encountered an unexpected problem while preparing this page. You can retry the request or return to the homepage."
+      description="The application encountered an unexpected problem while preparing this page. You can retry the request or return to the homepage."
       onRetry={unstable_retry}
       retryLabel="Try Again"
       homeLabel="Return Home"

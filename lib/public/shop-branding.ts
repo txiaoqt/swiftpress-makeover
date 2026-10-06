@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { cache } from 'react'
+
 import { createClient } from '../supabase/server'
 
 export type PublicShopBranding = {
@@ -20,7 +22,7 @@ const publicDefaults: PublicShopBranding = {
   currency_code: 'PHP',
 }
 
-export async function getPublicShopBranding(): Promise<PublicShopBranding> {
+export const getPublicShopBranding = cache(async (): Promise<PublicShopBranding> => {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('public_shop_branding')
@@ -45,4 +47,4 @@ export async function getPublicShopBranding(): Promise<PublicShopBranding> {
     show_pricing: data.show_pricing,
     currency_code: data.currency_code,
   }
-}
+})

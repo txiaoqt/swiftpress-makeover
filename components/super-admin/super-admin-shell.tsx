@@ -96,14 +96,14 @@ function initials(displayName: string) {
   return displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || 'SA'
 }
 
-function Brand({ compact = false, close }: { compact?: boolean; close?: () => void }) {
-  return <Link href="/super-admin" aria-label="SwiftPress Super Admin Dashboard" className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2" onClick={close}>
+function Brand({ shopName, compact = false, close }: { shopName: string; compact?: boolean; close?: () => void }) {
+  return <Link href="/super-admin" aria-label={`${shopName} Super Admin Dashboard`} className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2" onClick={close}>
     <Image src="/branding/swiftpress-logo.png" alt="" width={40} height={40} priority />
-    {compact ? null : <span className="text-xl font-extrabold tracking-tight text-[#17365d]">SwiftPress</span>}
+    {compact ? null : <span className="min-w-0 break-words text-xl font-extrabold tracking-tight text-[#17365d]">{shopName}</span>}
   </Link>
 }
 
-function Sidebar({ close, openLogout, collapsed = false, toggleCollapsed }: { close?: () => void; openLogout: () => void; collapsed?: boolean; toggleCollapsed?: () => void }) {
+function Sidebar({ shopName, close, openLogout, collapsed = false, toggleCollapsed }: { shopName: string; close?: () => void; openLogout: () => void; collapsed?: boolean; toggleCollapsed?: () => void }) {
   const pathname = usePathname()
   const [activeConfigurationSection, setActiveConfigurationSection] = useState('shop')
 
@@ -144,7 +144,7 @@ function Sidebar({ close, openLogout, collapsed = false, toggleCollapsed }: { cl
   }, [pathname])
 
   return <div className="flex h-full flex-col bg-white">
-    <div className={`flex h-[4.5rem] items-center justify-between border-b border-slate-200 ${collapsed ? 'px-2' : 'px-5'}`}><Brand compact={collapsed} close={close} />{close ? <button type="button" onClick={close} aria-label="Close navigation" className="grid size-11 place-items-center rounded-lg text-slate-600 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><Icon name="close" /></button> : toggleCollapsed ? <button type="button" onClick={toggleCollapsed} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-500 outline-none hover:bg-slate-100 hover:text-[#123f5b] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><Icon name={collapsed ? 'expand' : 'collapse'} /></button> : null}</div>
+    <div className={`flex h-[4.5rem] items-center justify-between border-b border-slate-200 ${collapsed ? 'px-2' : 'px-5'}`}><Brand shopName={shopName} compact={collapsed} close={close} />{close ? <button type="button" onClick={close} aria-label="Close navigation" className="grid size-11 place-items-center rounded-lg text-slate-600 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><Icon name="close" /></button> : toggleCollapsed ? <button type="button" onClick={toggleCollapsed} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-500 outline-none hover:bg-slate-100 hover:text-[#123f5b] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><Icon name={collapsed ? 'expand' : 'collapse'} /></button> : null}</div>
     <nav aria-label="Super Admin navigation" className={`flex-1 overflow-y-auto py-5 ${collapsed ? 'px-2' : 'px-4'}`}>
       {navigation.map((group) => <section key={group.section} className={collapsed ? 'mb-4' : 'mb-7'}>{collapsed ? null : <h2 className="px-3 text-xs font-bold uppercase tracking-[0.13em] text-slate-400">{group.section}</h2>}<ul className={`${collapsed ? '' : 'mt-2'} space-y-1`}>{group.links.map((item) => {
         const active = item.href === '/super-admin' ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)
@@ -168,8 +168,8 @@ function Sidebar({ close, openLogout, collapsed = false, toggleCollapsed }: { cl
   </div>
 }
 
-export function SuperAdminShell({ displayName, signOutAction, children, notifications }: {
-  notifications: NotificationSnapshot; displayName: string; signOutAction: () => Promise<void>; children: React.ReactNode
+export function SuperAdminShell({ shopName, displayName, signOutAction, children, notifications }: {
+  shopName: string; notifications: NotificationSnapshot; displayName: string; signOutAction: () => Promise<void>; children: React.ReactNode
 }) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -230,8 +230,8 @@ export function SuperAdminShell({ displayName, signOutAction, children, notifica
   }, [accountMenuOpen])
 
   return <div className={`min-h-screen bg-[#f7f9fc] transition-[padding] duration-200 motion-reduce:transition-none ${desktopCollapsed ? 'lg:pl-24' : 'lg:pl-72'}`}>
-    <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 transition-[width] duration-200 motion-reduce:transition-none lg:block ${desktopCollapsed ? 'w-24' : 'w-72'}`}><Sidebar openLogout={openLogout} collapsed={desktopCollapsed} toggleCollapsed={toggleDesktopSidebar} /></aside>
-    {mobileOpen ? <div className="fixed inset-0 z-40 lg:hidden"><button type="button" aria-label="Close navigation overlay" className="absolute inset-0 bg-slate-950/45" onClick={() => setMobileOpen(false)} /><aside className="relative h-full w-[min(20rem,88vw)] border-r border-slate-200 shadow-2xl"><Sidebar close={() => setMobileOpen(false)} openLogout={openLogout} /></aside></div> : null}
+    <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 transition-[width] duration-200 motion-reduce:transition-none lg:block ${desktopCollapsed ? 'w-24' : 'w-72'}`}><Sidebar shopName={shopName} openLogout={openLogout} collapsed={desktopCollapsed} toggleCollapsed={toggleDesktopSidebar} /></aside>
+    {mobileOpen ? <div className="fixed inset-0 z-40 lg:hidden"><button type="button" aria-label="Close navigation overlay" className="absolute inset-0 bg-slate-950/45" onClick={() => setMobileOpen(false)} /><aside className="relative h-full w-[min(20rem,88vw)] border-r border-slate-200 shadow-2xl"><Sidebar shopName={shopName} close={() => setMobileOpen(false)} openLogout={openLogout} /></aside></div> : null}
     <header className="sticky top-0 z-20 flex min-h-[4.5rem] items-center gap-3 border-b border-white/10 bg-[#103955]/[0.94] px-4 text-white shadow-sm backdrop-blur-sm supports-[backdrop-filter]:bg-[#103955]/[0.92] sm:gap-4 sm:px-6 lg:px-8">
       <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen} className="grid size-11 shrink-0 place-items-center rounded-lg outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955] lg:hidden"><Icon name="menu" /></button>
       <div className="ml-auto flex shrink-0 items-center gap-2">

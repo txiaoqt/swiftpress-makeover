@@ -1,6 +1,8 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import { StaffManagementWorkspace } from '../../../components/super-admin/staff-management'
 import { getStaffManagement } from '../../../lib/super-admin/staff-management'
 
 export default async function StaffPage() {
-  return <StaffManagementWorkspace management={await getStaffManagement()} />
+  const { shop_name: shopName } = await getPublicShopBranding()
+  return <StaffManagementWorkspace shopName={shopName} management={await getStaffManagement()} />
 }

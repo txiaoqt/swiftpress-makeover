@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Inter } from 'next/font/google'
 import { notFound, redirect } from 'next/navigation'
-import { CustomerHeader } from '../../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../../components/layout/customer-branding-header'
 import { requireRegisteredCustomer } from '../../../../lib/auth/registered-customer'
 import {
   parseRegisteredCustomerUploadContext,

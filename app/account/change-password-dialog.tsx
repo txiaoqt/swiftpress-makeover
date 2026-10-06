@@ -13,7 +13,7 @@ const initialState: ChangePasswordActionState = {
   message: '',
 }
 
-export function ChangePasswordDialog({ email }: { email: string }) {
+export function ChangePasswordDialog({ email, shopName }: { email: string; shopName: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [state, formAction, pending] = useActionState(
     requestAuthenticatedPasswordResetAction,
@@ -41,7 +41,7 @@ export function ChangePasswordDialog({ email }: { email: string }) {
 
         <div className="flex items-center gap-2 pr-10">
           <Image src="/branding/swiftpress-logo.png" alt="" width={36} height={36} />
-          <span className="text-lg font-bold tracking-tight text-[#123f5a]">SwiftPress</span>
+          <span className="text-lg font-bold tracking-tight text-[#123f5a]">{shopName}</span>
         </div>
 
         <h2 id="change-password-heading" className="mt-5 text-2xl font-bold tracking-tight text-slate-950">{state.status === 'success' ? 'Check your email' : 'Change Password'}</h2>

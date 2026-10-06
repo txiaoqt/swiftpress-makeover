@@ -1,9 +1,11 @@
+import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Image from 'next/image'
 import Link from 'next/link'
 import { getGuestSession } from '../../lib/auth/guest-session'
 import { recoverAnchoredGuestOrder } from '../../lib/guest/anchored-order-recovery'
 
 export default async function GuestLayout({ children }: { children: React.ReactNode }) {
+  const { shop_name: shopName } = await getPublicShopBranding()
   const session = await getGuestSession()
   const canChooseService = session?.status === 'open'
   const recovery = session?.status === 'anchored' ? await recoverAnchoredGuestOrder(session) : null
@@ -13,7 +15,7 @@ export default async function GuestLayout({ children }: { children: React.ReactN
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <Link
             href="/"
-            aria-label="SwiftPress home"
+            aria-label={`${shopName} home`}
             className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
           >
             <span className="grid size-10 place-items-center rounded-md bg-white p-0.5">
@@ -25,8 +27,8 @@ export default async function GuestLayout({ children }: { children: React.ReactN
                 priority
               />
             </span>
-            <span className="text-xl font-bold tracking-tight text-white">
-              SwiftPress
+            <span className="min-w-0 break-words text-xl font-bold tracking-tight text-white">
+              {shopName}
             </span>
           </Link>
 

@@ -79,7 +79,7 @@ function duration(value: number | null): string {
   return [hours ? `${hours} hr` : '', minutes ? `${minutes} min` : '', remainder || (!hours && !minutes) ? `${remainder} sec` : ''].filter(Boolean).join(' ')
 }
 
-export function ReportingAndExport({ report, period, printMode = false }: { report: SuperAdminReport; period: ReportPeriod; printMode?: boolean }) {
+export function ReportingAndExport({ shopName, report, period, printMode = false }: { shopName: string; report: SuperAdminReport; period: ReportPeriod; printMode?: boolean }) {
   const scope = report.report.selected_branch_name ?? 'All branches'
   const k = report.kpis
   const statusCounts = report.order_operations.current_status_counts
@@ -87,7 +87,7 @@ export function ReportingAndExport({ report, period, printMode = false }: { repo
   const tarpaulinHasActivity = report.tarpaulin_production.orders_received > 0 || report.tarpaulin_production.completed_orders > 0 || report.tarpaulin_production.pieces_received > 0 || report.tarpaulin_production.square_feet_received > 0
 
   return <div className={printMode ? 'space-y-5' : 'mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-8'}>
-    {!printMode ? <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl lg:text-[2.5rem]">Reporting &amp; Export</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">Monitor sales, operations, inventory, and customer activity across SwiftPress.</p></div><ReportControls key={`${period.mode}:${period.startDate}:${period.endDate}`} report={report} period={period}/></header> : null}
+    {!printMode ? <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl lg:text-[2.5rem]">Reporting &amp; Export</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">Monitor sales, operations, inventory, and customer activity across {shopName}.</p></div><ReportControls key={`${period.mode}:${period.startDate}:${period.endDate}`} report={report} period={period}/></header> : null}
 
     <section aria-label="Report context" className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><dl className="grid gap-4 sm:grid-cols-3 sm:divide-x sm:divide-slate-200"><div className="flex items-center gap-3 sm:px-4 sm:first:pl-0"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50 text-[#17365d]"><ReportIcon name="scope"/></span><MiniStat label="Scope" value={scope}/></div><div className="flex items-center gap-3 sm:px-4"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50 text-[#17365d]"><ReportIcon name="calendar"/></span><MiniStat label="Reporting Period" value={periodLabel(period.startDate, period.endDate)}/></div><div className="flex items-center gap-3 sm:px-4"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50 text-[#17365d]"><ReportIcon name="clock"/></span><MiniStat label="Generated" value={dateTime.format(new Date(report.report.generated_at))}/></div></dl></section>
 

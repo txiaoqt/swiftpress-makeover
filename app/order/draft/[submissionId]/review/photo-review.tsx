@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { CustomerHeader } from '../../../../../components/layout/customer-header'
+import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { formatPhp } from '../../../../../lib/order/registered-customer-book-binding-cost'
 import { photoAddOnLabel, type PhotoCostPreview } from '../../../../../lib/order/registered-customer-photo-print'
 import { registeredCustomerDraftPath, registeredCustomerPaymentPath } from '../../../../../lib/order/registered-customer-submission'

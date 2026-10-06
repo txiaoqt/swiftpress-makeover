@@ -1,21 +1,5 @@
 import { ActionLink } from "@/components/ui/action-link";
 
-const registeredSteps = [
-  "Create or sign in to a verified SwiftPress account.",
-  "Choose an active branch before the first file upload.",
-  "Choose an eligible service, upload files, and configure the order.",
-  "Review your total and pay online with GCash.",
-  "Track your order and present the required claim details when it is ready.",
-] as const;
-
-const walkInSteps = [
-  "Scan the QR code displayed at the physical SwiftPress branch.",
-  "Use the branch assigned by that QR code for the temporary session.",
-  "Choose an eligible walk-in service, upload files, and configure the order.",
-  "Review the calculated cost and pay through Cash or counter GCash.",
-  "Track and claim your order through the same temporary branch session.",
-] as const;
-
 interface WorkflowCardProps {
   title: string;
   description: string;
@@ -57,7 +41,23 @@ function WorkflowCard({
   );
 }
 
-export function HowItWorksSection() {
+export function HowItWorksSection({ shopName }: { shopName: string }) {
+  const registeredSteps = [
+    `Create or sign in to a verified ${shopName} account.`,
+    "Choose an active branch before the first file upload.",
+    "Choose an eligible service, upload files, and configure the order.",
+    "Review your total and pay online with GCash.",
+    "Track your order and present the required claim details when it is ready.",
+  ] as const;
+
+  const walkInSteps = [
+    `Scan the QR code displayed at the physical ${shopName} branch.`,
+    "Use the branch assigned by that QR code for the temporary session.",
+    "Choose an eligible walk-in service, upload files, and configure the order.",
+    "Review the calculated cost and pay through Cash or counter GCash.",
+    "Track and claim your order through the same temporary branch session.",
+  ] as const;
+
   return (
     <section
       id="how-it-works"
@@ -86,13 +86,13 @@ export function HowItWorksSection() {
         <div className="mt-8 grid gap-5 lg:grid-cols-2 lg:grid-rows-[auto_auto_repeat(5,auto)]">
           <WorkflowCard
             title="Registered Customer"
-            description="For customers using a verified SwiftPress account and an active selected branch."
+            description={`For customers using a verified ${shopName} account and an active selected branch.`}
             steps={registeredSteps}
           />
 
           <WorkflowCard
             title="Walk-in Customer"
-            description="For customers scanning the QR code displayed at their physical SwiftPress branch."
+            description={`For customers scanning the QR code displayed at their physical ${shopName} branch.`}
             steps={walkInSteps}
           />
         </div>

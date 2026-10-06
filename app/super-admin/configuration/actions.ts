@@ -188,7 +188,7 @@ export async function updateConfigurationAction(_state: ConfigurationActionState
   revalidatePath('/super-admin')
   revalidatePath('/super-admin/configuration')
   if (read(form, 'operation') === 'shop') {
-    revalidatePath('/')
+    revalidatePath('/', 'layout')
     revalidatePath('/dashboard')
     revalidatePath('/order/draft/[submissionId]', 'page')
     revalidatePath('/guest/order/draft/[submissionId]/configuration', 'page')

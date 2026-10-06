@@ -13,7 +13,7 @@ const initialState: ResetPasswordActionState = {
   message: "",
 };
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ shopName }: { shopName: string }) {
   const [state, formAction, pending] = useActionState(
     resetPasswordAction,
     initialState,
@@ -64,7 +64,7 @@ export function ResetPasswordForm() {
             href="/"
             className="inline-flex rounded-md text-2xl font-bold tracking-tight text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-4"
           >
-            SwiftPress
+            {shopName}
           </Link>
 
           <h1 className="mt-8 text-3xl font-bold tracking-tight text-slate-950">
@@ -72,7 +72,7 @@ export function ResetPasswordForm() {
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-slate-600">
-            Choose a new password for your SwiftPress account.
+            Choose a new password for your {shopName} account.
           </p>
         </div>
 

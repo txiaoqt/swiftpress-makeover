@@ -4,7 +4,7 @@ export function SwiftPressWordmark() {
   return (
     <Link
       href="/"
-      aria-label="SwiftPress home"
+      aria-label="Home"
       className="inline-flex items-center gap-2.5 rounded-xl font-bold tracking-tight text-slate-950"
     >
       <span
@@ -36,7 +36,7 @@ export function SwiftPressWordmark() {
       </span>
 
       <span className="text-xl">
-        Swift<span className="text-blue-600">Press</span>
+        Home
       </span>
     </Link>
   );

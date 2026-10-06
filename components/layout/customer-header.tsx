@@ -9,6 +9,7 @@ import { signOutRegisteredCustomerAction } from '../../lib/auth/customer-sign-ou
 import { CustomerAccountMenu } from './customer-account-menu'
 
 export type CustomerHeaderProps = {
+  shopName: string
   notifications?: NotificationSnapshot
   showBranchLink?: boolean
   variant?: 'default' | 'dashboard' | 'order'
@@ -28,6 +29,7 @@ function getActiveNavigationItem(pathname: string): ActiveNavigationItem | undef
 }
 
 export function CustomerHeader({
+  shopName,
   notifications,
   showBranchLink = true,
   variant = 'default',
@@ -42,7 +44,7 @@ export function CustomerHeader({
     return (
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#123f5b]/95 text-white backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-7xl items-center px-5 py-3 sm:px-8 lg:px-10">
-          <div aria-label="SwiftPress" className="flex w-fit items-center gap-2">
+          <div aria-label={shopName} className="flex w-fit items-center gap-2">
             <span className="grid size-10 place-items-center rounded-md bg-white p-0.5">
               <Image
                 src="/branding/swiftpress-logo.png"
@@ -52,8 +54,8 @@ export function CustomerHeader({
                 priority
               />
             </span>
-            <span className="text-xl font-bold tracking-tight text-white">
-              SwiftPress
+            <span className="min-w-0 break-words text-xl font-bold tracking-tight text-white">
+              {shopName}
             </span>
           </div>
         </div>
@@ -67,8 +69,8 @@ export function CustomerHeader({
         <div className="px-5 sm:px-8">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <Link
-              href="/"
-              aria-label="SwiftPress home"
+              href="/dashboard"
+              aria-label={`${shopName} home`}
               className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b]"
             >
               <span className="grid size-10 place-items-center rounded-md bg-white p-0.5">
@@ -80,8 +82,8 @@ export function CustomerHeader({
                   priority
                 />
               </span>
-              <span className="text-xl font-bold tracking-tight text-white">
-                SwiftPress
+              <span className="min-w-0 break-words text-xl font-bold tracking-tight text-white">
+                {shopName}
               </span>
             </Link>
 
@@ -114,7 +116,7 @@ export function CustomerHeader({
                 Orders
               </Link>
               <NotificationBell role="customer" initial={notifications} />
-              <CustomerAccountMenu
+              <CustomerAccountMenu shopName={shopName}
                 active={resolvedActiveItem === 'account'}
                 activeSubmissionId={activeSubmissionId}
               />
@@ -129,8 +131,8 @@ export function CustomerHeader({
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
         <Link
-          href="/"
-          aria-label="SwiftPress home"
+          href="/dashboard"
+          aria-label={`${shopName} home`}
           className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
         >
           <Image
@@ -140,8 +142,8 @@ export function CustomerHeader({
             height={40}
             priority
           />
-          <span className="text-xl font-bold tracking-tight text-[#123f5a]">
-            SwiftPress
+          <span className="min-w-0 break-words text-xl font-bold tracking-tight text-[#123f5a]">
+            {shopName}
           </span>
         </Link>
 

@@ -1,7 +1,9 @@
 import 'server-only'
 
+import { cache } from 'react'
+
 import { requireBranchAdmin } from '../auth/branch-admin'
-import { getStandardQueueSchedule, serviceLabels, type StaffOrderType, type StaffStatus, type StandardQueueScheduleItem } from './branch-admin-workspace'
+import { getStandardQueueSchedule, parseStandardQueueSchedule, parseStandardQueueItem, serviceLabels, type StaffOrderType, type StaffStatus, type StandardQueueScheduleItem } from './branch-admin-workspace'
 
 type JsonRecord = Record<string, unknown>
 export const standardServices = ['bw_print', 'colored_print', 'book_binding', 'photo_print'] as const
@@ -75,7 +77,7 @@ function finishingLabel(items: JsonRecord[]) {
   return [...new Set(labels)].sort((a, b) => a.localeCompare(b)).join(', ')
 }
 
-export async function getStandardOperations(): Promise<StandardOperationOrder[]> {
+async function getLegacyStandardOperations(): Promise<StandardOperationOrder[]> {
   const { supabase } = await requireBranchAdmin()
   const schedule = await getStandardQueueSchedule()
   const scheduleById = new Map(schedule.items.map((item) => [item.orderId, item]))
@@ -173,9 +175,87 @@ export async function getStandardOperations(): Promise<StandardOperationOrder[]>
   return orders
 }
 
+const workspaceOrderKeys = ['id', 'order_reference', 'customer_name', 'order_type', 'service_code', 'status',
+  'quantity', 'total_pages', 'printable_pages', 'blank_pages', 'paper_size', 'paper_stock_display_name',
+  'position', 'earliest_ready_at', 'created_at', 'finishing_items', 'standard_queue']
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function parseStandardWorkspace(data: unknown): { orders: StandardOperationOrder[]; capacity: StandardCapacity } {
+  if (!record(data) || data.contract_version !== 1 || Object.keys(data).length !== 3 || !Array.isArray(data.orders)) {
+    throw new Error('SwiftPress received an invalid Standard workspace contract.')
+  }
+  const schedule = parseStandardQueueSchedule(data.schedule)
+  const byId = new Map(schedule.items.map((item) => [item.orderId, item]))
+  const seenIds = new Set<string>()
+  const confirmedIds = new Set<string>()
+  const orders = data.orders.map((value: unknown): StandardOperationOrder => {
+    if (!record(value) || Object.keys(value).length !== workspaceOrderKeys.length ||
+        !workspaceOrderKeys.every((key) => key in value) || !text(value.id) || !uuidPattern.test(value.id) ||
+        seenIds.has(value.id) || !standardService(value.service_code) || !['registered', 'walk_in'].includes(String(value.order_type)) ||
+        !['confirmed', 'processing', 'ready_for_claiming'].includes(String(value.status)) ||
+        !text(value.order_reference) || !text(value.customer_name) || !integer(value.quantity) || value.quantity < 1 ||
+        ![value.total_pages, value.printable_pages, value.blank_pages].every((count) => nullableInteger(count) && (count === null || count >= 0)) ||
+        !nullableText(value.paper_size) || !nullableText(value.paper_stock_display_name) || !nullableInteger(value.position) ||
+        !nullableText(value.earliest_ready_at) || !text(value.created_at) ||
+        !Array.isArray(value.finishing_items) || !value.finishing_items.every(record)) {
+      throw new Error('SwiftPress received an invalid Standard workspace order.')
+    }
+    seenIds.add(value.id)
+    const standardQueue = value.standard_queue === null ? null : parseStandardQueueItem(value.standard_queue)
+    const expected = byId.get(value.id)
+    if (value.status === 'confirmed') {
+      if (!standardQueue || !expected || standardQueue.orderId !== value.id ||
+          standardQueue.serviceCode !== value.service_code || standardQueue.orderType !== value.order_type ||
+          value.position !== expected.effectivePosition || JSON.stringify(standardQueue) !== JSON.stringify(expected)) {
+        throw new Error('SwiftPress Standard order is missing from the authoritative schedule.')
+      }
+      confirmedIds.add(value.id)
+    } else if (standardQueue !== null || value.position !== null) {
+      throw new Error('SwiftPress received a queue position for nonwaiting Standard work.')
+    }
+    return { id: value.id, orderReference: value.order_reference, customerDisplayName: value.customer_name,
+      orderType: value.order_type as StaffOrderType, serviceCode: value.service_code, serviceDisplayName: serviceLabels[value.service_code],
+      status: value.status as StandardOperationOrder['status'], quantity: value.quantity,
+      totalPages: value.total_pages as number | null, printablePages: value.printable_pages as number | null,
+      blankPages: value.blank_pages as number | null, paperSize: value.paper_size, paperStockDisplayName: value.paper_stock_display_name,
+      position: value.position, standardQueue, earliestReadyAt: value.earliest_ready_at, createdAt: value.created_at,
+      finishingItems: value.finishing_items }
+  })
+  if (confirmedIds.size !== schedule.items.length || schedule.items.some((item) => !confirmedIds.has(item.orderId))) {
+    throw new Error('SwiftPress Standard queue schedule has an unmatched order.')
+  }
+  return { orders, capacity: { capacity: schedule.capacity, inUse: schedule.inUse } }
+}
+
+// React cache deduplicates within the server render request, never across users.
+const getStandardWorkspace = cache(async () => {
+  const { supabase } = await requireBranchAdmin()
+  const { data, error } = await supabase.rpc('get_branch_standard_operations_workspace')
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    const orders = await getLegacyStandardOperations()
+    const schedule = await getStandardQueueSchedule()
+    return { orders, capacity: { capacity: schedule.capacity, inUse: schedule.inUse } }
+  }
+  if (error) {
+    console.error({ operation: 'getStandardOperations', context: 'Standard workspace RPC failed',
+      errorCode: error.code, errorMessage: error.message, errorDetails: error.details, errorHint: error.hint })
+    throw new Error('SwiftPress could not load the complete Standard workspace.')
+  }
+  try {
+    return parseStandardWorkspace(data)
+  } catch (error) {
+    console.error({ operation: 'getStandardOperations', context: 'Standard workspace projection failed validation',
+      errorCode: null, errorMessage: null, errorDetails: null, errorHint: null })
+    throw error
+  }
+})
+
+export async function getStandardOperations(): Promise<StandardOperationOrder[]> {
+  return (await getStandardWorkspace()).orders
+}
+
 export async function getStandardCapacity(): Promise<StandardCapacity> {
-  const schedule = await getStandardQueueSchedule()
-  return { capacity: schedule.capacity, inUse: schedule.inUse }
+  return (await getStandardWorkspace()).capacity
 }
 
 export function buildSuggestedBatches(orders: StandardOperationOrder[]): SuggestedBatch[] {

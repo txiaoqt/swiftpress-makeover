@@ -1,14 +1,13 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { readGuestCredentials } from '../../../../../../lib/auth/guest-session'
-import { parseRegisteredCustomerAnalysisResults } from '../../../../../../lib/order/registered-customer-analysis-results'
+import { readGuestAnalysisOverview } from '../../../../../../lib/guest/guest-analysis-overview'
 import { parseBwAnalysisResults } from '../../../../../../lib/order/registered-customer-bw-print'
 import { coloredPageContentLabel, parseColoredAnalysisResults } from '../../../../../../lib/order/registered-customer-colored-print'
 import { bwPageBaseAnalysisLabel } from '../../../../../order/draft/[submissionId]/analysis/bw-page-base-analysis-label'
 import { createAdminClient } from '../../../../../../lib/supabase/admin'
 import { logGuestRpcDiagnostic } from '../../../../../../lib/guest/guest-rpc-diagnostic'
 import { guestServiceLabel } from '../../../../../../lib/guest/presentation'
-import { guestAnalysisObservationState } from '../../../../../../lib/guest/guest-analysis-observation'
 import { GuestCanonicalPreview } from '../../../../canonical-preview'
 import { GuestWorkflowProgress } from '../../../../workflow-progress'
 
@@ -22,27 +21,14 @@ export default async function GuestAnalysisPage({ params }: { params: Promise<{ 
   if (!credentials) redirect('/guest/session-ended')
   const admin = createAdminClient()
   const args = { p_session_id: credentials.sessionId, p_access_token: credentials.token, p_submission_id: submissionId }
-  const { data, error } = await admin.rpc('get_guest_file_analysis_results', args)
-  if (error) logGuestRpcDiagnostic({ rpc: 'get_guest_file_analysis_results', stage: 'rpc_error', error, data })
-  if (error?.code === '28000') redirect('/guest/session-ended')
-  if (error || !data) notFound()
-  const results = parseRegisteredCustomerAnalysisResults(data)
-  if (!results) {
-    logGuestRpcDiagnostic({ rpc: 'get_guest_file_analysis_results', stage: 'parser_rejection', error: null, data })
-    notFound()
-  }
-  if (results.submission_id !== submissionId) {
-    logGuestRpcDiagnostic({ rpc: 'get_guest_file_analysis_results', stage: 'identity_mismatch', error: null, data })
-    notFound()
-  }
+  const { results, errorCode } = await readGuestAnalysisOverview(credentials, submissionId, admin)
+  if (errorCode === '28000') redirect('/guest/session-ended')
+  if (errorCode === 'P0002') notFound()
+  if (errorCode || !results) throw new Error('SwiftPress could not load the document analysis overview')
   const isBwPrint = results.service_code === 'bw_print'
   const isColoredPrint = results.service_code === 'colored_print'
   const isBookBinding = results.service_code === 'book_binding'
-  if (!isBwPrint && !isColoredPrint && !isBookBinding) {
-    logGuestRpcDiagnostic({ rpc: 'get_guest_file_analysis_results', stage: 'service_mismatch', error: null, data })
-    notFound()
-  }
-  if (guestAnalysisObservationState(results) !== 'completed') redirect(`/guest/order/draft/${submissionId}`)
+  if (results.state !== 'completed') redirect(`/guest/order/draft/${submissionId}`)
   const complete = true
   let bw: ReturnType<typeof parseBwAnalysisResults> = null
   let colored: ReturnType<typeof parseColoredAnalysisResults> = null

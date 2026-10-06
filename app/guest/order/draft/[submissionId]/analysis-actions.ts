@@ -6,10 +6,7 @@ import {
   checkRegisteredCustomerAnalyzerReadiness,
   type RegisteredCustomerAnalyzerReadiness,
 } from '../../../../../lib/order/registered-customer-analyzer-client'
-import {
-  parseRegisteredCustomerAnalysisResults,
-  type RegisteredCustomerAnalysisResult,
-} from '../../../../../lib/order/registered-customer-analysis-results'
+import { readGuestAnalysisOverview } from '../../../../../lib/guest/guest-analysis-overview'
 import { createAdminClient } from '../../../../../lib/supabase/admin'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -23,21 +20,6 @@ export type GuestAnalysisServiceReadinessResult = {
 
 function normalizeSubmissionId(value: unknown) {
   return typeof value === 'string' && uuidPattern.test(value) ? value.toLowerCase() : null
-}
-
-async function readGuestResults(
-  credentials: { sessionId: string; token: string },
-  submissionId: string,
-): Promise<{ results: RegisteredCustomerAnalysisResult | null; expired: boolean }> {
-  const { data, error } = await createAdminClient().rpc('get_guest_file_analysis_results', {
-    p_session_id: credentials.sessionId,
-    p_access_token: credentials.token,
-    p_submission_id: submissionId,
-  })
-  return {
-    results: error ? null : parseRegisteredCustomerAnalysisResults(data),
-    expired: error?.code === '28000',
-  }
 }
 
 export async function checkGuestAnalysisServiceReadiness():
@@ -67,15 +49,20 @@ export async function proceedToGuestAnalysis(
   })
   if (uploadContext.error?.code === '28000') return { status: 'expired' }
   if (uploadContext.error || !uploadContext.data || typeof uploadContext.data !== 'object') return { status: 'unavailable' }
-  const pendingRemovals = (uploadContext.data as Record<string, unknown>).pending_removals
+  const uploadData = uploadContext.data as Record<string, unknown>
+  const pendingRemovals = uploadData.pending_removals
   if (!Array.isArray(pendingRemovals)) return { status: 'unavailable' }
+  const serviceCode = uploadData.service_code
+  if (typeof serviceCode !== 'string') return { status: 'unavailable' }
   if (pendingRemovals.length > 0) return { status: 'blocked' }
+  if (!['bw_print', 'colored_print', 'book_binding'].includes(serviceCode)) return { status: 'blocked' }
 
-  const initialRead = await readGuestResults(credentials, normalizedSubmissionId)
-  if (initialRead.expired) return { status: 'expired' }
+  const initialRead = await readGuestAnalysisOverview(credentials, normalizedSubmissionId)
+  if (initialRead.errorCode === '28000') return { status: 'expired' }
   const initial = initialRead.results
-  if (!initial || initial.submission_id !== normalizedSubmissionId) return { status: 'unavailable' }
-  if (!['bw_print', 'colored_print', 'book_binding'].includes(initial.service_code)) return { status: 'blocked' }
+  if (!initial || initial.submission_id !== normalizedSubmissionId || initial.service_code !== serviceCode) {
+    return { status: 'unavailable' }
+  }
   if (initial.files.length === 0 || initial.files.some((file) => file.validation_status !== 'valid')) {
     return { status: 'blocked' }
   }
@@ -99,8 +86,8 @@ export async function proceedToGuestAnalysis(
   }))
   if (starts.some((available) => !available)) return { status: 'unavailable' }
 
-  const reconciledRead = await readGuestResults(credentials, normalizedSubmissionId)
-  if (reconciledRead.expired) return { status: 'expired' }
+  const reconciledRead = await readGuestAnalysisOverview(credentials, normalizedSubmissionId)
+  if (reconciledRead.errorCode === '28000') return { status: 'expired' }
   const reconciled = reconciledRead.results
   if (!reconciled || reconciled.submission_id !== normalizedSubmissionId || reconciled.service_code !== initial.service_code) {
     return { status: 'unavailable' }

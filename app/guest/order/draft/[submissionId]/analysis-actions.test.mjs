@@ -16,9 +16,12 @@ function loadAction({
   initial,
   reconciled = initial,
   initialError = null,
+  missingOverviewCode = null,
+  malformedOverview = false,
   canonical = true,
   analyzerAvailable = true,
   pendingRemoval = false,
+  uploadService = { service_code: initial?.service_code ?? 'bw_print' },
 } = {}) {
   let resultReads = 0
   const analyzerCalls = []
@@ -27,17 +30,36 @@ function loadAction({
     rpc: async (name, args) => {
       rpcCalls.push([name, args])
       if (name === 'get_guest_upload_context') return {
-        data: { pending_removals: pendingRemoval ? [{ id: fileId }] : [] }, error: null,
+        data: { ...uploadService, pending_removals: pendingRemoval ? [{ id: fileId }] : [] }, error: null,
       }
       if (name === 'validate_guest_access_token') return { data: {}, error: null }
       if (name === 'get_guest_canonical_preview_artifact') {
         return canonical ? { data: { file_id: fileId }, error: null } : { data: null, error: { code: 'P0002' } }
       }
+      if (name === 'get_guest_analysis_overview' && missingOverviewCode) return { data: null, error: { code: missingOverviewCode } }
+      if (name === 'get_guest_analysis_overview' && malformedOverview) return { data: {}, error: null }
       resultReads++
       if (resultReads === 1 && initialError) return { data: null, error: initialError }
       return { data: resultReads === 1 ? initial : reconciled, error: null }
     },
   }
+  function loadModule(relativePath, dependencies = {}) {
+    const moduleExports = {}
+    const moduleSource = readFileSync(new URL(relativePath, import.meta.url), 'utf8')
+    vm.runInNewContext(ts.transpileModule(moduleSource, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText, { exports: moduleExports, require: (name) => dependencies[name], setTimeout, clearTimeout, AbortController })
+    return moduleExports
+  }
+  const observation = loadModule('../../../../../lib/guest/guest-analysis-observation.ts')
+  const legacyParser = loadModule('../../../../../lib/order/registered-customer-analysis-results.ts')
+  const overview = loadModule('../../../../../lib/guest/guest-analysis-overview.ts', {
+    'server-only': {},
+    '../order/registered-customer-analysis-results': legacyParser,
+    '../supabase/admin': { createAdminClient: () => admin },
+    './guest-analysis-observation': observation,
+    './guest-rpc-diagnostic': { logGuestRpcDiagnostic: () => {} },
+  })
   const exports = {}
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -53,9 +75,7 @@ function loadAction({
           return { available: analyzerAvailable }
         },
       },
-      '../../../../../lib/order/registered-customer-analysis-results': {
-        parseRegisteredCustomerAnalysisResults: (value) => value,
-      },
+      '../../../../../lib/guest/guest-analysis-overview': overview,
       '../../../../../lib/supabase/admin': { createAdminClient: () => admin },
     })[name],
   })
@@ -73,6 +93,7 @@ function results(service = 'bw_print', validation = 'valid', analysis = null) {
   return {
     submission_id: submissionId,
     service_code: service,
+    state: analysis?.status ?? 'idle',
     files: [{ file_id: fileId, file_sequence: 1, original_file_name: 'redacted', validation_status: validation, analysis }],
   }
 }
@@ -92,8 +113,30 @@ for (const service of ['unknown', 'photo_print', 'tarpaulin_printing']) {
     const action = loadAction({ initial: results(service) })
     assert.equal((await action.exports.proceedToGuestAnalysis(submissionId)).status, 'blocked')
     assert.equal(action.analyzerCalls.length, 0)
+    assert.equal(action.resultReads(), 0)
+    assert.deepEqual(action.rpcCalls.map(([name]) => name), ['get_guest_upload_context'])
   })
 }
+
+test('missing or non-string upload service fails closed before overview reading', async () => {
+  for (const uploadService of [{}, { service_code: null }, { service_code: 123 }]) {
+    const action = loadAction({ initial: results(), uploadService })
+    assert.equal((await action.exports.proceedToGuestAnalysis(submissionId)).status, 'unavailable')
+    assert.equal(action.resultReads(), 0)
+    assert.equal(action.analyzerCalls.length, 0)
+    assert.deepEqual(action.rpcCalls.map(([name]) => name), ['get_guest_upload_context'])
+  }
+})
+
+test('upload context and overview service identities must remain consistent', async () => {
+  const initialMismatch = loadAction({ initial: results(), uploadService: { service_code: 'colored_print' } })
+  assert.equal((await initialMismatch.exports.proceedToGuestAnalysis(submissionId)).status, 'unavailable')
+  assert.equal(initialMismatch.resultReads(), 1)
+  assert.equal(initialMismatch.analyzerCalls.length, 0)
+  const reconciledMismatch = loadAction({ initial: results(), reconciled: results('colored_print', 'valid', { status: 'queued', total_pages: null }) })
+  assert.equal((await reconciledMismatch.exports.proceedToGuestAnalysis(submissionId)).status, 'unavailable')
+  assert.equal(reconciledMismatch.resultReads(), 2)
+})
 
 test('zero, pending, invalid, and noncanonical files are blocked', async () => {
   const zero = loadAction({ initial: { ...results(), files: [] } })
@@ -110,7 +153,7 @@ test('zero, pending, invalid, and noncanonical files are blocked', async () => {
 
 for (const service of ['bw_print', 'colored_print', 'book_binding']) {
   test(`valid ${service} starts only its eligible file and rereads authority`, async () => {
-    const queued = { status: 'queued', total_pages: null, pages: [] }
+    const queued = { status: 'queued', total_pages: null }
     const action = loadAction({ initial: results(service), reconciled: results(service, 'valid', queued) })
     assert.equal((await action.exports.proceedToGuestAnalysis(submissionId)).status, 'ready')
     assert.deepEqual(action.analyzerCalls, [fileId])
@@ -119,12 +162,12 @@ for (const service of ['bw_print', 'colored_print', 'book_binding']) {
 }
 
 test('completed analysis is preserved and active analysis is safely reconciled', async () => {
-  const completed = { status: 'completed', total_pages: 1, pages: [] }
+  const completed = { status: 'completed', total_pages: 1 }
   const preserved = loadAction({ initial: results('book_binding', 'valid', completed) })
   assert.equal((await preserved.exports.proceedToGuestAnalysis(submissionId)).status, 'ready')
   assert.equal(preserved.analyzerCalls.length, 0)
   for (const status of ['queued', 'processing']) {
-    const active = { status, total_pages: null, pages: [] }
+    const active = { status, total_pages: null }
     const action = loadAction({ initial: results('bw_print', 'valid', active), reconciled: results('bw_print', 'valid', active) })
     assert.equal((await action.exports.proceedToGuestAnalysis(submissionId)).status, 'ready')
     assert.deepEqual(action.analyzerCalls, [fileId])
@@ -132,10 +175,45 @@ test('completed analysis is preserved and active analysis is safely reconciled',
 })
 
 test('failed analysis is never restarted and action results expose no credential', async () => {
-  const failed = { status: 'failed', total_pages: null, pages: [] }
+  const failed = { status: 'failed', total_pages: null }
   const action = loadAction({ initial: results('bw_print', 'valid', failed) })
   const result = await action.exports.proceedToGuestAnalysis(submissionId)
   assert.equal(result.status, 'failed')
   assert.equal(action.analyzerCalls.length, 0)
   assert.doesNotMatch(JSON.stringify(result), /test-token|access_token|cookie|secret/i)
+})
+
+function legacyResults(value) {
+  const { state, ...legacy } = value
+  void state
+  return { ...legacy, files: legacy.files.map(file => ({ ...file,
+    analysis: file.analysis ? { ...file.analysis, pages: [] } : null,
+  })) }
+}
+
+test('normal Proceed uses overview twice and never calls the generic RPC', async () => {
+  const action = loadAction({ initial: results('book_binding', 'valid', { status: 'completed', total_pages: 1 }) })
+  assert.equal((await action.exports.proceedToGuestAnalysis(submissionId)).status, 'ready')
+  assert.equal(action.rpcCalls.filter(([name]) => name === 'get_guest_analysis_overview').length, 2)
+  assert.equal(action.rpcCalls.filter(([name]) => name === 'get_guest_file_analysis_results').length, 0)
+})
+
+for (const code of ['PGRST202', '42883']) {
+  test(`Proceed with old DB falls back only for ${code}`, async () => {
+    const action = loadAction({ missingOverviewCode: code,
+      initial: legacyResults(results('book_binding', 'valid', { status: 'completed', total_pages: 1 })),
+    })
+    assert.equal((await action.exports.proceedToGuestAnalysis(submissionId)).status, 'ready')
+    assert.equal(action.rpcCalls.filter(([name]) => name === 'get_guest_analysis_overview').length, 2)
+    assert.equal(action.rpcCalls.filter(([name]) => name === 'get_guest_file_analysis_results').length, 2)
+  })
+}
+
+test('57014 and malformed present overview never use expensive fallback', async () => {
+  for (const options of [{ initialError: { code: '57014' } }, { malformedOverview: true }]) {
+    const action = loadAction({ initial: results(), ...options })
+    assert.equal((await action.exports.proceedToGuestAnalysis(submissionId)).status, 'unavailable')
+    assert.equal(action.rpcCalls.filter(([name]) => name === 'get_guest_file_analysis_results').length, 0)
+    assert.equal(action.analyzerCalls.length, 0)
+  }
 })

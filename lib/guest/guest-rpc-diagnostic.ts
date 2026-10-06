@@ -14,6 +14,7 @@ const storagePathPattern = /\b(?:walk-in|registered)\/[^\s"'<>]+/gi
 const windowsPathPattern = /\b[A-Z]:\\[^\r\n"'<>]+/gi
 
 type GuestRpcName =
+  | 'get_guest_analysis_overview'
   | 'get_guest_submission'
   | 'get_guest_file_analysis_results'
   | 'get_guest_bw_print_analysis_results'

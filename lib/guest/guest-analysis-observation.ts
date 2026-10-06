@@ -1,5 +1,3 @@
-import type { RegisteredCustomerAnalysisResult } from '../order/registered-customer-analysis-results'
-
 export type GuestAnalysisObservationState =
   | 'idle'
   | 'queued'
@@ -12,7 +10,7 @@ export type GuestAnalysisStatusResponse =
   | { state: 'expired' }
 
 export function guestAnalysisObservationState(
-  results: RegisteredCustomerAnalysisResult,
+  results: { files: Array<{ analysis: null | { status: Exclude<GuestAnalysisObservationState, 'idle'> } }> },
 ): GuestAnalysisObservationState {
   if (results.files.some((file) => file.analysis?.status === 'failed')) return 'failed'
   if (results.files.length > 0 && results.files.every((file) => file.analysis?.status === 'completed')) return 'completed'
@@ -27,7 +25,8 @@ type ObservationOptions = {
   onCompleted: () => void
   onExpired: () => void
   initiallyObservedActive?: boolean
-  intervalMs?: number
+  normalIntervalMs?: number
+  errorIntervalMs?: number
   schedule?: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>
   cancel?: (handle: ReturnType<typeof setTimeout>) => void
 }
@@ -41,7 +40,8 @@ export function createGuestAnalysisObserver(options: ObservationOptions) {
   let controller: AbortController | null = null
   const schedule = options.schedule ?? ((callback, delay) => setTimeout(callback, delay))
   const cancel = options.cancel ?? ((handle) => clearTimeout(handle))
-  const intervalMs = options.intervalMs ?? 1500
+  const normalIntervalMs = options.normalIntervalMs ?? 1500
+  const errorIntervalMs = options.errorIntervalMs ?? 5000
 
   function stop() {
     stopped = true
@@ -50,7 +50,7 @@ export function createGuestAnalysisObserver(options: ObservationOptions) {
     timer = null
   }
 
-  function scheduleNext() {
+  function scheduleNext(intervalMs: number) {
     if (!stopped && timer === null) {
       timer = schedule(() => {
         timer = null
@@ -74,7 +74,7 @@ export function createGuestAnalysisObserver(options: ObservationOptions) {
       options.onState(result.state)
       if (result.state === 'queued' || result.state === 'processing') {
         observedActive = true
-        scheduleNext()
+        scheduleNext(normalIntervalMs)
         return
       }
       if (result.state === 'completed' && observedActive && !navigationStarted) {
@@ -85,7 +85,7 @@ export function createGuestAnalysisObserver(options: ObservationOptions) {
       }
       stop()
     } catch {
-      if (!stopped) scheduleNext()
+      if (!stopped) scheduleNext(errorIntervalMs)
     } finally {
       inFlight = false
       controller = null

@@ -97,6 +97,7 @@ export function GuestFileUpload({
         )
         const body = await readGuestJson(response)
         if (response.status === 401 || body.state === 'expired') return { state: 'expired' }
+        if (!response.ok) throw new Error('Document analysis status is temporarily unavailable.')
         const state = body.state
         if (state !== 'idle' && state !== 'queued' && state !== 'processing' && state !== 'completed' && state !== 'failed') {
           throw new Error('Invalid analysis status response.')

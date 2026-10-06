@@ -329,7 +329,7 @@ export function GuestFileUpload({
     {analysisBusy || analysisState === 'queued' || analysisState === 'processing' ? (
       <div role="status" className="mx-auto mt-6 flex w-full items-center justify-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm font-semibold text-[#19285f] sm:w-[70%]">
         <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-blue-200 border-t-[#4774f6]" />
-        {analysisState === 'processing' ? 'Analyzing your document...' : analysisState === 'queued' ? 'Document analysis is queued.' : 'Document analysis is starting...'}
+        {analysisState === 'processing' ? 'Analyzing your document...' : analysisState === 'queued' ? 'Analyzing your document...' : 'Document analysis is starting...'}
       </div>
     ) : null}
     <div className="mx-auto mt-6 flex w-full flex-col items-center gap-3 sm:w-[70%]">

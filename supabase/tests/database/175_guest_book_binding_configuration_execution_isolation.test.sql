@@ -245,6 +245,10 @@ INSERT INTO public.branches(id,name,address,is_active)
 VALUES
   ('00000000-0000-4000-8000-000000175001','Guest Book 175','QA',true),
   ('00000000-0000-4000-8000-000000175009','Wrong Branch 175','QA',true);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000175001';
 
 INSERT INTO public.guest_sessions(
   id,branch_id,access_token_hash,status,submission_expires_at

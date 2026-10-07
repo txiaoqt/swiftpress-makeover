@@ -437,6 +437,10 @@ VALUES
    'B&W Isolation Branch 168', 'QA 168', true),
   ('00000000-0000-4000-8000-000000168002',
    'B&W Isolation Other Branch 168', 'QA Other 168', true);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000168001' OR id='00000000-0000-4000-8000-000000168002';
 
 SELECT pg_catalog.set_config(
   'request.jwt.claims', '{"role":"service_role"}', true

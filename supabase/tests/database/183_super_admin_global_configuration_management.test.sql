@@ -60,6 +60,10 @@ INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,r
 ('00000000-0000-4000-8000-000000183004','authenticated','authenticated','sa3-inactive@swiftpress.invalid','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000183005','authenticated','authenticated','sa3-noprofile@swiftpress.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.branches(id,name,address,is_active) VALUES('00000000-0000-4000-8000-000000183010','SA3 Test Branch','Test',false);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000183010';
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES
 ('00000000-0000-4000-8000-000000183001','SA3 Super','super_admin',NULL,true),
 ('00000000-0000-4000-8000-000000183002','SA3 Customer','customer',NULL,true),
@@ -112,6 +116,7 @@ SELECT public.set_super_admin_service_active('bw_print',false,true);
 SELECT ok(EXISTS(SELECT 1 FROM public.public_service_catalog WHERE code='bw_print'),'service restored to public catalog');
 SELECT throws_ok($$SELECT public.set_super_admin_service_active('unknown',true,false)$$,'22023','Invalid service activation','unknown service rejected');
 
+UPDATE public.branches SET is_active=true WHERE id='00000000-0000-4000-8000-000000183010';
 INSERT INTO public.guest_sessions(id,branch_id,access_token_hash,status,submission_expires_at) VALUES('00000000-0000-4000-8000-000000183011','00000000-0000-4000-8000-000000183010','sa3-test-hash','open',now()+interval '30 minutes');
 INSERT INTO public.order_submissions(id,branch_id,customer_id,guest_session_id,service_code,order_type,status,paper_size,quantity,total_pages,subtotal_amount,finishing_amount,addon_amount,total_amount,calculation_snapshot,branch_locked_at,expires_at) VALUES
 ('00000000-0000-4000-8000-000000183101','00000000-0000-4000-8000-000000183010','00000000-0000-4000-8000-000000183002',NULL,'book_binding','registered','draft','a4',1,1,1,0,0,1,'{"files":[]}'::jsonb,now(),NULL),
@@ -119,6 +124,7 @@ INSERT INTO public.order_submissions(id,branch_id,customer_id,guest_session_id,s
 ('00000000-0000-4000-8000-000000183103','00000000-0000-4000-8000-000000183010',NULL,'00000000-0000-4000-8000-000000183011','colored_print','walk_in','draft','a4',1,NULL,0,0,0,0,'{}'::jsonb,now(),now()+interval '30 minutes'),
 ('00000000-0000-4000-8000-000000183104','00000000-0000-4000-8000-000000183010','00000000-0000-4000-8000-000000183002',NULL,'colored_print','registered','draft','a4',1,NULL,0,0,0,0,'{}'::jsonb,now(),NULL),
 ('00000000-0000-4000-8000-000000183105','00000000-0000-4000-8000-000000183010','00000000-0000-4000-8000-000000183002',NULL,'photo_print','registered','draft',NULL,1,NULL,0,0,0,0,'{}'::jsonb,now(),NULL);
+UPDATE public.branches SET is_active=false WHERE id='00000000-0000-4000-8000-000000183010';
 SELECT public.set_super_admin_service_active('book_binding',true,false);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000183002',true);
 SELECT throws_ok($$SELECT public.proceed_registered_customer_book_binding_submission('00000000-0000-4000-8000-000000183101')$$,'55000','Service is unavailable for Proceed','unlocked Book Binding draft blocked');

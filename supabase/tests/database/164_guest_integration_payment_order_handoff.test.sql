@@ -92,6 +92,10 @@ SELECT ok(NOT EXISTS(SELECT 1 FROM pg_auth_members m WHERE m.roleid IN(
 -- Transaction-local Guest fixtures.
 INSERT INTO public.branches(id,name,address,is_active) VALUES
 ('00000000-0000-4000-8000-000000164001','DB-1B Branch','QA',true);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000164001';
 INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 VALUES('00000000-0000-4000-8000-000000164010','authenticated','authenticated','db1b-admin@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active)

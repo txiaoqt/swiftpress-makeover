@@ -490,6 +490,10 @@ DO UPDATE SET
   name = EXCLUDED.name,
   address = EXCLUDED.address,
   is_active = true;
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-0000-0000-000000440001';
 
 INSERT INTO auth.users (
   id,

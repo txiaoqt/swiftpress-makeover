@@ -6,6 +6,10 @@ SELECT extensions.plan(57);
 -- Fixtures follow Test 172 and B&W V8 Tests 068/074; older pricing tests remain unchanged.
 INSERT INTO public.branches(id,name,address,is_active)
 VALUES('00000000-0000-4000-8000-000000203001','Guest Colored 203','QA',true);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000203001';
 INSERT INTO public.guest_sessions(id,branch_id,access_token_hash,status,submission_expires_at)
 VALUES('00000000-0000-4000-8000-000000203002','00000000-0000-4000-8000-000000203001',extensions.crypt(repeat('a',64),extensions.gen_salt('bf',4)),'open',clock_timestamp()+interval '30 minutes');
 INSERT INTO public.order_submissions(id,branch_id,guest_session_id,service_code,order_type,expires_at,status,branch_locked_at)

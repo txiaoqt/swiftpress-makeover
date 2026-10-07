@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { PasswordInput } from "../../components/auth/password-input";
 import {
   finishPasswordRecoveryAction,
   resetPasswordAction,
@@ -96,10 +97,11 @@ export function ResetPasswordForm({ shopName }: { shopName: string }) {
                 New password
               </label>
 
-              <input
+              <PasswordInput
                 id="new-password"
                 name="password"
-                type="password"
+                visibilityLabel="new password"
+                containerClassName="mt-2"
                 autoComplete="new-password"
                 required
                 minLength={6}
@@ -123,10 +125,11 @@ export function ResetPasswordForm({ shopName }: { shopName: string }) {
                 Confirm new password
               </label>
 
-              <input
+              <PasswordInput
                 id="confirm-new-password"
                 name="confirmPassword"
-                type="password"
+                visibilityLabel="confirmation password"
+                containerClassName="mt-2"
                 autoComplete="new-password"
                 required
                 minLength={6}

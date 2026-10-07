@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { isPhysicalFinishing, type FinishingAvailability } from '../../lib/order/finishing-semantics'
 
 const groups = [['none','None'],['staple','Staple'],['folder','Folder'],['expanding_envelope','Expanding Envelope'],['brown_envelope','Brown Envelope'],['lamination','Lamination']] as const
-const control = 'mt-3 min-h-11 w-full max-w-md rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-blue-600'
+const control = 'mt-3 min-h-11 w-full min-w-0 max-w-md rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-blue-600'
 export function FinishingSelection({ value, onChange, availability, quantity, onQuantityChange }: {
   value: string; onChange: (value: string) => void; availability: FinishingAvailability[] | null; quantity: string; onQuantityChange: (value: string) => void
 }) {
@@ -21,7 +21,7 @@ export function FinishingSelection({ value, onChange, availability, quantity, on
   }
   const count = Number(quantity)
   const available = physical ? availability?.find(row => row.code === value) : undefined
-  return <div>
+  return <div className="min-w-0">
     <label htmlFor={id} className="block text-sm font-semibold text-slate-900">Finishing</label>
     <select id={id} value={group} onChange={event => selectGroup(event.target.value)} className={control}>{groups.filter(([code]) => !legacy || !['expanding_envelope','brown_envelope'].includes(code)).map(([code,label]) => <option key={code} value={code}>{label}</option>)}</select>
     <input type="hidden" name="finishing_code" value={value} />

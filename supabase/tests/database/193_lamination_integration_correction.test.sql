@@ -16,6 +16,10 @@ SELECT ok(NOT has_column_privilege('swiftpress_lamination_validation_owner','pub
 SELECT is((SELECT count(*) FROM pg_policies WHERE schemaname='public' AND policyname LIKE '%lamination_validation_select'),4::bigint,'four simple owner-only SELECT policies exist');
 
 INSERT INTO public.branches(id,name,address,is_active) VALUES('00000000-0000-4000-8000-000000193001','Lamination Branch 193','QA 193',true);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000193001';
 INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 VALUES('00000000-0000-4000-8000-000000193011','authenticated','authenticated','lamination-193@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-4000-8000-000000193011','Lamination Customer 193','customer',NULL,true);

@@ -123,15 +123,15 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
   }
 
   return <form onSubmit={submit} noValidate>
-    <section aria-labelledby="print-preferences-heading" className="mt-8 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <section aria-labelledby="print-preferences-heading" className="mt-8 min-w-0 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <h2 id="print-preferences-heading" className="text-2xl font-bold text-[#19285f]">Print Preferences</h2>
       <fieldset disabled={saving} className="mt-5 space-y-6">
         <fieldset>
           <legend className="text-sm font-semibold text-slate-900">Paper Size</legend>
-          <div className={`mt-3 grid gap-2 ${isColored ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+          <div className={`mt-3 grid min-w-0 gap-2 ${isColored ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
             {(isColored ? coloredPaperSizes : paperSizes).map((option) => {
               const disabled = isColored && !isValidColoredStockSize(paperStock, option.value as ColoredPaperSize)
-              return <label key={option.value} className={disabled ? 'cursor-not-allowed' : 'cursor-pointer'}>
+              return <label key={option.value} className={`min-w-0 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
                 <input className="peer sr-only" type="radio" name="paper_size" disabled={disabled} checked={paperSize === option.value} onChange={() => setPaperSize(option.value)} />
                 <span className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 outline-none transition-colors peer-checked:border-[#315fdc] peer-checked:bg-[#315fdc] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[#315fdc] peer-focus-visible:ring-offset-2 peer-disabled:border-slate-200 peer-disabled:bg-slate-100 peer-disabled:text-slate-400">{option.label}</span>
               </label>

@@ -578,6 +578,10 @@ VALUES (
   true
 )
 ON CONFLICT (id) DO NOTHING;
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-0000-0000-000000130001';
 
 INSERT INTO auth.users (
   id,

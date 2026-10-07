@@ -27,6 +27,10 @@ SELECT ok(NOT has_schema_privilege('swiftpress_function_owner','public','CREATE'
 INSERT INTO public.branches(id,name,address,is_active) VALUES
 ('00000000-0000-4000-8000-000000166001','DB-1D-A Release Branch','166 Release Avenue',true),
 ('00000000-0000-4000-8000-000000166002','DB-1D-A Other Branch','166 Other Avenue',true);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000166001' OR id='00000000-0000-4000-8000-000000166002';
 INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
 ('00000000-0000-4000-8000-000000166010','authenticated','authenticated','db1da-admin@example.invalid','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000166020','authenticated','authenticated','db1da-customer@example.invalid','',now(),'{}','{}',now(),now());

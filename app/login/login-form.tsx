@@ -6,6 +6,7 @@ import { Inter } from 'next/font/google'
 import { useActionState } from 'react'
 
 import { GoogleAuthButton } from '../../components/auth/google-auth-button'
+import { PasswordInput } from '../../components/auth/password-input'
 import {
   loginAction,
   type LoginActionState,
@@ -122,10 +123,10 @@ export function LoginForm({ shopName }: { shopName: string }) {
                 </Link>
               </div>
 
-              <input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
+                visibilityLabel="password"
                 autoComplete="current-password"
                 required
                 disabled={pending}

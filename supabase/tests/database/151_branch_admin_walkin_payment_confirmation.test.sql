@@ -22,6 +22,10 @@ INSERT INTO public.branches(id,name,address,is_active) VALUES
  ('00000000-0000-0000-0000-000000151001','BA-2 Branch A','151 Main Street',true),
  ('00000000-0000-0000-0000-000000151002','BA-2 Branch B','151 Other Street',true)
 ON CONFLICT (id) DO NOTHING;
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-0000-0000-000000151001' OR id='00000000-0000-0000-0000-000000151002';
 
 INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
  ('00000000-0000-0000-0000-000000151011','authenticated','authenticated','ba2-admin@example.invalid','',now(),'{}','{}',now(),now()),

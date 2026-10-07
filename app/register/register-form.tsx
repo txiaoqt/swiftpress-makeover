@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { Inter } from 'next/font/google'
 import { useActionState } from 'react'
 import { GoogleAuthButton } from '../../components/auth/google-auth-button'
+import { PasswordInput } from '../../components/auth/password-input'
 
 import {
   registerAction,
@@ -155,10 +156,10 @@ export function RegisterForm({ shopName }: { shopName: string }) {
                     Password
                   </label>
 
-                  <input
+                  <PasswordInput
                     id="password"
                     name="password"
-                    type="password"
+                    visibilityLabel="password"
                     autoComplete="new-password"
                     minLength={6}
                     required
@@ -179,10 +180,10 @@ export function RegisterForm({ shopName }: { shopName: string }) {
                     Confirm password
                   </label>
 
-                  <input
+                  <PasswordInput
                     id="confirmPassword"
                     name="confirmPassword"
-                    type="password"
+                    visibilityLabel="confirmation password"
                     autoComplete="new-password"
                     minLength={6}
                     required

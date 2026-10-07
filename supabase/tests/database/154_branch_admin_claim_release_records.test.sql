@@ -69,6 +69,10 @@ DO $fixture$
 DECLARE b uuid:=gen_random_uuid(); b2 uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); g uuid:=gen_random_uuid(); g2 uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); s2 uuid:=gen_random_uuid(); o uuid:=gen_random_uuid(); o2 uuid:=gen_random_uuid(); sa uuid;
 BEGIN
   INSERT INTO public.branches(id,name,address,is_active) VALUES(b,'BA5 Branch','Test',true),(b2,'BA5 Other','Test',true);
+  UPDATE public.branches SET operating_hours=(
+    SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+    FROM generate_series(1,7) day
+  ) WHERE id=b OR id=b2;
   INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
     (a,'authenticated','authenticated','admin@ba5.invalid','',now(),'{}','{}',now(),now()),
     (c,'authenticated','authenticated','customer@ba5.invalid','',now(),'{}','{}',now(),now());

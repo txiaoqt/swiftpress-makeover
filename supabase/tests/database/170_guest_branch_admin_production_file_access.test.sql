@@ -145,6 +145,10 @@ SELECT extensions.ok(
 INSERT INTO public.branches(id,name,address,is_active) VALUES
  ('00000000-0000-4000-8000-000000170001','Production Access Branch 170 A','Address A',true),
  ('00000000-0000-4000-8000-000000170002','Production Access Branch 170 B','Address B',true);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000170001';
 
 INSERT INTO auth.users(
   id,aud,role,email,encrypted_password,email_confirmed_at,

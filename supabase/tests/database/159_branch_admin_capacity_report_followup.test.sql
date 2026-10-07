@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT no_plan();
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'capacity follow-up preserves exactly 40 application tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'capacity follow-up preserves the current 41-table application contract');
 SELECT is((SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20260915012000'),1::bigint,'capacity follow-up migration is applied exactly once');
 SELECT has_column('public','branches','standard_processing_capacity','branches exposes Standard capacity');
 SELECT col_type_is('public','branches','standard_processing_capacity','smallint','Standard capacity uses smallint');
@@ -13,7 +13,7 @@ SELECT ok(NOT EXISTS(SELECT 1 FROM public.branches WHERE standard_processing_cap
 SELECT has_function('public','get_branch_standard_processing_capacity',ARRAY[]::text[],'branch-safe capacity projection exists');
 SELECT ok(has_function_privilege('authenticated','public.get_branch_standard_processing_capacity()','EXECUTE') AND NOT has_function_privilege('anon','public.get_branch_standard_processing_capacity()','EXECUTE'),'capacity projection is authenticated-only');
 SELECT ok(pg_get_functiondef('public.swiftpress_start_next_standard_order(uuid,text)'::regprocedure) LIKE '%pg_advisory_xact_lock%' AND pg_get_functiondef('public.swiftpress_start_next_standard_order(uuid,text)'::regprocedure) LIKE '%v_processing >= v_capacity%','shared Standard start checks capacity while holding the branch advisory lock');
-SELECT ok(pg_get_functiondef('public.swiftpress_recalculate_standard_estimates(uuid)'::regprocedure) LIKE '%unnest(v_slots)%' AND pg_get_functiondef('public.swiftpress_recalculate_standard_estimates(uuid)'::regprocedure) LIKE '%standard_processing_capacity%','ETC recalculation uses capacity-recorded virtual slots');
+SELECT ok(pg_get_functiondef('public.swiftpress_recalculate_standard_estimates_at(uuid,timestamp with time zone)'::regprocedure) LIKE '%unnest(v_slots)%' AND pg_get_functiondef('public.swiftpress_recalculate_standard_estimates_at(uuid,timestamp with time zone)'::regprocedure) LIKE '%standard_processing_capacity%','ETC recalculation uses capacity-recorded virtual slots');
 
 CREATE TEMP TABLE ba_followup_branches(label text PRIMARY KEY, branch_id uuid, admin_id uuid);
 CREATE TEMP TABLE ba_followup_orders(label text PRIMARY KEY, order_id uuid, branch_id uuid);
@@ -33,6 +33,7 @@ CREATE FUNCTION pg_temp.add_followup_branch(p_label text) RETURNS void LANGUAGE 
 DECLARE b uuid:=gen_random_uuid(); a uuid:=gen_random_uuid();
 BEGIN
   INSERT INTO public.branches(id,name,address,is_active) VALUES(b,'Capacity '||p_label,'Test Address',true);
+  UPDATE public.branches SET operating_hours=(SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb) FROM generate_series(1,7) day) WHERE id=b;
   INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
     VALUES(a,'authenticated','authenticated',p_label||'@ba-followup.invalid','',now(),'{}','{}',now(),now());
   INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES(a,'Capacity Admin '||p_label,'branch_admin',b,true);

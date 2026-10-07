@@ -3,7 +3,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT plan(46);
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'public application base-table count remains exactly 40');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'public application base-table count matches the current 41-table contract');
 SELECT is((SELECT count(*) FROM public.services),5::bigint,'exactly five SwiftPress services remain');
 SELECT is((SELECT array_agg(code ORDER BY code) FROM public.services WHERE is_active AND allows_walk_in_orders),ARRAY['book_binding','bw_print','colored_print','photo_print']::text[],'Guest sees exactly four eligible services');
 SELECT ok((SELECT allows_registered_orders AND NOT allows_walk_in_orders AND NOT requires_afa FROM public.services WHERE code='tarpaulin_printing'),'Tarpaulin remains registered-only and unavailable to Guest');
@@ -228,6 +228,8 @@ SELECT ok(NOT EXISTS(
 ),'protected-owner memberships are non-inheritable and non-settable, creator ADMIN is Supabase-granted, and browser/app roles are excluded');
 
 INSERT INTO public.branches(id,name,address,is_active) VALUES('00000000-0000-4000-8000-000000160001','Guest Integration 160','QA',true);
+UPDATE public.branches SET operating_hours=(SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb) FROM generate_series(1,7) day)
+WHERE id='00000000-0000-4000-8000-000000160001';
 CREATE TEMP TABLE guest_160(session_id uuid,access_token text,expires_at timestamptz);
 INSERT INTO guest_160 SELECT * FROM public.create_guest_session('00000000-0000-4000-8000-000000160001');
 

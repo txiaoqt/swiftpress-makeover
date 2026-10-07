@@ -337,6 +337,10 @@ VALUES
    'Colored Integration Branch 169', 'QA 169', true),
   ('00000000-0000-4000-8000-000000169002',
    'Colored Other Branch 169', 'QA Other 169', true);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000169001' OR id='00000000-0000-4000-8000-000000169002';
 
 -- Explicit isolated fixture stock for the current physical finishing selection.
 UPDATE public.branch_inventory SET quantity_on_hand=10 WHERE branch_id='00000000-0000-4000-8000-000000169001' AND inventory_item_id=(SELECT id FROM public.inventory_items WHERE code='folder_long');

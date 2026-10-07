@@ -602,6 +602,10 @@ VALUES (
   'Sessions Regression Address 004'
 )
 ON CONFLICT DO NOTHING;
+UPDATE public.branches SET is_active=true, operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-0000-0000-000000040001';
 
 SELECT is((
   SELECT count(*)

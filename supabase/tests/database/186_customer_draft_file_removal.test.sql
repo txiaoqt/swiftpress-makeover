@@ -47,6 +47,10 @@ SELECT ok(pg_get_functiondef('public.validate_service_file_limit()'::regprocedur
 
 INSERT INTO public.branches(id,name,address,is_active) VALUES
 ('00000000-0000-4000-8000-000000186001','Removal Test Branch','186 Test Avenue',true);
+UPDATE public.branches SET operating_hours=(
+  SELECT jsonb_object_agg(day::text,'{"open":"00:00","close":"24:00"}'::jsonb)
+  FROM generate_series(1,7) day
+) WHERE id='00000000-0000-4000-8000-000000186001';
 INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
 ('00000000-0000-4000-8000-000000186010','authenticated','authenticated','remove186@example.invalid','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000186011','authenticated','authenticated','other186@example.invalid','',now(),'{}','{}',now(),now());

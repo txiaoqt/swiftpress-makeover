@@ -84,6 +84,17 @@ export type BwAnalysisResults = {
         visual_content_union_pct: number
         visual_only: boolean
         logo_state: 'DETECTED' | 'NOT_DETECTED' | 'UNCERTAIN'
+        algorithm_version?: 'bw-printable-visual-v8' | 'bw-printable-visual-v9' | null
+        commercial_tier_policy?: 'bw-v9-commercial-20-35-50-v1'
+        pricing_mode?: 'blank' | 'base_only' | 'visual_only' | 'base_and_visual' | 'base_fallback_subthreshold_image' | 'base_fallback_logo_only' | null
+        native_text_line_count?: number | null
+        base_content_coverage_pct?: number | null
+        base_charge_applicable?: boolean | null
+        visual_charge_applicable?: boolean | null
+        eligible_vector_content?: boolean | null
+        ordinary_image_present?: boolean | null
+        visual_surcharge_tier?: 'QUARTER_VISUAL' | 'MEDIUM_VISUAL' | 'WHOLE_VISUAL' | null
+        logo_charge_applicable?: boolean | null
       }>
     }
   }>
@@ -97,6 +108,40 @@ export function parseBwAnalysisResults(value: unknown): BwAnalysisResults | null
       if (!isRecord(file.analysis) || !Array.isArray(file.analysis.pages)) return null
       for (const page of file.analysis.pages) {
         if (!isRecord(page) || !Number.isSafeInteger(page.page_number) || typeof page.tier_code_snapshot !== 'string' || typeof page.tier_name_snapshot !== 'string' || typeof page.has_graphic !== 'boolean' || typeof page.black_coverage_pct !== 'number' || typeof page.is_blank !== 'boolean' || typeof page.commercial_coverage_pct !== 'number' || typeof page.visual_content_union_pct !== 'number' || typeof page.visual_only !== 'boolean' || !['DETECTED', 'NOT_DETECTED', 'UNCERTAIN'].includes(String(page.visual_content_state)) || !['DETECTED', 'NOT_DETECTED', 'UNCERTAIN'].includes(String(page.logo_state))) return null
+        if ([page.black_coverage_pct, page.commercial_coverage_pct, page.visual_content_union_pct].some(value => !Number.isFinite(value) || Number(value) < 0 || Number(value) > 100) || Number(page.page_number) <= 0) return null
+        if (page.algorithm_version != null && !['bw-printable-visual-v8', 'bw-printable-visual-v9'].includes(String(page.algorithm_version))) return null
+        if (page.algorithm_version === 'bw-printable-visual-v9') {
+          if (!Number.isSafeInteger(page.native_text_line_count) || Number(page.native_text_line_count) < 0 || typeof page.base_content_coverage_pct !== 'number' || !Number.isFinite(page.base_content_coverage_pct) || page.base_content_coverage_pct < 0 || page.base_content_coverage_pct > 100) return null
+          if (['base_charge_applicable', 'visual_charge_applicable', 'eligible_vector_content', 'ordinary_image_present', 'logo_charge_applicable'].some(key => typeof page[key] !== 'boolean')) return null
+          const visualTier = page.visual_content_union_pct < 8.58 ? null : page.visual_content_union_pct < 13.30 ? 'QUARTER_VISUAL' : page.visual_content_union_pct < 19.96 ? 'MEDIUM_VISUAL' : 'WHOLE_VISUAL'
+          if (page.visual_surcharge_tier !== visualTier || page.visual_charge_applicable !== (visualTier !== null) || page.visual_content_state !== (visualTier ? 'DETECTED' : 'NOT_DETECTED')) return null
+          if (!['blank', 'base_only', 'visual_only', 'base_and_visual', 'base_fallback_subthreshold_image', 'base_fallback_logo_only'].includes(String(page.pricing_mode))) return null
+          if (page.base_charge_applicable !== (!page.is_blank && page.pricing_mode !== 'visual_only')) return null
+          if (page.logo_charge_applicable !== (!page.is_blank && !page.visual_only && page.logo_state === 'DETECTED')) return null
+          if (page.visual_content_union_pct > 0 && !page.ordinary_image_present) return null
+          const expectedMode = page.is_blank ? 'blank' : visualTier
+            ? page.eligible_vector_content || Number(page.native_text_line_count) >= 5 ? 'base_and_visual' : 'visual_only'
+            : Number(page.native_text_line_count) > 0 || page.eligible_vector_content ? 'base_only'
+              : page.ordinary_image_present ? 'base_fallback_subthreshold_image'
+                : page.logo_state === 'DETECTED' ? 'base_fallback_logo_only' : 'base_only'
+          if (page.pricing_mode !== expectedMode) return null
+          if (Object.hasOwn(page, 'commercial_tier_policy') && page.commercial_tier_policy !== 'bw-v9-commercial-20-35-50-v1') return null
+          const bands = page.commercial_tier_policy === 'bw-v9-commercial-20-35-50-v1' ? [20, 35, 50] : [25, 50, 75]
+          if ([page.commercial_coverage_pct, page.base_content_coverage_pct, page.visual_content_union_pct].some(value => Math.abs(Number(value) * 100 - Math.round(Number(value) * 100)) > 1e-9)) return null
+          const expectedTier = page.is_blank ? 'bw_blank' : page.commercial_coverage_pct <= bands[0] ? 'bw_minimum' : page.commercial_coverage_pct <= bands[1] ? 'bw_quarter' : page.commercial_coverage_pct <= bands[2] ? 'bw_half' : 'bw_whole'
+          if (page.tier_code_snapshot !== expectedTier) return null
+          if (page.is_blank) {
+            if (page.pricing_mode !== 'blank' || page.tier_code_snapshot !== 'bw_blank' || page.black_coverage_pct !== 0 || page.commercial_coverage_pct !== 0 || page.base_content_coverage_pct !== 0 || page.visual_content_union_pct !== 0 || page.native_text_line_count !== 0 || page.eligible_vector_content || page.ordinary_image_present || page.visual_only || page.logo_state !== 'NOT_DETECTED') return null
+          } else if (visualTier) {
+            const mode = page.eligible_vector_content || Number(page.native_text_line_count) >= 5 ? 'base_and_visual' : 'visual_only'
+            if (page.pricing_mode !== mode) return null
+          } else if (page.pricing_mode === 'blank' || page.pricing_mode === 'visual_only' || page.pricing_mode === 'base_and_visual') return null
+          if (!String(page.pricing_mode).startsWith('base_fallback_') && page.commercial_coverage_pct !== page.base_content_coverage_pct) return null
+        } else if (page.pricing_mode != null || Object.hasOwn(page, 'commercial_tier_policy')) return null
+      }
+      if (file.analysis.pages.some((page, index) => isRecord(page) && page.page_number !== index + 1)) return null
+      if (file.analysis.pages.some(page => isRecord(page) && page.algorithm_version === 'bw-printable-visual-v9')) {
+        if (file.analysis.pages.length !== file.analysis.total_pages || file.analysis.pages.some(page => !isRecord(page) || page.algorithm_version !== 'bw-printable-visual-v9')) return null
       }
     }
   }
@@ -120,6 +165,7 @@ export type BwCostPreview = {
   finishing_amount: number
   total_amount: number
   calculation_snapshot: JsonRecord
+  page_cost_contract?: unknown
 }
 
 export function parseBwCostPreview(value: unknown): BwCostPreview | null {

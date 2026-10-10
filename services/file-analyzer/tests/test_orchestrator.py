@@ -4,11 +4,18 @@ from uuid import UUID
 
 from app.models import AnalyzeOutcome, ClaimContext, ProcessorResult
 from app.orchestrator import AnalysisOrchestrator, WorkerStopping
+from app.processors.bw_print_v9 import BwPrintV9Processor
 
 
 FILE_ID = UUID("00000000-0000-0000-0000-000000000601")
 ANALYSIS_ID = UUID("00000000-0000-0000-0000-000000000602")
 SUBMISSION_ID = UUID("00000000-0000-0000-0000-000000000603")
+
+
+def test_default_bw_dispatch_is_v9_without_changing_worker_version(settings):
+    subject = AnalysisOrchestrator(Gateway(), settings)  # type: ignore[arg-type]
+    assert isinstance(subject._processors['bw_print'], BwPrintV9Processor)
+    assert subject._engine_version == settings.swiftpress_afa_engine_version
 
 
 def context(service_code: str = "book_binding") -> ClaimContext:

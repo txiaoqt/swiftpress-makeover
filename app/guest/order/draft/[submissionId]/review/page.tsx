@@ -1,3 +1,5 @@
+import { consolidateCustomerPageCosts } from '../../../../../../lib/order/customer-page-costs'
+import { CustomerPageCostTable } from '../../../../../../components/order/customer-page-cost-table'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { readGuestCredentials } from '../../../../../../lib/auth/guest-session'
@@ -31,6 +33,8 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ su
   if (response.error?.code === 'P0002') notFound()
   const preview = response.error ? null : service === 'bw_print' ? parseBwCostPreview(response.data) : service === 'colored_print' ? parseColoredCostPreview(response.data) : service === 'photo_print' ? parsePhotoCostPreview(response.data) : parseBookBindingCostPreview(response.data)
   if (!preview || preview.submission_id !== submissionId) throw new Error('SwiftPress received an invalid Guest cost preview')
+  const pageCosts = service === 'bw_print' || service === 'colored_print' ? consolidateCustomerPageCosts(preview) : { state: 'legacy' as const }
+  if (pageCosts.state === 'invalid') throw new Error('SwiftPress received inconsistent Guest page costs')
   const upload = await admin.rpc('get_guest_upload_context', args)
   const context = upload.data && typeof upload.data === 'object' ? upload.data as Record<string, unknown> : {}
   const files = Array.isArray(context.files) ? context.files.filter((file): file is {id:string;original_file_name:string;validation_status:string} => file && typeof file === 'object' && typeof file.id === 'string' && typeof file.original_file_name === 'string' && typeof file.validation_status === 'string') : []
@@ -44,7 +48,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ su
     <section className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
       <div className="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">{[['Branch', preview.branch.name], ['Service', preview.service.display_name], ['Configuration', detail], ['Quantity', String(quantity)]].map(([label, value]) => <div key={label} className="bg-[#edf0ff] p-5"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-2 font-bold text-[#19285f]">{value}</p></div>)}</div>
       <div className="p-5 sm:p-7"><h2 className="text-xl font-bold text-[#19285f]">Uploaded documents</h2><div className="mt-4 space-y-3">{preview.files.map(file => <div key={file.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="break-words font-semibold text-slate-950">{file.original_file_name}</p>{'page_count' in file ? <p className="mt-1 text-sm text-slate-600">{file.page_count} pages</p> : null}</div>)}</div>
-      <h2 className="mt-8 text-xl font-bold text-[#19285f]">Itemized cost</h2><div className="mt-4 divide-y rounded-xl border border-slate-200">{preview.cost_items.map(item => <div key={item.id} className="flex justify-between gap-4 p-4"><span>{item.description} × {item.quantity}</span><strong>{formatPhp(item.line_amount)}</strong></div>)}</div><div className="mt-6 flex justify-between rounded-xl bg-[#526ba3] p-5 text-xl font-bold text-white"><span>Total</span><span>{formatPhp(preview.total_amount)}</span></div></div>
+      <h2 className="mt-8 text-xl font-bold text-[#19285f]">Itemized cost</h2>{pageCosts.state === 'consolidated' ? <CustomerPageCostTable costs={pageCosts} /> : <div className="mt-4 divide-y rounded-xl border border-slate-200">{preview.cost_items.map(item => <div key={item.id} className="flex justify-between gap-4 p-4"><span>{item.description} × {item.quantity}</span><strong>{formatPhp(item.line_amount)}</strong></div>)}</div>}<div className="mt-6 flex justify-between rounded-xl bg-[#526ba3] p-5 text-xl font-bold text-white"><span>Total Amount</span><span>{formatPhp(preview.total_amount)}</span></div></div>
     </section>
     <GuestCanonicalPreview files={files} />
     <div className="mx-auto mt-6 w-full sm:w-[70%]">{locked ? <Link href={`/guest/order/draft/${submissionId}/payment`} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-center text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">Continue to Payment Selection</Link> : <GuestProceedButton submissionId={submissionId} serviceCode={service} />}</div>

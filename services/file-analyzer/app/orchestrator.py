@@ -15,7 +15,9 @@ from .models import (
 )
 from .processors.book_binding import BookBindingProcessingError, BookBindingProcessor
 from .processors.bw_print import BwPrintProcessingError, BwPrintProcessor
+from .processors.bw_print_v9 import BwPrintV9Processor
 from .processors.colored_print import ColoredPrintProcessingError, ColoredPrintProcessor
+from .processors.colored_print_v6 import ColoredPrintV6Processor
 from .settings import Settings
 from .supabase_gateway import AnalysisNotEligible, GatewayUnavailable, SupabaseGateway
 
@@ -50,8 +52,8 @@ class AnalysisOrchestrator:
             processors
             or {
                 BookBindingProcessor.service_code: BookBindingProcessor(),
-                BwPrintProcessor.service_code: BwPrintProcessor(),
-                ColoredPrintProcessor.service_code: ColoredPrintProcessor(),
+                BwPrintProcessor.service_code: BwPrintV9Processor(),
+                ColoredPrintProcessor.service_code: ColoredPrintV6Processor(),
             }
         )
 

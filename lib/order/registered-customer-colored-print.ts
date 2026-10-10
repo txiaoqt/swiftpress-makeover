@@ -126,6 +126,7 @@ export type ColoredCostPreview = {
   finishing_amount: number
   total_amount: number
   calculation_snapshot: JsonRecord
+  page_cost_contract?: unknown
 }
 
 export function parseColoredCostPreview(value: unknown): ColoredCostPreview | null {

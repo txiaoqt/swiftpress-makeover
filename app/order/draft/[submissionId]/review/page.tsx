@@ -1,3 +1,5 @@
+import { consolidateCustomerPageCosts } from '../../../../../lib/order/customer-page-costs'
+import { CustomerPageCostTable } from '../../../../../components/order/customer-page-cost-table'
 import { TarpaulinReview } from './tarpaulin-review'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -53,6 +55,9 @@ export default async function OrderReviewPage({
   if (!preview) notFound()
   const isBwPrint = preview.service.code === 'bw_print'
   const isColoredPrint = preview.service.code === 'colored_print'
+
+  const pageCosts = isBwPrint || isColoredPrint ? consolidateCustomerPageCosts(preview) : { state: 'legacy' as const }
+  if (pageCosts.state === 'invalid') throw new Error('SwiftPress received inconsistent page costs')
 
   const isLocked = preview.status === 'payment_pending' && preview.is_locked
   const isEditable = preview.status === 'draft' && !preview.is_locked
@@ -115,7 +120,7 @@ export default async function OrderReviewPage({
               {preview.files.map((file) => <CanonicalPdfPreview key={file.id} fileId={file.id} fileName={file.original_file_name} isDocx={isDocxFileName(file.original_file_name)} showDisplayFileName={false} customerHelperText="Review the final document that will be used for printing." />)}
 
               <h2 className="mt-8 text-xl font-bold text-[#19285f]">Itemized Cost</h2>
-              <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
+              {pageCosts.state === 'consolidated' ? <CustomerPageCostTable costs={pageCosts} /> : <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full min-w-[620px] text-left text-sm">
                   <thead className="bg-[#c7d4ff] text-xs uppercase tracking-wide text-[#19285f]">
                     <tr><th className="px-4 py-3">Description</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Unit</th><th className="px-4 py-3 text-right">Amount</th></tr>
@@ -131,7 +136,7 @@ export default async function OrderReviewPage({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div>}
 
               {preview.uses_provisional_configuration ? (
                 <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This order uses approved provisional {isBwPrint ? 'B&W Print' : isColoredPrint ? 'Colored Print' : 'Book Binding'} configuration. The accepted amount will be preserved when you proceed.</p>

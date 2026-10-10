@@ -99,6 +99,7 @@ class ClaimContext(BaseModel):
     queued_at: datetime
     lease_expires_at: datetime
     coverage_tiers: list[CoverageTier] | None
+    colored_commercial_policy: str | None = None
 
     @field_validator("engine_version")
     @classmethod

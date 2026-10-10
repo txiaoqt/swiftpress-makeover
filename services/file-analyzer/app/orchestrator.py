@@ -18,6 +18,7 @@ from .processors.bw_print import BwPrintProcessingError, BwPrintProcessor
 from .processors.bw_print_v9 import BwPrintV9Processor
 from .processors.colored_print import ColoredPrintProcessingError, ColoredPrintProcessor
 from .processors.colored_print_v6 import ColoredPrintV6Processor
+from .processors.colored_print_v7 import ColoredPrintV7Processor, COMMERCIAL_TIER_POLICY
 from .settings import Settings
 from .supabase_gateway import AnalysisNotEligible, GatewayUnavailable, SupabaseGateway
 
@@ -48,6 +49,7 @@ class AnalysisOrchestrator:
     ) -> None:
         self._gateway = gateway
         self._engine_version = settings.swiftpress_afa_engine_version
+        self._default_processors = processors is None
         self._processors = dict(
             processors
             or {
@@ -87,6 +89,9 @@ class AnalysisOrchestrator:
             return self._fail_processing(
                 context, "unsupported_processor", "No trusted processor is available."
             )
+
+        if self._default_processors and context.service_code == "colored_print" and context.colored_commercial_policy == COMMERCIAL_TIER_POLICY:
+            processor = ColoredPrintV7Processor()
 
         checkpoint = lambda: self._checkpoint(context.analysis_id, should_stop)
         try:

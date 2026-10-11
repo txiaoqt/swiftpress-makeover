@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT plan(84);
 
-SELECT is((SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r'),41,'current final schema contains 41 application tables');
+SELECT is((SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r'),43,'current schema contains 43 application tables');
 SELECT has_function('public','suppress_registered_notification_for_walk_in_completed',ARRAY[]::text[],'Completed compatibility function exists');
 SELECT has_function('public','throttle_branch_admin_claim_verification',ARRAY[]::text[],'claim throttle exists');
 SELECT has_function('public','get_branch_admin_release_records',ARRAY['integer'],'release-record reader exists');

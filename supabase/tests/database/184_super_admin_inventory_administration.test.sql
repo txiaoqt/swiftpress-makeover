@@ -3,7 +3,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = extensions, public, pg_catalog;
 SELECT plan(86);
 
-SELECT is((SELECT count(*)::int FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41,'SA-4 preserves forty-one public tables');
+SELECT is((SELECT count(*)::int FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),43,'SA-4 remains compatible with two MR04 transfer tables');
 SELECT ok(EXISTS(SELECT 1 FROM pg_roles WHERE rolname='swiftpress_super_admin_inventory_owner'),'SA-4 owner exists');
 SELECT ok((SELECT NOT (rolcanlogin OR rolinherit OR rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)
   FROM pg_roles WHERE rolname='swiftpress_super_admin_inventory_owner'),'SA-4 owner has all seven safe attributes');

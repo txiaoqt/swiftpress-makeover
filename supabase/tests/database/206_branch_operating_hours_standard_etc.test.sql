@@ -249,8 +249,8 @@ $$,'55000','SwiftPress Guest ordering is unavailable outside branch operating ho
   'new Walk-in order creation is rejected while closed');
 
 SELECT is((SELECT count(*) FROM information_schema.tables
-  WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,
-  'final public application base-table contract remains exactly 41');
+  WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,
+  'public application base-table contract includes two MR04 transfer tables');
 SELECT ok(pg_catalog.to_regclass('public.branch_operating_hours') IS NULL,
   'hours do not introduce a separate application table');
 SELECT col_not_null('public','branches','operating_hours','every branch requires a schedule');

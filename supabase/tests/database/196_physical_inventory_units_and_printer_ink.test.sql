@@ -4,7 +4,7 @@ SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT plan(96);
 GRANT USAGE ON SCHEMA extensions TO swiftpress_physical_stock_correction_owner,swiftpress_inventory_finishing_owner;
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'current 41 application tables remain');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'physical units coexist with MR04 transfer tables');
 SELECT ok(EXISTS(SELECT 1 FROM pg_enum WHERE enumtypid='public.inventory_unit'::regtype AND enumlabel='meter'),'meter enum exists');
 SELECT ok((SELECT base_unit='sheet' AND reporting_unit='ream' AND units_per_reporting_unit=100 FROM public.inventory_items WHERE code='lamination_unit'),'Lamination initial sheet/ream conversion');
 SELECT is((SELECT count(*) FROM public.inventory_items WHERE code IN ('folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short') AND is_active AND base_unit='piece' AND reporting_unit='piece' AND units_per_reporting_unit=1),6::bigint,'six finishing identities use piece/piece/1');

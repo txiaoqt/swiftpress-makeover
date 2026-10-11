@@ -478,8 +478,8 @@ SELECT is(
     WHERE table_schema = 'public'
       AND table_type = 'BASE TABLE'
   ),
-  41::bigint,
-  'BA-6 remains compatible with exactly 41 current public application tables'
+  43::bigint,
+  'BA-6 remains compatible with two MR04 transfer tables'
 );
 
 

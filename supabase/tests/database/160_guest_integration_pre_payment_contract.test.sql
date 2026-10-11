@@ -3,7 +3,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT plan(46);
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'public application base-table count matches the current 41-table contract');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'public application base-table count includes two MR04 transfer tables');
 SELECT is((SELECT count(*) FROM public.services),5::bigint,'exactly five SwiftPress services remain');
 SELECT is((SELECT array_agg(code ORDER BY code) FROM public.services WHERE is_active AND allows_walk_in_orders),ARRAY['book_binding','bw_print','colored_print','photo_print']::text[],'Guest sees exactly four eligible services');
 SELECT ok((SELECT allows_registered_orders AND NOT allows_walk_in_orders AND NOT requires_afa FROM public.services WHERE code='tarpaulin_printing'),'Tarpaulin remains registered-only and unavailable to Guest');

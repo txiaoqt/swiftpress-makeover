@@ -124,7 +124,7 @@ SELECT ok(NOT has_table_privilege('service_role','public.file_analyses','SELECT'
 
 
 -- All constants below are isolated synthetic test data, never production calibration.
-SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),40::bigint,'correction preserves exactly forty public tables');
+SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41::bigint,'correction preserves the current forty-one public tables');
 SELECT ok('system_adjustment'=ANY(enum_range(NULL::public.inventory_transaction_type)::text[]),'System audit enum is installed');
 SELECT ok(ARRAY['bottle','pack','cartridge']::text[] <@ enum_range(NULL::public.inventory_unit)::text[],'package-unit schema capability is installed');
 SELECT ok(ARRAY['folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short']::text[] <@ enum_range(NULL::public.cost_item_type)::text[],'all six exact cost labels are installed');
@@ -157,8 +157,8 @@ ALTER TABLE public.profiles ENABLE TRIGGER USER;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000195012","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.configure_super_admin_physical_ink_cutover('{}','[]','00000000-0000-4000-8000-000000195901')$$,'42501','Active Super Admin required','Branch Admin cannot configure physical ink');
-SELECT throws_ok($$SELECT public.restock_branch_inventory((SELECT inventory_item_id FROM jsonb_to_recordset(public.get_branch_inventory()) i(inventory_item_id uuid,code text) WHERE code='lamination_unit'),0.5,'00000000-0000-4000-8000-000000195902',NULL)$$,'22023',NULL::text,'Branch Human fractional restock rejects');
-SELECT throws_ok($$SELECT public.adjust_branch_inventory((SELECT inventory_item_id FROM jsonb_to_recordset(public.get_branch_inventory()) i(inventory_item_id uuid,code text) WHERE code='lamination_unit'),-0.5,'00000000-0000-4000-8000-000000195903','reason')$$,'22023',NULL::text,'Branch Human fractional adjustment rejects');
+ SELECT throws_ok($$SELECT public.restock_branch_inventory((SELECT inventory_item_id FROM jsonb_to_recordset(public.get_branch_inventory()) i(inventory_item_id uuid,code text) WHERE code='lamination_unit'),0.5,'00000000-0000-4000-8000-000000195902',NULL)$$,'42501',NULL::text,'Branch Admin legacy restock is denied');
+ SELECT throws_ok($$SELECT public.adjust_branch_inventory((SELECT inventory_item_id FROM jsonb_to_recordset(public.get_branch_inventory()) i(inventory_item_id uuid,code text) WHERE code='lamination_unit'),-0.5,'00000000-0000-4000-8000-000000195903','reason')$$,'42501',NULL::text,'Branch Admin legacy adjustment is denied');
 RESET ROLE;
 
 -- No ledger may be invented for an existing nonzero whole-contract stock balance.
@@ -229,9 +229,9 @@ SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 SET LOCAL ROLE service_role;
 SELECT throws_ok(format('SELECT public.set_guest_colored_print_configuration(%L,%L,%L,''a4'',NULL,2,''folder_long'',2,''[]'')',current_setting('swiftpress.test195_guest_session'),current_setting('swiftpress.test195_guest_token'),current_setting('swiftpress.test195_guest_colored')),'23514','Finishing is OUT OF STOCK','active zero-stock size rejects authoritatively');
 RESET ROLE;
-SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000195012","role":"authenticated"}',true);
+ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000195013","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
-SELECT public.restock_branch_inventory(i.inventory_item_id,10,gen_random_uuid()::text,'Physical delivery fixture') FROM jsonb_to_recordset(public.get_branch_inventory()) i(inventory_item_id uuid,code text) WHERE i.code IN ('folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short');
+ SELECT public.restock_physical_inventory_unit('00000000-0000-4000-8000-000000195001',(x->>'id')::uuid,'piece',10,gen_random_uuid(),'Physical delivery fixture') FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'items') x WHERE x->>'code' IN ('folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short');
 RESET ROLE;
 
 SELECT ok((SELECT f.is_active AND f.charging_basis='manual_quantity' AND r.amount=7 FROM public.finishing_options f JOIN public.finishing_rates r ON r.finishing_code=f.code AND r.is_active WHERE f.code='folder_long'),'folder_long has the approved exact active rate');
@@ -378,9 +378,9 @@ ALTER TABLE public.payments ENABLE TRIGGER USER;
 PERFORM set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000195012","role":"authenticated"}',true);
 RETURN oid;
 END $f$;
-SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000195012","role":"authenticated"}',true);
+ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000195013","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
-SELECT public.restock_branch_inventory(i.inventory_item_id,100,gen_random_uuid()::text,'Paper delivery for protected release') FROM jsonb_to_recordset(public.get_branch_inventory()) i(inventory_item_id uuid,code text) WHERE i.code='a4_bond_paper';
+ SELECT public.adjust_physical_inventory_unit('00000000-0000-4000-8000-000000195001',(x->>'id')::uuid,'sheet',100,gen_random_uuid(),'Paper fixture for protected release','increase') FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'items') x WHERE x->>'code'='a4_bond_paper';
 RESET ROLE;
 CREATE TEMP TABLE release_195_orders(code text,order_id uuid);
 
@@ -444,7 +444,7 @@ SET LOCAL ROLE swiftpress_inventory_finishing_owner;
 SELECT throws_ok('SELECT public.swiftpress_physical_ink_model()','55000','Incomplete physical ink configuration','partial physical configuration fails closed');
 RESET ROLE;
 REVOKE swiftpress_inventory_finishing_owner FROM postgres;
-SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),40::bigint,'complete correction has no forty-first public table');
+SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41::bigint,'complete correction adds no table beyond the current contract');
 
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000195013","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;

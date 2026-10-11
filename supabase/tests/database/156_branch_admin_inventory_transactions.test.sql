@@ -36,8 +36,8 @@ SELECT ok(
 SELECT ok(
   pg_catalog.pg_get_functiondef(
     'public.adjust_branch_inventory(uuid,numeric,text,text)'::regprocedure
-  ) LIKE '%FOR UPDATE%',
-  'manual adjustment locks the assigned branch inventory row'
+  ) LIKE '%Direct inventory adjustment requires an active Super Admin%',
+  'legacy adjustment is explicitly denied under MR-03'
 );
 
 SELECT ok(
@@ -256,7 +256,7 @@ SELECT throws_ok(
     '15600000-0000-4000-8000-000000000002', 'Customer correction'
   )$$,
   '42501',
-  'SwiftPress inventory adjustment requires an assigned Branch Admin',
+  'Direct inventory adjustment requires an active Super Admin',
   'an ordinary customer cannot adjust inventory'
 );
 SELECT throws_ok(
@@ -267,236 +267,24 @@ SELECT throws_ok(
 );
 RESET ROLE;
 
--- Assigned Branch Admin validation and successful signed adjustments.
-SELECT pg_catalog.set_config(
-  'request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-000000156102","role":"authenticated"}',
-  true
-);
+-- MR-03 removes direct Branch Admin stock mutation while preserving history reads.
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000156102","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 0,
-    '15600000-0000-4000-8000-000000000003', 'Zero correction'
-  )$$,
-  '22023',
-  NULL::text,
-  'zero adjustment is rejected'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 0.00001,
-    '15600000-0000-4000-8000-000000000004', 'Excess precision'
-  )$$,
-  '22023',
-  NULL::text,
-  'adjustment precision beyond four decimal places is rejected'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 'NaN'::numeric,
-    '15600000-0000-4000-8000-000000000005', 'Not finite'
-  )$$,
-  '22023',
-  NULL::text,
-  'NaN adjustment is rejected'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 'Infinity'::numeric,
-    '15600000-0000-4000-8000-000000000006', 'Not finite'
-  )$$,
-  '22023',
-  NULL::text,
-  'infinite adjustment is rejected'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 1,
-    '15600000-0000-4000-8000-000000000007', NULL
-  )$$,
-  '22023',
-  'Adjustment reason is required',
-  'a missing adjustment reason is rejected'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 1,
-    '15600000-0000-4000-8000-000000000008', '   '
-  )$$,
-  '22023',
-  'Adjustment reason is required',
-  'a blank adjustment reason is rejected'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 1,
-    '15600000-0000-4000-8000-000000000009', repeat('x', 201)
-  )$$,
-  '22023',
-  'Adjustment reason must be 200 characters or fewer',
-  'an adjustment reason over 200 characters is rejected'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156202', 1,
-    '15600000-0000-4000-8000-000000000010', 'Inactive item'
-  )$$,
-  'P0002',
-  'The selected inventory item is unavailable',
-  'an inactive inventory item cannot be adjusted'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 1,
-    'not-a-uuid', 'Invalid request identifier'
-  )$$,
-  '22023',
-  'Adjustment request identifier is invalid',
-  'adjustment requires a UUID-shaped idempotency key'
-);
-
-SELECT lives_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 5.0000,
-    '15600000-0000-4000-8000-000000000011', 'Counted unopened stock'
-  )$$,
-  'positive adjustment is accepted for the assigned branch'
-);
-
-SELECT lives_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', -2.0000,
-    '15600000-0000-4000-8000-000000000012', 'Corrected damaged stock'
-  )$$,
-  'negative adjustment is accepted when stock remains nonnegative'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', -20,
-    '15600000-0000-4000-8000-000000000013', 'Would underflow'
-  )$$,
-  '22003',
-  'Adjustment cannot reduce inventory below zero',
-  'an adjustment that would create negative stock is rejected'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156203', 1.0000,
-    '15600000-0000-4000-8000-000000000014', 'Would overflow'
-  )$$,
-  '22003',
-  'Adjustment exceeds the supported inventory balance',
-  'an adjustment that would overflow numeric(14,4) is rejected'
-);
-
-SELECT is(
-  (
-    public.adjust_branch_inventory(
-      '00000000-0000-0000-0000-000000156201',
-      -2.0000,
-      '15600000-0000-4000-8000-000000000012',
-      'Corrected damaged stock'
-    )->>'already_applied'
-  )::boolean,
-  true,
-  'a legitimate exact retry returns the prior adjustment'
-);
-
-SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', -1,
-    '15600000-0000-4000-8000-000000000012', 'Changed operation'
-  )$$,
-  '23505',
-  'Adjustment request identifier has already been used',
-  'changed reuse of an adjustment idempotency key is rejected'
-);
-
-SELECT lives_ok(
-  $$SELECT public.restock_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 1.0000,
-    '15600000-0000-4000-8000-000000000015', 'Compatible BA-6 restock'
-  )$$,
-  'existing protected restock remains compatible'
-);
+SELECT throws_ok($$SELECT public.adjust_branch_inventory('00000000-0000-0000-0000-000000156201',5,'15600000-0000-4000-8000-000000000011','Counted stock')$$,'42501','Direct inventory adjustment requires an active Super Admin','assigned Branch Admin cannot adjust through legacy RPC');
+SELECT throws_ok($$SELECT public.restock_branch_inventory('00000000-0000-0000-0000-000000156201',1,'15600000-0000-4000-8000-000000000015','Delivery')$$,'42501','Direct inventory restocking requires an active Super Admin','assigned Branch Admin cannot restock through legacy RPC');
 RESET ROLE;
+SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id='00000000-0000-0000-0000-000000156001' AND inventory_item_id='00000000-0000-0000-0000-000000156201'),10::numeric,'denied Branch Admin calls preserve balance');
+SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE idempotency_key IN ('15600000-0000-4000-8000-000000000011','15600000-0000-4000-8000-000000000015')),0::bigint,'denied Branch Admin calls create no ledger rows');
 
-SELECT is(
-  (
-    SELECT quantity_on_hand
-    FROM public.branch_inventory
-    WHERE branch_id = '00000000-0000-0000-0000-000000156001'
-      AND inventory_item_id = '00000000-0000-0000-0000-000000156201'
-  ),
-  14.0000::numeric,
-  'successful adjustments and restock update the balance exactly once'
-);
-
-SELECT is(
-  (
-    SELECT quantity_on_hand
-    FROM public.branch_inventory
-    WHERE branch_id = '00000000-0000-0000-0000-000000156002'
-      AND inventory_item_id = '00000000-0000-0000-0000-000000156201'
-  ),
-  50.0000::numeric,
-  'the other branch balance is unchanged because branch authority is derived internally'
-);
-
-SELECT is(
-  (
-    SELECT count(*)
-    FROM public.inventory_transactions
-    WHERE idempotency_key IN (
-      '15600000-0000-4000-8000-000000000011',
-      '15600000-0000-4000-8000-000000000012'
-    )
-      AND transaction_type = 'manual_adjustment'
-  ),
-  2::bigint,
-  'each successful adjustment inserts exactly one manual-adjustment row'
-);
-
-SELECT results_eq(
-  $$
-    SELECT quantity_before, quantity_delta, quantity_after, performed_by, reason
-    FROM public.inventory_transactions
-    WHERE idempotency_key = '15600000-0000-4000-8000-000000000012'
-  $$,
-  $$
-    VALUES (
-      15.0000::numeric,
-      -2.0000::numeric,
-      13.0000::numeric,
-      '00000000-0000-0000-0000-000000156102'::uuid,
-      'Corrected damaged stock'::text
-    )
-  $$,
-  'manual adjustment preserves actor, reason, before, signed delta, and reconciled after'
-);
-
-SELECT is(
-  (
-    SELECT count(*)
-    FROM public.inventory_transactions
-    WHERE idempotency_key = '15600000-0000-4000-8000-000000000012'
-  ),
-  1::bigint,
-  'an exact retry does not insert or apply the adjustment twice'
-);
-
+-- Historical movements remain readable after the permission change. These
+-- rollback-only fixtures model the previously authorized stock history.
+INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_delta,quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata) VALUES
+('00000000-0000-0000-0000-000000156001','00000000-0000-0000-0000-000000156201','system_adjustment',10,0,10,NULL,'156-history-baseline','Historical stock baseline','{"source":"mr03_test_history"}'),
+('00000000-0000-0000-0000-000000156001','00000000-0000-0000-0000-000000156201','manual_adjustment',5,10,15,'00000000-0000-0000-0000-000000156102','15600000-0000-4000-8000-000000000011','Counted unopened stock','{}'),
+('00000000-0000-0000-0000-000000156001','00000000-0000-0000-0000-000000156201','manual_adjustment',-2,15,13,'00000000-0000-0000-0000-000000156102','15600000-0000-4000-8000-000000000012','Corrected damaged stock','{}'),
+('00000000-0000-0000-0000-000000156001','00000000-0000-0000-0000-000000156201','manual_restock',1,13,14,'00000000-0000-0000-0000-000000156102','15600000-0000-4000-8000-000000000015','Compatible BA-6 restock','{}');
+UPDATE public.branch_inventory SET quantity_on_hand=14 WHERE branch_id='00000000-0000-0000-0000-000000156001' AND inventory_item_id='00000000-0000-0000-0000-000000156201';
+SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id='00000000-0000-0000-0000-000000156001' AND inventory_item_id='00000000-0000-0000-0000-000000156201'),14::numeric,'historical ledger fixture has a matching current balance');
 -- Add enough same-timestamp rows to prove deterministic paging and isolation.
 INSERT INTO public.inventory_transactions (
   branch_id, inventory_item_id, transaction_type, quantity_delta,
@@ -553,7 +341,7 @@ SELECT is(
 
 SELECT is(
   (public.get_branch_inventory_transactions(1)->>'total_count')::integer,
-  29,
+  30,
   'transaction reader counts only the assigned branch rows'
 );
 
@@ -567,7 +355,7 @@ SELECT is(
   pg_catalog.jsonb_array_length(
     public.get_branch_inventory_transactions(2)->'items'
   ),
-  4,
+  5,
   'transaction reader returns the remaining assigned-branch rows on page two'
 );
 

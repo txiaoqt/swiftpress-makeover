@@ -43,6 +43,7 @@ function validResult(data: unknown, branchId: string, itemId: string): data is {
 }
 function failureMessage(code: string | undefined, operation: 'restock' | 'adjustment' | 'threshold') {
   if (code === '42501') return 'Your Super Admin access is no longer active.'
+  if (code === 'PT409') return 'Inventory configuration changed. Refresh the page and retry.'
   if (code === 'P0002') return 'The branch, item, or balance is no longer available. Refresh the page.'
   if (code === '22003') return 'The resulting balance would be outside the supported range.'
   if (code === '40001') return 'The threshold changed. Refresh and retry.'
@@ -57,7 +58,6 @@ export async function restockSuperAdminInventoryAction(state: InventoryActionSta
   const itemId = read(form, 'inventory_item_id')
   const key = read(form, 'idempotency_key')
   const quantity = whole(read(form, 'quantity'))
-  const unit = read(form, 'stock_unit')
   const reason = read(form, 'reason')
   if (!uuid.test(branchId) || !uuid.test(itemId) || !uuid.test(key) || key !== state.idempotencyKey) {
     return fail('Invalid request. Refresh the page and try again.', state.idempotencyKey)
@@ -73,11 +73,13 @@ export async function restockSuperAdminInventoryAction(state: InventoryActionSta
     return fail('Unable to verify the current inventory item. Refresh the page.', key)
   }
   if (!item || !item.item_is_active) return fail('This active inventory item is no longer available.', key)
-  if (unit !== item.base_unit && (item.reporting_unit === null || unit !== item.reporting_unit)) {
-    return fail('Choose an available restock unit.', key)
+  const unit = item.reporting_unit ?? item.base_unit
+  if (read(form, 'expected_restock_unit') !== unit || read(form, 'expected_base_unit') !== item.base_unit ||
+    read(form, 'expected_conversion') !== String(item.units_per_reporting_unit)) {
+    return fail('Inventory configuration changed. Refresh the page and retry.', key)
   }
   let baseQuantity = quantity
-  if (unit !== item.base_unit && unit === item.reporting_unit) {
+  if (unit !== item.base_unit) {
     const conversion = decimal(String(item.units_per_reporting_unit))
     if (conversion === null || conversion <= BigInt(0)) return fail('The configured conversion is unavailable.', key)
     const product = quantity * conversion

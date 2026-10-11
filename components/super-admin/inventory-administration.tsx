@@ -68,7 +68,7 @@ function RestockForm({ item, instanceId, requestKey, onSuccess }: { item: Invent
   }
   const [state, action, pending] = useActionState(submitRestock, initial)
   const [quantity, setQuantity] = useState('')
-  const [selectedUnit, setSelectedUnit] = useState(item.base_unit)
+  const selectedUnit = item.reporting_unit ?? item.base_unit
   const preview = basePreview(quantity, selectedUnit, item)
   const confirmationPreview = preview === 'More than four base-unit decimal places' ? null : preview
   const requestConfirmation = (event: React.FormEvent<HTMLFormElement>) => {
@@ -80,16 +80,16 @@ function RestockForm({ item, instanceId, requestKey, onSuccess }: { item: Invent
   return <form ref={formRef} action={action} onSubmit={requestConfirmation} className="space-y-4" aria-busy={pending}>
     <input type="hidden" name="branch_id" value={item.branch_id} /><input type="hidden" name="inventory_item_id" value={item.inventory_item_id} />
     <input type="hidden" name="idempotency_key" value={state.idempotencyKey} />
+    <input type="hidden" name="expected_restock_unit" value={selectedUnit} />
+    <input type="hidden" name="expected_base_unit" value={item.base_unit} />
+    <input type="hidden" name="expected_conversion" value={String(item.units_per_reporting_unit)} />
     <h3 className="text-lg font-bold text-[#17365d]">Restock {item.display_name}</h3>
     <p className="text-sm text-slate-600">Adds physically received stock to the recorded balance. This does not overwrite the balance.</p>
     <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Quantity
       <input className={`${control} mt-1`} name="quantity" type="number" min={1} max={9999999999} step={1} inputMode="numeric" required value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="0" />
-    </label><label className="block text-sm font-semibold">Restock unit
-      {item.reporting_unit && item.reporting_unit !== item.base_unit ? <>      <span className="relative mt-1 block"><select className={`${control} appearance-none pr-10`} name="stock_unit" value={selectedUnit} onChange={e => setSelectedUnit(e.target.value)}>
-        <option value={item.base_unit}>{unit(item.base_unit)}</option>
-        {item.reporting_unit && item.reporting_unit !== item.base_unit && <option value={item.reporting_unit}>{unit(item.reporting_unit)}</option>}
-      </select><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500"><svg viewBox="0 0 20 20" fill="currentColor" className="size-4"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" /></svg></span></span></> : <><input type="hidden" name="stock_unit" value={item.base_unit} /><span className="mt-1 flex min-h-11 items-center rounded-lg border border-slate-300 bg-slate-50 px-3">{humanLabel(item.base_unit)}</span></>}
-</label></div>
+    </label><div className="block text-sm font-semibold">Restock unit
+      <span className="mt-1 flex min-h-11 items-center rounded-lg border border-slate-300 bg-slate-50 px-3">{humanLabel(selectedUnit)}</span>
+    </div></div>
     {item.reporting_unit && <p className="text-sm text-slate-600">1 {unit(item.reporting_unit)} = {number(item.units_per_reporting_unit)} {unit(item.base_unit)}.</p>}
     {preview && <p className="text-sm font-semibold text-teal-800">Base quantity to add: {preview}</p>}
     <label className="block text-sm font-semibold">Note (optional)<textarea className={`${control} mt-1`} name="reason" maxLength={200} rows={2} /></label>

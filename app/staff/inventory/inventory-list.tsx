@@ -15,19 +15,17 @@ export function InventoryList({ items }: { items: BranchInventoryItem[] }) {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<(typeof categories)[number][0]>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
-  const [balances, setBalances] = useState<Record<string, number>>(() => Object.fromEntries(items.map((item) => [item.inventoryItemId, item.quantityOnHand])))
 
   const filteredItems = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('en-PH')
     return items.filter((item) => {
-      const balance = balances[item.inventoryItemId] ?? item.quantityOnHand
-      const lowStock = balance <= item.minimumThreshold
+      const lowStock = item.quantityOnHand <= item.minimumThreshold
       const searchValues = [item.displayName, item.code, item.category, item.baseUnit, item.reportingUnit ?? '']
       return (category === 'all' || item.category === category)
         && (status === 'all' || status === 'low' && lowStock || status === 'in_stock' && !lowStock)
         && (!term || searchValues.some((value) => value.toLocaleLowerCase('en-PH').includes(term)))
     })
-  }, [balances, category, items, search, status])
+  }, [category, items, search, status])
 
   const filtersActive = search.trim() !== '' || category !== 'all' || status !== 'all'
   const clearFilters = () => { setSearch(''); setCategory('all'); setStatus('all') }
@@ -41,6 +39,6 @@ export function InventoryList({ items }: { items: BranchInventoryItem[] }) {
       <div className="mt-3 overflow-x-auto"><div role="group" aria-label="Inventory categories" className="flex min-w-max">{categories.filter(([value]) => value === 'all' || items.some(item => item.category === value)).map(([value, label]) => <button key={value} type="button" aria-pressed={category === value} onClick={() => setCategory(value)} className={`relative min-h-10 whitespace-nowrap px-3 text-sm outline-none transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-teal-600 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 ${category === value ? 'font-semibold text-teal-700 after:opacity-100' : 'text-slate-600 after:opacity-0 hover:bg-teal-50/60 hover:text-teal-700'}`}>{label}</button>)}</div></div>
     </div>
 
-    <div className="mt-4 space-y-3">{filteredItems.length ? filteredItems.map((item) => <InventoryRestockCard key={item.inventoryItemId} item={item} onBalanceChange={(balance) => setBalances((current) => ({ ...current, [item.inventoryItemId]: balance }))} />) : <div className="rounded-lg bg-slate-50 px-5 py-6 text-center"><p className="text-sm font-medium text-slate-600">No inventory items match your filters.</p>{filtersActive ? <button type="button" onClick={clearFilters} className="mt-3 text-sm font-semibold text-teal-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">Clear filters</button> : null}</div>}</div>
+    <div className="mt-4 space-y-3">{filteredItems.length ? filteredItems.map((item) => <InventoryRestockCard key={item.inventoryItemId} item={item} />) : <div className="rounded-lg bg-slate-50 px-5 py-6 text-center"><p className="text-sm font-medium text-slate-600">No inventory items match your filters.</p>{filtersActive ? <button type="button" onClick={clearFilters} className="mt-3 text-sm font-semibold text-teal-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">Clear filters</button> : null}</div>}</div>
   </div>
 }

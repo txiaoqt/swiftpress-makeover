@@ -193,13 +193,17 @@ SELECT results_eq($$SELECT x->>'code',(x->>'required')::numeric FROM jsonb_array
  $$VALUES ('tarpaulin_black_ink',9.45::numeric),('tarpaulin_cyan_ink',9.45::numeric),('tarpaulin_magenta_ink',9.45::numeric),('tarpaulin_yellow_ink',9.45::numeric)$$,'Tarpaulin defaults use 0.1750 per channel times locked area and quantity');
 RESET ROLE;
 REVOKE swiftpress_inventory_finishing_owner FROM postgres;
+SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object('sub',super_admin_id,'role','authenticated')::text FROM v5_fixture),true);
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$DO $stock$ DECLARE x record; item uuid; BEGIN
- FOR x IN SELECT * FROM (VALUES ('black_ink','bottle',1),('magenta_ink','bottle',1),('yellow_ink','bottle',1),('a4_bond_paper','sheet',12),('a4_matte_photo_paper','sheet',100)) q(code,unit,qty) LOOP
-  SELECT (j->>'inventory_item_id')::uuid INTO item FROM jsonb_array_elements(public.get_branch_inventory()) j WHERE j->>'code'=x.code;
+ FOR x IN SELECT * FROM (VALUES ('black_ink','bottle',1),('magenta_ink','bottle',1),('yellow_ink','bottle',1),('a4_matte_photo_paper','sheet',100)) q(code,unit,qty) LOOP
+  SELECT (j->>'id')::uuid INTO item FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'items') j WHERE j->>'code'=x.code;
   PERFORM public.restock_physical_inventory_unit('00000000-0000-4000-8000-000000197001',item,x.unit::public.inventory_unit,x.qty,gen_random_uuid(),'Explicit counted QA stock');
  END LOOP;
-END $stock$ $$,'default estimates never fabricate stock: counted restock is explicit');
+ SELECT (j->>'id')::uuid INTO item FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'items') j WHERE j->>'code'='a4_bond_paper';
+ PERFORM public.adjust_physical_inventory_unit('00000000-0000-4000-8000-000000197001',item,'sheet',12,gen_random_uuid(),'Paper fixture for protected release','increase');
+END $stock$ $$,'default estimates never fabricate stock: counted stock fixture is explicit');
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000197012","role":"authenticated"}',true);
 SELECT lives_ok($$SELECT public.release_book_binding_order((SELECT order_id FROM orders197 WHERE kind='book'),'123456','pin_entry')$$,'Book protected release consumes default pooled ink');
 SELECT lives_ok($$SELECT public.release_photo_print_order((SELECT order_id FROM orders197 WHERE kind='photo'),'123456','pin_entry')$$,'Photo protected release consumes defaults and unchanged fractional paper');
 RESET ROLE;

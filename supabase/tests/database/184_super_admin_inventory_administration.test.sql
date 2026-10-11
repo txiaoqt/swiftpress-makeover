@@ -1,7 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = extensions, public, pg_catalog;
-SELECT plan(74);
+SELECT plan(86);
 
 SELECT is((SELECT count(*)::int FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41,'SA-4 preserves forty-one public tables');
 SELECT ok(EXISTS(SELECT 1 FROM pg_roles WHERE rolname='swiftpress_super_admin_inventory_owner'),'SA-4 owner exists');
@@ -73,7 +73,7 @@ INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES
   ('00000000-0000-4000-8000-000000184004','SA4 Inactive','super_admin',NULL,false);
 ALTER TABLE public.profiles ENABLE TRIGGER USER;
 INSERT INTO public.inventory_items(id,code,display_name,category,base_unit,reporting_unit,units_per_reporting_unit,default_minimum_threshold,is_active,is_provisional) VALUES
-  ('00000000-0000-4000-8000-000000184101','SA4_A','SA4 Main','paper','sheet','ream',500,1,true,false),
+  ('00000000-0000-4000-8000-000000184101','SA4_A','SA4 Main','paper','sheet',NULL,1,1,true,false),
   ('00000000-0000-4000-8000-000000184102','SA4_B','SA4 Inactive','paper','sheet',NULL,1,0,false,true),
   ('00000000-0000-4000-8000-000000184103','SA4_C','SA4 Chain Start','paper','sheet',NULL,1,0,true,false),
   ('00000000-0000-4000-8000-000000184104','SA4_D','SA4 Chain Break','paper','sheet',NULL,1,0,true,false),
@@ -89,11 +89,45 @@ SELECT throws_ok($$SELECT public.get_super_admin_inventory(NULL)$$,'42501','Acti
 SELECT throws_ok($$SELECT public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',1,'00000000-0000-4000-8000-000000184201',NULL)$$,'42501','Active Super Admin required','Branch Admin cannot mutate SA-4');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000184003',true);
 SELECT throws_ok($$SELECT public.get_super_admin_inventory(NULL)$$,'42501','Active Super Admin required','customer denied');
+SELECT throws_ok($$SELECT public.restock_physical_inventory_unit('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101','sheet',1,gen_random_uuid(),NULL)$$,'42501',NULL::text,'customer cannot use physical restock RPC');
+SELECT throws_ok($$SELECT public.adjust_physical_inventory_unit('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101','sheet',1,gen_random_uuid(),'Denied','increase')$$,'42501',NULL::text,'customer cannot use physical adjustment RPC');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000184004',true);
 SELECT throws_ok($$SELECT public.get_super_admin_inventory(NULL)$$,'42501','Active Super Admin required','inactive Super Admin denied');
+SELECT throws_ok($$SELECT public.restock_physical_inventory_unit('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101','sheet',1,gen_random_uuid(),NULL)$$,'42501',NULL::text,'inactive Super Admin cannot restock');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000184005',true);
 SELECT throws_ok($$SELECT public.get_super_admin_inventory(NULL)$$,'42501','Active Super Admin required','missing profile denied');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000184001',true);
+
+SELECT ok((SELECT p.prosecdef AND p.proowner='swiftpress_mr03_item_lock_owner'::regrole
+  AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]
+  FROM pg_proc p WHERE p.oid='public.swiftpress_mr03_lock_restock_item_unit(uuid)'::regprocedure),
+  'MR-03 item lock helper has isolated definer ownership and fixed search path');
+SELECT ok((SELECT NOT (rolcanlogin OR rolinherit OR rolbypassrls OR rolsuper) FROM pg_roles
+  WHERE rolname='swiftpress_mr03_item_lock_owner'),'item lock owner is isolated NOLOGIN');
+SELECT ok(has_column_privilege('swiftpress_mr03_item_lock_owner','public.inventory_items','reporting_unit','UPDATE')
+  AND NOT has_table_privilege('swiftpress_mr03_item_lock_owner','public.inventory_items','UPDATE')
+  AND NOT has_column_privilege('swiftpress_super_admin_inventory_owner','public.inventory_items','reporting_unit','UPDATE'),
+  'row-lock privilege stays on the narrow helper owner');
+SELECT ok(has_function_privilege('swiftpress_super_admin_inventory_owner','public.swiftpress_mr03_lock_restock_item_unit(uuid)','EXECUTE')
+  AND NOT has_function_privilege('anon','public.swiftpress_mr03_lock_restock_item_unit(uuid)','EXECUTE')
+  AND NOT has_function_privilege('authenticated','public.swiftpress_mr03_lock_restock_item_unit(uuid)','EXECUTE')
+  AND NOT has_function_privilege('service_role','public.swiftpress_mr03_lock_restock_item_unit(uuid)','EXECUTE')
+  AND NOT EXISTS(SELECT 1 FROM aclexplode((SELECT proacl FROM pg_proc
+    WHERE oid='public.swiftpress_mr03_lock_restock_item_unit(uuid)'::regprocedure))
+    WHERE grantee=0 AND privilege_type='EXECUTE'),'only the SA-4 function owner may execute the helper');
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.swiftpress_mr03_lock_restock_item_unit('00000000-0000-4000-8000-000000184101')$$,
+  '42501',NULL::text,'browser role cannot invoke the item lock helper directly');
+RESET ROLE;
+GRANT USAGE ON SCHEMA extensions TO swiftpress_super_admin_inventory_owner;
+GRANT swiftpress_super_admin_inventory_owner TO postgres WITH INHERIT FALSE, SET TRUE;
+SET LOCAL ROLE swiftpress_super_admin_inventory_owner;
+SELECT ok(public.swiftpress_mr03_lock_restock_item_unit('00000000-0000-4000-8000-000000184101') IS NULL,
+  'helper locks an item whose reporting unit is NULL');
+SELECT throws_ok($$SELECT public.swiftpress_mr03_lock_restock_item_unit('00000000-0000-4000-8000-000000184999')$$,
+  'P0002','Branch or active item unavailable','missing item retains unavailable contract');
+RESET ROLE;
+REVOKE swiftpress_super_admin_inventory_owner FROM postgres;
 
 SELECT ok((public.get_super_admin_inventory(NULL)->'summary'->>'branch_count')::int>=2,'all-branch read succeeds');
 SELECT ok((SELECT count(*)=5 FROM jsonb_array_elements(public.get_super_admin_inventory('00000000-0000-4000-8000-000000184010')->'items') x
@@ -138,6 +172,15 @@ SELECT throws_ok($$SELECT public.adjust_super_admin_branch_inventory('00000000-0
 SELECT throws_ok($$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',1,'00000000-0000-4000-8000-000000184212',' ')$$,'22023','Adjustment reason required','adjustment reason required');
 SELECT throws_ok($$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',-4,'00000000-0000-4000-8000-000000184213','reason')$$,'22003','Balance outside supported range','below-zero adjustment blocked');
 SELECT throws_ok($$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',9999999999,'00000000-0000-4000-8000-000000184214','reason')$$,'22003','Balance outside supported range','adjustment overflow blocked');
+UPDATE public.inventory_items SET reporting_unit='ream',units_per_reporting_unit=500 WHERE id='00000000-0000-4000-8000-000000184101';
+GRANT swiftpress_super_admin_inventory_owner TO postgres WITH INHERIT FALSE, SET TRUE;
+SET LOCAL ROLE swiftpress_super_admin_inventory_owner;
+SELECT is(public.swiftpress_mr03_lock_restock_item_unit('00000000-0000-4000-8000-000000184101'),
+  'ream'::public.inventory_unit,'helper reports configured unit under lock');
+RESET ROLE;
+REVOKE swiftpress_super_admin_inventory_owner FROM postgres;
+SELECT throws_ok($$SELECT public.restock_super_admin_branch_inventory('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',500,'00000000-0000-4000-8000-000000184215',NULL)$$,'PT409','Inventory unit configuration changed; refresh and retry','legacy base-quantity RPC cannot bypass configured package unit');
+UPDATE public.inventory_items SET reporting_unit=NULL,units_per_reporting_unit=1 WHERE id='00000000-0000-4000-8000-000000184101';
 
 SELECT ok((public.set_super_admin_inventory_minimum_threshold('00000000-0000-4000-8000-000000184010','00000000-0000-4000-8000-000000184101',1,3)->>'is_low_stock')::boolean,'threshold changes derived low-stock state');
 SELECT ok((SELECT quantity_on_hand=3 AND minimum_threshold=3 FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000184010' AND inventory_item_id='00000000-0000-4000-8000-000000184101'),'threshold leaves quantity unchanged');

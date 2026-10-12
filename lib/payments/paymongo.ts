@@ -79,6 +79,7 @@ export async function createPayMongoCheckout(input: {
           cancel_url: input.cancelUrl,
           reference_number: input.paymentId,
           send_email_receipt: false,
+          pass_on_fees: false,
           show_description: true,
           show_line_items: true,
           metadata: {
@@ -166,7 +167,7 @@ export type VerifiedPayMongoPaymentEvent = {
   paidAt: string
 }
 
-export function parsePayMongoPaidEvent(value: unknown): VerifiedPayMongoPaymentEvent | null {
+export function parsePayMongoPaidEvents(value: unknown): VerifiedPayMongoPaymentEvent[] | null {
   if (!isRecord(value)) return null
 
   // PayMongo currently documents the Developer Tools envelope and
@@ -207,45 +208,36 @@ export function parsePayMongoPaidEvent(value: unknown): VerifiedPayMongoPaymentE
     typeof metadata.payment_id !== 'string' ||
     typeof metadata.submission_id !== 'string' ||
     attributes.reference_number !== metadata.payment_id ||
-    !Array.isArray(payments)
+    !Array.isArray(payments) || !payments.every(p=>isRecord(p) && isRecord(p.attributes) && typeof p.attributes.status==='string')
   ) {
     return null
   }
 
-  const paidPayments = payments.filter((payment) =>
-    isRecord(payment) && paymentIdPattern.test(String(payment.id)) &&
-    isRecord(payment.attributes) && payment.attributes.status === 'paid',
-  )
-  if (paidPayments.length !== 1 || !isRecord(paidPayments[0])) return null
-
-  const providerPaymentId = paidPayments[0].id
-  const paymentAttributes = paidPayments[0].attributes
-  if (
-    typeof providerPaymentId !== 'string' ||
-    !isRecord(paymentAttributes) ||
-    !Number.isSafeInteger(paymentAttributes.amount) ||
-    Number(paymentAttributes.amount) <= 0 ||
-    paymentAttributes.currency !== 'PHP' ||
-    !isRecord(paymentAttributes.source) ||
-    paymentAttributes.source.type !== 'gcash'
-  ) {
-    return null
+  const paidPayments = payments.filter((p)=>isRecord(p) && isRecord(p.attributes) && p.attributes.status==='paid')
+  if (!paidPayments.length) return null
+  const result: VerifiedPayMongoPaymentEvent[]=[]
+  for (const payment of paidPayments) {
+    if (!isRecord(payment)) return null
+    const providerPaymentId=payment.id, paymentAttributes=payment.attributes
+    if (typeof providerPaymentId!=='string' || !paymentIdPattern.test(providerPaymentId)
+      || !isRecord(paymentAttributes) || !Number.isSafeInteger(paymentAttributes.amount)
+      || Number(paymentAttributes.amount)<=0 || paymentAttributes.currency!=='PHP'
+      || !isRecord(paymentAttributes.source) || paymentAttributes.source.type!=='gcash') return null
+    const paidAtValue=paymentAttributes.paid_at
+    const paidAt=typeof paidAtValue==='number' ? new Date(paidAtValue*1000) : new Date(String(paidAtValue))
+    if (!Number.isFinite(paidAt.getTime())) return null
+    result.push({eventId,livemode,checkoutSessionId:session.id,paymentId:metadata.payment_id,
+      submissionId:metadata.submission_id,providerPaymentId,amountCentavos:Number(paymentAttributes.amount),paidAt:paidAt.toISOString()})
   }
+  return result
+}
+export function parsePayMongoPaidEvent(value:unknown): VerifiedPayMongoPaymentEvent|null {
+ const events=parsePayMongoPaidEvents(value)
+ return events?.length===1 ? events[0] : null
+}
 
-  const paidAtValue = paymentAttributes.paid_at
-  const paidAt = typeof paidAtValue === 'number'
-    ? new Date(paidAtValue * 1000)
-    : new Date(String(paidAtValue))
-  if (Number.isNaN(paidAt.getTime())) return null
-
-  return {
-    eventId,
-    livemode,
-    checkoutSessionId: session.id,
-    paymentId: metadata.payment_id,
-    submissionId: metadata.submission_id,
-    providerPaymentId,
-    amountCentavos: Number(paymentAttributes.amount),
-    paidAt: paidAt.toISOString(),
-  }
+export function isPayMongoPaidNotification(value: unknown) {
+ if (!isRecord(value) || !isRecord(value.data)) return false
+ return value.event_type === 'send.webhook' ? value.data.type === 'checkout_session.payment.paid'
+  : isRecord(value.data.attributes) && value.data.attributes.type === 'checkout_session.payment.paid'
 }

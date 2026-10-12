@@ -1,5 +1,8 @@
 'use client'
 
+import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
+import { initialQuantity } from '@/lib/order/positive-quantity'
+
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { tarpaulinOrientationLabels, type TarpaulinCatalog } from '../../../../../lib/order/registered-customer-tarpaulin'
@@ -8,6 +11,7 @@ import { saveTarpaulinConfiguration } from './tarpaulin-actions'
 export function TarpaulinConfigurationForm({ catalog }: { catalog: TarpaulinCatalog }) {
   const router = useRouter()
   const inFlight = useRef(false)
+  const [quantity, setQuantity] = useState(Number(initialQuantity(catalog.draft?.quantity, catalog.settings.maximum_quantity)))
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [sizeId, setSizeId] = useState(catalog.draft?.size_id ?? catalog.sizes[0]?.id ?? '')
@@ -41,7 +45,7 @@ export function TarpaulinConfigurationForm({ catalog }: { catalog: TarpaulinCata
         <label className="font-semibold">Fixed size<select className={inputClass} value={sizeId} onChange={(e) => setSizeId(e.target.value)} required>{catalog.sizes.map((s) => <option key={s.id} value={s.id}>{s.display_label}</option>)}</select></label>
         <label className="font-semibold">Orientation<select className={inputClass} value={String(landscape)} onChange={(e) => setLandscape(e.target.value === 'true')}><option value="false">{tarpaulinOrientationLabels.portrait}</option><option value="true">{tarpaulinOrientationLabels.landscape}</option></select></label>
         <label className="font-semibold">Material<select className={inputClass} value={materialId} onChange={(e) => setMaterialId(e.target.value)} required><option value="" disabled>Select material</option>{catalog.materials.map((m) => <option key={m.id} value={m.id} disabled={!catalog.rates.some((r) => r.size_id === sizeId && r.material_id === m.id)}>{m.display_name}{m.is_default ? ' (Default)' : ''}</option>)}</select></label>
-        <label className="font-semibold">Quantity<input className={inputClass} name="quantity" type="number" min={1} max={catalog.settings.maximum_quantity} step={1} defaultValue={catalog.draft?.quantity ?? 1} required /></label>
+        <label className="font-semibold">Quantity<PositiveQuantityInput className={inputClass} name="quantity" min={1}  value={quantity} required onValueChange={value => { setQuantity(Number(value)) }} max={catalog.settings.maximum_quantity} /></label>
       </div>
       {size ? <div className="mt-5 rounded-lg border border-blue-100 bg-blue-50/60 px-4 py-3 text-[#19285f]"><p className="text-sm font-medium">Final size</p><p className="mt-1 font-semibold">{landscape ? size.long_side_ft : size.short_side_ft} ft wide × {landscape ? size.short_side_ft : size.long_side_ft} ft high</p></div> : null}
     </section>

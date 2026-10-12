@@ -1,5 +1,7 @@
 'use client'
 
+import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
+
 import { useId } from 'react'
 import { isPhysicalFinishing, type FinishingAvailability } from '../../lib/order/finishing-semantics'
 
@@ -28,7 +30,7 @@ export function FinishingSelection({ value, onChange, availability, quantity, on
     <input type="hidden" name="finishing_capability" value={legacy ? 'legacy' : 'physical'} />
     {legacy && value === 'folder' ? <div className="mt-4">
       <label htmlFor={`${id}-legacy-quantity`} className="block text-sm font-semibold text-slate-900">Folder quantity</label>
-      <input id={`${id}-legacy-quantity`} name="folder_quantity" type="number" min={1} max={2147483647} step={1} value={quantity} onChange={event => onQuantityChange(event.target.value)} required className={control} />
+      <PositiveQuantityInput id={`${id}-legacy-quantity`} name="folder_quantity" min={1}  value={quantity}  required className={control} onValueChange={value => { onQuantityChange(value) }} />
     </div> : null}
     {physical || transitioningLegacyFolder ? <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50/60 p-4">
       {transitioningLegacyFolder ? <p className="mb-4 text-sm text-slate-700">This draft used the previous Folder option. Choose Short or Long to continue.</p> : null}
@@ -43,7 +45,7 @@ export function FinishingSelection({ value, onChange, availability, quantity, on
       <label htmlFor={`${id}-quantity`} className="mt-4 block text-sm font-semibold text-slate-900">Quantity</label>
       <div className="mt-3 flex w-full max-w-56 items-stretch">
         <button type="button" disabled={!Number.isSafeInteger(count) || count <= 1} onClick={() => onQuantityChange(String(count - 1))} aria-label="Decrease finishing quantity" className="size-11 rounded-l-lg border border-slate-300 bg-white text-xl disabled:opacity-50">−</button>
-        <input id={`${id}-quantity`} name="folder_quantity" type="number" min={1} max={2147483647} step={1} inputMode="numeric" value={quantity} onChange={event => onQuantityChange(event.target.value)} required className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center" />
+        <PositiveQuantityInput id={`${id}-quantity`} name="folder_quantity" min={1}  inputMode="numeric" value={quantity}  required className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center" onValueChange={value => { onQuantityChange(value) }} />
         <button type="button" disabled={!Number.isSafeInteger(count) || count >= Math.min(2147483647,available?.quantity_available ?? 2147483647)} onClick={() => onQuantityChange(String(count + 1))} aria-label="Increase finishing quantity" className="size-11 rounded-r-lg border border-slate-300 bg-white text-xl disabled:opacity-50">+</button>
       </div>
     </div> : null}

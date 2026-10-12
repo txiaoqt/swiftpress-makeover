@@ -1,5 +1,8 @@
 'use client'
 
+import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
+import { initialQuantity } from '@/lib/order/positive-quantity'
+
 import { FinishingSelection } from '@/components/order/finishing-selection'
 import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
 
@@ -42,7 +45,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
   const [paperStock, setPaperStock] = useState<ColoredPaperStock | null>(
     'paper_stock' in initialConfiguration ? initialConfiguration.paper_stock : null,
   )
-  const [copies, setCopies] = useState(String(initialConfiguration.quantity))
+  const [copies, setCopies] = useState(initialQuantity(initialConfiguration.quantity))
   const [finishing, setFinishing] = useState<BwFinishingCode>(initialConfiguration.finishing_items[0]?.finishing_code ?? 'none')
   const [folderQuantity, setFolderQuantity] = useState(String(initialConfiguration.finishing_items.find((item) => (item.finishing_code === 'folder' || isPhysicalFinishing(item.finishing_code)))?.quantity ?? 1))
   const blankPages = new Set(blankPageKeys)
@@ -151,7 +154,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
           <label htmlFor="bw-copies" className="text-sm font-semibold text-slate-900">Copies</label>
           <div className="mt-3 flex w-full max-w-56 items-stretch">
             <button type="button" onClick={() => changeCopies(-1)} disabled={Number(copies) <= 1} className="flex size-11 shrink-0 items-center justify-center rounded-l-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Decrease copies">−</button>
-            <input id="bw-copies" value={copies} onChange={(event) => typeCopies(event.target.value)} inputMode="numeric" className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30" />
+            <PositiveQuantityInput id="bw-copies" value={copies}  inputMode="numeric" className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30" onValueChange={value => { typeCopies(value) }} />
             <button type="button" onClick={() => changeCopies(1)} disabled={Number(copies) >= postgresIntegerMaximum} className="flex size-11 shrink-0 items-center justify-center rounded-r-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Increase copies">+</button>
           </div>
         </div>
@@ -175,7 +178,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
                 <label htmlFor={`lamination-quantity-${key}`} className="text-xs font-semibold text-slate-600">Quantity</label>
                 <div className="mt-1 flex w-full items-stretch">
                   <button type="button" onClick={() => changeLaminationQuantity(key, -1)} disabled={!selected || !isPrintable || laminationQuantity <= 1} className="flex size-11 shrink-0 items-center justify-center rounded-l-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" aria-label={`Decrease lamination quantity for ${file.original_file_name} page ${page}`}>−</button>
-                  <input id={`lamination-quantity-${key}`} aria-label={`Lamination quantity for ${file.original_file_name} page ${page}`} disabled={!selected || !isPrintable} value={lamination[key] ?? ''} onChange={(event) => typeLaminationQuantity(key, event.target.value)} inputMode="numeric" className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-2 text-center text-sm font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" />
+                  <PositiveQuantityInput id={`lamination-quantity-${key}`} aria-label={`Lamination quantity for ${file.original_file_name} page ${page}`} disabled={!selected || !isPrintable} value={lamination[key] ?? ''}  inputMode="numeric" className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-2 text-center text-sm font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" onValueChange={value => { typeLaminationQuantity(key, value) }} max={Math.max(1, Number(copies))} />
                   <button type="button" onClick={() => changeLaminationQuantity(key, 1)} disabled={!selected || !isPrintable || laminationQuantity >= maximumLaminationQuantity} className="flex size-11 shrink-0 items-center justify-center rounded-r-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" aria-label={`Increase lamination quantity for ${file.original_file_name} page ${page}`}>+</button>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { BulkOrderBadge } from '../../../components/order/bulk-order-badge'
 import Link from 'next/link'
 
 import { StandardOrderAction } from '../../../components/staff/standard-order-action'
@@ -26,7 +27,7 @@ function OrderCard({ order }: { order: StandardOperationOrder }) {
     <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
       {order.status === 'confirmed' && order.position ? <div className="flex size-11 shrink-0 flex-col items-center justify-center rounded-lg bg-slate-100 text-[#19285f]" aria-label={`Queue position ${order.position}`}><span className="text-[10px] font-bold uppercase leading-none text-slate-500">Queue</span><strong className="mt-0.5 text-base leading-none">#{order.position}</strong></div> : null}
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="break-all text-base font-extrabold text-[#19285f]">{order.orderReference}</h3><span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{order.serviceDisplayName}</span><span className={`rounded-md px-2.5 py-1 text-xs font-semibold ${order.orderType === 'walk_in' ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-700'}`}>{order.orderType === 'walk_in' ? 'Walk-in' : 'Registered'}</span></div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="break-all text-base font-extrabold text-[#19285f]">{order.orderReference}</h3><BulkOrderBadge type={order.orderType} service={order.serviceCode} quantity={order.quantity}/><span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{order.serviceDisplayName}</span><span className={`rounded-md px-2.5 py-1 text-xs font-semibold ${order.orderType === 'walk_in' ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-700'}`}>{order.orderType === 'walk_in' ? 'Walk-in' : 'Registered'}</span></div>
         <p className="mt-2 break-words text-sm font-semibold text-slate-800">{order.customerDisplayName}</p>
         <p className="mt-1 break-words text-sm text-slate-500"><WorkSummary order={order} />{order.paperSize ? ` · ${order.paperSize.toUpperCase()}` : ''}{order.paperStockDisplayName ? ` · ${order.paperStockDisplayName}` : ''}</p>
         {order.earliestReadyAt ? <p className="mt-1 text-xs text-slate-500">Estimated completion: {formatStaffDate(order.earliestReadyAt)}</p> : null}

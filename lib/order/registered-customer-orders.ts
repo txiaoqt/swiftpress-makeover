@@ -5,6 +5,8 @@ export function isRecord(value: unknown): value is JsonRecord {
 }
 
 export type CustomerOrderSummary = {
+  bulk_eligible?: boolean
+  closed_at?: string | null
   id: string
   order_reference: string
   service_display_name: string
@@ -23,6 +25,7 @@ export function parseCustomerOrders(value: unknown): CustomerOrderSummary[] | nu
   const rows: CustomerOrderSummary[] = []
   for (const row of value) {
     if (!isRecord(row) || typeof row.id !== 'string' || typeof row.order_reference !== 'string' || typeof row.service_display_name !== 'string' || typeof row.branch_name !== 'string' || row.branch_name.trim() === '' || typeof row.status !== 'string' || typeof row.created_at !== 'string') return null
+    if (('bulk_eligible' in row && typeof row.bulk_eligible !== 'boolean') || ('closed_at' in row && !isNullableString(row.closed_at))) return null
     rows.push(row as CustomerOrderSummary)
   }
   return rows

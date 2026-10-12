@@ -1,3 +1,4 @@
+import { GrossReceiptNotice } from '../../../components/order/gross-receipt-notice'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
 import Form from 'next/form'
@@ -318,7 +319,7 @@ function FormalPrintReport({ shopName, report, preparedBy, documentTitle, return
         </ul><p><strong>Internal management report; not an accounting financial statement.</strong></p></footer>
       </article>
     </div>
-  </main>
+  <GrossReceiptNotice/></main>
 }
 
 export async function BranchReportView({ searchParams, printMode = false }: { searchParams: SearchParams; printMode?: boolean }) {
@@ -695,7 +696,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
       </div>
     </footer>
     </div>
-  </div></main>
+  </div><GrossReceiptNotice/></main>
 }
 
 export default async function ReportsPage({ searchParams }: { searchParams: SearchParams }) {

@@ -1,3 +1,4 @@
+import { BulkOrderBadge } from '../../../../../components/order/bulk-order-badge'
 import { consolidateCustomerPageCosts } from '../../../../../lib/order/customer-page-costs'
 import { CustomerPageCostTable } from '../../../../../components/order/customer-page-cost-table'
 import { TarpaulinReview } from './tarpaulin-review'
@@ -74,7 +75,7 @@ export default async function OrderReviewPage({
 
           <header className="mt-5 text-center">
             <p className="text-sm font-bold uppercase tracking-[0.18em] text-teal-700">{isLocked ? 'Accepted order summary' : 'Review before payment'}</p>
-            <h1 className="mt-3 text-4xl font-bold text-[#19285f]">Cost Breakdown</h1>
+            <h1 className="mt-3 text-4xl font-bold text-[#19285f]">Cost Breakdown</h1><div className="mt-3"><BulkOrderBadge type="registered" service={preview.service.code} quantity={preview.quantity}/></div>
             <p className="mt-3 text-lg text-slate-700">{isLocked ? 'This authoritative summary is locked and read-only while payment is pending.' : 'Confirm the authoritative details calculated for your order.'}</p>
           </header>
 

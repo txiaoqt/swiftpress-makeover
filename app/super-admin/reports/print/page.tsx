@@ -1,3 +1,4 @@
+import { GrossReceiptNotice } from '../../../../components/order/gross-receipt-notice'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import type { ReactNode } from 'react'
 
@@ -141,7 +142,7 @@ function FormalReport({ shopName, report, backHref }: { shopName: string; report
         <Table label="Financial performance" columns={['Selected-period measure', 'Value', 'Payment or order type', 'Collected revenue']} rows={[
           ['Total collected revenue', currency.format(report.revenue_payments.collected_revenue), 'Cash', currency.format(report.revenue_payments.by_payment_method.cash)],
           ['Successful payments', report.revenue_payments.successful_payment_count, 'Counter GCash', currency.format(report.revenue_payments.by_payment_method.gcash_counter)],
-          ['Average order/payment value', currency.format(report.revenue_payments.average_order_value), 'Online GCash', currency.format(report.revenue_payments.by_payment_method.gcash_online)],
+          ['Average full order value', currency.format(report.revenue_payments.average_order_value), 'Online GCash', currency.format(report.revenue_payments.by_payment_method.gcash_online)],
           ['Registered-order revenue', currency.format(report.revenue_payments.by_order_type.registered), 'Walk-In-order revenue', currency.format(report.revenue_payments.by_order_type.walk_in)],
         ]}/>
         <p>Collected revenue includes successful {shopName} payments only, based on payment date.</p>
@@ -257,7 +258,7 @@ function FormalReport({ shopName, report, backHref }: { shopName: string; report
         </ul>
       </aside>
     </article>
-  </div></main>
+  </div><GrossReceiptNotice/></main>
 }
 
 export default async function SuperAdminReportPrintPage({ searchParams }: { searchParams: SearchParams }) {

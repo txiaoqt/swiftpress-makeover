@@ -1,5 +1,8 @@
 'use client'
 
+import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
+import { initialQuantity } from '@/lib/order/positive-quantity'
+
 import { useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import {
@@ -51,7 +54,7 @@ export function BookBindingConfigurationForm({
   const [paperSize, setPaperSize] = useState<BookBindingPaperSize | null>(
     initialConfiguration.paper_size,
   )
-  const [quantity, setQuantity] = useState(String(initialConfiguration.quantity))
+  const [quantity, setQuantity] = useState(initialQuantity(initialConfiguration.quantity))
   const [titleLineCount, setTitleLineCount] = useState(
     String(initialConfiguration.book_title_line_count),
   )
@@ -71,7 +74,7 @@ export function BookBindingConfigurationForm({
 
   function changeQuantity(delta: number) {
     const current = Number(quantity)
-    const next = Number.isSafeInteger(current) ? Math.max(1, current + delta) : 1
+    const next = Number.isSafeInteger(current) ? Math.min(2147483647, Math.max(1, current + delta)) : 1
     setQuantity(String(next))
     setFieldErrors((errors) => ({ ...errors, quantity: undefined }))
     resetOperationFeedback()
@@ -227,22 +230,16 @@ export function BookBindingConfigurationForm({
               <label htmlFor="book-binding-quantity" className="text-sm font-semibold text-slate-900">Copies</label>
               <div className="mt-3 flex items-center">
                 <button type="button" onClick={() => changeQuantity(-1)} disabled={isSaving || Number(quantity) <= 1} aria-label="Decrease copies" className="flex size-12 shrink-0 items-center justify-center rounded-l-lg border border-slate-300 bg-white text-2xl font-semibold text-[#243b81] outline-none transition hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">−</button>
-                <input
+                <PositiveQuantityInput onEdit={() => { setFieldErrors((errors) => ({ ...errors, quantity: undefined })); resetOperationFeedback() }}
                   id="book-binding-quantity"
                   name="quantity"
-                  type="text"
                   inputMode="numeric"
                   autoComplete="off"
                   value={quantity}
-                  onChange={(event) => {
-                    setQuantity(event.target.value)
-                    setFieldErrors((errors) => ({ ...errors, quantity: undefined }))
-                    resetOperationFeedback()
-                  }}
+
                   aria-invalid={Boolean(fieldErrors.quantity)}
                   aria-describedby={fieldErrors.quantity ? 'quantity-error' : undefined}
-                  className="min-h-12 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
-                />
+                  className="min-h-12 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60" onValueChange={value => { setQuantity(value); setFieldErrors((errors) => ({ ...errors, quantity: undefined })); resetOperationFeedback() }} />
                 <button type="button" onClick={() => changeQuantity(1)} disabled={isSaving} aria-label="Increase copies" className="flex size-12 shrink-0 items-center justify-center rounded-r-lg border border-slate-300 bg-white text-2xl font-semibold text-[#243b81] outline-none transition hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">+</button>
               </div>
               {fieldErrors.quantity ? <p id="quantity-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.quantity}</p> : null}

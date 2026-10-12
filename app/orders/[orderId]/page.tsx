@@ -1,3 +1,7 @@
+import { readFinancialState } from '../../../lib/payments/mr08-financial-reader'
+import { FinancialSummary } from '../../../components/order/financial-summary'
+import { FinancialActions } from '../../../components/order/financial-actions'
+import { BulkOrderBadge } from '../../../components/order/bulk-order-badge'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import QRCode from 'qrcode'
@@ -42,8 +46,10 @@ export default async function OrderDetailPage({
   const order = parseCustomerOrderDetail(data)
   if (!order) throwOrderDetailLoadError('response_contract_rejected')
 
+  const financial = await readFinancialState(supabase,orderId,'order')
+
   let claim: { token: string; qrDataUrl: string } | null = null
-  if (order.status === 'ready_for_claiming') {
+  if (order.status === 'ready_for_claiming' && (!financial || financial.settled && !financial.closed_at)) {
     const { data: tokenData, error: tokenError } = await supabase.rpc('get_registered_customer_claim_token', { p_order_id: orderId })
     if (!tokenError && isRecord(tokenData) && typeof tokenData.token === 'string') {
       claim = {
@@ -57,9 +63,9 @@ export default async function OrderDetailPage({
   const currentIndex = stages.indexOf(order.status)
   const photo = order.photo_configuration
   const tarpaulin = order.tarpaulin_configuration
-  const artworkResponse = tarpaulin ? await supabase.rpc('get_tarpaulin_order_artwork', { p_order_id: order.id }) : null
+  const artworkResponse = tarpaulin && !financial?.closed_at ? await supabase.rpc('get_tarpaulin_order_artwork', { p_order_id: order.id }) : null
   const artwork = artworkResponse && !artworkResponse.error ? parseTarpaulinArtwork(artworkResponse.data) : null
-  if (tarpaulin && !artwork) throwOrderDetailLoadError('tarpaulin_artwork_contract_rejected', artworkResponse?.error?.code)
+  if (tarpaulin && !financial?.closed_at && !artwork) throwOrderDetailLoadError('tarpaulin_artwork_contract_rejected', artworkResponse?.error?.code)
 
   return (
     <>
@@ -68,9 +74,10 @@ export default async function OrderDetailPage({
         <div className="mx-auto max-w-7xl">
           <Link href="/orders" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#315fdc] hover:underline">← Return to Orders</Link>
           {query.confirmed === '1' ? <section role="status" className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950"><h2 className="text-xl font-bold">Order successfully placed.</h2><p className="mt-1">Your verified GCash payment was recorded and the order is now Confirmed in the {tarpaulin ? 'Tarpaulin' : 'Standard'} queue.</p></section> : null}
-          <div className="mt-4 flex flex-wrap items-center gap-4"><h1 className="text-3xl font-bold text-[#19285f] sm:text-5xl">{order.order_reference}</h1><span className={`rounded-full px-3 py-1 text-xs font-bold ${order.status === 'pending' ? 'bg-amber-100 text-amber-950' : order.status === 'confirmed' || order.status === 'processing' ? 'bg-blue-100 text-blue-950' : order.status === 'ready_for_claiming' ? 'bg-emerald-100 text-emerald-950' : order.status === 'completed' ? 'bg-slate-200 text-slate-800' : ['cancelled', 'rejected', 'failed'].includes(order.status) ? 'bg-red-100 text-red-950' : 'bg-slate-200 text-slate-800'}`}>{readableOrderStatus(order.status)}</span></div>
+          <div className="mt-4 flex flex-wrap items-center gap-4"><h1 className="text-3xl font-bold text-[#19285f] sm:text-5xl">{order.order_reference}</h1><BulkOrderBadge type="registered" service={order.service_code} quantity={order.quantity}/><span className={`rounded-full px-3 py-1 text-xs font-bold ${order.status === 'pending' ? 'bg-amber-100 text-amber-950' : order.status === 'confirmed' || order.status === 'processing' ? 'bg-blue-100 text-blue-950' : order.status === 'ready_for_claiming' ? 'bg-emerald-100 text-emerald-950' : order.status === 'completed' ? 'bg-slate-200 text-slate-800' : ['cancelled', 'rejected', 'failed'].includes(order.status) ? 'bg-red-100 text-red-950' : 'bg-slate-200 text-slate-800'}`}>{financial?.closed_at ? 'Permanently Closed' : readableOrderStatus(order.status)}</span></div>
           <p className="mt-2 text-lg text-slate-500">{photo ? `${order.service_display_name} · ${photo.option_name} · ${photo.sets_or_pieces} ${photo.quantity_label.toLowerCase()} · ${photo.total_physical_pieces} pieces` : tarpaulin ? `${order.service_display_name} · ${tarpaulin.requested_width_ft} × ${tarpaulin.requested_height_ft} ft · ${tarpaulin.quantity} piece(s)` : `${order.service_display_name} · ${order.total_pages} source pages${typeof order.printable_pages === 'number' ? ` · ${order.printable_pages} printable` : ''} · ${order.quantity} copies`}</p>
 
+          {financial ? <><FinancialSummary state={financial}/><FinancialActions state={financial} role="customer"/></> : null}
           <div className="mt-7 space-y-5">
             <div className="grid gap-5 lg:grid-cols-2">
               <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
@@ -78,7 +85,7 @@ export default async function OrderDetailPage({
                 <ol className="mt-6 grid grid-cols-4 gap-2">
                   {stages.map((stage, index) => <li key={stage} className="text-center"><span className={`mx-auto flex size-8 items-center justify-center rounded-full text-sm font-bold text-white ${index <= currentIndex ? 'bg-[#315fdc]' : 'bg-slate-300'}`}>{index < currentIndex ? '✓' : index + 1}</span><p className="mt-2 text-xs text-slate-600">{readableOrderStatus(stage)}</p></li>)}
                 </ol>
-                <div className={`mt-7 rounded-xl border p-4 ${order.estimate?.earliest_ready_at ? 'border-blue-200 bg-blue-50 text-blue-950' : order.status === 'ready_for_claiming' || order.status === 'completed' ? 'border-slate-200 bg-slate-50 text-slate-700' : order.estimate?.unavailable_reason ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-slate-200 bg-slate-50 text-slate-700'}`}><p className="text-sm text-slate-500">Estimated completion</p><p className="mt-1 font-semibold">{order.estimate?.earliest_ready_at ? `${new Date(order.estimate.earliest_ready_at).toLocaleString('en-PH')}${order.estimate.latest_ready_at && order.estimate.latest_ready_at !== order.estimate.earliest_ready_at ? ` to ${new Date(order.estimate.latest_ready_at).toLocaleString('en-PH')}` : ''}` : order.status === 'ready_for_claiming' || order.status === 'completed' ? 'Production complete' : order.estimate?.unavailable_reason ?? 'Estimate unavailable'}</p></div>
+                <div className={`mt-7 rounded-xl border p-4 ${order.estimate?.earliest_ready_at ? 'border-blue-200 bg-blue-50 text-blue-950' : order.status === 'ready_for_claiming' || order.status === 'completed' ? 'border-slate-200 bg-slate-50 text-slate-700' : order.estimate?.unavailable_reason ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-slate-200 bg-slate-50 text-slate-700'}`}><p className="text-sm text-slate-500">Estimated completion</p><p className="mt-1 font-semibold">{financial?.closed_at ? 'Order permanently closed; no future production or release.' : order.estimate?.earliest_ready_at ? `${new Date(order.estimate.earliest_ready_at).toLocaleString('en-PH')}${order.estimate.latest_ready_at && order.estimate.latest_ready_at !== order.estimate.earliest_ready_at ? ` to ${new Date(order.estimate.latest_ready_at).toLocaleString('en-PH')}` : ''}` : order.status === 'ready_for_claiming' || order.status === 'completed' ? 'Production complete' : order.estimate?.unavailable_reason ?? 'Estimate unavailable'}</p></div>
               </section>
 
               <section className="rounded-2xl border border-slate-200 p-5 shadow-sm sm:p-7">
@@ -95,7 +102,7 @@ export default async function OrderDetailPage({
                 {tarpaulin ? <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4"><TarpaulinInstructions configuration={tarpaulin} /></div> : null}
               </section>
 
-              {claim ? <ClaimTokenCard token={claim.token} qrDataUrl={claim.qrDataUrl} /> : <section className="rounded-2xl border border-slate-200 bg-slate-50 p-7"><h2 className="text-xl font-bold">Claim Token</h2><p className="mt-4 text-slate-700">{order.status === 'completed' ? 'This order has been claimed and its credential is invalid.' : 'Your claim token will appear here once the order is ready for pickup.'}</p></section>}
+              {claim ? <ClaimTokenCard token={claim.token} qrDataUrl={claim.qrDataUrl} /> : <section className="rounded-2xl border border-slate-200 bg-slate-50 p-7"><h2 className="text-xl font-bold">Claim Token</h2><p className="mt-4 text-slate-700">{financial?.closed_at ? 'This order is permanently closed. Claiming is unavailable.' : order.status === 'completed' ? 'This order has been claimed and its credential is invalid.' : financial?.arrangement === 'installments' ? 'Your claim credential becomes available only when this order is Ready for Claiming and fully settled.' : 'Your claim token will appear here once the order is ready for pickup.'}</p></section>}
             </div>
             {tarpaulin?.layout_design && artwork ? <section className={`rounded-2xl border p-5 shadow-sm sm:p-7 ${artwork.approved_at ? 'border-blue-200 bg-blue-50 text-blue-950' : 'border-amber-300 bg-amber-50 text-amber-950'}`}><h2 className="text-xl font-bold">Revised production artwork</h2>
               {artwork.version && artwork.revision_file_name && artwork.revision_mime_type ? <><p className="mt-2">Version {artwork.version} · {artwork.approved_at ? 'Approved' : artwork.changes_requested_at ? 'Changes requested' : 'Review this revision before production can start.'}</p><SecureArtifactPreview fileId={artwork.file_id} fileName={artwork.revision_file_name} mimeType={artwork.revision_mime_type} revisionUrl={tarpaulinRevisionUrl(artwork)} />

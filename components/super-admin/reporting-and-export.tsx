@@ -1,3 +1,4 @@
+import { GrossReceiptNotice } from '../../components/order/gross-receipt-notice'
 import type { ReactNode } from 'react'
 
 import type { ReportPeriod, SuperAdminReport } from '../../lib/super-admin/reporting-and-export'
@@ -106,5 +107,5 @@ export function ReportingAndExport({ shopName, report, period, printMode = false
       <Section title="Tarpaulin Production" note="Production activity for the selected period." compact>{tarpaulinHasActivity ? <><dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4"><MiniStat label="Orders" value={report.tarpaulin_production.orders_received}/><MiniStat label="Completed" value={report.tarpaulin_production.completed_orders}/><MiniStat label="Pieces" value={report.tarpaulin_production.pieces_received}/><MiniStat label="Area" value={`${quantity.format(report.tarpaulin_production.square_feet_received)} sq ft`}/></dl><div className="mt-4"><Table rows={report.tarpaulin_production.branches} empty="No branch production activity was recorded for this period." columns={[{ label: 'Branch', render: row => row.branch_name },{ label: 'Orders', align: 'right', render: row => row.orders_received },{ label: 'Pieces', align: 'right', render: row => row.pieces_received },{ label: 'Area (sq ft)', align: 'right', render: row => quantity.format(row.square_feet_received) }]}/></div></> : <Empty>No Tarpaulin production was recorded for this period.</Empty>}</Section></div></>} customers={<>
 
     <Section title="Registered Customer Activity"><Table rows={report.customer_activity.registered_customers} empty="No registered customer activity was recorded for this period." columns={[{ label: 'Customer', render: row => row.customer_display_name },{ label: 'Branch', render: row => row.branch_name },{ label: 'Orders', align: 'right', render: row => row.orders_received },{ label: 'Payments', align: 'right', render: row => row.successful_payments },{ label: 'Revenue', align: 'right', render: row => money.format(row.collected_revenue) },{ label: 'Last Activity', render: row => dateTime.format(new Date(row.last_activity_at)) }]}/></Section></>} />
-  </div>
+  <GrossReceiptNotice/></div>
 }

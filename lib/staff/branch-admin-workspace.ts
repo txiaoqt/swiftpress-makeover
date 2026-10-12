@@ -54,6 +54,7 @@ export type BranchAdminContext = {
 }
 
 export type BranchOrderSummary = {
+  closedAt: string | null
   id: string
   orderReference: string
   customerDisplayName: string
@@ -193,7 +194,7 @@ function hasCoherentStandardContract(data: JsonRecord): boolean {
 function applyStandardSchedule(orders: BranchOrderSummary[], schedule: StandardQueueSchedule): BranchOrderSummary[] {
   const byId = new Map(schedule.items.map((item) => [item.orderId, item]))
   return orders.map((order) => {
-    if (order.status !== 'confirmed' || order.queueLane !== 'standard') return order
+    if (order.closedAt || order.status !== 'confirmed' || order.queueLane !== 'standard') return order
     const item = byId.get(order.id)
     if (!item || item.serviceCode !== order.serviceCode || item.orderType !== order.orderType) {
       throw new Error('SwiftPress Standard order is missing from the authoritative schedule.')
@@ -213,7 +214,9 @@ function parseSummary(value: unknown): BranchOrderSummary | null {
   if (totalAmount === null || !integer(value.quantity) || !nullableInteger(value.total_pages) || !nullableString(value.paper_size) ||
       !nullableInteger(queuePosition) ||
       !(queueLane === null || queueLane === 'standard' || queueLane === 'tarpaulin')) return null
+  if ('closed_at' in value && !nullableString(value.closed_at)) return null
   return {
+    closedAt: typeof value.closed_at==='string' ? value.closed_at : null,
     id: value.id, orderReference: value.order_reference, customerDisplayName: value.customer_display_name,
     orderType: value.order_type, serviceCode: value.service_code, serviceDisplayName: value.service_display_name,
     totalAmount, quantity: value.quantity, totalPages: value.total_pages, paperSize: value.paper_size,
@@ -315,12 +318,12 @@ export async function getBranchOrderDetail(orderId: string): Promise<BranchOrder
     payment = { method: data.payment.method, status: data.payment.status, amount, paidAt: data.payment.paid_at }
   }
   const coherent = hasCoherentStandardContract(data)
-  const waiting = summary.status === 'confirmed' && summary.queueLane === 'standard'
+  const waiting = !summary.closedAt && summary.status === 'confirmed' && summary.queueLane === 'standard'
   const standardQueue = coherent
     ? data.standard_queue === null ? null : parseStandardQueueItem(data.standard_queue)
     : waiting ? (await getStandardQueueSchedule()).items.find((item) => item.orderId === summary.id) ?? null : null
   if (coherent && !waiting && standardQueue !== null) throw new Error('SwiftPress received an unexpected Standard queue item.')
-  if (summary.status === 'confirmed' && summary.queueLane === 'standard' &&
+  if (!summary.closedAt && summary.status === 'confirmed' && summary.queueLane === 'standard' &&
       (!standardQueue || standardQueue.orderId !== summary.id || standardQueue.serviceCode !== summary.serviceCode || standardQueue.orderType !== summary.orderType)) {
     throw new Error('SwiftPress Standard order is missing from the authoritative schedule.')
   }

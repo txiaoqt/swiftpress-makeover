@@ -19,6 +19,7 @@ from .processors.bw_print_v9 import BwPrintV9Processor
 from .processors.colored_print import ColoredPrintProcessingError, ColoredPrintProcessor
 from .processors.colored_print_v6 import ColoredPrintV6Processor
 from .processors.colored_print_v7 import ColoredPrintV7Processor, COMMERCIAL_TIER_POLICY
+from .processors.colored_print_v8 import ColoredPrintV8Processor, COMMERCIAL_TIER_POLICY as V8_COMMERCIAL_TIER_POLICY
 from .settings import Settings
 from .supabase_gateway import AnalysisNotEligible, GatewayUnavailable, SupabaseGateway
 
@@ -92,6 +93,8 @@ class AnalysisOrchestrator:
 
         if self._default_processors and context.service_code == "colored_print" and context.colored_commercial_policy == COMMERCIAL_TIER_POLICY:
             processor = ColoredPrintV7Processor()
+        if self._default_processors and context.service_code == "colored_print" and context.colored_commercial_policy == V8_COMMERCIAL_TIER_POLICY:
+            processor = ColoredPrintV8Processor()
 
         checkpoint = lambda: self._checkpoint(context.analysis_id, should_stop)
         try:

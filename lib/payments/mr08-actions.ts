@@ -1,6 +1,7 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '../supabase/server'
+import { readFinancialState } from './mr08-financial-reader'
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 async function run(rpc:string,args:Record<string,unknown>,orderId:string) {
  if (!uuid.test(orderId)) return {ok:false,message:'This order action is unavailable.'}
@@ -8,7 +9,7 @@ async function run(rpc:string,args:Record<string,unknown>,orderId:string) {
  const {error}=await client.rpc(rpc,args)
  if (error) return {ok:false,message:error.code==='PGRST202'||error.code==='42883'
   ? 'This operation is temporarily unavailable.'
-  : 'The action could not be completed. Verify authorization, documented approval and resolution of every earlier PayMongo attempt, then refresh.'}
+  : 'The action could not be completed. Check order eligibility, authorization and unresolved payment attempts, then refresh.'}
  revalidatePath('/staff/orders/'+orderId);revalidatePath('/orders/'+orderId);revalidatePath('/super-admin')
  return {ok:true,message:'The protected order action was recorded.'}
 }
@@ -20,8 +21,21 @@ export async function resolveProviderAttempt(orderId:string,paymentId:string,ref
  if (!uuid.test(paymentId)) return {ok:false,message:'The payment attempt is invalid.'}
  return run('resolve_mr08_paymongo_attempt',{p_payment_id:paymentId,p_resolution_reference:reference,p_all_attempts_noncollectible:confirmed},orderId)
 }
-export async function closeOrder(orderId:string,reference:string,safeStop:boolean) {
- return run('close_mr08_order',{p_order_id:orderId,p_approval_reference:reference,p_confirm_physical_safe_stop:safeStop},orderId)
+export async function closeOrder(orderId:string,reason:string,safeStop:boolean) {
+ if(typeof reason !== 'string' || reason.trim().length<1 || reason.trim().length>500 || typeof safeStop !== 'boolean') return {ok:false,message:'Enter a closure reason of up to 500 characters.'}
+ return run('close_mr08_order_with_reason',{p_order_id:orderId,p_reason:reason.trim(),p_confirm_physical_safe_stop:safeStop},orderId)
+}
+export async function refreshOrderSettlement(orderId:string) {
+ if (!uuid.test(orderId)) return {ok:false as const,state:null,message:'This order is unavailable.'}
+ try {
+  const client=await createClient()
+  const {data:{user},error}=await client.auth.getUser()
+  if(error || !user) return {ok:false as const,state:null,message:'Sign in again to check settlement.'}
+  const state=await readFinancialState(client,orderId,'order')
+  if(!state || state.order_id!==orderId) return {ok:false as const,state:null,message:'Settlement information is temporarily unavailable.'}
+  revalidatePath('/orders/'+orderId);revalidatePath('/staff/orders/'+orderId)
+  return {ok:true as const,state,message:''}
+ } catch { return {ok:false as const,state:null,message:'Settlement could not be verified. Please try again.'} }
 }
 
 export async function readSuperAdminOrderFinancialState(reference:string) {

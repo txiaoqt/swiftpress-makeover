@@ -1,6 +1,6 @@
 export type FinancialState = {
- contract_version: 1; submission_id: string; order_id: string | null; order_status: string | null;
- closed_at: string | null; closure_approval_reference: string | null;
+ contract_version: 1 | 2; submission_id: string; order_id: string | null; order_status: string | null;
+ closed_at: string | null; closure_approval_reference: string | null; closure_reason?: string | null;
  bulk_eligible: boolean; arrangement: 'full' | 'installments'; total_centavos: number;
  deposit_centavos: number; deposit_paid_centavos: number; paid_centavos: number; remaining_centavos: number;
  excess_centavos: number; settled: boolean; balance_due: boolean; collection_blocked: boolean;
@@ -15,7 +15,7 @@ const record = (v: unknown): v is Record<string, unknown> => typeof v === 'objec
 const nullableText = (v: unknown) => v === null || typeof v === 'string'
 const date = (v: unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v))
 export function parseFinancialState(value: unknown): FinancialState | null {
- if (!record(value) || value.contract_version !== 1 || typeof value.submission_id !== 'string' || !uuid.test(value.submission_id)
+ if (!record(value) || (value.contract_version !== 1 && value.contract_version !== 2) || typeof value.submission_id !== 'string' || !uuid.test(value.submission_id)
   || !(value.order_id === null || typeof value.order_id === 'string' && uuid.test(value.order_id))
   || !(value.order_status === null || ['pending','confirmed','processing','ready_for_claiming','completed'].includes(String(value.order_status))) || !(value.closed_at === null || date(value.closed_at))
   || !nullableText(value.closure_approval_reference) || !['full','installments'].includes(String(value.arrangement))) return null
@@ -25,9 +25,16 @@ export function parseFinancialState(value: unknown): FinancialState | null {
  for (const key of ['bulk_eligible','settled','balance_due','collection_blocked','arrangement_locked','unsafe_attempts']) {
   if (typeof value[key] !== 'boolean') return null
  }
+ const reason = value.contract_version === 2 ? value.closure_reason : null
+ const evidence = (v: unknown) => typeof v === 'string' && Array.from(v.trim()).length >= 1 && Array.from(v.trim()).length <= 500
+ if (value.contract_version === 2 && !nullableText(reason)) return null
  if ((value.order_id === null) !== (value.order_status === null)
-  || (value.closed_at === null) !== (value.closure_approval_reference === null)
-  || value.closed_at !== null && (value.order_id === null || !String(value.closure_approval_reference).trim())) return null
+  || value.closed_at === null && (value.closure_approval_reference !== null || reason !== null)
+  || value.closed_at !== null && (value.order_id === null || value.order_status === 'completed'
+    || !(evidence(value.closure_approval_reference) || evidence(reason))
+    || value.closure_approval_reference !== null && reason !== null)
+  || value.closure_approval_reference !== null && !evidence(value.closure_approval_reference)
+  || reason !== null && !evidence(reason)) return null
  const total = Number(value.total_centavos), paid = Number(value.paid_centavos)
  if (value.balance_due !== (value.arrangement === 'installments' && value.order_status === 'ready_for_claiming' && value.closed_at === null && paid < total)
   || total <= 0 || paid > total || Number(value.remaining_centavos) !== total-paid || value.settled !== (paid === total)

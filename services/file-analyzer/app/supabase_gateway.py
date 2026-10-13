@@ -147,7 +147,7 @@ class SupabaseGateway:
                         raise GatewayUnavailable("Colored commercial policy is unavailable") from error
                     policy = None
                 else:
-                    if policy != "colored-v7-mr02-visual-only-bw-text-v1":
+                    if not isinstance(policy, str) or policy not in {"colored-v7-mr02-visual-only-bw-text-v1", "colored-v8-mr02-neutral-black-text-v1"}:
                         raise GatewayUnavailable("Colored commercial policy is malformed")
             except GatewayUnavailable:
                 self._release_policy_blocked_claim(context, worker_id)

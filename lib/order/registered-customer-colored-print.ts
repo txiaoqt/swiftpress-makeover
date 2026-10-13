@@ -98,10 +98,12 @@ export function parseColoredAnalysisResults(value: unknown): ColoredAnalysisResu
       if (!isRecord(file.analysis) || !Array.isArray(file.analysis.pages)) return null
       for (const page of file.analysis.pages) {
         if (!isRecord(page) || !Number.isSafeInteger(page.page_number) || (page.tier_code_snapshot !== null && typeof page.tier_code_snapshot !== 'string') || (page.tier_name_snapshot !== null && typeof page.tier_name_snapshot !== 'string') || !['BLANK', 'SCANNED', 'MONOCHROME', 'ACTUAL_COLOR'].includes(String(page.page_classification)) || !['blank', 'scanned', 'bw', 'colored'].includes(String(page.pricing_family)) || typeof page.is_blank !== 'boolean' || typeof page.commercial_coverage_pct !== 'number' || typeof page.black_coverage_pct !== 'number' || typeof page.colored_pricing_coverage_pct !== 'number') return null
-        if (page.algorithm_version === 'colored-printable-color-v7') {
+        if (page.algorithm_version === 'colored-printable-color-v7' || page.algorithm_version === 'colored-printable-color-v8') {
           if (![page.commercial_coverage_pct, page.black_coverage_pct, page.colored_pricing_coverage_pct].every(v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100) || (page.commercial_pricing_mode === 'bw_text' && page.colored_pricing_coverage_pct !== 0) || (page.commercial_pricing_mode === 'blank' && (page.colored_pricing_coverage_pct !== 0 || page.commercial_coverage_pct !== 0))) return null
           if (!['blank', 'bw_text', 'colored_visual'].includes(String(page.commercial_pricing_mode)) || page.commercial_pricing_family !== (page.commercial_pricing_mode === 'blank' ? 'blank' : page.commercial_pricing_mode === 'bw_text' ? 'bw' : 'colored') || (page.commercial_pricing_mode === 'blank') !== page.is_blank || (page.commercial_pricing_mode === 'bw_text' && page.page_classification !== 'MONOCHROME')) return null
         } else if (page.commercial_pricing_mode != null || page.commercial_pricing_family != null) return null
+        if (page.algorithm_version != null && !['colored-printable-color-v1','colored-printable-color-v2','colored-printable-color-v3','colored-printable-color-v4','colored-printable-color-v5','colored-printable-color-v6','colored-printable-color-v7','colored-printable-color-v8'].includes(String(page.algorithm_version))) return null
+        if (![page.commercial_coverage_pct,page.black_coverage_pct,page.colored_pricing_coverage_pct].every(v => Number.isFinite(v) && v >= 0 && v <= 100)) return null
         if ((page.page_classification === 'BLANK') !== page.is_blank) return null
         if ((page.page_classification === 'SCANNED') !== (page.pricing_family === 'scanned')) return null
         if ((page.page_classification === 'MONOCHROME') !== (page.pricing_family === 'bw')) return null
@@ -159,11 +161,9 @@ export function coloredPageBusinessLabel(page: { page_classification: ColoredPag
   return 'Whole Color'
 }
 
-// Customer presentation consumes the existing pricing label and coverage.
+// One Human-approved customer label for every supported policy and content state.
 export function coloredPageContentLabel(page: { page_classification: ColoredPageClassification; colored_pricing_coverage_pct: number; commercial_pricing_mode?: string | null }) {
-  if (page.page_classification === 'BLANK') return 'Blank — no color detected'
-  if (page.commercial_pricing_mode === 'bw_text') return 'Black text only'
-  if (page.commercial_pricing_mode === 'colored_visual') return `Visual coverage — ${page.colored_pricing_coverage_pct.toFixed(2)}%`
-  if (page.page_classification === 'MONOCHROME') return 'Black & white only — no color detected'
-  return `${coloredPageBusinessLabel(page).replace(/ Color$/, '')} color — ${page.colored_pricing_coverage_pct.toFixed(2)}% detected`
+  const coverage = page.colored_pricing_coverage_pct
+  if (!Number.isFinite(coverage) || coverage < 0 || coverage > 100) throw new Error('Colored coverage is invalid.')
+  return `Colored Content Detected - ${coverage.toFixed(2)}%`
 }

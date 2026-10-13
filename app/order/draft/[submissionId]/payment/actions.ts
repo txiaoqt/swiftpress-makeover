@@ -91,6 +91,7 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
     return {status:'error',message:'Payment information could not be verified. Please refresh or contact the branch.'}
   }
   if (financial?.collection_blocked) return {status:'error',message:'Further collection is unavailable for this order.'}
+  if (financial?.order_id && !financial.balance_due) return {status:'error',message:'The remaining balance becomes payable when your order is Ready for Claiming.'}
   const { data, error } = await supabase.rpc(
     'get_or_create_registered_customer_paymongo_payment',
     { p_submission_id: normalized },

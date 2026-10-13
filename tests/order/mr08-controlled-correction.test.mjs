@@ -55,7 +55,7 @@ let reader=readFileSync(new URL('../../lib/payments/mr08-financial-reader.ts',im
 const readerUrl=moduleUrl(ts.transpileModule(reader,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText)
 const clientUrl=moduleUrl('export async function createClient(){return globalThis.__correctionClient}')
 const cacheUrl=moduleUrl('export function revalidatePath(path){globalThis.__correctionPaths.push(path)}')
-let actions=readFileSync(new URL('../../lib/payments/mr08-actions.ts',import.meta.url),'utf8').replace("'next/cache'",JSON.stringify(cacheUrl)).replace("'../supabase/server'",JSON.stringify(clientUrl)).replace("'./mr08-financial-reader'",JSON.stringify(readerUrl))
+let actions=readFileSync(new URL('../../lib/payments/mr08-actions.ts',import.meta.url),'utf8').replace("'next/cache'",JSON.stringify(cacheUrl)).replace("'../supabase/server'",JSON.stringify(clientUrl)).replace("'./mr08-financial-reader'",JSON.stringify(readerUrl)).replace("'./mr08-financial-state'",JSON.stringify(parserUrl))
 const {refreshOrderSettlement,closeOrder}=await import(moduleUrl(ts.transpileModule(actions,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText))
 test('refresh authenticates, rereads exact protected order and invalidates its routes',async()=>{
  const calls=[];globalThis.__correctionPaths=[]
@@ -110,11 +110,11 @@ test('rendered customer and staff collection actions appear only when Ready and 
  for(const role of ['customer','branch_admin']){
   for(const status of ['confirmed','processing','completed']){
    const html=view(FinancialActions,{state:{...base(),order_status:status,balance_due:false},role})
-   assert.doesNotMatch(html,/Pay remaining balance with online GCash|Record received balance/)
+   assert.doesNotMatch(html,/Pay remaining balance with online GCash|Record Received Balance/)
   }
   const ready=view(FinancialActions,{state:base(),role})
-  assert.match(ready,role==='customer'?/Pay remaining balance with online GCash/:/Record received balance/)
-  assert.doesNotMatch(view(FinancialActions,{state:{...base(),collection_blocked:true},role}),/Pay remaining balance with online GCash|Record received balance/)
+  assert.match(ready,role==='customer'?/Pay remaining balance with online GCash/:/Record Received Balance/)
+  assert.doesNotMatch(view(FinancialActions,{state:{...base(),collection_blocked:true},role}),/Pay remaining balance with online GCash|Record Received Balance/)
  }
 })
 test('rendered closure requests a reason and deliberate confirmation without external approval',()=>{

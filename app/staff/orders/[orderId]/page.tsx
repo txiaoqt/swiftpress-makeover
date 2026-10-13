@@ -1,6 +1,5 @@
 import { readFinancialState } from '../../../../lib/payments/mr08-financial-reader'
-import { FinancialSummary } from '../../../../components/order/financial-summary'
-import { FinancialActions } from '../../../../components/order/financial-actions'
+import { StaffFinancialPanel } from '../../../../components/order/staff-financial-panel'
 import { BulkOrderBadge } from '../../../../components/order/bulk-order-badge'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -127,7 +126,7 @@ export default async function BranchOrderDetailsPage({ params }: { params: Promi
     </header>
 
     <div className="mt-6 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,.85fr)]">
-      {financial ? <><FinancialSummary state={financial}/><FinancialActions state={financial} role="branch_admin"/></> : null}
+      {financial ? <StaffFinancialPanel state={financial}/> : null}
       <div className="space-y-5"><Panel title="Order Summary"><dl className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><InfoItem label="Service" value={order.serviceDisplayName}/>{order.standardQueue ? <InfoItem label="Standard Queue" value={`Queue #${order.standardQueue.effectivePosition}`}/> : null}<InfoItem label="Customer" value={order.customerDisplayName}/><InfoItem label="Quantity" value={order.quantity}/>{hasDocumentSummary ? <><InfoItem label="Source pages" value={order.totalPages}/><InfoItem label="Printable pages" value={order.printablePages}/><InfoItem label="Blank pages" value={order.blankPages}/><InfoItem label="Paper size" value={order.paperSize ? order.paperSize.toUpperCase() : null}/><InfoItem label="Paper stock" value={displayedPaperStock}/></> : null}<InfoItem label="Assigned branch" value={order.branchName}/></dl>
         {order.serviceCode === 'photo_print' && order.photoConfiguration ? <PhotoProductionConfiguration configuration={order.photoConfiguration}/> : order.serviceCode === 'tarpaulin_printing' && tarpaulinArtwork ? <div className="mt-6 border-t border-slate-200 pt-5"><h3 className="font-bold text-[#19285f]">Production configuration</h3><div className="mt-3"><TarpaulinInstructions configuration={tarpaulinArtwork.configuration}/></div></div> : null}
       </Panel>

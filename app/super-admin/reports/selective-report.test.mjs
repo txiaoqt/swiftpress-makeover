@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import { parseSuperAdminReportSelection, superAdminReportSections } from '../../../lib/super-admin/selective-report-sections.ts'
 
 const ids = superAdminReportSections.map(section => section.id)
-const print = readFileSync('app/super-admin/reports/print/page.tsx', 'utf8')
 const controls = readFileSync('components/super-admin/report-controls.tsx', 'utf8')
 
 test('single, multiple, and all eleven sections use canonical order and relevant appendices', () => {
@@ -28,16 +28,6 @@ test('full path and malformed explicit selections remain distinct', () => {
   assert.deepEqual(parseSuperAdminReportSelection('other', 'inventory'), { mode: 'invalid' })
 })
 
-test('print route retains protected loading, original full path, and all section/appendix boundaries', () => {
-  assert.match(print, /await requireSuperAdmin\(\)/)
-  assert.match(print, /const report = await getSuperAdminReport\(branch, period\)/)
-  assert.match(print, /const includeSection = .*selection\.mode === 'full'/)
-  assert.match(print, /const includeAppendix = .*selection\.mode === 'full'/)
-  for (const id of ids) assert.match(print, new RegExp(`includeSection\\('${id}'\\)`))
-  for (const letter of 'ABCDEFGH') assert.match(print, new RegExp(`includeAppendix\\('${letter}'\\)`))
-  assert.match(print, /'System Adjustment', 'Transfer Dispatch', 'Transfer Receipt', 'Transfer Return'/)
-})
-
 test('selector uses applied branch and all four existing periods while full PDF and CSV stay present', () => {
   assert.match(controls, /name="period" value=\{period\.mode\}/)
   assert.match(controls, /name="branch" value=\{scopeQuery\}/)
@@ -47,4 +37,128 @@ test('selector uses applied branch and all four existing periods while full PDF 
   assert.match(controls, /href=\{`\/super-admin\/reports\/print\?\$\{periodQuery\}`\}/)
   assert.match(controls, /action="\/super-admin\/reports\/export"/)
   for (const period of ['day', 'week', 'month', 'custom']) assert.match(controls, new RegExp(`value="${period}"`))
+})
+
+const require = createRequire(import.meta.url)
+const ts = require('typescript')
+const React = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
+function load(path, resolve = () => ({})) {
+  const source = readFileSync(path, 'utf8')
+  const code = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText
+  const testModule = { exports: {} }
+  new Function('exports', 'module', 'require', code)(testModule.exports, testModule, resolve)
+  return testModule.exports
+}
+const periods = load('lib/super-admin/reporting-and-export.ts')
+const branchId = '00000000-0000-4000-8000-000000000185'
+const metrics = {
+  branch_count: 1, active_branch_count: 1, orders_received: 0, confirmed_orders: 0,
+  completed_orders: 0, collected_revenue: 0, successful_payment_count: 0, average_order_value: 0,
+  registered_orders: 0, walk_in_orders: 0, unique_registered_customers: 0, walk_in_customer_visits: 0,
+  total_customers_served: 0, released_orders: 0, active_orders: 0, current_standard_queue_count: 0,
+  low_stock_items: 0, out_of_stock_items: 0,
+}
+function reportFor(branch, period) {
+  return {
+    report: {
+      scope: branch ? 'branch' : 'all_branches', selected_branch_id: branch,
+      selected_branch_name: branch ? 'Fixture Branch' : null,
+      start_date: period.startDate, end_date: period.endDate, generated_at: '2026-10-12T04:00:00Z', currency: 'PHP',
+    },
+    branches: [{ id: branchId, name: 'Fixture Branch', address: 'Fixture Address', is_active: true }],
+    kpis: metrics,
+    order_operations: { current_status_counts: { pending: 0, confirmed: 0, processing: 0, ready_for_claiming: 0, completed: 0 }, peak_ordering_hour: null },
+    customer_activity: { unique_registered_customers: 0, walk_in_customer_visits: 0, total_customers_served: 0, registered_customers: [] },
+    revenue_payments: {
+      collected_revenue: 0, successful_payment_count: 0, average_order_value: 0,
+      by_payment_method: { cash: 0, gcash_counter: 0, gcash_online: 0 },
+      by_order_type: { registered: 0, walk_in: 0 },
+    },
+    daily_sales: [], service_performance: [], branch_performance: [], resource_utilization: [], inventory_status: [],
+    queue_performance: {
+      queue_entries: 0, current_standard_queue_count: 0, average_queue_wait_seconds: null,
+      longest_queue_wait_seconds: null, average_job_duration_seconds: null, average_confirmation_to_ready_seconds: null,
+      branches: [],
+    },
+    tarpaulin_production: { orders_received: 0, completed_orders: 0, pieces_received: 0, square_feet_received: 0, branches: [] },
+  }
+}
+const calls = []
+let authChecks = 0
+const route = load('app/super-admin/reports/print/page.tsx', name => {
+  if (name === 'react/jsx-runtime') return require(name)
+  if (name.includes('shop-branding')) return { getPublicShopBranding: async () => ({ shop_name: 'SwiftPress' }) }
+  if (name.includes('report-print-control')) return {
+    ReportPrintControl: ({ backHref }) => React.createElement('div', { 'data-back': backHref }),
+  }
+  if (name.includes('auth/super-admin')) return { requireSuperAdmin: async () => { authChecks++ } }
+  if (name.includes('reporting-and-export')) return {
+    normalizeBranch: periods.normalizeBranch,
+    parsePrintableReportPeriod: periods.parsePrintableReportPeriod,
+    getSuperAdminReport: async (branch, period) => {
+      calls.push({ branch, period })
+      return reportFor(branch, period)
+    },
+  }
+  if (name.includes('selective-report-sections')) return { parseSuperAdminReportSelection }
+  throw new Error(`Unexpected dependency ${name}`)
+})
+async function renderPrint(params) {
+  return renderToStaticMarkup(await route.default({ searchParams: Promise.resolve(params) }))
+}
+for (const [label, params] of [
+  ['missing period', {}],
+  ['conflicting predefined dates', { period: 'day', from: '2026-10-01', to: '2026-10-02' }],
+  ['unsupported period', { period: 'quarter' }],
+  ['incomplete custom range', { period: 'custom', from: '2026-10-01' }],
+  ['malformed custom range', { period: 'custom', from: '2026-02-30', to: '2026-03-01' }],
+  ['reversed custom range', { period: 'custom', from: '2026-10-02', to: '2026-10-01' }],
+]) {
+  test(`${label} renders unavailable for full and selective print without reading report`, async () => {
+    for (const selection of [{}, { mode: 'selected', section: 'financial' }]) {
+      calls.length = 0
+      const priorAuth = authChecks
+      const html = await renderPrint({ ...params, ...selection })
+      assert.equal(authChecks, priorAuth + 1)
+      assert.equal(calls.length, 0)
+      assert.match(html, /Report unavailable/)
+      assert.doesNotMatch(html, /staff-formal-report/)
+    }
+  })
+}
+test('valid predefined periods render full and selective reports in global scope', async () => {
+  for (const period of ['day', 'week', 'month']) {
+    for (const selection of [{}, { mode: 'selected', section: 'financial' }]) {
+      calls.length = 0
+      const html = await renderPrint({ period, ...selection })
+      assert.equal(calls.length, 1)
+      assert.equal(calls[0].branch, null)
+      assert.equal(calls[0].period.mode, period)
+      assert.match(html, /staff-formal-report/)
+      assert.match(html, /All branches/)
+      assert.match(html, /Financial Performance/)
+      if (selection.mode === 'selected') assert.doesNotMatch(html, /Inventory &amp; Resource Utilization/)
+      else assert.match(html, /Inventory &amp; Resource Utilization/)
+    }
+  }
+})
+test('valid custom range renders full and selective reports for the selected branch', async () => {
+  for (const selection of [{}, { mode: 'selected', section: 'inventory' }]) {
+    calls.length = 0
+    const html = await renderPrint({
+      period: 'custom', from: '2026-10-01', to: '2026-10-02', branch: branchId, ...selection,
+    })
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].branch, branchId)
+    assert.deepEqual(calls[0].period, {
+      mode: 'custom', startDate: '2026-10-01', endDate: '2026-10-02',
+    })
+    assert.match(html, /staff-formal-report/)
+    assert.match(html, /Fixture Branch/)
+    assert.match(html, /Inventory &amp; Resource Utilization/)
+    if (selection.mode === 'selected') assert.doesNotMatch(html, /Financial Performance/)
+  }
 })

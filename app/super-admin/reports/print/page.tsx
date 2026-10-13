@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import { ReportPrintControl } from '../../../../components/super-admin/report-print-control'
 import { requireSuperAdmin } from '../../../../lib/auth/super-admin'
-import { getSuperAdminReport, normalizeBranch, normalizeReportPeriod, type SuperAdminReport } from '../../../../lib/super-admin/reporting-and-export'
+import { getSuperAdminReport, normalizeBranch, parsePrintableReportPeriod, type SuperAdminReport } from '../../../../lib/super-admin/reporting-and-export'
 import { parseSuperAdminReportSelection, type SuperAdminReportSelection, type SuperAdminReportSectionId } from '../../../../lib/super-admin/selective-report-sections'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
@@ -269,8 +269,14 @@ export default async function SuperAdminReportPrintPage({ searchParams }: { sear
   const query = await searchParams
   const selection = parseSuperAdminReportSelection(query.mode, query.section)
   if (selection.mode === 'invalid') return <main className="mx-auto max-w-3xl px-4 py-8"><p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">Invalid report selection. Select at least one valid section.</p></main>
-  const branch = normalizeBranch(query.branch)
-  const period = normalizeReportPeriod(query)
+  let branch: string | null
+  try { branch = normalizeBranch(query.branch) }
+  catch { branch = null }
+  const period = parsePrintableReportPeriod(query)
+  if (!period || (query.branch !== undefined && branch === null && query.branch !== '')) return <main className="mx-auto max-w-3xl px-4 py-8" role="alert">
+    <h1 className="text-2xl font-bold text-[#17365d]">Report unavailable</h1>
+    <p className="mt-4">The reporting scope or period is invalid. Return to Reports and choose valid filters before printing.</p>
+  </main>
   const report = await getSuperAdminReport(branch, period)
   const back = new URLSearchParams({ period: period.mode })
   if (branch) back.set('branch', branch)

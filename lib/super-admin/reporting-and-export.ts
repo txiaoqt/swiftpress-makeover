@@ -56,6 +56,14 @@ export function normalizeReportPeriod(input: { period?: SearchValue; from?: Sear
   return { mode, startDate: from, endDate: to }
 }
 
+export function parsePrintableReportPeriod(input: { period?: SearchValue; from?: SearchValue; to?: SearchValue }): ReportPeriod | null {
+  const mode = input.period
+  if (typeof mode !== 'string' || !['day', 'week', 'month', 'custom'].includes(mode)) return null
+  if (mode === 'custom') {
+    if (!isISODate(input.from) || !isISODate(input.to) || input.from > input.to) return null
+  } else if (input.from !== undefined || input.to !== undefined) return null
+  return normalizeReportPeriod(input)
+}
 function parse(spec: Spec, value: unknown): unknown {
   if (Array.isArray(spec)) {
     if (spec.length === 1 && typeof spec[0] !== 'string') {

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Form from 'next/form'
 
 import { getBranchAdminContext } from '../../../lib/staff/branch-admin-workspace'
-import { getBranchAdminReport, normalizeReportPeriod, type BranchAdminReport } from '../../../lib/staff/branch-admin-reports'
+import { getBranchAdminReport, normalizeReportPeriod, parsePrintableReportPeriod, type BranchAdminReport } from '../../../lib/staff/branch-admin-reports'
 import InventoryStatusTable from './inventory-status-table'
 import { PrintReportControl } from './print-report-control'
 import { CustomRangePanel } from './custom-range-panel'
@@ -445,7 +445,13 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
     <p className="mt-3 text-slate-700">Choose one or more supported sections from the Reports page and try again.</p>
     <Link href="/staff/reports" className="mt-5 inline-block font-semibold text-teal-700 underline">Back to Reports</Link>
   </main>
-  const period = normalizeReportPeriod({ period: params.period, from: params.from, to: params.to })
+  const periodInput = { period: params.period, from: params.from, to: params.to }
+  const period = printMode ? parsePrintableReportPeriod(periodInput) : normalizeReportPeriod(periodInput)
+  if (!period) return <main className="mx-auto max-w-2xl px-4 py-10" role="alert">
+    <h1 className="text-2xl font-bold text-[#19285f]">Report unavailable</h1>
+    <p className="mt-3 text-slate-700">The reporting period is invalid. Return to Reports and choose a valid period before printing.</p>
+    <Link href="/staff/reports" className="mt-5 inline-block font-semibold text-teal-700 underline">Back to Reports</Link>
+  </main>
   const [context, report] = await Promise.all([getBranchAdminContext(), getBranchAdminReport(period)])
   const mostFrequent = [...report.servicePerformance].sort((a, b) => b.ordersReceived - a.ordersReceived)[0]
   const customerPhrase = `${report.kpis.uniqueRegisteredCustomers} registered customer${report.kpis.uniqueRegisteredCustomers === 1 ? '' : 's'} and ${report.kpis.walkInCustomerVisits} Walk-In customer visit${report.kpis.walkInCustomerVisits === 1 ? '' : 's'}`

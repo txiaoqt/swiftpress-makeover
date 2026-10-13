@@ -12,9 +12,9 @@ function load(path, resolve = () => ({})) {
   const code = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
   } }).outputText
-  const module = { exports: {} }
-  new Function('exports', 'module', 'require', code)(module.exports, module, resolve)
-  return module.exports
+  const testModule = { exports: {} }
+  new Function('exports', 'module', 'require', code)(testModule.exports, testModule, resolve)
+  return testModule.exports
 }
 
 const selection = load('lib/staff/selective-report-sections.ts')
@@ -55,13 +55,16 @@ const report = {
 }
 let reads = 0
 let receivedPeriod
+let resolvedPeriod
+const periods = load('lib/staff/branch-admin-reports.ts')
 const page = load('app/staff/reports/page.tsx', name => {
   if (name === 'react/jsx-runtime') return require(name)
   if (name === 'next/link' || name === 'next/form') return { default: ({ children, ...props }) => React.createElement('a', props, children) }
   if (name.includes('shop-branding')) return { getPublicShopBranding: async () => ({ shop_name: 'SwiftPress' }) }
   if (name.includes('branch-admin-workspace')) return { getBranchAdminContext: async () => ({ displayName: 'Admin' }) }
   if (name.includes('branch-admin-reports')) return {
-    normalizeReportPeriod: input => { receivedPeriod = input; return { mode: 'custom', startDate: input.from, endDate: input.to, customRangeInvalid: false } },
+    normalizeReportPeriod: input => { receivedPeriod = input; resolvedPeriod = periods.normalizeReportPeriod(input); return resolvedPeriod },
+    parsePrintableReportPeriod: input => { receivedPeriod = input; resolvedPeriod = periods.parsePrintableReportPeriod(input); return resolvedPeriod },
     getBranchAdminReport: async () => { reads++; return report },
   }
   if (name.includes('selective-report-sections')) return selection
@@ -72,6 +75,52 @@ async function renderPrint(sectionIds, mode = 'selected') {
   const params = { mode, section: sectionIds, period: 'custom', from: '2026-10-01', to: '2026-10-02' }
   return renderToStaticMarkup(await page.BranchReportView({ searchParams: Promise.resolve(params), printMode: true }))
 }
+async function renderPrintParams(params) {
+  return renderToStaticMarkup(await page.BranchReportView({ searchParams: Promise.resolve(params), printMode: true }))
+}
+for (const [label, dates] of [
+  ['invalid custom date', { period: 'custom', from: '2026-02-30', to: '2026-03-01' }],
+  ['reversed custom date range', { period: 'custom', from: '2026-10-02', to: '2026-10-01' }],
+  ['missing custom date', { period: 'custom', from: '2026-10-01' }],
+  ['unsupported period', { period: 'quarter' }],
+  ['missing period', {}],
+  ['conflicting predefined dates', { period: 'day', from: '2026-10-01', to: '2026-10-02' }],
+]) {
+  test(`${label} cannot print a full or selected report or fall back to current month`, async () => {
+    for (const selection of [{}, { mode: 'selected', section: 'resources' }]) {
+      reads = 0
+      const html = await renderPrintParams({ ...dates, ...selection })
+      assert.equal(resolvedPeriod, null)
+      assert.equal(reads, 0)
+      assert.match(html, /Report unavailable/)
+      assert.match(html, /reporting period is invalid/i)
+      assert.doesNotMatch(html, /staff-report-document|Print \/ Save as PDF/)
+    }
+  })
+}
+test('valid custom range prints both modes with its requested dates', async () => {
+  for (const selection of [{}, { mode: 'selected', section: 'resources' }]) {
+    reads = 0
+    const html = await renderPrintParams({ period: 'custom', from: '2026-10-01', to: '2026-10-02', ...selection })
+    assert.equal(reads, 1)
+    assert.deepEqual(resolvedPeriod, {
+      mode: 'custom', startDate: '2026-10-01', endDate: '2026-10-02', customRangeInvalid: false,
+    })
+    assert.match(html, /staff-report-document/)
+  }
+})
+test('valid predefined periods print both modes without a date fallback', async () => {
+  for (const period of ['day', 'week', 'month']) {
+    for (const selection of [{}, { mode: 'selected', section: 'resources' }]) {
+      reads = 0
+      const html = await renderPrintParams({ period, ...selection })
+      assert.equal(reads, 1)
+      assert.equal(resolvedPeriod.mode, period)
+      assert.equal(resolvedPeriod.customRangeInvalid, false)
+      assert.match(html, /staff-report-document/)
+    }
+  }
+})
 test('single section renders its detail once, excludes other sections, and uses protected report loader', async () => {
   reads = 0
   const html = await renderPrint('resources')

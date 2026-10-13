@@ -1,9 +1,11 @@
 'use client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useId, useRef, useState, useEffect, useTransition } from 'react'
-import { loadNotificationsAction, markNotificationReadAction } from '../../app/notifications/actions'
-import { emptySnapshot, notificationHref, type JsonValue, type NotificationRole, type NotificationSnapshot } from '../../lib/notifications/types'
+import { startTransition, useCallback, useId, useRef, useState, useEffect, useTransition } from 'react'
+import { loadCustomerNotificationRefreshAction, markNotificationReadAction } from '../../app/notifications/actions'
+import { notificationHref, type JsonValue, type NotificationRole, type NotificationSnapshot } from '../../lib/notifications/types'
+import { customerRefreshSnapshot } from '../../lib/notifications/customer-refresh'
+import { useSyncRefresh } from '../../lib/sync/use-sync-refresh'
 export function NotificationBadge({ count }: { count: number }) {
   return count > 0 ? <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white"><span className="sr-only">Unread: </span>{count > 99 ? '99+' : count}</span> : null
 }
@@ -46,28 +48,59 @@ export function NotificationList({ snapshot, role, compact = false, onNavigate }
     {compact ? <Link href={viewAll} onClick={onNavigate} className="mt-4 inline-block rounded text-sm font-bold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600">View all notifications</Link> : <p className="mt-4 text-xs text-slate-500">Showing up to 50 newest notifications.</p>}
   </div>
 }
-export function NotificationBell({ role, initial = emptySnapshot }: { role: NotificationRole; initial?: NotificationSnapshot }) {
+export function NotificationBell({ profileId, initial }: { profileId: string; initial: NotificationSnapshot }) {
+  const scope = `customer:${profileId}`
   const [open, setOpen] = useState(false)
-  const [snapshot, setSnapshot] = useState(initial)
-  const [pending, startTransition] = useTransition()
+  const [refreshed, setRefreshed] = useState<{ scope: string; initial: NotificationSnapshot; value: NotificationSnapshot } | null>(null)
+  const [loadingScope, setLoadingScope] = useState<string | null>(null)
+  const mounted = useRef(false)
+  const opening = useRef(0)
+  const running = useRef<{ opening: number; scope: string; initial: NotificationSnapshot } | null>(null)
   const container = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const panelId = useId()
-  // Each opening permits one explicit refresh; there is no background fetch or timer.
+  const requestRefresh = useSyncRefresh(scope, async (signal) => {
+    const request = { opening: opening.current, scope, initial }
+    running.current = request
+    const result = await loadCustomerNotificationRefreshAction()
+    if (signal.aborted || !mounted.current || request.opening !== opening.current) return
+    setRefreshed({ scope, initial, value: customerRefreshSnapshot(profileId, result) })
+  }, () => {
+    const request = running.current
+    if (!mounted.current || request?.opening !== opening.current || request.scope !== scope || request.initial !== initial) return
+    setRefreshed({ scope, initial, value: { status: 'error', notifications: [], unreadCount: 0 } })
+  })
+  const close = useCallback(() => {
+    opening.current += 1
+    setLoadingScope(null)
+    setOpen(false)
+  }, [])
+  // Each explicit opening requests an authoritative snapshot.
   function toggle() {
-    setOpen(!open)
-    if (!open && initial.status !== 'loaded') startTransition(async () => setSnapshot(await loadNotificationsAction(role)))
+    if (open) { close(); return }
+    const requestedOpening = ++opening.current
+    setOpen(true)
+    setLoadingScope(scope)
+    startTransition(() => {
+      void requestRefresh().then(() => {
+        if (mounted.current && opening.current === requestedOpening) setLoadingScope(null)
+      })
+    })
   }
   useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false; opening.current += 1 }
+  }, [scope])
+  useEffect(() => {
     if (!open) return
-    function outside(event: PointerEvent) { if (!container.current?.contains(event.target as Node)) setOpen(false) }
-    function escape(event: KeyboardEvent) { if (event.key === 'Escape') { setOpen(false); button.current?.focus() } }
+    function outside(event: PointerEvent) { if (!container.current?.contains(event.target as Node)) close() }
+    function escape(event: KeyboardEvent) { if (event.key === 'Escape') { close(); button.current?.focus() } }
     document.addEventListener('pointerdown', outside); document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
-  }, [open])
-  const current = initial.status === 'loaded' ? initial : snapshot
+  }, [open, close])
+  const current = refreshed?.scope === scope && refreshed.initial === initial ? refreshed.value : initial
   return <div ref={container} className="relative">
     <button ref={button} type="button" onClick={toggle} aria-label="Notifications" aria-expanded={open} aria-controls={panelId} className="relative grid size-11 place-items-center rounded-lg outline-none hover:bg-blue-100/20 focus-visible:ring-2 focus-visible:ring-current"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-5"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg><NotificationBadge count={current.unreadCount} /></button>
-    {open ? <section id={panelId} aria-label="Notifications" aria-busy={pending} className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl"><div className="flex justify-between"><h2 className="font-bold">Notifications</h2><button type="button" aria-label="Close notifications" onClick={() => { setOpen(false); button.current?.focus() }} className="rounded px-2 outline-none focus-visible:ring-2 focus-visible:ring-blue-600">×</button></div><NotificationList snapshot={current} role={role} compact onNavigate={() => setOpen(false)} /></section> : null}
+    {open ? <section id={panelId} aria-label="Notifications" aria-busy={loadingScope === scope} className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl"><div className="flex justify-between"><h2 className="font-bold">Notifications</h2><button type="button" aria-label="Close notifications" onClick={() => { close(); button.current?.focus() }} className="rounded px-2 outline-none focus-visible:ring-2 focus-visible:ring-blue-600">×</button></div><NotificationList snapshot={current} role="customer" compact onNavigate={close} /></section> : null}
   </div>
 }

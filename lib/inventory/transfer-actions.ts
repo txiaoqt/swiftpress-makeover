@@ -63,7 +63,13 @@ export async function submitTransfer(role: Role, state: TransferActionState, for
       p_operation_id: key, p_reason: reason, p_evidence_reference: evidence || null }
   } else return error('This operation is unavailable.', key)
 
-  const { data, error: rpcError } = await rpc(name, args)
+  let response: Awaited<ReturnType<Rpc>>
+  try {
+    response = await rpc(name, args)
+  } catch {
+    return error('The outcome could not be confirmed. Retry with the same operation identifier.', key)
+  }
+  const { data, error: rpcError } = response
   if (rpcError) {
     const message = rpcError.code === '42501' ? 'You are no longer authorized for this transfer.'
       : rpcError.code === 'PT409' ? 'Transfer state changed. Refresh and retry.'

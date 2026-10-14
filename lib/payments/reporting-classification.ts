@@ -72,7 +72,8 @@ export function parseReceiptReconciliation(value: unknown): ReceiptReconciliatio
   return { totals: total, partitions, cancellations_in_period: value.cancellations_in_period, currently_cancelled_orders: value.currently_cancelled_orders }
 }
 export function collectionLabel(value: ReceiptReconciliation | null) {
-  return value ? 'Operating Collections' : 'Legacy Gross Verified Receipts'
+  void value
+  return 'Collected Revenue'
 }
 export function validateOperatingReport(value: ReceiptReconciliation, amount: number, payments: number) {
   if (receiptCentavos(value.totals.operating_collections) !== receiptCentavos(amount) || value.totals.operating_payment_count !== payments) {
@@ -85,4 +86,8 @@ export function validateOperatingPartition(value: ReceiptReconciliation, match: 
     || payments !== undefined && rows.reduce((sum, row) => sum + row.operating_payment_count, 0) !== payments) {
     throw new Error('Operating dimension does not match receipt classification.')
   }
+}
+
+export function reportFinancialValue(value: ReceiptReconciliation | null, amount: number, formatter?: Intl.NumberFormat): string | number {
+  return value ? formatter ? formatter.format(amount) : amount : 'Temporarily unavailable'
 }

@@ -289,10 +289,11 @@ export async function getBranchOrders(filters: { status: StaffOrderFilter; servi
   const coherent = hasCoherentStandardContract(data)
   const cancellationVersion = data.cancellation_contract_version
   if (cancellationVersion !== undefined && cancellationVersion !== 1) throw new Error('Invalid cancellation list contract.')
+  // Legacy counts can include cancellations outside this page, even when every returned row is open.
+  if (cancellationVersion === undefined && filters.status !== 'closed') throw new CancellationContractUnavailableError('This order list is temporarily unavailable until the cancellation update is applied.')
   if (cancellationVersion === 1 && data.items.some(item => !record(item) || !Object.hasOwn(item, 'closed_at'))) throw new Error('Missing cancellation history projection.')
   if (cancellationVersion === 1 && filters.status !== 'closed' && items.some(item => item?.status !== filters.status)) throw new Error('Order status does not match its active filter.')
   if (filters.status !== 'closed' && items.some(item => item?.closedAt)) {
-    if (cancellationVersion === undefined) throw new CancellationContractUnavailableError('This active order list is temporarily unavailable until the cancellation update is applied. Historical cancelled orders cannot be shown as active work.')
     throw new Error('Cancelled order returned in an active list.')
   }
   if (filters.status === 'closed' && items.some(item => !item?.closedAt || item.queuePosition !== null)) throw new Error('Invalid cancelled order history projection.')

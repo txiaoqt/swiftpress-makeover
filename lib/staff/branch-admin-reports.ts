@@ -1,3 +1,4 @@
+import { readCancelledOrdersReport, type CancelledOrdersReport } from '../reporting/cancelled-orders'
 import { parseReceiptReconciliation, validateOperatingReport, validateOperatingPartition, type ReceiptReconciliation } from '../payments/reporting-classification'
 import 'server-only'
 
@@ -58,6 +59,7 @@ export type ReportInventoryMovement = {
 }
 
 export type BranchAdminReport = {
+  cancelledOrders?: CancelledOrdersReport | null
   financialReconciliation: ReceiptReconciliation | null
   report: { branchName: string; branchAddress: string; startDate: string; endDate: string; generatedAt: string; currency: 'PHP' }
   kpis: {
@@ -300,12 +302,14 @@ export function parseBranchAdminReport(value: unknown): BranchAdminReport | null
 }
 
 export async function getBranchAdminReport(period: ReportPeriod): Promise<BranchAdminReport> {
-  const { supabase } = await requireBranchAdmin()
+  const { supabase, branchId } = await requireBranchAdmin()
   const { data, error } = await supabase.rpc('get_branch_admin_reports', {
     p_start_date: period.startDate,
     p_end_date: period.endDate,
   })
   const report = error ? null : parseBranchAdminReport(data)
   if (!report) throw new Error('SwiftPress could not load a valid Branch Performance & Operations Report.')
-  return report
+  if (report.report.startDate !== period.startDate || report.report.endDate !== period.endDate) throw new Error('Invalid protected reporting period.')
+  const cancelledOrders = report.financialReconciliation ? await readCancelledOrdersReport(supabase, branchId, period.startDate, period.endDate) : null
+  return { ...report, cancelledOrders }
 }

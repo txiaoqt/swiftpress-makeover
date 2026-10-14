@@ -1,3 +1,4 @@
+import { readCancelledOrdersReport, type CancelledOrdersReport } from '../reporting/cancelled-orders'
 import { parseReceiptReconciliation, validateOperatingReport, validateOperatingPartition, type ReceiptReconciliation } from '../payments/reporting-classification'
 import 'server-only'
 
@@ -131,6 +132,7 @@ const reportSpec: Spec = {
 }
 
 export type SuperAdminReport = {
+  cancelledOrders?: CancelledOrdersReport | null
   financialReconciliation: ReceiptReconciliation | null
   report: { scope: 'all_branches' | 'branch'; selected_branch_id: string | null; selected_branch_name: string | null; start_date: string; end_date: string; generated_at: string; currency: 'PHP' }
   branches: Array<{ id: string; name: string; address: string; is_active: boolean }>
@@ -214,5 +216,7 @@ export async function getSuperAdminReport(branch: string | null, period: ReportP
       result.daily_sales.some((row) => row.date < period.startDate || row.date > period.endDate)) {
     throw new Error('Protected report branch or inventory data is invalid.')
   }
-  return result
+  const cancelledOrders = result.financialReconciliation ? await readCancelledOrdersReport(supabase, branch, period.startDate, period.endDate) : null
+  if (cancelledOrders?.items.some(row => !branchIds.has(row.branch_id))) throw new Error('Invalid cancellation history branch.')
+  return { ...result, cancelledOrders }
 }

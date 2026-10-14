@@ -152,7 +152,7 @@ export function parseColoredCostPreview(value: unknown): ColoredCostPreview | nu
 }
 
 export function coloredPageBusinessLabel(page: { page_classification: ColoredPageClassification; colored_pricing_coverage_pct: number; commercial_pricing_mode?: string | null }) {
-  if (page.page_classification === 'BLANK') return 'Blank'
+  if (page.page_classification === 'BLANK') return 'BLANK PAGE'
   if (page.commercial_pricing_mode === 'bw_text') return 'Black text — B&W Base Pricing'
   if (page.commercial_pricing_mode !== 'colored_visual' && page.page_classification === 'MONOCHROME') return 'Monochrome — B&W Pricing'
   if (page.colored_pricing_coverage_pct <= 17.29) return 'Minimum Color'
@@ -165,5 +165,6 @@ export function coloredPageBusinessLabel(page: { page_classification: ColoredPag
 export function coloredPageContentLabel(page: { page_classification: ColoredPageClassification; colored_pricing_coverage_pct: number; commercial_pricing_mode?: string | null }) {
   const coverage = page.colored_pricing_coverage_pct
   if (!Number.isFinite(coverage) || coverage < 0 || coverage > 100) throw new Error('Colored coverage is invalid.')
+  if (page.page_classification === 'BLANK') return 'BLANK PAGE'
   return `Colored Content Detected - ${coverage.toFixed(2)}%`
 }

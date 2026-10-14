@@ -9,10 +9,10 @@ type BwPageBaseAnalysis = {
 }
 
 export function bwPageBaseAnalysisLabel(page: BwPageBaseAnalysis): string {
-  if (page.is_blank) return 'Blank — no content detected'
+  if (page.is_blank) return 'BLANK PAGE'
   const tierName = page.commercial_tier_policy === 'bw-v9-commercial-20-35-50-v1' && page.tier_name_snapshot === 'Whole Page' ? 'Full Page' : page.tier_name_snapshot
   if (page.algorithm_version === 'bw-printable-visual-v9') {
-    if (page.pricing_mode === 'visual_only') return 'No Base Page charge — Visual Coverage only'
+    if (page.pricing_mode === 'visual_only') return '—'
     if (page.pricing_mode === 'base_fallback_subthreshold_image') return `${tierName} — small-image Base Page fallback (${page.commercial_coverage_pct.toFixed(2)}%)`
     if (page.pricing_mode === 'base_fallback_logo_only') return `${tierName} — logo-only Base Page fallback (${page.commercial_coverage_pct.toFixed(2)}%)`
   }

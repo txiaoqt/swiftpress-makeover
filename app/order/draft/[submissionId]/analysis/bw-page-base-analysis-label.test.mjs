@@ -3,7 +3,7 @@ import test from 'node:test'
 import { bwPageBaseAnalysisLabel, bwPageVisualAnalysisLabel, bwPageLogoAnalysisLabel } from './bw-page-base-analysis-label.ts'
 
 test('blank content preserves blank semantic', () => {
-  assert.equal(bwPageBaseAnalysisLabel({is_blank:true,visual_only:false,tier_name_snapshot:'unused',commercial_coverage_pct:0}), 'Blank — no content detected')
+  assert.equal(bwPageBaseAnalysisLabel({is_blank:true,visual_only:false,tier_name_snapshot:'unused',commercial_coverage_pct:0}), 'BLANK PAGE')
 })
 for (const [tier, coverage] of [['Minimum',6.36],['Quarter Page',32.1],['Half Page',61.45],['Whole Page',82.3]]) {
   for (const visual_only of [true,false]) test(`${tier} preserves actual tier with visual_only=${visual_only}`, () => {
@@ -13,8 +13,19 @@ for (const [tier, coverage] of [['Minimum',6.36],['Quarter Page',32.1],['Half Pa
 
 const successor = { is_blank: false, visual_only: false, tier_name_snapshot: 'Minimum', commercial_coverage_pct: 1, algorithm_version: 'bw-printable-visual-v9' }
 test('V9 visual-only does not imply a Base charge', () => {
-  assert.equal(bwPageBaseAnalysisLabel({ ...successor, pricing_mode: 'visual_only' }), 'No Base Page charge \u2014 Visual Coverage only')
+  assert.equal(bwPageBaseAnalysisLabel({ ...successor, pricing_mode: 'visual_only' }), '—')
   assert.equal(bwPageVisualAnalysisLabel({ ...successor, visual_content_state: 'DETECTED', visual_content_union_pct: 10, visual_surcharge_tier: 'QUARTER_VISUAL' }), 'Quarter Visual Coverage')
+})
+
+test('blank label precedes V9 visual-only and retains neutral Visual and Logo columns', () => {
+  const page = { ...successor, is_blank: true, pricing_mode: 'visual_only', visual_surcharge_tier: null, logo_state: 'NOT_DETECTED' }
+  assert.equal(bwPageBaseAnalysisLabel(page), 'BLANK PAGE')
+  assert.equal(bwPageVisualAnalysisLabel(page), '—')
+  assert.equal(bwPageLogoAnalysisLabel(page), '—')
+})
+
+for (const pricing_mode of ['base_only', 'base_and_visual']) test(`V9 ${pricing_mode} retains Base content coverage`, () => {
+  assert.equal(bwPageBaseAnalysisLabel({ ...successor, pricing_mode }), 'Minimum content — 1.00% detected')
 })
 
 for (const [name, page, expected] of [
@@ -35,8 +46,8 @@ test('historical visual empty-state label remains unchanged', () => {
   }
 })
 test('V9 small-image and logo fallbacks retain their meaning', () => {
-  assert.match(bwPageBaseAnalysisLabel({ ...successor, pricing_mode: 'base_fallback_subthreshold_image' }), /small-image Base Page fallback/)
-  assert.match(bwPageBaseAnalysisLabel({ ...successor, pricing_mode: 'base_fallback_logo_only' }), /logo-only Base Page fallback/)
+  assert.equal(bwPageBaseAnalysisLabel({ ...successor, pricing_mode: 'base_fallback_subthreshold_image' }), 'Minimum — small-image Base Page fallback (1.00%)')
+  assert.equal(bwPageBaseAnalysisLabel({ ...successor, pricing_mode: 'base_fallback_logo_only' }), 'Minimum — logo-only Base Page fallback (1.00%)')
 })
 
 const { readFileSync } = await import('node:fs')
@@ -47,6 +58,7 @@ test('Registered and Guest B&W tables use the shared visual and logo formatters'
   ]) {
     const source = readFileSync(pageUrl, 'utf8')
     assert.match(source, /Visual Content Coverage/)
+    assert.match(source, /\{bwPageBaseAnalysisLabel\(page\)\}/)
     assert.match(source, /\{bwPageVisualAnalysisLabel\(page\)\}/)
     assert.match(source, /\{bwPageLogoAnalysisLabel\(page\)\}/)
   }

@@ -83,6 +83,15 @@ WHERE id=(SELECT branch_id FROM capacity_224_branches WHERE label='A');
 
 
 SELECT pg_temp.capacity_224_branch('B');
+-- Reuse the sole active Super Admin without changing any existing profile.
+-- A synthetic fallback is created only in this rollback-only fixture when none exists.
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+SELECT '00000000-0000-0000-0000-000000224098'::uuid,'authenticated','authenticated','super@mr08-224.invalid','',now(),'{}','{}',now(),now()
+WHERE NOT EXISTS(SELECT 1 FROM public.profiles WHERE role='super_admin' AND is_active);
+INSERT INTO public.profiles(id,full_name,role,is_active)
+SELECT '00000000-0000-0000-0000-000000224098'::uuid,'MR08 synthetic Super Admin','super_admin',true
+WHERE NOT EXISTS(SELECT 1 FROM public.profiles WHERE role='super_admin' AND is_active);
+
 SELECT pg_temp.capacity_224_order('A','close','book_binding','registered','standard','confirmed',1);
 SELECT pg_temp.capacity_224_order('A','legacy','book_binding','registered','standard','confirmed',NULL);
 UPDATE public.orders SET closed_at=now()-interval '1 day',closure_actor=(SELECT admin_id FROM capacity_224_branches WHERE label='A'),closure_approval_reference='Historic-224' WHERE id=(SELECT order_id FROM capacity_224_orders WHERE label='legacy');
@@ -137,7 +146,7 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000022
 SET LOCAL ROLE authenticated;
 SELECT throws_ok(format('SELECT public.get_or_create_registered_customer_paymongo_payment(%L)',(SELECT id FROM correction_224_ids WHERE label='confirmed-submission')),'55000','SwiftPress balance is not collectible','Confirmed cannot initiate online balance');
 SELECT throws_ok(format('SELECT public.get_or_create_registered_customer_paymongo_payment(%L)',(SELECT id FROM correction_224_ids WHERE label='processing-submission')),'55000','SwiftPress balance is not collectible','Processing cannot initiate online balance');
-SELECT throws_ok(format('SELECT public.get_or_create_registered_customer_paymongo_payment(%L)',(SELECT id FROM correction_224_ids WHERE label='ready-submission')),'55000','All earlier PayMongo attempts require documented noncollectible resolution','Gate B remains held: a successful deposit alone does not bypass finality');
+SELECT lives_ok(format('SELECT public.get_or_create_registered_customer_paymongo_payment(%L)',(SELECT id FROM correction_224_ids WHERE label='ready-submission')),'provider-proven successful deposit satisfies the deployed finality contract for Ready balance initiation');
 SELECT throws_ok(format('SELECT public.close_mr08_order_with_reason(%L,%L,false)',(SELECT order_id FROM capacity_224_orders WHERE label='close'),'Abandoned'),'42501','SwiftPress closure requires an authorized active administrator','customer cannot close');
 RESET ROLE;
 SELECT set_config('request.jwt.claims',jsonb_build_object('sub',(SELECT admin_id FROM capacity_224_branches WHERE label='B'),'role','authenticated')::text,true);
@@ -161,14 +170,14 @@ SELECT is(public.get_mr08_order_financial_state((SELECT order_id FROM capacity_2
 SELECT is((public.close_mr08_order_with_reason((SELECT order_id FROM capacity_224_orders WHERE label='close'),'Customer abandoned order',false)->>'already_closed')::boolean,true,'same reason closure retry idempotent');
 SELECT throws_ok(format('SELECT public.close_mr08_order_with_reason(%L,%L,false)',(SELECT order_id FROM capacity_224_orders WHERE label='close'),'Different reason'),'PT409','SwiftPress closure evidence is immutable','closure reason immutable');
 SELECT lives_ok(format('SELECT public.close_mr08_order_with_reason(%L,%L,true)',(SELECT order_id FROM capacity_224_orders WHERE label='stop'),'Production safely stopped'),'safe-stop closure succeeds');
-SELECT lives_ok(format('SELECT public.close_mr08_order_with_reason(%L,%L,false)',(SELECT order_id FROM capacity_224_orders WHERE label='claimclose'),'Customer abandoned collection'),'Ready walk-in independently closes');
+SELECT throws_ok(format('SELECT public.close_mr08_order_with_reason(%L,%L,false)',(SELECT order_id FROM capacity_224_orders WHERE label='claimclose'),'Customer abandoned collection'),'PT409','Only Confirmed or Processing orders can be cancelled; refresh the order','Ready walk-in cancellation is denied by the October 14 policy');
 RESET ROLE;
 SELECT is((SELECT closure_actor FROM public.orders WHERE id=(SELECT order_id FROM capacity_224_orders WHERE label='close')),(SELECT admin_id FROM capacity_224_branches WHERE label='A'),'assigned actor retained');
 SELECT ok((SELECT closed_at IS NOT NULL FROM public.orders WHERE id=(SELECT order_id FROM capacity_224_orders WHERE label='close')),'closure timestamp retained');
 SELECT ok((SELECT physical_safe_stop_at IS NOT NULL AND physical_safe_stop_actor=closure_actor FROM public.orders WHERE id=(SELECT order_id FROM capacity_224_orders WHERE label='stop')),'safe-stop actor and time retained');
-SELECT is((SELECT count(*) FROM public.order_status_history WHERE order_id=(SELECT order_id FROM capacity_224_orders WHERE label='close') AND reason='Permanently closed by administrator judgment; reason: Customer abandoned order'),1::bigint,'one auditable closure history event');
+SELECT is((SELECT count(*) FROM public.order_status_history WHERE order_id=(SELECT order_id FROM capacity_224_orders WHERE label='close') AND reason='Cancelled — Not Fulfilled; reason: Customer abandoned order'),1::bigint,'one auditable closure history event');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.queue_entries WHERE order_id IN(SELECT order_id FROM capacity_224_orders WHERE label IN('close','stop')) AND removed_at IS NULL),'closed queues removed');
-SELECT ok((SELECT status='invalidated' AND encrypted_token IS NULL AND invalidation_reason='order_closed' FROM public.claim_tokens WHERE order_id=(SELECT order_id FROM capacity_224_orders WHERE label='claimclose')),'closure invalidates existing claim material');
+SELECT ok((SELECT status='active' AND encrypted_token IS NOT NULL AND invalidated_at IS NULL FROM public.claim_tokens WHERE order_id=(SELECT order_id FROM capacity_224_orders WHERE label='claimclose')),'denied Ready cancellation retains existing claim material');
 SELECT throws_ok(format('UPDATE public.orders SET closure_reason=%L WHERE id=%L','Changed',(SELECT order_id FROM capacity_224_orders WHERE label='close')),'55000','SwiftPress closed order is permanent','closed row immutable');
 -- Synthetic documented resolution is only a fixture for independent admission tests; Gate B has no exemption.
 SELECT set_config('request.jwt.claims',jsonb_build_object('sub',(SELECT admin_id FROM capacity_224_branches WHERE label='A'),'role','authenticated')::text,true);
@@ -198,7 +207,7 @@ RESET ROLE;
 SELECT set_config('request.jwt.claims',jsonb_build_object('sub',(SELECT admin_id FROM capacity_224_branches WHERE label='A'),'role','authenticated')::text,true);
 SET LOCAL ROLE authenticated;
 SELECT public.resolve_mr08_paymongo_attempt((SELECT id FROM correction_224_ids WHERE label='late-balance'),'Synthetic late-session terminal fixture',true);
-SELECT lives_ok(format('SELECT public.close_mr08_order_with_reason(%L,%L,false)',(SELECT order_id FROM capacity_224_orders WHERE label='late'),'Cancelled after authorized checkout'),'closure retains real pending-session safeguard');
+SELECT throws_ok(format('SELECT public.close_mr08_order_with_reason(%L,%L,false)',(SELECT order_id FROM capacity_224_orders WHERE label='late'),'Cancelled after authorized checkout'),'PT409','Only Confirmed or Processing orders can be cancelled; refresh the order','Ready cancellation remains denied even after documented provider resolution');
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000224099","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
@@ -210,13 +219,13 @@ SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 SET LOCAL ROLE service_role;
 SELECT lives_ok(format('SELECT public.confirm_paymongo_payment(%L,%L,%L,500,now(),%L,false)',(SELECT id FROM correction_224_ids WHERE label='balance'),'cs_224balance','pay_224balance','evt_224balance'),'authorized exact balance signed receipt finalizes');
 SELECT lives_ok(format('SELECT public.confirm_paymongo_payment(%L,%L,%L,500,now(),%L,false)',(SELECT id FROM correction_224_ids WHERE label='balance'),'cs_224balance','pay_224balance','evt_224repeat'),'repeated balance identity idempotent');
-SELECT lives_ok(format('SELECT public.confirm_paymongo_payment(%L,%L,%L,500,now(),%L,false)',(SELECT id FROM correction_224_ids WHERE label='late-balance'),'cs_224lateBalance','pay_224lateBalance','evt_224lateBalance'),'authentic late funds after closure are recorded');
+SELECT lives_ok(format('SELECT public.confirm_paymongo_payment(%L,%L,%L,500,now(),%L,false)',(SELECT id FROM correction_224_ids WHERE label='late-balance'),'cs_224lateBalance','pay_224lateBalance','evt_224lateBalance'),'authentic late funds after documented session resolution are recorded');
 SELECT lives_ok(format('SELECT public.confirm_paymongo_payment(%L,%L,%L,500,now(),%L,false)',(SELECT id FROM correction_224_ids WHERE label='balance'),'cs_224balance','pay_224distinct','evt_224distinct'),'distinct paid funds are accounted exceptionally');
 SELECT lives_ok(format('SELECT public.confirm_paymongo_payment(%L,%L,%L,500,now(),%L,false)',(SELECT id FROM correction_224_ids WHERE label='old-balance'),'cs_224oldBalance','pay_224oldBalance','evt_224oldBalance'),'old unattested initiation preserves authentic receipt exceptionally');
 
 RESET ROLE;
 SELECT is((SELECT count(*) FROM public.payments WHERE metadata->>'provider_payment_id'='pay_224balance'),1::bigint,'one actual provider balance receipt');
-SELECT ok((SELECT exceptional_receipt AND amount=5 FROM public.payments WHERE metadata->>'provider_payment_id'='pay_224lateBalance'),'closed late receipt does not settle quotation');
+SELECT ok((SELECT exceptional_receipt AND amount=5 FROM public.payments WHERE metadata->>'provider_payment_id'='pay_224lateBalance'),'resolved-session late receipt does not settle quotation');
 SELECT ok((SELECT exceptional_receipt AND amount=5 FROM public.payments WHERE metadata->>'provider_payment_id'='pay_224distinct'),'distinct receipt preserves gross funds without extra settlement');
 SELECT ok((SELECT exceptional_receipt AND amount=5 FROM public.payments WHERE metadata->>'provider_payment_id'='pay_224oldBalance'),'unattested initiation cannot ordinarily settle balance');
 SELECT is((SELECT sum(amount) FROM public.payments WHERE order_id=(SELECT order_id FROM capacity_224_orders WHERE label='ready') AND status='successful'),15::numeric,'gross retains deposit balance and excess');

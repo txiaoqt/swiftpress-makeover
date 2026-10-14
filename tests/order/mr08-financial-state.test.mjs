@@ -55,7 +55,7 @@ test('production financial reader rejects authorization, database and malformed 
 const pageSource=readFileSync(new URL('../../app/orders/[orderId]/page.tsx',import.meta.url),'utf8')
 const pageAst=ts.createSourceFile('page.tsx',pageSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX)
 const placeholders=[]
-function findPlaceholder(node){if(ts.isJsxExpression(node)&&node.expression&&ts.isConditionalExpression(node.expression)&&node.expression.condition.getText(pageAst)==='financial?.closed_at'&&node.expression.getText(pageAst).includes('This order is permanently closed. Claiming is unavailable.'))placeholders.push(node.expression.getText(pageAst));ts.forEachChild(node,findPlaceholder)}
+function findPlaceholder(node){if(ts.isJsxExpression(node)&&node.expression&&ts.isConditionalExpression(node.expression)&&node.expression.condition.getText(pageAst)==='financial?.closed_at'&&node.expression.getText(pageAst).includes('This order is Cancelled — Not Fulfilled. Claiming is unavailable.'))placeholders.push(node.expression.getText(pageAst));ts.forEachChild(node,findPlaceholder)}
 findPlaceholder(pageAst)
 assert.equal(placeholders.length,1)
 const claimPlaceholder=new Function('order','financial','return '+placeholders[0])
@@ -63,7 +63,7 @@ for(const [label,status,financial,expected] of [
  ['unpaid Confirmed installment','confirmed',{arrangement:'installments',settled:false,closed_at:null},'Your claim credential becomes available only when this order is Ready for Claiming and fully settled.'],
  ['unpaid Ready installment','ready_for_claiming',{arrangement:'installments',settled:false,closed_at:null},'Your claim credential becomes available only when this order is Ready for Claiming and fully settled.'],
  ['settled but Processing installment','processing',{arrangement:'installments',settled:true,closed_at:null},'Your claim credential becomes available only when this order is Ready for Claiming and fully settled.'],
- ['closed Ready installment','ready_for_claiming',{arrangement:'installments',settled:true,closed_at:'2026-10-12T01:00:00Z'},'This order is permanently closed. Claiming is unavailable.'],
+ ['closed Ready installment','ready_for_claiming',{arrangement:'installments',settled:true,closed_at:'2026-10-12T01:00:00Z'},'This order is Cancelled — Not Fulfilled. Claiming is unavailable.'],
  ['completed installment','completed',{arrangement:'installments',settled:true,closed_at:null},'This order has been claimed and its credential is invalid.'],
  ['legacy full-payment order','confirmed',null,'Your claim token will appear here once the order is ready for pickup.']
 ])test('customer claim placeholder: '+label,()=>assert.equal(claimPlaceholder({status},financial),expected))

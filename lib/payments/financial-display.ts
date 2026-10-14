@@ -7,7 +7,7 @@ export function formatFinancialTime(instant: string) {
   return philippineTime.format(new Date(instant))
 }
 export function settlementRefreshMessage(previous: FinancialState, current: FinancialState) {
-  if (current.closed_at) return 'This order is permanently closed. Collection and claiming are unavailable.'
+  if (current.closed_at) return 'This order is Cancelled — Not Fulfilled. Collection and claiming are unavailable.'
   if (current.settled) return previous.settled
     ? 'Settlement checked. This order remains fully settled.'
     : 'Full settlement is now verified.'

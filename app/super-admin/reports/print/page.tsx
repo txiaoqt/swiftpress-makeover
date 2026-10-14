@@ -1,3 +1,4 @@
+import { collectionLabel } from '../../../../lib/payments/reporting-classification'
 import { GrossReceiptNotice } from '../../../../components/order/gross-receipt-notice'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import type { ReactNode } from 'react'
@@ -60,9 +61,9 @@ function findings(report: SuperAdminReport) {
   const status = report.order_operations.current_status_counts
   return [
     service ? `${service.service_display_name} recorded the highest order volume with ${counted(service.orders_received, 'order')}.` : 'No service orders were received during the selected period.',
-    revenue ? `${revenue.service_display_name} recorded the highest collected service revenue at ${currency.format(revenue.collected_revenue)}.` : 'No collected service revenue was recorded during the selected period.',
+    revenue ? `${revenue.service_display_name} recorded the highest service collections at ${currency.format(revenue.collected_revenue)}.` : 'No service collections was recorded during the selected period.',
     `At report generation, ${orderStatus(status.processing, 'Processing')}, ${orderStatus(status.ready_for_claiming, 'Ready for Claiming')}, and ${orderStatus(report.kpis.current_standard_queue_count, 'in the Standard queue')}.`,
-    methods[0][1] > 0 ? `${methods[0][0]} recorded the highest payment-method revenue at ${currency.format(methods[0][1])}.` : 'No payment method recorded collected revenue during the selected period.',
+    methods[0][1] > 0 ? `${methods[0][0]} recorded the highest payment-method collections at ${currency.format(methods[0][1])}.` : 'No payment method recorded collections during the selected period.',
     `The current inventory snapshot contains ${counted(report.kpis.low_stock_items, 'low-stock branch-item record')} and ${counted(report.kpis.out_of_stock_items, 'out-of-stock branch-item record')}.`,
     report.report.scope === 'all_branches'
       ? branch ? `${branch.branch_name} recorded the highest branch order volume with ${counted(branch.orders_received, 'order')}, representing ${((branch.orders_received / report.kpis.orders_received) * 100).toFixed(2)}% of all-scope orders.` : 'No branch recorded orders during the selected period.'
@@ -119,7 +120,7 @@ function FormalReport({ shopName, report, backHref }: { shopName: string; report
       </header>
 
       <section className="staff-formal-summary" aria-labelledby="executive-summary"><h2 id="executive-summary">Executive Summary</h2>
-        <p>For {period}, {report.report.scope === 'all_branches' ? `${shopName} across all branches` : scope} received <strong>{counted(report.kpis.orders_received, 'order')}</strong>, completed <strong>{counted(report.kpis.completed_orders, 'order')}</strong>, and recorded <strong>{currency.format(report.kpis.collected_revenue)}</strong> in collected revenue. {service ? `${service.service_display_name} had the highest service order volume. ` : 'No service orders were received. '}{report.report.scope === 'all_branches' && branch ? `${branch.branch_name} had the highest branch order volume. ` : ''}Customer activity comprised <strong>{counted(report.kpis.unique_registered_customers, 'unique registered customer')}</strong> and <strong>{counted(report.kpis.walk_in_customer_visits, 'Walk-In visit')}</strong>. At report generation, the Standard queue held <strong>{counted(report.kpis.current_standard_queue_count, 'order')}</strong>; inventory had <strong>{counted(report.kpis.low_stock_items, 'low-stock record')}</strong> and <strong>{counted(report.kpis.out_of_stock_items, 'out-of-stock record')}</strong>.</p>
+        <p>For {period}, {report.report.scope === 'all_branches' ? `${shopName} across all branches` : scope} received <strong>{counted(report.kpis.orders_received, 'order')}</strong>, completed <strong>{counted(report.kpis.completed_orders, 'order')}</strong>, and recorded <strong>{currency.format(report.kpis.collected_revenue)}</strong> in collections. {service ? `${service.service_display_name} had the highest service order volume. ` : 'No service orders were received. '}{report.report.scope === 'all_branches' && branch ? `${branch.branch_name} had the highest branch order volume. ` : ''}Customer activity comprised <strong>{counted(report.kpis.unique_registered_customers, 'unique registered customer')}</strong> and <strong>{counted(report.kpis.walk_in_customer_visits, 'Walk-In visit')}</strong>. At report generation, the Standard queue held <strong>{counted(report.kpis.current_standard_queue_count, 'order')}</strong>; inventory had <strong>{counted(report.kpis.low_stock_items, 'low-stock record')}</strong> and <strong>{counted(report.kpis.out_of_stock_items, 'out-of-stock record')}</strong>.</p>
       </section>
 
       <Section number={1} title="Introduction and Report Purpose">
@@ -139,20 +140,20 @@ function FormalReport({ shopName, report, backHref }: { shopName: string; report
         <p>Peak Manila ordering hour: {peakHour(report.order_operations.peak_ordering_hour)}. Unique registered customers: {counted(report.kpis.unique_registered_customers, 'customer')}. Walk-In visits: {counted(report.kpis.walk_in_customer_visits, 'visit')}.</p>
       </Section>
       <Section number={4} title="Financial Performance">
-        <Table label="Financial performance" columns={['Selected-period measure', 'Value', 'Payment or order type', 'Collected revenue']} rows={[
-          ['Total collected revenue', currency.format(report.revenue_payments.collected_revenue), 'Cash', currency.format(report.revenue_payments.by_payment_method.cash)],
-          ['Successful payments', report.revenue_payments.successful_payment_count, 'Counter GCash', currency.format(report.revenue_payments.by_payment_method.gcash_counter)],
+        <Table label="Financial performance" columns={['Selected-period measure', 'Value', 'Payment or order type', collectionLabel(report.financialReconciliation)]} rows={[
+          [collectionLabel(report.financialReconciliation), currency.format(report.revenue_payments.collected_revenue), 'Cash', currency.format(report.revenue_payments.by_payment_method.cash)],
+          [(report.financialReconciliation ? "Operating Payment Count" : "Legacy Successful Receipt Count"), report.revenue_payments.successful_payment_count, 'Counter GCash', currency.format(report.revenue_payments.by_payment_method.gcash_counter)],
           ['Average full order value', currency.format(report.revenue_payments.average_order_value), 'Online GCash', currency.format(report.revenue_payments.by_payment_method.gcash_online)],
-          ['Registered-order revenue', currency.format(report.revenue_payments.by_order_type.registered), 'Walk-In-order revenue', currency.format(report.revenue_payments.by_order_type.walk_in)],
+          ['Registered-order collections', currency.format(report.revenue_payments.by_order_type.registered), 'Walk-In-order collections', currency.format(report.revenue_payments.by_order_type.walk_in)],
         ]}/>
-        <p>Collected revenue includes successful {shopName} payments only, based on payment date.</p>
+        <p>Collections use original payment dates and the explicit financial classification shown in Verified Receipt Reconciliation.</p>
       </Section>
       <Section number={5} title="Service Performance">
-        <Table label="Service performance summary" columns={['Service', 'Orders', 'Completed', 'Collected Revenue']} rows={report.service_performance.map((row) => [row.service_display_name, row.orders_received, row.completed_orders, currency.format(row.collected_revenue)])}/>
+        <Table label="Service performance summary" columns={['Service', 'Orders', 'Completed', collectionLabel(report.financialReconciliation)]} rows={report.service_performance.map((row) => [row.service_display_name, row.orders_received, row.completed_orders, currency.format(row.collected_revenue)])}/>
         <p>Detailed service volume, payment, and output data appears in Appendix B.</p>
       </Section>
       <Section number={6} title="Branch Performance">
-        <Table label="Branch performance summary" columns={['Branch', 'Status', 'Orders', 'Completed', 'Collected Revenue']} rows={report.branch_performance.map((row) => [row.branch_name, row.branch_is_active ? 'Active' : 'Inactive', row.orders_received, row.completed_orders, currency.format(row.collected_revenue)])}/>
+        <Table label="Branch performance summary" columns={['Branch', 'Status', 'Orders', 'Completed', collectionLabel(report.financialReconciliation)]} rows={report.branch_performance.map((row) => [row.branch_name, row.branch_is_active ? 'Active' : 'Inactive', row.orders_received, row.completed_orders, currency.format(row.collected_revenue)])}/>
         <p>Detailed branch metrics appear in Appendix C. Branch records include inactive and zero-activity branches where supplied by the reporting scope.</p>
       </Section>
       <Section number={7} title="Inventory & Resource Utilization">
@@ -202,19 +203,19 @@ function FormalReport({ shopName, report, backHref }: { shopName: string; report
       </Section>
 
       <Appendix letter="A" title="Daily Sales">
-        <Table label="Daily sales detail" columns={['Date', 'Orders received', 'Successful payments', 'Collected revenue']} rows={report.daily_sales.map((row) => [formatDate(row.date), row.orders_received, row.successful_payments, currency.format(row.collected_revenue)])} footer={['Selected-period total', dailyTotal.orders, dailyTotal.payments, currency.format(dailyTotal.revenue)]}/>
+        <Table label="Daily sales detail" columns={['Date', 'Orders received', (report.financialReconciliation ? "Operating Payment Count" : "Legacy Successful Receipt Count"), collectionLabel(report.financialReconciliation)]} rows={report.daily_sales.map((row) => [formatDate(row.date), row.orders_received, row.successful_payments, currency.format(row.collected_revenue)])} footer={['Selected-period total', dailyTotal.orders, dailyTotal.payments, currency.format(dailyTotal.revenue)]}/>
       </Appendix>
       <Appendix letter="B" title="Service Detail">
         <h3>Volume and output</h3>
         <Table label="Service volume and output" columns={['Service', 'Orders', 'Share', 'Completed', 'Received output']} rows={report.service_performance.map((row) => [row.service_display_name, row.orders_received, `${quantity.format(row.percentage_of_orders)}%`, row.completed_orders, row.output_quantity === null ? 'Not available' : `${quantity.format(row.output_quantity)} ${row.output_unit}`])}/>
         <h3>Payments and revenue</h3>
-        <Table label="Service payments and revenue" columns={['Service', 'Successful payments', 'Collected revenue', 'Average order value']} rows={report.service_performance.map((row) => [row.service_display_name, row.successful_payments, currency.format(row.collected_revenue), currency.format(row.average_order_value)])}/>
+        <Table label="Service payments and revenue" columns={['Service', (report.financialReconciliation ? "Operating Payment Count" : "Legacy Successful Receipt Count"), collectionLabel(report.financialReconciliation), 'Average order value']} rows={report.service_performance.map((row) => [row.service_display_name, row.successful_payments, currency.format(row.collected_revenue), currency.format(row.average_order_value)])}/>
       </Appendix>
       <Appendix letter="C" title="Branch Detail">
         <h3>Order activity</h3>
         <Table label="Branch order activity" columns={['Branch', 'Status', 'Orders', 'Confirmed', 'Completed']} rows={report.branch_performance.map((row) => [row.branch_name, row.branch_is_active ? 'Active' : 'Inactive', row.orders_received, row.confirmed_orders, row.completed_orders])}/>
         <h3>Customer and payment activity</h3>
-        <Table label="Branch customer and payment activity" columns={['Branch', 'Registered', 'Walk-In', 'Payments', 'Revenue']} rows={report.branch_performance.map((row) => [row.branch_name, row.registered_orders, row.walk_in_orders, row.successful_payments, currency.format(row.collected_revenue)])}/>
+        <Table label="Branch customer and payment activity" columns={['Branch', 'Registered', 'Walk-In', (report.financialReconciliation ? "Operating Payment Count" : "Legacy Successful Receipt Count"), collectionLabel(report.financialReconciliation)]} rows={report.branch_performance.map((row) => [row.branch_name, row.registered_orders, row.walk_in_orders, row.successful_payments, currency.format(row.collected_revenue)])}/>
         <h3>Value and release</h3>
         <Table label="Branch value and release" columns={['Branch', 'Average order value', 'Released', 'Inventory transactions']} rows={report.branch_performance.map((row) => [row.branch_name, currency.format(row.average_order_value), row.released_orders, row.inventory_transaction_count])}/>
         <h3>Current snapshot</h3>
@@ -241,13 +242,13 @@ function FormalReport({ shopName, report, backHref }: { shopName: string; report
         <Table label="Branch Tarpaulin production" columns={['Branch', 'Orders', 'Completed', 'Pieces', 'Area (sq ft)']} rows={report.tarpaulin_production.branches.map((row) => [row.branch_name, row.orders_received, row.completed_orders, row.pieces_received, quantity.format(row.square_feet_received)])}/>
       </Appendix>
       <Appendix letter="H" title="Registered Customer Activity">
-        <Table label="Registered customer activity" columns={['Customer', 'Branch', 'Orders', 'Payments', 'Revenue', 'Last activity']} rows={report.customer_activity.registered_customers.map((row) => [row.customer_display_name, row.branch_name, row.orders_received, row.successful_payments, currency.format(row.collected_revenue), dateTime.format(new Date(row.last_activity_at))])}/>
+        <Table label="Registered customer activity" columns={['Customer', 'Branch', 'Orders', (report.financialReconciliation ? "Operating Payment Count" : "Legacy Successful Receipt Count"), collectionLabel(report.financialReconciliation), 'Last activity']} rows={report.customer_activity.registered_customers.map((row) => [row.customer_display_name, row.branch_name, row.orders_received, row.successful_payments, currency.format(row.collected_revenue), dateTime.format(new Date(row.last_activity_at))])}/>
       </Appendix>
 
       <aside className="staff-formal-notes" aria-labelledby="report-notes"><h2 id="report-notes">Report Notes</h2>
         <ul>
           <li>Current Snapshot values represent state at report generation and are not limited to the selected reporting period.</li>
-          <li>Collected Revenue uses successful {shopName} payments based on payment date.</li>
+          <li>Financial figures use original payment dates; the receipt reconciliation below explains the operating, cancelled and other classifications.</li>
           <li>Walk-In activity represents order/session visits and does not identify unique physical persons.</li>
           <li>Material utilization is derived from inventory records and configured consumption rules, not physical printer-sensor measurements.</li>
           <li>Business-event dates use Asia/Manila calendar dates.</li>
@@ -258,7 +259,7 @@ function FormalReport({ shopName, report, backHref }: { shopName: string; report
         </ul>
       </aside>
     </article>
-  </div><GrossReceiptNotice/></main>
+  </div><GrossReceiptNotice reconciliation={report.financialReconciliation} branches={report.branches}/></main>
 }
 
 export default async function SuperAdminReportPrintPage({ searchParams }: { searchParams: SearchParams }) {

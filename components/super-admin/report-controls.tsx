@@ -33,7 +33,7 @@ function DownloadIcon() {
 const datasets = [
   ['daily-sales', 'Daily Sales'], ['service-performance', 'Service Performance'], ['branch-performance', 'Branch Performance'],
   ['inventory-status', 'Inventory Status'], ['inventory-movement', 'Inventory Movement'], ['queue-performance', 'Queue Performance'],
-  ['tarpaulin-production', 'Tarpaulin Production'], ['customer-activity', 'Customer Activity'],
+  ['receipt-reconciliation', 'Verified Receipt Reconciliation'], ['tarpaulin-production', 'Tarpaulin Production'], ['customer-activity', 'Customer Activity'],
 ] as const
 
 type OpenPanel = 'filters' | 'export' | null

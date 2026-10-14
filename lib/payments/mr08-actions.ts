@@ -10,8 +10,8 @@ async function run(rpc:string,args:Record<string,unknown>,orderId:string) {
  const {error}=await client.rpc(rpc,args)
  if (error) return {ok:false,message:error.code==='PGRST202'||error.code==='42883'
   ? 'This operation is temporarily unavailable.'
-  : 'The action could not be completed. Please check the order before trying again.'}
- revalidatePath('/staff/orders/'+orderId);revalidatePath('/orders/'+orderId);revalidatePath('/super-admin')
+  : error.code==='PT409' ? 'The order changed or its cancellation evidence conflicts. Refresh the order before trying again.' : 'The action could not be completed. Please check the order before trying again.'}
+ revalidatePath('/staff/orders/'+orderId);revalidatePath('/staff/orders');revalidatePath('/staff/reports');revalidatePath('/orders/'+orderId);revalidatePath('/orders');revalidatePath('/super-admin')
  return {ok:true,message:'The protected order action was recorded.'}
 }
 export async function collectCounterBalance(orderId:string,method:'cash'|'gcash_counter',requestId:string) {
@@ -42,7 +42,7 @@ export async function resolveProviderAttempt(orderId:string,paymentId:string,ref
  return run('resolve_mr08_paymongo_attempt',{p_payment_id:paymentId,p_resolution_reference:reference,p_all_attempts_noncollectible:confirmed},orderId)
 }
 export async function closeOrder(orderId:string,reason:string,safeStop:boolean) {
- if(typeof reason !== 'string' || reason.trim().length<1 || reason.trim().length>500 || typeof safeStop !== 'boolean') return {ok:false,message:'Enter a closure reason of up to 500 characters.'}
+ if(typeof reason !== 'string' || reason.trim().length<1 || reason.trim().length>500 || typeof safeStop !== 'boolean') return {ok:false,message:'Enter a cancellation reason of up to 500 characters.'}
  return run('close_mr08_order_with_reason',{p_order_id:orderId,p_reason:reason.trim(),p_confirm_physical_safe_stop:safeStop},orderId)
 }
 export async function refreshOrderSettlement(orderId:string) {

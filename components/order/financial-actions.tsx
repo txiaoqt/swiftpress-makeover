@@ -44,14 +44,14 @@ export function FinancialActions({state,role,onRecorded,onState}: {state:Financi
      <label className="flex gap-2 text-sm"><input name="confirmed" type="checkbox" required/>Documented evidence proves every earlier attempt is incapable of further collection.</label>
      <button disabled={pending || !a.checkout_session_id} className={button}>Record documented resolution</button>
     </form></details>):null}
-   {state.order_status!=='completed' ? <details className="rounded-xl border border-red-200 p-4"><summary className="cursor-pointer font-semibold text-red-950">Permanently close order</summary>
-   {role==='branch_admin' && state.unsafe_attempts ? <p className="text-sm text-slate-600">Permanent closure is currently unavailable. Contact the financial administrator if closure is needed.</p>:null}
-    <p className="mt-2 text-sm text-slate-600">Closure is permanent and is authorized by your own business judgment. Stop physical production safely. Existing receipts remain recorded; closure does not issue a refund.</p>
+   {['confirmed','processing'].includes(state.order_status??'') ? <details className="rounded-xl border border-red-200 p-4"><summary className="cursor-pointer font-semibold text-red-950">Cancel Order</summary>
+   {role==='branch_admin' && state.unsafe_attempts ? <p className="text-sm text-slate-600">Order cancellation is currently unavailable. Contact the financial administrator if cancellation is needed.</p>:null}
+    <p className="mt-2 text-sm text-slate-600">This order will be cancelled and cannot be fulfilled, claimed, or reopened. Existing verified payments will remain in the financial record. Cancellation does not automatically issue a refund.</p>
     <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);void perform(()=>closeOrder(orderId,String(data.get('reason')??''),data.get('safeStop')==='on'))}}>
-     <label className="block text-sm font-semibold">Closure reason<textarea name="reason" required maxLength={500} rows={3} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
+     <label className="block text-sm font-semibold">Cancellation Reason<textarea name="reason" required maxLength={500} rows={3} className="mt-1 block w-full rounded-lg border border-slate-300 p-2"/></label>
      {state.order_status==='processing'?<label className="flex gap-2 text-sm"><input name="safeStop" type="checkbox" required/>I have physically stopped production safely and verified that staff will not continue this order.</label>:null}
-     <label className="flex gap-2 text-sm"><input type="checkbox" required/>I authorize permanent closure of this unreleased order.</label>
-     <button className={button+' bg-red-800'} disabled={pending||state.unsafe_attempts}>Permanently close order</button>
+     <label className="flex gap-2 text-sm"><input type="checkbox" required/>I confirm irreversible cancellation of this order.</label>
+     <button className={button+' bg-red-800'} disabled={pending||state.unsafe_attempts}>Confirm Order Cancellation</button>
     </form></details>:null}
   </>:null}
   {message?<StatusNotice tone={failed?'error':'info'} role="status">{message}</StatusNotice>:null}

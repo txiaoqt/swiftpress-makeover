@@ -45,7 +45,7 @@ test('settlement refresh distinguishes unchanged, newly verified, already settle
  assert.match(settlementRefreshMessage(s,{...s,settled:true}),/^Full settlement is now verified/)
  assert.match(settlementRefreshMessage({...s,settled:true},{...s,settled:true}),/remains fully settled/)
  assert.match(settlementRefreshMessage(s,{...s,excess_centavos:1}),/receipt information has been updated/)
- assert.match(settlementRefreshMessage(s,{...s,closed_at:'2026-10-13T16:30:00Z'}),/permanently closed/)
+ assert.match(settlementRefreshMessage(s,{...s,closed_at:'2026-10-13T16:30:00Z'}),/Cancelled — Not Fulfilled/)
 })
 
 // Execute the real refresh Server Action against an injected authenticated client, without network access.
@@ -119,14 +119,14 @@ test('rendered customer and staff collection actions appear only when Ready and 
 })
 test('rendered closure requests a reason and deliberate confirmation without external approval',()=>{
  const html=view(FinancialActions,{state:{...base(),order_status:'processing',balance_due:false},role:'branch_admin'})
- assert.match(html,/Closure reason/);assert.match(html,/physically stopped production safely/)
- assert.match(html,/I authorize permanent closure/);assert.doesNotMatch(html,/External approval reference|externally approved refund|Obtain external approval/)
- assert.doesNotMatch(view(FinancialActions,{state:base(),role:'customer'}),/Closure reason/)
+ assert.match(html,/Cancellation Reason/);assert.match(html,/physically stopped production safely/)
+ assert.match(html,/I confirm irreversible cancellation/);assert.doesNotMatch(html,/External approval reference|externally approved refund|Obtain external approval/)
+ assert.doesNotMatch(view(FinancialActions,{state:base(),role:'customer'}),/Cancellation Reason/)
 })
 test('actual summary renders new and legacy closure evidence and Philippine receipt time',()=>{
  const state={...base(),closed_at:'2026-10-13T16:30:00Z',closure_reason:'Customer abandoned order',balance_due:false,collection_blocked:true}
  const html=view(FinancialSummary,{state})
- assert.match(html,/Closure reason: Customer abandoned order/);assert.match(html,/Oct 14, 2026.*12:30 AM/)
+ assert.match(html,/Cancellation Reason: Customer abandoned order/);assert.match(html,/Oct 14, 2026.*12:30 AM/)
  const old=view(FinancialSummary,{state:{...state,closure_reason:null,closure_approval_reference:'Historical-17'}})
  assert.match(old,/Legacy approval reference: Historical-17/)
 })
@@ -138,4 +138,22 @@ test('valid PostgreSQL character limits preserve historical Unicode closure evid
  const legacy={...closed,closure_reason:null,closure_approval_reference:reason}
  assert.deepEqual(parseFinancialState(legacy),legacy)
  assert.equal(parseFinancialState({...closed,closure_reason:reason+'x'}),null)
+})
+
+
+test('both administrators offer cancellation only for Confirmed and Processing, with safe stop only during Processing',()=>{
+ for(const role of ['branch_admin','super_admin'])for(const status of ['pending','confirmed','processing','ready_for_claiming','completed']){
+  const html=view(FinancialActions,{state:{...base(),order_status:status,balance_due:false},role})
+  if(['confirmed','processing'].includes(status)){
+   assert.match(html,/Cancel Order/);assert.match(html,/Confirm Order Cancellation/);assert.match(html,/I confirm irreversible cancellation/)
+   assert.match(html,/Cancellation does not automatically issue a refund/)
+  }else assert.doesNotMatch(html,/Cancel Order|Confirm Order Cancellation/)
+  assert.equal(html.includes('physically stopped production safely'),status==='processing')
+ }
+ for(const role of ['branch_admin','super_admin'])assert.doesNotMatch(view(FinancialActions,{state:{...base(),order_status:'confirmed',closed_at:'2026-10-14T00:00:00Z'},role}),/Cancel Order/)
+})
+test('cancelled summary labels unpaid history as noncollectible and never waits for normal payment',()=>{
+ const html=view(FinancialSummary,{state:{...base(),closed_at:'2026-10-14T00:00:00Z',closure_reason:'Customer demand',collection_blocked:true,balance_due:false}})
+ assert.match(html,/Unpaid at Cancellation/);assert.match(html,/Not Collectible Through This Order/)
+ assert.match(html,/Cancelled.*Not Fulfilled/);assert.doesNotMatch(html,/Awaiting payment|The complete remaining balance is due/)
 })

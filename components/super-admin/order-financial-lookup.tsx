@@ -7,7 +7,7 @@ import { FinancialActions } from '../order/financial-actions'
 export function OrderFinancialLookup() {
  const referenceRef=useRef('')
  const [state,setState]=useState<FinancialState|null>(null),[pending,setPending]=useState(false),[message,setMessage]=useState('')
- return <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="text-lg font-bold text-[#19285f]">Order settlement and permanent closure</h2><p className="mt-2 text-sm text-slate-600">Look up an original order reference to review verified receipts or permanently close an eligible order.</p>
+ return <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="text-lg font-bold text-[#19285f]">Order settlement and cancellation</h2><p className="mt-2 text-sm text-slate-600">Look up an original order reference to review verified receipts or cancel an eligible Confirmed or Processing order.</p>
   <form className="mt-4 flex flex-wrap gap-3" onSubmit={async e=>{e.preventDefault();if(pending)return;const reference=String(new FormData(e.currentTarget).get('reference')??'');referenceRef.current=reference;setPending(true);setState(null);setMessage('');
    try{const result=await readSuperAdminOrderFinancialState(reference);setState(result.state);setMessage(result.message)}catch{setMessage('Order monitoring is temporarily unavailable.')}finally{setPending(false)}}}>
    <label className="flex-1 text-sm font-semibold">Original order reference<input name="reference" required maxLength={100} className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 p-2"/></label>

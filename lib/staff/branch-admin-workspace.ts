@@ -13,6 +13,9 @@ export const staffServices = ['bw_print', 'colored_print', 'book_binding', 'phot
 export const staffOrderTypes = ['registered', 'walk_in'] as const
 
 export type StaffStatus = typeof staffStatuses[number]
+export const staffOrderFilters = [...staffStatuses, 'closed'] as const
+export type StaffOrderFilter = typeof staffOrderFilters[number]
+export class CancellationContractUnavailableError extends Error {}
 export type StaffService = typeof staffServices[number]
 export type StaffOrderType = typeof staffOrderTypes[number]
 export const standardQueueServices = ['bw_print', 'colored_print', 'book_binding', 'photo_print'] as const
@@ -214,7 +217,7 @@ function parseSummary(value: unknown): BranchOrderSummary | null {
   if (totalAmount === null || !integer(value.quantity) || !nullableInteger(value.total_pages) || !nullableString(value.paper_size) ||
       !nullableInteger(queuePosition) ||
       !(queueLane === null || queueLane === 'standard' || queueLane === 'tarpaulin')) return null
-  if ('closed_at' in value && !nullableString(value.closed_at)) return null
+  if ('closed_at' in value && (!nullableString(value.closed_at) || typeof value.closed_at === 'string' && !Number.isFinite(Date.parse(value.closed_at)))) return null
   return {
     closedAt: typeof value.closed_at==='string' ? value.closed_at : null,
     id: value.id, orderReference: value.order_reference, customerDisplayName: value.customer_display_name,
@@ -225,8 +228,8 @@ function parseSummary(value: unknown): BranchOrderSummary | null {
   }
 }
 
-export function normalizeStatus(value: string | string[] | undefined): StaffStatus {
-  return isOneOf(Array.isArray(value) ? value[0] : value, staffStatuses) ? (Array.isArray(value) ? value[0] : value) as StaffStatus : 'pending'
+export function normalizeStatus(value: string | string[] | undefined): StaffOrderFilter {
+  return isOneOf(Array.isArray(value) ? value[0] : value, staffOrderFilters) ? (Array.isArray(value) ? value[0] : value) as StaffOrderFilter : 'pending'
 }
 export function normalizeService(value: string | string[] | undefined): StaffService | null {
   const candidate = Array.isArray(value) ? value[0] : value
@@ -267,18 +270,33 @@ export async function getBranchDashboard(): Promise<BranchDashboard> {
   return { counts: { active: data.counts.active, pending: data.counts.pending, confirmed: data.counts.confirmed, processing: data.counts.processing, readyForClaiming: data.counts.ready_for_claiming }, recentActiveOrders: applyStandardSchedule(orders as BranchOrderSummary[], schedule) }
 }
 
-export async function getBranchOrders(filters: { status: StaffStatus; service: StaffService | null; orderType: StaffOrderType | null; search: string; page: number }): Promise<BranchOrdersPage> {
+export async function getBranchOrders(filters: { status: StaffOrderFilter; service: StaffService | null; orderType: StaffOrderType | null; search: string; page: number }): Promise<BranchOrdersPage> {
   const { supabase } = await requireBranchAdmin()
+  if (filters.status === 'closed') {
+    const probe = await supabase.rpc('get_branch_admin_orders', { p_status: 'pending', p_page: 1 })
+    if (probe.error || !record(probe.data)) throw new Error('SwiftPress could not verify the Orders contract.')
+    if (!Object.hasOwn(probe.data, 'cancellation_contract_version')) throw new CancellationContractUnavailableError('Cancelled Orders history is temporarily unavailable until the cancellation update is applied.')
+    if (probe.data.cancellation_contract_version !== 1) throw new Error('Invalid cancellation list contract.')
+  }
   const { data, error } = await supabase.rpc('get_branch_admin_orders', {
     p_status: filters.status, p_service: filters.service, p_order_type: filters.orderType,
     p_search: filters.search || null, p_page: filters.page,
   })
   if (error || !record(data) || !Array.isArray(data.items) || !integer(data.total_count) || !integer(data.current_page) ||
-      data.page_size !== 25 || !integer(data.total_pages)) throw new Error('SwiftPress could not load Branch Orders.')
+      data.page_size !== 25 || !integer(data.total_pages) || data.total_count < 0 || data.total_pages < 0 || data.current_page < 1) throw new Error('SwiftPress could not load Branch Orders.')
   const items = data.items.map(parseSummary)
   if (items.some((item) => item === null)) throw new Error('SwiftPress received an invalid Branch Orders projection.')
   const coherent = hasCoherentStandardContract(data)
-  if (coherent && items.some((item) => item?.status === 'confirmed' && item.queueLane === 'standard' &&
+  const cancellationVersion = data.cancellation_contract_version
+  if (cancellationVersion !== undefined && cancellationVersion !== 1) throw new Error('Invalid cancellation list contract.')
+  if (cancellationVersion === 1 && data.items.some(item => !record(item) || !Object.hasOwn(item, 'closed_at'))) throw new Error('Missing cancellation history projection.')
+  if (cancellationVersion === 1 && filters.status !== 'closed' && items.some(item => item?.status !== filters.status)) throw new Error('Order status does not match its active filter.')
+  if (filters.status !== 'closed' && items.some(item => item?.closedAt)) {
+    if (cancellationVersion === undefined) throw new CancellationContractUnavailableError('This active order list is temporarily unavailable until the cancellation update is applied. Historical cancelled orders cannot be shown as active work.')
+    throw new Error('Cancelled order returned in an active list.')
+  }
+  if (filters.status === 'closed' && items.some(item => !item?.closedAt || item.queuePosition !== null)) throw new Error('Invalid cancelled order history projection.')
+  if (coherent && items.some((item) => !item?.closedAt && item?.status === 'confirmed' && item.queueLane === 'standard' &&
       (item.queuePosition === null || item.queuePosition < 1))) throw new Error('SwiftPress received an invalid effective Standard position.')
   return { items: coherent ? items as BranchOrderSummary[] : applyStandardSchedule(items as BranchOrderSummary[], await getStandardQueueSchedule()), totalCount: data.total_count, currentPage: data.current_page, pageSize: 25, totalPages: data.total_pages }
 }

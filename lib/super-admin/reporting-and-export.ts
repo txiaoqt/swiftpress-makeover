@@ -1,3 +1,4 @@
+import { parseReceiptReconciliation, validateOperatingReport, validateOperatingPartition, type ReceiptReconciliation } from '../payments/reporting-classification'
 import 'server-only'
 
 import { requireSuperAdmin } from '../auth/super-admin'
@@ -130,6 +131,7 @@ const reportSpec: Spec = {
 }
 
 export type SuperAdminReport = {
+  financialReconciliation: ReceiptReconciliation | null
   report: { scope: 'all_branches' | 'branch'; selected_branch_id: string | null; selected_branch_name: string | null; start_date: string; end_date: string; generated_at: string; currency: 'PHP' }
   branches: Array<{ id: string; name: string; address: string; is_active: boolean }>
   kpis: { branch_count: number; active_branch_count: number; orders_received: number; confirmed_orders: number; completed_orders: number; collected_revenue: number; successful_payment_count: number; average_order_value: number; registered_orders: number; walk_in_orders: number; unique_registered_customers: number; walk_in_customer_visits: number; total_customers_served: number; released_orders: number; active_orders: number; current_standard_queue_count: number; low_stock_items: number; out_of_stock_items: number }
@@ -159,13 +161,37 @@ function normalizeLegacyReport(value: unknown): unknown {
   }) }
 }
 
+export function parseSuperAdminReport(value: unknown): SuperAdminReport {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Malformed report.')
+  const input = value as Record<string, unknown>
+  if (!Object.hasOwn(input, 'reporting_contract_version')) return { ...(parse(reportSpec, normalizeLegacyReport(value)) as Omit<SuperAdminReport, 'financialReconciliation'>), financialReconciliation: null }
+  if (input.reporting_contract_version !== 2 || !Object.hasOwn(input, 'financial_reconciliation')) throw new Error('Unsupported reporting contract.')
+  const { reporting_contract_version: version, financial_reconciliation: financial, ...legacy } = input
+  if (version !== 2) throw new Error('Unsupported reporting contract.')
+  const report = parse(reportSpec, normalizeLegacyReport(legacy)) as Omit<SuperAdminReport, 'financialReconciliation'>
+  const classified = parseReceiptReconciliation(financial)
+  validateOperatingReport(classified, report.kpis.collected_revenue, report.kpis.successful_payment_count)
+  validateOperatingReport(classified, report.revenue_payments.collected_revenue, report.revenue_payments.successful_payment_count)
+  validateOperatingReport(classified, report.daily_sales.reduce((sum, row) => sum + row.collected_revenue, 0), report.daily_sales.reduce((sum, row) => sum + row.successful_payments, 0))
+  validateOperatingReport(classified, report.branch_performance.reduce((sum, row) => sum + row.collected_revenue, 0), report.branch_performance.reduce((sum, row) => sum + row.successful_payments, 0))
+  validateOperatingReport(classified, report.service_performance.reduce((sum, row) => sum + row.collected_revenue, 0), report.service_performance.reduce((sum, row) => sum + row.successful_payments, 0))
+  for (const row of report.daily_sales) validateOperatingPartition(classified, partition => partition.activity_date === row.date, row.collected_revenue, row.successful_payments)
+  for (const row of report.service_performance) validateOperatingPartition(classified, partition => partition.service_code === row.service_code, row.collected_revenue, row.successful_payments)
+  for (const row of report.branch_performance) validateOperatingPartition(classified, partition => partition.branch_id === row.branch_id, row.collected_revenue, row.successful_payments)
+  for (const row of report.customer_activity.registered_customers) validateOperatingPartition(classified, partition => partition.branch_id === row.branch_id && partition.customer_id === row.customer_id, row.collected_revenue, row.successful_payments)
+  for (const [method, amount] of Object.entries(report.revenue_payments.by_payment_method)) validateOperatingPartition(classified, partition => partition.method === method, amount)
+  for (const [type, amount] of Object.entries(report.revenue_payments.by_order_type)) validateOperatingPartition(classified, partition => partition.order_type === type, amount)
+  if (classified.partitions.some(row => !report.branches.some(branch => branch.id === row.branch_id) || row.activity_date < report.report.start_date || row.activity_date > report.report.end_date)) throw new Error('Receipt scope is invalid.')
+  return { ...report, financialReconciliation: classified }
+}
+
 export async function getSuperAdminReport(branch: string | null, period: ReportPeriod): Promise<SuperAdminReport> {
   const { supabase } = await requireSuperAdmin()
   const { data, error } = await supabase.rpc('get_super_admin_reports', {
     p_branch_id: branch, p_start_date: period.startDate, p_end_date: period.endDate,
   })
   if (error) throw new Error('SwiftPress could not load the protected Super Admin report.')
-  const result = parse(reportSpec, normalizeLegacyReport(data)) as SuperAdminReport
+  const result = parseSuperAdminReport(data)
   if (result.report.start_date !== period.startDate || result.report.end_date !== period.endDate ||
       result.report.selected_branch_id !== branch || result.service_performance.length !== 5 ||
       new Set(result.service_performance.map((row) => row.service_code)).size !== 5 ||

@@ -11,6 +11,7 @@ import { CustomerAccountMenu } from './customer-account-menu'
 export type CustomerHeaderProps = {
   shopName: string
   notifications?: NotificationSnapshot
+  notificationProfileId?: string
   showBranchLink?: boolean
   variant?: 'default' | 'dashboard' | 'order'
   activeItem?: 'home' | 'account'
@@ -31,6 +32,7 @@ function getActiveNavigationItem(pathname: string): ActiveNavigationItem | undef
 export function CustomerHeader({
   shopName,
   notifications,
+  notificationProfileId,
   showBranchLink = true,
   variant = 'default',
   activeItem,
@@ -115,7 +117,7 @@ export function CustomerHeader({
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 6h16l-2 8H7L5 3H2"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>
                 Orders
               </Link>
-              <NotificationBell role="customer" initial={notifications} />
+              {notificationProfileId && notifications ? <NotificationBell key={notificationProfileId} profileId={notificationProfileId} initial={notifications} /> : null}
               <CustomerAccountMenu shopName={shopName}
                 active={resolvedActiveItem === 'account'}
                 activeSubmissionId={activeSubmissionId}
@@ -160,7 +162,7 @@ export function CustomerHeader({
             </Link>
           ) : null}
 
-          <NotificationBell role="customer" initial={notifications} />
+          {notificationProfileId && notifications ? <NotificationBell key={notificationProfileId} profileId={notificationProfileId} initial={notifications} /> : null}
           <form action={signOutRegisteredCustomerAction}>
             {activeSubmissionId ? <input type="hidden" name="activeSubmissionId" value={activeSubmissionId} /> : null}
             <button

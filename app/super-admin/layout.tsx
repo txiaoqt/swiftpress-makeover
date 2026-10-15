@@ -1,5 +1,5 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import { getNotifications } from '../../lib/notifications/server'
+import { getStaffNotificationRefresh } from '../../lib/notifications/server'
 import { SuperAdminShell } from '../../components/super-admin/super-admin-shell'
 import { getBranchManagement } from '../../lib/super-admin/branch-management'
 import { superAdminSignOutAction } from './actions'
@@ -7,6 +7,6 @@ import { superAdminSignOutAction } from './actions'
 export default async function SuperAdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { shop_name: shopName } = await getPublicShopBranding()
   const management = await getBranchManagement()
-  const notifications = await getNotifications('super_admin')
+  const notifications = await getStaffNotificationRefresh('super_admin')
   return <SuperAdminShell shopName={shopName} displayName={management.display_name} notifications={notifications} signOutAction={superAdminSignOutAction}>{children}</SuperAdminShell>
 }

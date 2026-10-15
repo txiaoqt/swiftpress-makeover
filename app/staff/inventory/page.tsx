@@ -73,7 +73,10 @@ export default async function BranchInventoryPage() {
       <div className="mx-auto min-w-0 max-w-[90rem]">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">Inventory</h1><p className="mt-2 text-slate-600">View assigned-branch stock levels, thresholds, and movement history.</p></div>
-          <Link href="/staff/inventory-transactions" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-lg border border-teal-200 bg-teal-50/70 px-4 text-sm font-semibold text-[#123f5b] outline-none transition hover:border-teal-300 hover:bg-teal-100/70 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 sm:self-auto"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>View Inventory Transactions</Link>
+          <nav aria-label="Inventory links" className="flex flex-wrap gap-2">
+            <Link href="/staff/inventory/transfers" className="inline-flex min-h-11 items-center rounded-lg border border-teal-200 bg-teal-50/70 px-4 font-semibold text-[#123f5b]">Stock requests and transfers</Link>
+            <Link href="/staff/inventory-transactions" className="inline-flex min-h-11 items-center rounded-lg border border-teal-200 bg-teal-50/70 px-4 font-semibold text-[#123f5b]">View Inventory Transactions</Link>
+          </nav>
         </header>
 
         <section aria-label="Inventory overview" className="mt-6 grid gap-3 sm:grid-cols-3">{[

@@ -9,6 +9,7 @@ import {
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 type JsonRecord = Record<string, unknown>
 type TransactionType = 'automatic_deduction' | 'manual_restock' | 'manual_adjustment' | 'system_adjustment'
+  | 'transfer_dispatch' | 'transfer_receipt' | 'transfer_return'
 type InventoryTransaction = {
   id: number
   inventoryItemId: string
@@ -19,7 +20,7 @@ type InventoryTransaction = {
   quantityDelta: number
   quantityBefore: number
   quantityAfter: number
-  actorSource: 'Release engine' | 'Branch Admin' | 'System'
+  actorSource: 'Release engine' | 'Branch Admin' | 'Super Admin' | 'System'
   orderId: string | null
   releaseRecordId: number | null
   reason: string | null
@@ -34,6 +35,9 @@ const transactionLabels: Record<TransactionType, string> = {
   manual_restock: 'Manual Restock',
   manual_adjustment: 'Manual Adjustment',
   system_adjustment: 'System Adjustment',
+  transfer_dispatch: 'Interbranch Dispatch',
+  transfer_receipt: 'Interbranch Receipt',
+  transfer_return: 'Interbranch Return',
 }
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -80,7 +84,9 @@ function parseTransactions(value: unknown) {
       || typeof row.base_unit !== 'string'
       || (row.transaction_type !== 'automatic_deduction'
         && row.transaction_type !== 'manual_restock'
-        && row.transaction_type !== 'manual_adjustment' && row.transaction_type !== 'system_adjustment')
+        && row.transaction_type !== 'manual_adjustment' && row.transaction_type !== 'system_adjustment'
+        && row.transaction_type !== 'transfer_dispatch' && row.transaction_type !== 'transfer_receipt'
+        && row.transaction_type !== 'transfer_return')
       || quantityDelta === null
       || quantityDelta === 0
       || quantityBefore === null
@@ -88,7 +94,8 @@ function parseTransactions(value: unknown) {
       || quantityAfter === null
       || quantityAfter < 0
       || Math.abs((quantityBefore + quantityDelta) - quantityAfter) > 0.00001
-      || (row.actor_source !== 'Release engine' && row.actor_source !== 'Branch Admin' && row.actor_source !== 'System')
+      || (row.actor_source !== 'Release engine' && row.actor_source !== 'Branch Admin'
+        && row.actor_source !== 'Super Admin' && row.actor_source !== 'System')
       || (row.order_id !== null
         && (typeof row.order_id !== 'string' || !uuidPattern.test(row.order_id)))
       || (releaseRecordId !== null && !Number.isSafeInteger(releaseRecordId))

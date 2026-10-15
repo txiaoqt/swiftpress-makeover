@@ -23,6 +23,7 @@ export type InventoryTransaction = {
   id: number; branch_id: string; branch_name: string; inventory_item_id: string
   item_display_name: string; item_code: string; base_unit: string
   transaction_type: 'automatic_deduction' | 'manual_restock' | 'manual_adjustment' | 'system_adjustment'
+    | 'transfer_dispatch' | 'transfer_receipt' | 'transfer_return'
   quantity_delta: number; quantity_before: number; quantity_after: number
   performed_by: string | null; actor_display_name: string | null
   actor_source: 'Release engine' | 'Branch Admin' | 'Super Admin' | 'System' | 'Unknown actor'
@@ -50,7 +51,8 @@ export type InventoryWorkspace = {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
 const issues: ReconciliationIssue[] = ['nonzero_balance_without_ledger', 'nonzero_ledger_start', 'ledger_chain_break', 'current_balance_mismatch']
-const transactionTypes = ['automatic_deduction', 'manual_restock', 'manual_adjustment', 'system_adjustment']
+const transactionTypes = ['automatic_deduction', 'manual_restock', 'manual_adjustment', 'system_adjustment',
+  'transfer_dispatch', 'transfer_receipt', 'transfer_return']
 const actorSources = ['Release engine', 'Branch Admin', 'Super Admin', 'System', 'Unknown actor']
 const statuses = ['in_stock', 'low_stock', 'out_of_stock']
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)

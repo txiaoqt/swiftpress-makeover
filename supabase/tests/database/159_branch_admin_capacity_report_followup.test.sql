@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT no_plan();
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'capacity follow-up preserves the current 41-table application contract');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'capacity follow-up coexists with two MR04 transfer tables');
 SELECT is((SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20260915012000'),1::bigint,'capacity follow-up migration is applied exactly once');
 SELECT has_column('public','branches','standard_processing_capacity','branches exposes Standard capacity');
 SELECT col_type_is('public','branches','standard_processing_capacity','smallint','Standard capacity uses smallint');

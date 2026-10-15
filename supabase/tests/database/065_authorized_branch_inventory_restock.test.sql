@@ -55,6 +55,6 @@ RESET ROLE;
 SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id='00000000-0000-0000-0000-000000650001' AND inventory_item_id='00000000-0000-0000-0000-000000650201'),10::numeric,'denied calls preserve stock');
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE inventory_item_id='00000000-0000-0000-0000-000000650201'),0::bigint,'denied calls create no ledger entry');
 SELECT ok(NOT has_table_privilege('authenticated','public.branch_inventory','UPDATE') AND NOT has_table_privilege('authenticated','public.inventory_transactions','INSERT'),'browser roles have no direct stock table writes');
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'MR03 adds no application table');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'MR04 adds two transfer tables to the MR03 contract');
 SELECT * FROM finish();
 ROLLBACK;

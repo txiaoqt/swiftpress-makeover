@@ -3,7 +3,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 GRANT USAGE ON SCHEMA extensions TO swiftpress_inventory_finishing_owner;
 SELECT plan(128);
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'exactly 41 public base tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'exactly 43 public base tables with MR04 transfers');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.inventory_items WHERE code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink','tarpaulin_black_ink','tarpaulin_cyan_ink','tarpaulin_magenta_ink','tarpaulin_yellow_ink') AND is_active),'V5 does not activate inactive physical pools');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.branch_inventory b JOIN public.inventory_items i ON i.id=b.inventory_item_id WHERE i.code LIKE '%ink' AND b.quantity_on_hand<>0),'defaults fabricate no opening stock');
 SELECT ok((SELECT bool_and(r.formula_parameters->>'physical_model_version'='5') FROM public.inventory_usage_rules r JOIN public.inventory_items i ON i.id=r.inventory_item_id WHERE i.code IN ('black_ink','cyan_ink','magenta_ink','yellow_ink','tarpaulin_black_ink','tarpaulin_cyan_ink','tarpaulin_magenta_ink','tarpaulin_yellow_ink')),'inactive rules materialize V5 estimates without changing authority');

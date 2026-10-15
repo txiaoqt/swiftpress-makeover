@@ -124,7 +124,7 @@ SELECT ok(NOT has_table_privilege('service_role','public.file_analyses','SELECT'
 
 
 -- All constants below are isolated synthetic test data, never production calibration.
-SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41::bigint,'correction preserves the current forty-one public tables');
+SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),43::bigint,'correction tables remain with two MR04 transfer tables');
 SELECT ok('system_adjustment'=ANY(enum_range(NULL::public.inventory_transaction_type)::text[]),'System audit enum is installed');
 SELECT ok(ARRAY['bottle','pack','cartridge']::text[] <@ enum_range(NULL::public.inventory_unit)::text[],'package-unit schema capability is installed');
 SELECT ok(ARRAY['folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short']::text[] <@ enum_range(NULL::public.cost_item_type)::text[],'all six exact cost labels are installed');
@@ -444,7 +444,7 @@ SET LOCAL ROLE swiftpress_inventory_finishing_owner;
 SELECT throws_ok('SELECT public.swiftpress_physical_ink_model()','55000','Incomplete physical ink configuration','partial physical configuration fails closed');
 RESET ROLE;
 REVOKE swiftpress_inventory_finishing_owner FROM postgres;
-SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41::bigint,'complete correction adds no table beyond the current contract');
+SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),43::bigint,'complete correction coexists with two MR04 transfer tables');
 
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000195013","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;

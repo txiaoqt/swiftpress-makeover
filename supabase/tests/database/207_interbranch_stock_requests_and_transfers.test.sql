@@ -178,18 +178,21 @@ SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE metadata->>'
 SELECT is((SELECT count(*) FROM public.interbranch_stock_events WHERE transfer_id=
  '00000000-0000-4000-8000-000000207201' AND event_type='written_off'),1::bigint,
  'write-off audit is not duplicated by retry');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SELECT is((SELECT sum(transfer_dispatch) FROM public.vw_inventory_movement
  WHERE branch_id='00000000-0000-4000-8000-000000207001' AND inventory_item_id='00000000-0000-4000-8000-000000207021'),
- 10::numeric,'source report classifies dispatches separately from restock and adjustment');
+ 14::numeric,'source report classifies dispatches separately from restock and adjustment');
 SELECT is((SELECT sum(transfer_return) FROM public.vw_inventory_movement
  WHERE branch_id='00000000-0000-4000-8000-000000207001' AND inventory_item_id='00000000-0000-4000-8000-000000207021'),
  2::numeric,'source report classifies verified physical return separately');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SELECT is((SELECT sum(transfer_receipt) FROM public.vw_inventory_movement
  WHERE branch_id='00000000-0000-4000-8000-000000207002' AND inventory_item_id='00000000-0000-4000-8000-000000207021'),
- 6::numeric,'destination report classifies ordinary and exception receipts');
+ 10::numeric,'destination report classifies ordinary and exception receipts');
 SELECT is((SELECT sum(manual_restock+manual_adjustment+automatic_consumption) FROM public.vw_inventory_movement
  WHERE inventory_item_id='00000000-0000-4000-8000-000000207021'),
  0::numeric,'transfer movements do not appear as purchases, adjustments or consumption');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207013',true);
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;

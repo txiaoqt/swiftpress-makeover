@@ -45,8 +45,8 @@ const report = {
   servicePerformance: [{ serviceCode: 'bw_print', serviceDisplayName: 'B&W Print', ordersReceived: 2, completedOrders: 1,
     collectedRevenue: 12, percentageOfOrders: 100, outputQuantity: 4, outputUnit: 'pages', successfulPayments: 1, averageOrderValue: 12 }],
   resourceUtilization: [{ itemCode: 'paper', itemDisplayName: 'Paper', baseUnit: 'sheet', manualRestock: 0,
-    manualAdjustment: 0, systemAdjustment: 0, transferDispatch: 2, transferReceipt: 1, transferReturn: 1,
-    automaticConsumption: 0, netMovement: 0, consumptionInReportingUnit: null, reportingUnit: null, transactionCount: 3 }],
+    manualAdjustment: 0, systemAdjustment: 0,
+    automaticConsumption: 0, netMovement: 0, consumptionInReportingUnit: null, reportingUnit: null, transactionCount: 0 }],
   inventoryStatus: [{ itemCode: 'paper', itemDisplayName: 'Paper', baseUnit: 'sheet', reportingUnit: null,
     quantityOnHand: 8, minimumThreshold: 1, stockStatus: 'in_stock' }],
   queuePerformance: { queueEntries: 0, currentQueueCount: 0, averageQueueWaitSeconds: null, longestQueueWaitSeconds: null,
@@ -127,7 +127,7 @@ test('single section renders its detail once, excludes other sections, and uses 
   assert.equal(reads, 1)
   assert.deepEqual(receivedPeriod, { period: 'custom', from: '2026-10-01', to: '2026-10-02' })
   assert.match(html, /6\. Resource Utilization/)
-  assert.match(html, /Transfer Dispatch.*Transfer Receipt.*Transfer Return/)
+  assert.match(html, /Restocked.*Adjustment.*System Adjustment.*Consumption.*Net movement/)
   assert.equal((html.match(/<h2>Inventory Movements<\/h2>/g) ?? []).length, 1)
   assert.doesNotMatch(html, /7\. Inventory Status|Inventory Status Detail|4\. Revenue &amp; Payments/)
 })

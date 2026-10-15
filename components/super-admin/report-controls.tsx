@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { ReportPeriod, SuperAdminReport } from '../../lib/super-admin/reporting-and-export'
+import { superAdminReportSections } from '../../lib/super-admin/selective-report-sections'
 
 const control = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-teal-700'
 const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2'
@@ -45,6 +46,7 @@ export function ReportControls({ report, period }: { report: Pick<SuperAdminRepo
   const [draftPeriod, setDraftPeriod] = useState<ReportPeriod['mode']>(period.mode)
   const [draftFrom, setDraftFrom] = useState(period.mode === 'custom' ? period.startDate : '')
   const [draftTo, setDraftTo] = useState(period.mode === 'custom' ? period.endDate : '')
+  const [selectionError, setSelectionError] = useState('')
   const controlsRef = useRef<HTMLDivElement>(null)
   const filtersButtonRef = useRef<HTMLButtonElement>(null)
   const exportButtonRef = useRef<HTMLButtonElement>(null)
@@ -117,6 +119,29 @@ export function ReportControls({ report, period }: { report: Pick<SuperAdminRepo
     {openPanel === 'export' ? <section id="report-export-panel" aria-labelledby="report-export-heading" className="absolute right-0 top-[calc(100%+0.5rem)] z-30 w-[min(30rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xl">
       <div className="mb-3"><h2 id="report-export-heading" className="font-bold text-[#17365d]">Export Report</h2><p className="mt-0.5 text-xs text-slate-500">Exports use the currently applied scope and period.</p></div>
       <div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Full Report</p><Link href={`/super-admin/reports/print?${periodQuery}`} className={`${primaryButton} mt-2 w-full !text-white`}><PrinterIcon/>Print / Save as PDF</Link></div>
+      <form action="/super-admin/reports/print" method="get" target="_blank" rel="noopener" className="mt-4 border-t border-slate-200 pt-4"
+        onSubmit={event => {
+          if (new FormData(event.currentTarget).getAll('section').length === 0) {
+            event.preventDefault()
+            setSelectionError('Select at least one report section to export.')
+          } else setSelectionError('')
+        }}>
+        <h3 id="super-admin-selective-heading" className="text-xs font-bold uppercase tracking-wide text-slate-500">Selected Sections PDF</h3>
+        <p className="mt-1 text-xs text-slate-600">Uses the currently applied scope and period.</p>
+        <input type="hidden" name="mode" value="selected"/>
+        <input type="hidden" name="period" value={period.mode}/>
+        {period.mode === 'custom' ? <><input type="hidden" name="from" value={period.startDate}/><input type="hidden" name="to" value={period.endDate}/></> : null}
+        {scopeQuery ? <input type="hidden" name="branch" value={scopeQuery}/> : null}
+        <fieldset className="mt-2"><legend className="sr-only">Report sections</legend>
+          <div className="grid max-h-52 gap-1 overflow-y-auto sm:grid-cols-2">{superAdminReportSections.map((section, index) =>
+            <label key={section.id} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-xs text-slate-700 hover:bg-slate-50">
+              <input type="checkbox" name="section" value={section.id} onChange={() => setSelectionError('')} className="size-4 shrink-0 accent-teal-700"/>
+              <span>{index + 1}. {section.title}</span>
+            </label>)}</div>
+        </fieldset>
+        {selectionError ? <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{selectionError}</p> : null}
+        <button type="submit" className={`${primaryButton} mt-3 w-full`}><PrinterIcon/>Print Selected Sections</button>
+      </form>
       <div className="mt-4 border-t border-slate-200 pt-4">
         <p className="text-xs font-bold uppercase tracking-wide text-slate-500">CSV Export</p>
         <form action="/super-admin/reports/export" className="mt-2 grid min-w-0 gap-2 sm:grid-cols-[minmax(10rem,1fr)_auto] sm:items-end"><input type="hidden" name="from" value={period.startDate}/><input type="hidden" name="to" value={period.endDate}/>{scopeQuery ? <input type="hidden" name="branch" value={scopeQuery}/> : null}<label htmlFor="report-dataset" className="min-w-0 text-sm font-semibold text-slate-700">Dataset<span className="relative mt-1 block"><select id="report-dataset" name="dataset" className={`${control} appearance-none pr-10`}>{datasets.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><Chevron /></span></label><button type="submit" className={secondaryButton}><DownloadIcon/>Download CSV</button></form>

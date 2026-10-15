@@ -148,6 +148,14 @@ export function normalizeReportPeriod(input: { period?: SearchValue; from?: Sear
   return { ...defaultPeriod('month', today), customRangeInvalid: true }
 }
 
+export function parsePrintableReportPeriod(input: { period?: SearchValue; from?: SearchValue; to?: SearchValue }): ReportPeriod | null {
+  const mode = input.period
+  if (typeof mode !== 'string' || !reportPeriodModes.includes(mode as ReportPeriodMode)) return null
+  if (mode === 'custom') {
+    if (!isDate(input.from) || !isDate(input.to) || input.from > input.to) return null
+  } else if (input.from !== undefined || input.to !== undefined) return null
+  return normalizeReportPeriod(input)
+}
 function parseInventoryItem(value: unknown): ReportInventoryItem | null {
   if (!record(value) || !exactKeys(value, ['item_code','item_display_name','category','base_unit','reporting_unit','units_per_reporting_unit','quantity_on_hand','minimum_threshold','stock_status'])
       || !string(value.item_code) || !string(value.item_display_name) || !string(value.category)

@@ -3,10 +3,12 @@ import Link from 'next/link'
 import Form from 'next/form'
 
 import { getBranchAdminContext } from '../../../lib/staff/branch-admin-workspace'
-import { getBranchAdminReport, normalizeReportPeriod, type BranchAdminReport } from '../../../lib/staff/branch-admin-reports'
+import { getBranchAdminReport, normalizeReportPeriod, parsePrintableReportPeriod, type BranchAdminReport } from '../../../lib/staff/branch-admin-reports'
 import InventoryStatusTable from './inventory-status-table'
 import { PrintReportControl } from './print-report-control'
 import { CustomRangePanel } from './custom-range-panel'
+import { SelectiveExportControl } from './selective-export-control'
+import { parseReportSelection, type ReportSectionId } from '../../../lib/staff/selective-report-sections'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -321,10 +323,135 @@ function FormalPrintReport({ shopName, report, preparedBy, documentTitle, return
   </main>
 }
 
+function SelectivePrintReport({ shopName, report, preparedBy, documentTitle, returnUrl, sections }: {
+  shopName: string; report: BranchAdminReport; preparedBy: string; documentTitle: string; returnUrl: string; sections: ReportSectionId[]
+}) {
+  const chosen = new Set(sections)
+  const status = report.orderOperations.currentStatusCounts
+  const movementCount = report.resourceUtilization.reduce((total, item) => total + item.transactionCount, 0)
+  return <main className="staff-report-print px-4 py-8 sm:px-6"><div className="mx-auto max-w-5xl">
+    <PrintReportControl returnUrl={returnUrl} title={documentTitle} />
+    <article className="staff-report-document staff-formal-report">
+      <header className="staff-formal-cover">
+        <p className="staff-formal-brand">{shopName}</p>
+        <h1>Selected Branch Report Sections</h1>
+        <p className="staff-formal-classification">Internal Management Report</p>
+        <dl className="staff-formal-metadata">
+          <div><dt>Branch</dt><dd>{report.report.branchName}</dd></div>
+          <div><dt>Branch address</dt><dd>{report.report.branchAddress}</dd></div>
+          <div><dt>Reporting period</dt><dd>{formatDate(report.report.startDate)} – {formatDate(report.report.endDate)}</dd></div>
+          <div><dt>Generated</dt><dd>{reportDateTime.format(new Date(report.report.generatedAt))} (Asia/Manila)</dd></div>
+          <div><dt>Prepared by</dt><dd>{preparedBy}</dd></div>
+        </dl>
+      </header>
+      {chosen.has('kpis') && <FormalSection number={1} title="Key Performance Indicators">
+        <FormalTable label="Key performance indicators"><thead><tr><th>Selected-period measure</th><th>Value</th><th>Current snapshot</th><th>Value</th></tr></thead><tbody>
+          <tr><td>Orders received</td><td>{report.kpis.ordersReceived}</td><td>Active orders</td><td>{report.kpis.activeOrders}</td></tr>
+          <tr><td>Completed orders</td><td>{report.kpis.completedOrders}</td><td>Current Standard queue</td><td>{report.kpis.currentQueueCount}</td></tr>
+          <tr><td>Successful payments</td><td>{report.kpis.successfulPaymentCount}</td><td>Low-stock items</td><td>{report.kpis.lowStockItems}</td></tr>
+          <tr><td>Collected revenue</td><td>{currency.format(report.kpis.collectedRevenue)}</td><td>Released orders</td><td>{report.kpis.releasedOrders}</td></tr>
+          <tr><td>Average order value</td><td>{currency.format(report.kpis.averageOrderValue)}</td><td>Total customers served</td><td>{report.kpis.totalCustomersServed}</td></tr>
+          <tr><td>Registered orders</td><td>{report.kpis.registeredOrders}</td><td>Walk-In orders</td><td>{report.kpis.walkInOrders}</td></tr>
+        </tbody></FormalTable>
+        <p>Current snapshot values describe branch state at report generation, not the selected period.</p>
+      </FormalSection>}
+      {chosen.has('orders') && <FormalSection number={2} title="Order Operations">
+        <FormalTable label="Order operations"><thead><tr><th>Measure</th><th>Value</th><th>Current status</th><th>Value</th></tr></thead><tbody>
+          <tr><td>Orders received</td><td>{report.kpis.ordersReceived}</td><td>Pending</td><td>{status.pending}</td></tr>
+          <tr><td>Confirmed orders</td><td>{report.kpis.confirmedOrders}</td><td>Confirmed</td><td>{status.confirmed}</td></tr>
+          <tr><td>Completed orders</td><td>{report.kpis.completedOrders}</td><td>Processing</td><td>{status.processing}</td></tr>
+          <tr><td>Released orders</td><td>{report.kpis.releasedOrders}</td><td>Ready for Claiming</td><td>{status.readyForClaiming}</td></tr>
+        </tbody></FormalTable>
+        <p>Peak ordering hour: {peakHour(report.orderOperations.peakOrderingHour)}.</p>
+      </FormalSection>}
+      {chosen.has('customers') && <FormalSection number={3} title="Customer Activity">
+        <FormalTable label="Customer activity"><thead><tr><th>Measure</th><th>Selected-period value</th></tr></thead><tbody>
+          <tr><td>Total customers served</td><td>{report.customerActivity.totalCustomersServed}</td></tr>
+          <tr><td>Unique registered customers</td><td>{report.customerActivity.uniqueRegisteredCustomers}</td></tr>
+          <tr><td>Walk-In customer visits</td><td>{report.customerActivity.walkInCustomerVisits}</td></tr>
+        </tbody></FormalTable>
+        <p>Walk-In visits count order or session visits, not unique physical people.</p>
+      </FormalSection>}
+      {chosen.has('revenue') && <FormalSection number={4} title="Revenue & Payments">
+        <FormalTable label="Revenue and payments"><thead><tr><th>Measure</th><th>Amount / count</th><th>Revenue source</th><th>Amount</th></tr></thead><tbody>
+          <tr><td>Collected revenue</td><td>{currency.format(report.revenuePayments.collectedRevenue)}</td><td>Cash</td><td>{currency.format(report.revenuePayments.byPaymentMethod.cash)}</td></tr>
+          <tr><td>Successful payments</td><td>{report.revenuePayments.successfulPaymentCount}</td><td>Counter GCash</td><td>{currency.format(report.revenuePayments.byPaymentMethod.gcashCounter)}</td></tr>
+          <tr><td>Average order value</td><td>{currency.format(report.revenuePayments.averageOrderValue)}</td><td>Online GCash</td><td>{currency.format(report.revenuePayments.byPaymentMethod.gcashOnline)}</td></tr>
+          <tr><td>Registered-order revenue</td><td>{currency.format(report.revenuePayments.byOrderType.registered)}</td><td>Walk-In-order revenue</td><td>{currency.format(report.revenuePayments.byOrderType.walkIn)}</td></tr>
+        </tbody></FormalTable>
+      </FormalSection>}
+      {chosen.has('services') && <FormalSection number={5} title="Service Performance">
+        <p>Detailed service volume, revenue, output, and payment measures are listed in Service Detail below.</p>
+      </FormalSection>}
+      {chosen.has('resources') && <FormalSection number={6} title="Resource Utilization">
+        <p>{movementCount} inventory transaction{movementCount === 1 ? '' : 's'} across {report.resourceUtilization.length} item{report.resourceUtilization.length === 1 ? '' : 's'} with movement in this period. Detailed base-unit movements appear in Inventory Movements below.</p>
+      </FormalSection>}
+      {chosen.has('inventory') && <FormalSection number={7} title="Inventory Status">
+        <p>Current branch snapshot: {report.inventoryStatus.length} item{report.inventoryStatus.length === 1 ? '' : 's'} reported; {report.kpis.lowStockItems} at or below the configured minimum threshold. Item details appear in Inventory Status Detail below.</p>
+      </FormalSection>}
+      {chosen.has('queue') && <FormalSection number={8} title="Workload & Standard Queue">
+        <FormalTable label="Standard queue performance"><thead><tr><th>Measure</th><th>Value</th><th>Timing measure</th><th>Value</th></tr></thead><tbody>
+          <tr><td>Queue entries in period</td><td>{report.queuePerformance.queueEntries}</td><td>Average queue wait</td><td>{formatDuration(report.queuePerformance.averageQueueWaitSeconds)}</td></tr>
+          <tr><td>Current queue count</td><td>{report.queuePerformance.currentQueueCount}</td><td>Longest queue wait</td><td>{formatDuration(report.queuePerformance.longestQueueWaitSeconds)}</td></tr>
+          <tr><td>Current Processing orders</td><td>{status.processing}</td><td>Average job duration</td><td>{formatDuration(report.queuePerformance.averageJobDurationSeconds)}</td></tr>
+          <tr><td>Current Ready orders</td><td>{status.readyForClaiming}</td><td>Average confirmation-to-ready</td><td>{formatDuration(report.queuePerformance.averageConfirmationToReadySeconds)}</td></tr>
+        </tbody></FormalTable><p>Standard queue figures exclude Tarpaulin production.</p>
+      </FormalSection>}
+      {chosen.has('tarpaulin') && <FormalSection number={9} title="Tarpaulin Production">
+        <FormalTable label="Tarpaulin production"><thead><tr><th>Orders received</th><th>Completed</th><th>Pieces received</th><th>Area received</th></tr></thead><tbody>
+          <tr><td>{report.tarpaulinProduction.ordersReceived}</td><td>{report.tarpaulinProduction.completedOrders}</td><td>{report.tarpaulinProduction.piecesReceived}</td><td>{quantity.format(report.tarpaulinProduction.squareFeetReceived)} sq ft</td></tr>
+        </tbody></FormalTable>
+      </FormalSection>}
+      {chosen.has('observations') && <FormalSection number={10} title="Operational Observations">
+        <ol className="staff-formal-findings">{observations(report).map(item => <li key={item}>{item}</li>)}</ol>
+      </FormalSection>}
+      {chosen.has('revenue') && <section className="staff-formal-appendix"><h2>Daily Sales</h2>
+        <FormalTable label="Daily sales detail"><thead><tr><th>Date</th><th>Orders received</th><th>Successful payments</th><th>Collected revenue</th></tr></thead><tbody>
+          {report.dailySales.map(row => <tr key={row.date}><td>{formatDate(row.date)}</td><td>{row.ordersReceived}</td><td>{row.successfulPayments}</td><td>{currency.format(row.collectedRevenue)}</td></tr>)}
+        </tbody><tfoot><tr><th>Selected-period total</th><th>{report.kpis.ordersReceived}</th><th>{report.kpis.successfulPaymentCount}</th><th>{currency.format(report.kpis.collectedRevenue)}</th></tr></tfoot></FormalTable>
+      </section>}
+      {chosen.has('services') && <section className="staff-formal-appendix"><h2>Service Detail</h2>
+        <FormalTable label="Service volume detail"><thead><tr><th>Service</th><th>Orders</th><th>Share</th><th>Completed</th><th>Received output</th></tr></thead><tbody>
+          {report.servicePerformance.map(service => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.ordersReceived}</td><td>{service.percentageOfOrders.toFixed(2)}%</td><td>{service.completedOrders}</td><td>{service.outputQuantity === null ? 'Not available' : `${quantity.format(service.outputQuantity)} ${service.outputUnit}`}</td></tr>)}
+        </tbody></FormalTable>
+        <FormalTable label="Service revenue detail"><thead><tr><th>Service</th><th>Successful payments</th><th>Collected revenue</th><th>Average order value</th></tr></thead><tbody>
+          {report.servicePerformance.map(service => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.successfulPayments}</td><td>{currency.format(service.collectedRevenue)}</td><td>{currency.format(service.averageOrderValue)}</td></tr>)}
+        </tbody></FormalTable>
+      </section>}
+      {chosen.has('resources') && <section className="staff-formal-appendix"><h2>Inventory Movements</h2>
+        {report.resourceUtilization.length ? <><FormalTable label="Inventory movement quantities"><thead><tr><th>Item / base unit</th><th>Restocked</th><th>Adjustment</th><th>System Adjustment</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>
+          {report.resourceUtilization.map(item => <tr key={item.itemCode}><td>{item.itemDisplayName}<small>{item.baseUnit}</small></td><td>{quantity.format(item.manualRestock)}</td><td>{quantity.format(item.manualAdjustment)}</td><td>{quantity.format(item.systemAdjustment)}</td><td>{quantity.format(item.automaticConsumption)}</td><td>{quantity.format(item.netMovement)}</td></tr>)}
+        </tbody></FormalTable><FormalTable label="Inventory movement reporting detail"><thead><tr><th>Item</th><th>Reporting-unit consumption</th><th>Transaction count</th></tr></thead><tbody>
+          {report.resourceUtilization.map(item => <tr key={item.itemCode}><td>{item.itemDisplayName}</td><td>{item.consumptionInReportingUnit === null ? 'Not configured' : `${quantity.format(item.consumptionInReportingUnit)} ${item.reportingUnit}`}</td><td>{item.transactionCount}</td></tr>)}
+        </tbody></FormalTable></> : <p>No inventory movements were recorded during the selected period.</p>}
+      </section>}
+      {chosen.has('inventory') && <section className="staff-formal-appendix"><h2>Inventory Status Detail</h2>
+        <p>Current snapshot at report generation; not limited to the selected period.</p>
+        <FormalTable label="Inventory status detail"><thead><tr><th>Item</th><th>Unit</th><th>On hand</th><th>Minimum</th><th>Status</th></tr></thead><tbody>
+          {report.inventoryStatus.map(item => <tr key={item.itemCode}><td>{item.itemDisplayName}</td><td>{item.baseUnit}{item.reportingUnit ? ` / ${item.reportingUnit}` : ''}</td><td>{quantity.format(item.quantityOnHand)}</td><td>{quantity.format(item.minimumThreshold)}</td><td>{stockLabel(item.stockStatus)}</td></tr>)}
+        </tbody></FormalTable>
+      </section>}
+      <footer className="staff-formal-notes"><p><strong>Internal management report; not an accounting financial statement.</strong></p></footer>
+    </article>
+  </div></main>
+}
+
 export async function BranchReportView({ searchParams, printMode = false }: { searchParams: SearchParams; printMode?: boolean }) {
   const { shop_name: shopName } = await getPublicShopBranding()
   const params = await searchParams
-  const period = normalizeReportPeriod({ period: params.period, from: params.from, to: params.to })
+  const selection = printMode ? parseReportSelection(params.mode, params.section) : { mode: 'full' as const }
+  if (selection.mode === 'invalid') return <main className="mx-auto max-w-2xl px-4 py-10">
+    <h1 className="text-2xl font-bold text-[#19285f]">Invalid report selection</h1>
+    <p className="mt-3 text-slate-700">Choose one or more supported sections from the Reports page and try again.</p>
+    <Link href="/staff/reports" className="mt-5 inline-block font-semibold text-teal-700 underline">Back to Reports</Link>
+  </main>
+  const periodInput = { period: params.period, from: params.from, to: params.to }
+  const period = printMode ? parsePrintableReportPeriod(periodInput) : normalizeReportPeriod(periodInput)
+  if (!period) return <main className="mx-auto max-w-2xl px-4 py-10" role="alert">
+    <h1 className="text-2xl font-bold text-[#19285f]">Report unavailable</h1>
+    <p className="mt-3 text-slate-700">The reporting period is invalid. Return to Reports and choose a valid period before printing.</p>
+    <Link href="/staff/reports" className="mt-5 inline-block font-semibold text-teal-700 underline">Back to Reports</Link>
+  </main>
   const [context, report] = await Promise.all([getBranchAdminContext(), getBranchAdminReport(period)])
   const mostFrequent = [...report.servicePerformance].sort((a, b) => b.ordersReceived - a.ordersReceived)[0]
   const customerPhrase = `${report.kpis.uniqueRegisteredCustomers} registered customer${report.kpis.uniqueRegisteredCustomers === 1 ? '' : 's'} and ${report.kpis.walkInCustomerVisits} Walk-In customer visit${report.kpis.walkInCustomerVisits === 1 ? '' : 's'}`
@@ -348,6 +475,8 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
     outOfStock: report.inventoryStatus.filter((item) => item.stockStatus === 'out_of_stock').length,
   }
 
+  if (printMode && selection.mode === 'selected') return <SelectivePrintReport shopName={shopName} report={report}
+    preparedBy={context.displayName} documentTitle={`${documentTitle} - Selected Sections`} returnUrl={reportsUrl} sections={selection.sections} />
   if (printMode) return <FormalPrintReport shopName={shopName} report={report} preparedBy={context.displayName} documentTitle={documentTitle} returnUrl={reportsUrl} />
 
   return <main className="px-4 py-8 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto max-w-[90rem]">
@@ -364,6 +493,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
       </div>
       {period.customRangeInvalid ? <p role="alert" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">The custom date range was invalid. Showing the current calendar month instead.</p> : null}
     </section>
+    <SelectiveExportControl from={period.startDate} to={period.endDate} />
 
     <section aria-labelledby="report-overview-heading" className="mt-5 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
       <p className="text-xs font-bold uppercase tracking-[0.14em] text-teal-700">Report Overview</p>

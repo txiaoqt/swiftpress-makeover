@@ -75,15 +75,6 @@ SELECT throws_ok($$SELECT public.decide_interbranch_stock(
  '42501',NULL::text,'requesting Branch Admin cannot decide');
 RESET ROLE;
 
-ALTER TABLE public.profiles DISABLE TRIGGER USER;
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
- ('00000000-0000-4000-8000-000000207014','authenticated','authenticated','mr04-source-second@example.invalid','',now(),'{}','{}',now(),now()),
- ('00000000-0000-4000-8000-000000207015','authenticated','authenticated','mr04-dest-second@example.invalid','',now(),'{}','{}',now(),now());
-INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES
- ('00000000-0000-4000-8000-000000207014','MR04 Source Second','branch_admin','00000000-0000-4000-8000-000000207001',true),
- ('00000000-0000-4000-8000-000000207015','MR04 Destination Second','branch_admin','00000000-0000-4000-8000-000000207002',true);
-ALTER TABLE public.profiles ENABLE TRIGGER USER;
-
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207013',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.decide_interbranch_stock(
@@ -137,7 +128,11 @@ SELECT is((SELECT count(*) FROM public.interbranch_stock_events WHERE transfer_i
  'one immutable approved decision event');
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id=
  '00000000-0000-4000-8000-000000207106' AND event_type='interbranch_transfer_decided'),
- 3::bigint,'requesting admins and non-actor fulfilling admins notified once');
+ 1::bigint,'requesting Branch Admin notified once');
+SELECT is((SELECT recipient_profile_id FROM public.staff_notifications WHERE event_id=
+ '00000000-0000-4000-8000-000000207106'),
+ '00000000-0000-4000-8000-000000207012'::uuid,
+ 'only the requesting branch active Branch Admin receives approval notification');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.staff_notifications WHERE event_id=
  '00000000-0000-4000-8000-000000207106'
  AND recipient_profile_id='00000000-0000-4000-8000-000000207011'),
@@ -171,8 +166,12 @@ RESET ROLE;
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE metadata->>'transfer_id'=
  '00000000-0000-4000-8000-000000207201'),0::bigint,'rejection has no ledger movement');
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id=
- '00000000-0000-4000-8000-000000207202'),3::bigint,
- 'rejection persists the same recipient set atomically');
+ '00000000-0000-4000-8000-000000207202'),1::bigint,
+ 'rejection persists one eligible recipient atomically');
+SELECT is((SELECT recipient_profile_id FROM public.staff_notifications WHERE event_id=
+ '00000000-0000-4000-8000-000000207202'),
+ '00000000-0000-4000-8000-000000207012'::uuid,
+ 'only the requesting branch active Branch Admin receives rejection notification');
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;

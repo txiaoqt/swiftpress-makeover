@@ -26,7 +26,7 @@ UPDATE public.profiles SET is_active=false WHERE role='super_admin'::public.user
 INSERT INTO public.branches(id,name,address,is_active) VALUES
  ('00000000-0000-4000-8000-000000207001','MR04 Source','Source',true),
  ('00000000-0000-4000-8000-000000207002','MR04 Destination','Destination',true);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
  ('00000000-0000-4000-8000-000000207011','authenticated','authenticated','mr04-source@example.invalid','',now(),'{}','{}',now(),now()),
  ('00000000-0000-4000-8000-000000207012','authenticated','authenticated','mr04-dest@example.invalid','',now(),'{}','{}',now(),now()),
  ('00000000-0000-4000-8000-000000207013','authenticated','authenticated','mr04-super@example.invalid','',now(),'{}','{}',now(),now());
@@ -76,7 +76,7 @@ SELECT throws_ok($$SELECT public.decide_interbranch_stock(
 RESET ROLE;
 
 ALTER TABLE public.profiles DISABLE TRIGGER USER;
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
  ('00000000-0000-4000-8000-000000207014','authenticated','authenticated','mr04-source-second@example.invalid','',now(),'{}','{}',now(),now()),
  ('00000000-0000-4000-8000-000000207015','authenticated','authenticated','mr04-dest-second@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES

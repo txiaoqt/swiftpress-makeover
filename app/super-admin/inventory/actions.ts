@@ -166,10 +166,41 @@ export async function updateSuperAdminInventoryThresholdAction(_state: Threshold
   const branchId = read(form, 'branch_id')
   const itemId = read(form, 'inventory_item_id')
   const expected = decimal(read(form, 'expected_threshold'))
-  const target = whole(read(form, 'target_threshold'))
-  if (!uuid.test(branchId) || !uuid.test(itemId) || expected === null || target === null) {
+  const selectedQuantity = whole(read(form, 'target_threshold'))
+  if (!uuid.test(branchId) || !uuid.test(itemId) || expected === null || selectedQuantity === null) {
     return { status: 'error', message: 'Enter a valid whole nonnegative threshold.' }
   }
+  const inventoryResult = await supabase.rpc('get_super_admin_inventory', { p_branch_id: branchId })
+  if (inventoryResult.error) return { status: 'error', message: 'Unable to verify the current inventory item. Refresh the page.' }
+  let item
+  try {
+    item = parseInventorySnapshot(inventoryResult.data, branchId).items.find(x => x.inventory_item_id === itemId)
+  } catch {
+    return { status: 'error', message: 'Unable to verify the current inventory item. Refresh the page.' }
+  }
+  if (!item || !item.item_is_active) return { status: 'error', message: 'This active inventory item is no longer available.' }
+  if (read(form, 'expected_base_unit') !== item.base_unit ||
+    read(form, 'expected_reporting_unit') !== (item.reporting_unit ?? '') ||
+    read(form, 'expected_conversion') !== String(item.units_per_reporting_unit)) {
+    return { status: 'error', message: 'Inventory configuration changed. Refresh the page and retry.' }
+  }
+  const selectedUnit = read(form, 'threshold_unit')
+  if (selectedUnit !== item.base_unit && (item.reporting_unit === null || selectedUnit !== item.reporting_unit)) {
+    return { status: 'error', message: 'Choose an available threshold unit.' }
+  }
+  let target = selectedQuantity
+  if (selectedUnit !== item.base_unit) {
+    const conversion = decimal(String(item.units_per_reporting_unit))
+    if (conversion === null || conversion <= BigInt(0)) {
+      return { status: 'error', message: 'The configured conversion is unavailable.' }
+    }
+    const product = selectedQuantity * conversion
+    if (product % BigInt(100000000) !== BigInt(0)) {
+      return { status: 'error', message: 'The selected threshold must convert to a whole base-unit quantity. No rounding was applied.' }
+    }
+    target = product / BigInt(10000)
+  }
+  if (target > maxScaled) return { status: 'error', message: 'The converted threshold is outside the supported range.' }
   const { data, error } = await supabase.rpc('set_super_admin_inventory_minimum_threshold', {
     p_branch_id: branchId, p_inventory_item_id: itemId,
     p_expected_minimum_threshold: asText(expected), p_target_minimum_threshold: asText(target),

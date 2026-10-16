@@ -12,7 +12,7 @@ const transpiled = ts.transpileModule(source, { compilerOptions: {
 const loaded = { exports: {} }
 new Function('exports', 'module', 'require', transpiled)(loaded.exports, loaded, name =>
   name === 'react' || name === 'react/jsx-runtime' || name === 'react-dom' ? require(name) : {})
-const { thresholdPresentation } = loaded.exports
+const { thresholdPresentation, thresholdInputValue } = loaded.exports
 
 test('threshold displays configured package conversion while preserving its base value', () => {
   const item = { minimum_threshold: 250, base_unit: 'sheet', reporting_unit: 'ream', units_per_reporting_unit: 500 }
@@ -29,8 +29,20 @@ test('missing or invalid conversion displays only the stored base value', () => 
   }
 })
 
-test('threshold submission remains explicitly in whole base units', () => {
+test('threshold form offers configured units and submits the selected unit', () => {
+  assert.match(source, /name="threshold_unit" value=\{selectedUnit\}/)
+  assert.match(source, /item\.reporting_unit && item\.reporting_unit !== item\.base_unit/)
   assert.match(source, /name="target_threshold" type="number" min=\{0\} max=\{9999999999\} step=\{1\}/)
   assert.match(source, /name="expected_threshold" value=\{item\.minimum_threshold\}/)
-  assert.match(source, /New threshold \(\{unit\(item\.base_unit\)\} base unit\)/)
+  assert.match(source, /name="expected_conversion" value=\{item\.units_per_reporting_unit\}/)
+})
+
+test('threshold unit switches prefill only exact whole reporting quantities', () => {
+  const item = { minimum_threshold: 1000, base_unit: 'sheet', reporting_unit: 'ream', units_per_reporting_unit: 500 }
+  assert.equal(thresholdInputValue(item, 'sheet'), '1000')
+  assert.equal(thresholdInputValue(item, 'ream'), '2')
+  assert.equal(thresholdInputValue({ ...item, minimum_threshold: 250 }, 'ream'), '')
+  assert.equal(thresholdInputValue({ ...item, minimum_threshold: 1, reporting_unit: null }, 'ream'), '')
+  assert.equal(thresholdInputValue({ ...item, minimum_threshold: 381, base_unit: 'meter', reporting_unit: 'roll', units_per_reporting_unit: 0.3048 }, 'roll'), '1250')
+  assert.equal(thresholdInputValue({ ...item, units_per_reporting_unit: 0 }, 'ream'), '')
 })

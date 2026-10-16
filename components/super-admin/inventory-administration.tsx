@@ -44,6 +44,14 @@ function scaled(text: string): bigint | null {
   const match = /^(\d+)(?:\.(\d{1,4}))?$/.exec(text)
   return match ? BigInt(match[1]) * BigInt(10000) + BigInt((match[2] ?? '').padEnd(4, '0') || '0') : null
 }
+export function thresholdInputValue(item: Pick<InventoryBalance, 'minimum_threshold' | 'base_unit' | 'reporting_unit' | 'units_per_reporting_unit'>, selectedUnit: string): string {
+  if (selectedUnit === item.base_unit) return String(item.minimum_threshold)
+  if (!item.reporting_unit || selectedUnit !== item.reporting_unit) return ''
+  const base = scaled(String(item.minimum_threshold))
+  const conversion = scaled(String(item.units_per_reporting_unit))
+  if (base === null || conversion === null || conversion <= BigInt(0) || base % conversion !== BigInt(0)) return ''
+  return String(base / conversion)
+}
 function basePreview(quantity: string, selectedUnit: string, item: InventoryBalance): string | null {
   const entered = scaled(quantity)
   if (entered === null) return null
@@ -152,6 +160,8 @@ function ThresholdForm({ item, instanceId, onSuccess }: { item: InventoryBalance
   const formRef = useRef<HTMLFormElement>(null)
   const confirmedSubmission = useRef(false)
   const [target, setTarget] = useState(String(item.minimum_threshold))
+  const [selectedUnit, setSelectedUnit] = useState(item.base_unit)
+  const [confirmedUnit, setConfirmedUnit] = useState(item.base_unit)
   const submitThreshold = async (previousState: ThresholdActionState, formData: FormData) => {
     const result = await updateSuperAdminInventoryThresholdAction(previousState, formData)
     if (result.status === 'success') onSuccess(result.message)
@@ -163,19 +173,32 @@ function ThresholdForm({ item, instanceId, onSuccess }: { item: InventoryBalance
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     setTarget(String(formData.get('target_threshold') ?? ''))
+    setConfirmedUnit(String(formData.get('threshold_unit') ?? ''))
     dialogRef.current?.showModal()
   }
   const confirmThreshold = () => { dialogRef.current?.close(); confirmedSubmission.current = true; formRef.current?.requestSubmit() }
   return <form ref={formRef} action={action} onSubmit={requestConfirmation} className="space-y-4" aria-busy={pending}>
     <input type="hidden" name="branch_id" value={item.branch_id} /><input type="hidden" name="inventory_item_id" value={item.inventory_item_id} />
     <input type="hidden" name="expected_threshold" value={item.minimum_threshold} />
+    <input type="hidden" name="expected_base_unit" value={item.base_unit} />
+    <input type="hidden" name="expected_reporting_unit" value={item.reporting_unit ?? ''} />
+    <input type="hidden" name="expected_conversion" value={item.units_per_reporting_unit} />
     <h3 className="text-lg font-bold text-[#17365d]">Minimum threshold for {item.display_name}</h3>
     <p className="text-sm text-slate-600">Current threshold: {thresholdPresentation(item)}. Low stock means quantity on hand is less than or equal to this threshold.</p>
-    <label className="block text-sm font-semibold">New threshold ({unit(item.base_unit)} base unit)
-      <input className={`${control} mt-1`} name="target_threshold" type="number" min={0} max={9999999999} step={1} inputMode="numeric" required defaultValue={item.minimum_threshold} />
+    <label className="block text-sm font-semibold">Threshold unit
+      <select className={`${control} mt-1`} name="threshold_unit" value={selectedUnit} onChange={event => {
+        const nextUnit = event.target.value
+        setSelectedUnit(nextUnit)
+        setTarget(thresholdInputValue(item, nextUnit))
+      }}><option value={item.base_unit}>{humanLabel(item.base_unit)} (Base)</option>
+        {item.reporting_unit && item.reporting_unit !== item.base_unit ? <option value={item.reporting_unit}>{humanLabel(item.reporting_unit)} (Reporting/Package)</option> : null}
+      </select>
+    </label>
+    <label className="block text-sm font-semibold">New threshold ({unit(selectedUnit)})
+      <input className={`${control} mt-1`} name="target_threshold" type="number" min={0} max={9999999999} step={1} inputMode="numeric" required value={target} onChange={event => setTarget(event.target.value)} />
     </label>
     <Submit>Update threshold</Submit><Feedback state={state} />
-    <dialog ref={dialogRef} aria-labelledby={`${instanceId}-threshold-title`} aria-describedby={`${instanceId}-threshold-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-threshold-title`} className="text-lg font-extrabold text-[#17365d]">Update minimum threshold?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-threshold-description`} className="mt-2 text-sm leading-6 text-slate-600">This will change the minimum threshold from {number(item.minimum_threshold)} to {target || 'the entered value'} {unit(item.base_unit)}. The current stock quantity will not change.</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmThreshold} disabled={pending} className={button}>Confirm update</button></div></dialog>
+    <dialog ref={dialogRef} aria-labelledby={`${instanceId}-threshold-title`} aria-describedby={`${instanceId}-threshold-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-threshold-title`} className="text-lg font-extrabold text-[#17365d]">Update minimum threshold?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-threshold-description`} className="mt-2 text-sm leading-6 text-slate-600">This will change the minimum threshold from {thresholdPresentation(item)} to {target || 'the entered value'} {unit(confirmedUnit)}. The current stock quantity will not change.</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmThreshold} disabled={pending} className={button}>Confirm update</button></div></dialog>
   </form>
 }
 

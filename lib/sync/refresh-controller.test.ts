@@ -91,3 +91,21 @@ test('a failure after disposal does not reach the error handler', async () => {
   await active
   assert.equal(errors, 0)
 })
+
+test('a disposed scope cannot publish a pending result when the consumer honors cancellation', async () => {
+  const oldResponse = deferred()
+  const published: string[] = []
+  const oldScope = new RefreshController(async (signal) => {
+    await oldResponse.promise
+    if (!signal.aborted) published.push('old scope')
+  }, (error) => { throw error })
+  const pending = oldScope.request()
+  oldScope.dispose()
+  const newScope = new RefreshController(async (signal) => {
+    if (!signal.aborted) published.push('new scope')
+  }, (error) => { throw error })
+  await newScope.request()
+  oldResponse.resolve()
+  await pending
+  assert.deepEqual(published, ['new scope'])
+})

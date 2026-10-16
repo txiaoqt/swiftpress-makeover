@@ -19,6 +19,20 @@ function load(path, resolve = () => ({})) {
 
 const selection = load('lib/staff/selective-report-sections.ts')
 const all = selection.reportSections.map(section => section.id)
+test('eight report categories are independent of legacy print sections', () => {
+  assert.deepEqual(selection.reportCategories.map(category => category.title), [
+    'Full Report', 'Registered Sales', 'Walk-in Sales', 'Service', 'Branch Performance',
+    'Inventory Status', 'Inventory Movement', 'Tarpaulin Production',
+  ])
+  assert.deepEqual(selection.parseReportCategories(undefined), { mode: 'full' })
+  assert.deepEqual(selection.parseReportCategories('inventory-status'),
+    { mode: 'selected', categories: ['inventory-status'] })
+  assert.deepEqual(selection.parseReportCategories(['inventory-movement', 'registered-sales']),
+    { mode: 'selected', categories: ['registered-sales', 'inventory-movement'] })
+  for (const invalid of [[], 'unknown', ['service', 'service'], ['full', 'service'], [42]]) {
+    assert.deepEqual(selection.parseReportCategories(invalid), { mode: 'invalid' })
+  }
+})
 test('selection validates one, many, all, malformed, duplicate and unknown IDs', () => {
   assert.deepEqual(selection.parseReportSelection(undefined, undefined), { mode: 'full' })
   assert.deepEqual(selection.parseReportSelection('selected', 'resources'), { mode: 'selected', sections: ['resources'] })

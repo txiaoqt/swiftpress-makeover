@@ -2,10 +2,25 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
-import { parseSuperAdminReportSelection, superAdminReportSections } from '../../../lib/super-admin/selective-report-sections.ts'
+import { parseSuperAdminReportCategories, parseSuperAdminReportSelection, superAdminReportCategories, superAdminReportSections } from '../../../lib/super-admin/selective-report-sections.ts'
 
 const ids = superAdminReportSections.map(section => section.id)
 const controls = readFileSync('components/super-admin/report-controls.tsx', 'utf8')
+
+test('eight enterprise report categories parse independently of print sections', () => {
+  assert.deepEqual(superAdminReportCategories.map(category => category.title), [
+    'Full Report', 'Registered Sales', 'Walk-in Sales', 'Service', 'Branch Performance',
+    'Inventory Status', 'Inventory Movement', 'Tarpaulin Production',
+  ])
+  assert.deepEqual(parseSuperAdminReportCategories(undefined), { mode: 'full' })
+  assert.deepEqual(parseSuperAdminReportCategories('branch-performance'),
+    { mode: 'selected', categories: ['branch-performance'] })
+  assert.deepEqual(parseSuperAdminReportCategories(['inventory-movement', 'walk-in-sales']),
+    { mode: 'selected', categories: ['walk-in-sales', 'inventory-movement'] })
+  for (const invalid of [[], 'unknown', ['service', 'service'], ['full', 'service'], [42]]) {
+    assert.deepEqual(parseSuperAdminReportCategories(invalid), { mode: 'invalid' })
+  }
+})
 
 test('single, multiple, and all eleven sections use canonical order and relevant appendices', () => {
   assert.equal(ids.length, 11)

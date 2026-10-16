@@ -53,7 +53,7 @@ BEGIN
    IF (length(v_definition)-length(replace(v_definition,v_old,'')))/length(v_old)<>1
    THEN RAISE EXCEPTION 'MR-04 lock fragment mismatch: %',v_sigs[i]; END IF;
   ELSE
-   IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p WHERE p.oid=v_sigs[i]::regprocedure)<>v_newbody[i]
+   IF (SELECT md5(replace(p.prosrc,E'\r\n',E'\n')) FROM pg_catalog.pg_proc p WHERE p.oid=v_sigs[i]::regprocedure)<>v_newbody[i]
    THEN RAISE EXCEPTION 'MR-04 corrected RPC body changed: %',v_sigs[i]; END IF;
   END IF;
  END LOOP;
@@ -382,7 +382,7 @@ BEGIN
  THEN RAISE EXCEPTION 'Helper EXECUTE ACL mismatch'; END IF;
  FOR i IN 1..4 LOOP
   IF NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid=v_sigs[i]::regprocedure
-    AND md5(p.prosrc)=v_newbody[i] AND pg_catalog.pg_get_userbyid(p.proowner)='swiftpress_transfer_owner'
+    AND md5(replace(p.prosrc,E'\r\n',E'\n'))=v_newbody[i] AND pg_catalog.pg_get_userbyid(p.proowner)='swiftpress_transfer_owner'
     AND p.prosecdef AND p.provolatile='v' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]
     AND p.proacl=ARRAY['swiftpress_transfer_owner=X/swiftpress_transfer_owner',
                       'authenticated=X/swiftpress_transfer_owner']::aclitem[])

@@ -48,7 +48,9 @@ test('selector uses applied branch and all four existing periods while full PDF 
   assert.match(controls, /name="branch" value=\{scopeQuery\}/)
   assert.match(controls, /name="from" value=\{period\.startDate\}/)
   assert.match(controls, /name="to" value=\{period\.endDate\}/)
-  assert.match(controls, /new FormData\(event\.currentTarget\)\.getAll\('section'\)\.length === 0/)
+  assert.match(controls, /new FormData\(event\.currentTarget\)\.getAll\('category'\)\.length === 0/)
+  assert.match(controls, /superAdminReportCategories\.map/)
+  assert.match(controls, /name="mode" value="categories"/)
   assert.match(controls, /href=\{`\/super-admin\/reports\/print\?\$\{periodQuery\}`\}/)
   assert.match(controls, /action="\/super-admin\/reports\/export"/)
   for (const period of ['day', 'week', 'month', 'custom']) assert.match(controls, new RegExp(`value="${period}"`))
@@ -118,7 +120,7 @@ const route = load('app/super-admin/reports/print/page.tsx', name => {
       return reportFor(branch, period)
     },
   }
-  if (name.includes('selective-report-sections')) return { parseSuperAdminReportSelection }
+  if (name.includes('selective-report-sections')) return { parseSuperAdminReportSelection, parseSuperAdminReportCategories, superAdminReportCategories }
   throw new Error(`Unexpected dependency ${name}`)
 })
 async function renderPrint(params) {
@@ -175,5 +177,43 @@ test('valid custom range renders full and selective reports for the selected bra
     assert.match(html, /Fixture Branch/)
     assert.match(html, /Inventory &amp; Resource Utilization/)
     if (selection.mode === 'selected') assert.doesNotMatch(html, /Financial Performance/)
+  }
+})
+
+test('each Super Admin category renders under the selected branch without changing financial totals', async () => {
+  for (const category of superAdminReportCategories.slice(1)) {
+    calls.length = 0
+    const html = await renderPrint({ mode: 'categories', category: category.id,
+      period: 'custom', from: '2026-10-01', to: '2026-10-02', branch: branchId })
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].branch, branchId)
+    assert.match(html, /Fixture Branch/)
+    assert.match(html, new RegExp(category.title))
+  }
+  const registered = await renderPrint({ mode: 'categories', category: 'registered-sales', period: 'day' })
+  assert.match(registered, /Registered Sales/)
+  assert.match(registered, /₱0\.00/)
+  assert.doesNotMatch(registered, /Walk-in Sales/)
+})
+
+test('combined categories, default full report, and malformed category requests retain scope checks', async () => {
+  const combined = await renderPrint({ mode: 'categories', category: ['inventory-movement', 'walk-in-sales', 'service'], period: 'day' })
+  assert.ok(combined.indexOf('Walk-in Sales') < combined.indexOf('Service'))
+  assert.ok(combined.indexOf('Service') < combined.indexOf('Inventory Movement'))
+  assert.match(combined, /All branches/)
+  assert.match(await renderPrint({ mode: 'categories', category: 'full', period: 'day' }), /Executive Summary/)
+  for (const category of [undefined, 'unknown', ['service', 'service'], ['full', 'service']]) {
+    calls.length = 0
+    assert.match(await renderPrint({ mode: 'categories', category, period: 'day' }), /Invalid report selection/)
+    assert.equal(calls.length, 0)
+  }
+})
+
+test('category print rejects invalid branch and date inputs before reading the report', async () => {
+  for (const input of [{ branch: 'invalid', period: 'day' },
+    { period: 'custom', from: '2026-02-30', to: '2026-03-01' }]) {
+    calls.length = 0
+    assert.match(await renderPrint({ mode: 'categories', category: 'service', ...input }), /Report unavailable/)
+    assert.equal(calls.length, 0)
   }
 })

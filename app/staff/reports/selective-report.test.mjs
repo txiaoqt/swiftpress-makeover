@@ -59,7 +59,7 @@ const report = {
   servicePerformance: [{ serviceCode: 'bw_print', serviceDisplayName: 'B&W Print', ordersReceived: 2, completedOrders: 1,
     collectedRevenue: 12, percentageOfOrders: 100, outputQuantity: 4, outputUnit: 'pages', successfulPayments: 1, averageOrderValue: 12 }],
   resourceUtilization: [{ itemCode: 'paper', itemDisplayName: 'Paper', baseUnit: 'sheet', manualRestock: 0,
-    manualAdjustment: 0, systemAdjustment: 0,
+    manualAdjustment: 0, systemAdjustment: 0, transferDispatch: 0, transferReceipt: 0, transferReturn: 0,
     automaticConsumption: 0, netMovement: 0, consumptionInReportingUnit: null, reportingUnit: null, transactionCount: 0 }],
   inventoryStatus: [{ itemCode: 'paper', itemDisplayName: 'Paper', baseUnit: 'sheet', reportingUnit: null,
     quantityOnHand: 8, minimumThreshold: 1, stockStatus: 'in_stock' }],
@@ -176,11 +176,52 @@ test('empty movement state, invalid request, and original full print behavior re
 
 const control = load('app/staff/reports/selective-export-control.tsx', name =>
   name === 'react' || name === 'react/jsx-runtime' ? require(name) : name.includes('selective-report-sections') ? selection : {})
-test('selection form targets the existing print route with dates, mode and ten checkboxes', () => {
+test('category form targets the existing print route with dates and eight choices', () => {
   const html = renderToStaticMarkup(React.createElement(control.SelectiveExportControl, { from: '2026-10-01', to: '2026-10-02' }))
   assert.match(html, /action="\/staff\/reports\/print"/)
-  assert.match(html, /name="mode" value="selected"/)
+  assert.match(html, /name="mode" value="categories"/)
   assert.match(html, /name="from" value="2026-10-01"/)
   assert.match(html, /name="to" value="2026-10-02"/)
-  assert.equal((html.match(/type="checkbox"/g) ?? []).length, 10)
+  assert.equal((html.match(/type="checkbox"/g) ?? []).length, 8)
+  assert.match(html, /name="category" checked="" value="full"/)
+})
+
+async function renderCategories(category, extra = {}) {
+  return renderPrintParams({ mode: 'categories', category, period: 'custom', from: '2026-10-01', to: '2026-10-02', ...extra })
+}
+
+test('every Branch Admin category renders from the assigned-branch payload only', async () => {
+  for (const category of selection.reportCategories.slice(1)) {
+    reads = 0
+    const html = await renderCategories(category.id)
+    assert.equal(reads, 1)
+    assert.match(html, /Fixture Branch/)
+    assert.match(html, new RegExp(category.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    assert.equal((html.match(/staff-formal-section/g) ?? []).length >= 1, true)
+  }
+  assert.match(await renderCategories('registered-sales'), /1.*₱12\.00/s)
+  assert.match(await renderCategories('walk-in-sales'), /1.*₱0\.00/s)
+  assert.doesNotMatch(await renderCategories('inventory-status'), /Inventory movement/)
+  assert.doesNotMatch(await renderCategories('inventory-movement'), /Current snapshot at report generation/)
+})
+
+test('multiple categories stay in registry order and malformed inputs fail before report loading', async () => {
+  const html = await renderCategories(['inventory-movement', 'registered-sales', 'service'])
+  assert.ok(html.indexOf('Registered Sales') < html.indexOf('Service'))
+  assert.ok(html.indexOf('Service') < html.indexOf('Inventory Movement'))
+  assert.equal((html.match(/Selected Branch Report Categories/g) ?? []).length, 1)
+  for (const extra of [{ category: ['service', 'service'] }, { category: 'unknown' }, { category: undefined },
+    { category: 'service', section: 'revenue' }]) {
+    reads = 0
+    assert.match(await renderCategories(extra.category, extra), /Invalid report selection/)
+    assert.equal(reads, 0)
+  }
+  assert.match(await renderCategories('full'), /Executive Summary/)
+})
+
+test('category print rejects an invalid date before reading the branch report', async () => {
+  reads = 0
+  const html = await renderCategories('service', { from: '2026-02-30' })
+  assert.match(html, /Report unavailable/)
+  assert.equal(reads, 0)
 })

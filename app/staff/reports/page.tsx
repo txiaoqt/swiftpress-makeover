@@ -8,7 +8,7 @@ import InventoryStatusTable from './inventory-status-table'
 import { PrintReportControl } from './print-report-control'
 import { CustomRangePanel } from './custom-range-panel'
 import { SelectiveExportControl } from './selective-export-control'
-import { parseReportSelection, type ReportSectionId } from '../../../lib/staff/selective-report-sections'
+import { parseReportCategories, parseReportSelection, reportCategories, type ReportCategorySelection, type ReportSectionId } from '../../../lib/staff/selective-report-sections'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -436,13 +436,57 @@ function SelectivePrintReport({ shopName, report, preparedBy, documentTitle, ret
   </div></main>
 }
 
+function CategoryPrintReport({ shopName, report, preparedBy, documentTitle, returnUrl, categories }: {
+  shopName: string; report: BranchAdminReport; preparedBy: string; documentTitle: string; returnUrl: string
+  categories: Extract<ReportCategorySelection, { mode: 'selected' }>['categories']
+}) {
+  const chosen = new Set(categories)
+  return <main className="staff-report-print px-4 py-8 sm:px-6"><div className="mx-auto max-w-5xl">
+    <PrintReportControl returnUrl={returnUrl} title={documentTitle} />
+    <article className="staff-report-document staff-formal-report">
+      <header className="staff-formal-cover"><p className="staff-formal-brand">{shopName}</p>
+        <h1>Selected Branch Report Categories</h1><p className="staff-formal-classification">Internal Management Report</p>
+        <dl className="staff-formal-metadata"><div><dt>Branch</dt><dd>{report.report.branchName}</dd></div>
+          <div><dt>Branch address</dt><dd>{report.report.branchAddress}</dd></div>
+          <div><dt>Reporting period</dt><dd>{formatDate(report.report.startDate)} – {formatDate(report.report.endDate)}</dd></div>
+          <div><dt>Generated</dt><dd>{reportDateTime.format(new Date(report.report.generatedAt))} (Asia/Manila)</dd></div>
+          <div><dt>Prepared by</dt><dd>{preparedBy}</dd></div></dl></header>
+      {reportCategories.filter(category => category.id !== 'full' && chosen.has(category.id)).map((category, index) =>
+        <FormalSection key={category.id} number={index + 1} title={category.title}>
+          {category.id === 'registered-sales' || category.id === 'walk-in-sales' ? <>
+            <p>Selected-period summary from validated order and successful-payment totals. No transaction detail is included.</p>
+            <FormalTable label={`${category.title} summary`}><thead><tr><th>Orders received</th><th>Collected revenue</th></tr></thead><tbody><tr>
+              <td>{category.id === 'registered-sales' ? report.kpis.registeredOrders : report.kpis.walkInOrders}</td>
+              <td>{currency.format(category.id === 'registered-sales' ? report.revenuePayments.byOrderType.registered : report.revenuePayments.byOrderType.walkIn)}</td>
+            </tr></tbody></FormalTable></> : null}
+          {category.id === 'branch-performance' ? <FormalTable label="Branch performance summary"><thead><tr><th>Branch</th><th>Orders received</th><th>Completed orders</th><th>Collected revenue</th></tr></thead><tbody><tr>
+            <td>{report.report.branchName}</td><td>{report.kpis.ordersReceived}</td><td>{report.kpis.completedOrders}</td><td>{currency.format(report.kpis.collectedRevenue)}</td>
+          </tr></tbody></FormalTable> : null}
+          {category.id === 'service' ? <FormalTable label="Service performance"><thead><tr><th>Service</th><th>Orders received</th><th>Completed</th><th>Collected revenue</th></tr></thead><tbody>{report.servicePerformance.map(row =>
+            <tr key={row.serviceCode}><td>{row.serviceDisplayName}</td><td>{row.ordersReceived}</td><td>{row.completedOrders}</td><td>{currency.format(row.collectedRevenue)}</td></tr>)}</tbody></FormalTable> : null}
+          {category.id === 'inventory-status' ? <><p>Current snapshot at report generation; not limited to the selected period.</p><FormalTable label="Inventory status"><thead><tr><th>Item</th><th>On hand</th><th>Minimum</th><th>Status</th></tr></thead><tbody>{report.inventoryStatus.map(row =>
+            <tr key={row.itemCode}><td>{row.itemDisplayName}</td><td>{quantity.format(row.quantityOnHand)} {row.baseUnit}</td><td>{quantity.format(row.minimumThreshold)} {row.baseUnit}</td><td>{stockLabel(row.stockStatus)}</td></tr>)}</tbody></FormalTable></> : null}
+          {category.id === 'inventory-movement' ? <FormalTable label="Inventory movement"><thead><tr><th>Item</th><th>Restock</th><th>Adjustment</th><th>System Adjustment</th><th>Transfer Dispatch</th><th>Transfer Receipt</th><th>Transfer Return</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>{report.resourceUtilization.map(row =>
+            <tr key={row.itemCode}><td>{row.itemDisplayName} ({row.baseUnit})</td><td>{quantity.format(row.manualRestock)}</td><td>{quantity.format(row.manualAdjustment)}</td><td>{quantity.format(row.systemAdjustment)}</td><td>{quantity.format(row.transferDispatch)}</td><td>{quantity.format(row.transferReceipt)}</td><td>{quantity.format(row.transferReturn)}</td><td>{quantity.format(row.automaticConsumption)}</td><td>{quantity.format(row.netMovement)}</td></tr>)}</tbody></FormalTable> : null}
+          {category.id === 'tarpaulin-production' ? <FormalTable label="Tarpaulin production"><thead><tr><th>Orders received</th><th>Completed orders</th><th>Pieces received</th><th>Square feet received</th></tr></thead><tbody><tr>
+            <td>{report.tarpaulinProduction.ordersReceived}</td><td>{report.tarpaulinProduction.completedOrders}</td><td>{quantity.format(report.tarpaulinProduction.piecesReceived)}</td><td>{quantity.format(report.tarpaulinProduction.squareFeetReceived)}</td>
+          </tr></tbody></FormalTable> : null}
+        </FormalSection>)}
+    </article>
+  </div></main>
+}
+
 export async function BranchReportView({ searchParams, printMode = false }: { searchParams: SearchParams; printMode?: boolean }) {
   const { shop_name: shopName } = await getPublicShopBranding()
   const params = await searchParams
-  const selection = printMode ? parseReportSelection(params.mode, params.section) : { mode: 'full' as const }
-  if (selection.mode === 'invalid') return <main className="mx-auto max-w-2xl px-4 py-10">
+  const categoryRequest = printMode && params.mode === 'categories'
+  const categories = categoryRequest && params.category !== undefined && params.section === undefined
+    ? parseReportCategories(params.category) : { mode: 'invalid' as const }
+  const selection = printMode && !categoryRequest && params.category === undefined
+    ? parseReportSelection(params.mode, params.section) : !printMode ? { mode: 'full' as const } : { mode: 'invalid' as const }
+  if ((categoryRequest ? categories.mode : selection.mode) === 'invalid') return <main className="mx-auto max-w-2xl px-4 py-10">
     <h1 className="text-2xl font-bold text-[#19285f]">Invalid report selection</h1>
-    <p className="mt-3 text-slate-700">Choose one or more supported sections from the Reports page and try again.</p>
+    <p className="mt-3 text-slate-700">Choose a valid report category or section from the Reports page and try again.</p>
     <Link href="/staff/reports" className="mt-5 inline-block font-semibold text-teal-700 underline">Back to Reports</Link>
   </main>
   const periodInput = { period: params.period, from: params.from, to: params.to }
@@ -475,6 +519,8 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
     outOfStock: report.inventoryStatus.filter((item) => item.stockStatus === 'out_of_stock').length,
   }
 
+  if (categoryRequest && categories.mode === 'selected') return <CategoryPrintReport shopName={shopName} report={report}
+    preparedBy={context.displayName} documentTitle={`${documentTitle} - Selected Categories`} returnUrl={reportsUrl} categories={categories.categories} />
   if (printMode && selection.mode === 'selected') return <SelectivePrintReport shopName={shopName} report={report}
     preparedBy={context.displayName} documentTitle={`${documentTitle} - Selected Sections`} returnUrl={reportsUrl} sections={selection.sections} />
   if (printMode) return <FormalPrintReport shopName={shopName} report={report} preparedBy={context.displayName} documentTitle={documentTitle} returnUrl={reportsUrl} />

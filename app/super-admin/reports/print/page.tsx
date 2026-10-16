@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { ReportPrintControl } from '../../../../components/super-admin/report-print-control'
 import { requireSuperAdmin } from '../../../../lib/auth/super-admin'
 import { getSuperAdminReport, normalizeBranch, parsePrintableReportPeriod, type SuperAdminReport } from '../../../../lib/super-admin/reporting-and-export'
-import { parseSuperAdminReportSelection, type SuperAdminReportSelection, type SuperAdminReportSectionId } from '../../../../lib/super-admin/selective-report-sections'
+import { parseSuperAdminReportCategories, parseSuperAdminReportSelection, superAdminReportCategories, type SuperAdminReportCategorySelection, type SuperAdminReportSelection, type SuperAdminReportSectionId } from '../../../../lib/super-admin/selective-report-sections'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -263,12 +263,62 @@ function FormalReport({ shopName, report, backHref, selection }: { shopName: str
   </div></main>
 }
 
+function CategoryReport({ shopName, report, backHref, categories }: {
+  shopName: string; report: SuperAdminReport; backHref: string
+  categories: Extract<SuperAdminReportCategorySelection, { mode: 'selected' }>['categories']
+}) {
+  const chosen = new Set(categories)
+  const scope = report.report.scope === 'all_branches' ? 'All branches' : report.report.selected_branch_name ?? 'Selected branch'
+  return <main className="staff-report-print px-4 py-8 sm:px-6"><div className="mx-auto max-w-5xl">
+    <ReportPrintControl backHref={backHref} title={`SwiftPress Selected Report Categories — ${scope}`}/>
+    <article className="staff-formal-report"><header className="staff-formal-cover">
+      <p className="staff-formal-brand">{shopName}</p><h1>Selected Enterprise Report Categories</h1>
+      <p className="staff-formal-classification">Internal Management Report</p>
+      <dl className="staff-formal-metadata"><div><dt>Report Scope</dt><dd>{scope}</dd></div>
+        <div><dt>Reporting Period</dt><dd>{formatDate(report.report.start_date)} – {formatDate(report.report.end_date)}</dd></div>
+        <div><dt>Generated</dt><dd>{dateTime.format(new Date(report.report.generated_at))} (Asia/Manila)</dd></div>
+        <div><dt>Prepared By</dt><dd>Super Admin</dd></div></dl></header>
+      {superAdminReportCategories.filter(category => category.id !== 'full' && chosen.has(category.id)).map((category, index) =>
+        <Section key={category.id} number={index + 1} title={category.title}>
+          {category.id === 'registered-sales' || category.id === 'walk-in-sales' ? <>
+            <p>Selected-period summary from validated order and successful-payment totals. No transaction detail is included.</p>
+            <Table label={`${category.title} summary`} columns={['Orders received', 'Collected revenue']} rows={[[
+              category.id === 'registered-sales' ? report.kpis.registered_orders : report.kpis.walk_in_orders,
+              currency.format(category.id === 'registered-sales' ? report.revenue_payments.by_order_type.registered : report.revenue_payments.by_order_type.walk_in),
+            ]]}/></> : null}
+          {category.id === 'branch-performance' ? <Table label="Branch performance" columns={['Branch', 'Orders received', 'Completed orders', 'Collected revenue']}
+            rows={report.branch_performance.map(row => [row.branch_name, row.orders_received, row.completed_orders, currency.format(row.collected_revenue)])}/> : null}
+          {category.id === 'service' ? <Table label="Service performance" columns={['Service', 'Orders received', 'Completed orders', 'Collected revenue']}
+            rows={report.service_performance.map(row => [row.service_display_name, row.orders_received, row.completed_orders, currency.format(row.collected_revenue)])}/> : null}
+          {category.id === 'inventory-status' ? <><p>Current snapshot at report generation; not limited to the selected period.</p>
+            <Table label="Inventory status" columns={['Branch', 'Item', 'On hand', 'Minimum', 'Status']}
+              rows={report.inventory_status.map(row => [row.branch_name, row.item_display_name, `${quantity.format(row.quantity_on_hand)} ${row.base_unit}`,
+                `${quantity.format(row.minimum_threshold)} ${row.base_unit}`, row.stock_status.replaceAll('_', ' ')])}/></> : null}
+          {category.id === 'inventory-movement' ? <Table label="Inventory movement" columns={['Branch', 'Item', 'Restock', 'Adjustment', 'System Adjustment', 'Transfer Dispatch', 'Transfer Receipt', 'Transfer Return', 'Consumption', 'Net movement']}
+            rows={report.resource_utilization.map(row => [row.branch_name, row.item_display_name, quantity.format(row.manual_restock), quantity.format(row.manual_adjustment),
+              quantity.format(row.system_adjustment), quantity.format(row.transfer_dispatch), quantity.format(row.transfer_receipt), quantity.format(row.transfer_return),
+              quantity.format(row.automatic_consumption), quantity.format(row.net_movement)])}/> : null}
+          {category.id === 'tarpaulin-production' ? <Table label="Tarpaulin production" columns={['Scope', 'Orders received', 'Completed orders', 'Pieces received', 'Square feet received']}
+            rows={report.report.scope === 'all_branches' ? report.tarpaulin_production.branches.map(row =>
+              [row.branch_name, row.orders_received, row.completed_orders, row.pieces_received, quantity.format(row.square_feet_received)])
+              : [[scope, report.tarpaulin_production.orders_received, report.tarpaulin_production.completed_orders,
+                report.tarpaulin_production.pieces_received, quantity.format(report.tarpaulin_production.square_feet_received)]]}/> : null}
+        </Section>)}
+      <aside className="staff-formal-notes"><p><strong>Internal management report; not an accounting financial statement.</strong></p></aside>
+    </article>
+  </div></main>
+}
+
 export default async function SuperAdminReportPrintPage({ searchParams }: { searchParams: SearchParams }) {
   const { shop_name: shopName } = await getPublicShopBranding()
   await requireSuperAdmin()
   const query = await searchParams
-  const selection = parseSuperAdminReportSelection(query.mode, query.section)
-  if (selection.mode === 'invalid') return <main className="mx-auto max-w-3xl px-4 py-8"><p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">Invalid report selection. Select at least one valid section.</p></main>
+  const categoryRequest = query.mode === 'categories'
+  const categories = categoryRequest && query.category !== undefined && query.section === undefined
+    ? parseSuperAdminReportCategories(query.category) : { mode: 'invalid' as const }
+  const selection = !categoryRequest && query.category === undefined
+    ? parseSuperAdminReportSelection(query.mode, query.section) : { mode: 'invalid' as const }
+  if ((categoryRequest ? categories.mode : selection.mode) === 'invalid') return <main className="mx-auto max-w-3xl px-4 py-8"><p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">Invalid report selection. Select a valid category or section.</p></main>
   let branch: string | null
   try { branch = normalizeBranch(query.branch) }
   catch { branch = null }
@@ -281,5 +331,7 @@ export default async function SuperAdminReportPrintPage({ searchParams }: { sear
   const back = new URLSearchParams({ period: period.mode })
   if (branch) back.set('branch', branch)
   if (period.mode === 'custom') { back.set('from', period.startDate); back.set('to', period.endDate) }
+  if (categoryRequest && categories.mode === 'selected') return <CategoryReport shopName={shopName} report={report}
+    backHref={`/super-admin/reports?${back}`} categories={categories.categories}/>
   return <FormalReport shopName={shopName} report={report} backHref={`/super-admin/reports?${back}`} selection={selection}/>
 }

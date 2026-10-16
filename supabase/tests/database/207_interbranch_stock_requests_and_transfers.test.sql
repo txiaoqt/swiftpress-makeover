@@ -253,10 +253,12 @@ SELECT is((public.cancel_interbranch_stock(
  '00000000-0000-4000-8000-000000207301','00000000-0000-4000-8000-000000207304',NULL)->>'status'),
  'cancelled','requesting Branch Admin may cancel a pending request');
 RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SELECT is((SELECT sum(transfer_dispatch) FROM public.vw_inventory_movement WHERE branch_id=
  '00000000-0000-4000-8000-000000207001' AND inventory_item_id=
  '00000000-0000-4000-8000-000000207021'),8::numeric,
  'source movement report classifies the atomic debit');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SELECT is((SELECT sum(transfer_receipt) FROM public.vw_inventory_movement WHERE branch_id=
  '00000000-0000-4000-8000-000000207002' AND inventory_item_id=
  '00000000-0000-4000-8000-000000207021'),8::numeric,

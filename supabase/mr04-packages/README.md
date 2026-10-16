@@ -14,6 +14,18 @@ selected initial and shared correction. It then stages a complete Supabase
 workdir under the OS temporary directory and prints a redacted dry-run command.
 The selector never runs `db push` or writes to a database.
 
+Gate A adds `20261011123000_mr04_transfer_notification_contract.sql` and
+`20261011124000_mr04_atomic_fulfiller_decision.sql` to the `corrected-initial`
+source bundle only. This is a source-design baseline, not an applied database
+history or migration execution approval. The historical-upgrade lineage remains
+a separate pre-atomic preview and requires its own reconciliation before it can
+support the atomic workflow. The application fails closed before the atomic
+decision definition is available.
+The atomic migration rejects any existing `approved` or `dispatched` request,
+because those records require separate history-specific settlement. Apply the
+compatible application before the database package; database execution and
+history verification require separate Human authorization.
+
 | Target history | Selected package | Initial MR-04 version |
 | --- | --- | --- |
 | All prior migrations, no MR-04 | `corrected-initial` | `20261011121001` |

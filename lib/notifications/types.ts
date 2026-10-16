@@ -12,7 +12,7 @@ export type NotificationSnapshot = {
 export const emptySnapshot: NotificationSnapshot = { status: 'missing', notifications: [], unreadCount: 0 }
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const customerTypes = new Set(['confirmed', 'processing', 'ready_for_claiming', 'completed'])
-const staffTypes = new Set(['tarpaulin_approved', 'tarpaulin_changes_requested', 'inventory_low_stock', 'inventory_out_of_stock', 'global_configuration_changed'])
+const staffTypes = new Set(['tarpaulin_approved', 'tarpaulin_changes_requested', 'inventory_low_stock', 'inventory_out_of_stock', 'global_configuration_changed', 'interbranch_transfer_decided'])
 const dateTime = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })
 function record(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value) }
 function json(value: unknown): value is JsonValue {
@@ -50,6 +50,18 @@ export function parseNotificationSnapshot(value: unknown, role: NotificationRole
         changes.push(change as ConfigurationChange)
       }
     }
+    if (type === 'interbranch_transfer_decided') {
+      if (role !== 'branch_admin' || !nullableId(data.request_id) || data.request_id === null ||
+        (data.decision !== 'approved' && data.decision !== 'rejected') ||
+        !nullableId(data.requesting_branch_id) || data.requesting_branch_id === null ||
+        !nullableId(data.fulfilling_branch_id) || data.fulfilling_branch_id === null ||
+        data.requesting_branch_id === data.fulfilling_branch_id ||
+        (item.branch_id !== data.requesting_branch_id && item.branch_id !== data.fulfilling_branch_id) ||
+        !nullableId(data.inventory_item_id) || data.inventory_item_id === null ||
+        data.inventory_item_id !== item.inventory_item_id || item.order_id !== null ||
+        typeof data.quantity_base !== 'number' || data.quantity_base <= 0 ||
+        !nullableId(data.deciding_actor_id) || data.deciding_actor_id === null) return invalid
+    }
     ids.add(item.id)
     notifications.push({ id: item.id, orderId: item.order_id, type, title: item.title, body: item.body, data, changes, readAt: item.read_at, createdAt: item.created_at, createdLabel: dateTime.format(new Date(item.created_at)) })
   }
@@ -60,5 +72,6 @@ export function notificationHref(item: NotificationItem, role: NotificationRole)
   if (role === 'customer' && item.orderId) return `/orders/${item.orderId}`
   if (item.type.startsWith('tarpaulin_') && item.orderId) return `/staff/tarpaulin/${item.orderId}`
   if (item.type.startsWith('inventory_')) return role === 'super_admin' ? '/super-admin/inventory' : '/staff/inventory'
+  if (item.type === 'interbranch_transfer_decided') return '/staff/inventory/transfers'
   return null
 }

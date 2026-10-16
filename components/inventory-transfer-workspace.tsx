@@ -34,9 +34,7 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
     { status: 'idle', message: '', key: operationKey } as TransferActionState)
   const [selectedItemId, setSelectedItemId] = useState(catalog.items[0]?.id ?? '')
   const selectedItem = catalog.items.find(item => item.id === selectedItemId)
-  const label = operation === 'request' ? 'Request stock' : operation === 'decide' ? 'Review request'
-    : operation === 'settle' ? 'Record exception' : operation === 'cancel' ? 'Cancel request'
-      : operation === 'dispatch' ? 'Dispatch approved stock' : 'Confirm full receipt'
+  const label = operation === 'request' ? 'Request stock' : operation === 'decide' ? 'Approve or reject request' : 'Cancel request'
   return <form action={action} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4" aria-busy={pending}>
     <h3 className="font-bold text-[#19285f]">{label}</h3>
     <input type="hidden" name="operation" value={operation} />
@@ -67,29 +65,15 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
         <option value="approve">Approve full or partial quantity</option><option value="reject">Reject</option>
       </select>
     </label>}
-    {operation === 'settle' && <label className="block text-sm font-semibold">Resolution
-      <select name="resolution" className={control} required defaultValue="note">
-        <option value="note">Record unresolved exception only</option>
-        <option value="receive">Verify partial delivery to destination</option>
-        <option value="return">Verify physical return to source</option>
-        <option value="writeoff">Write off missing or damaged quantity</option>
-      </select>
-    </label>}
-    {['request', 'decide', 'settle'].includes(operation) && <label className="block text-sm font-semibold">
+    {['request', 'decide'].includes(operation) && <label className="block text-sm font-semibold">
       {operation === 'request' ? 'Whole quantity in selected unit'
-        : operation === 'decide' ? 'Whole approved quantity in requested unit (leave blank for rejection)'
-          : `Quantity in base units (${transfer?.base_unit ?? ''}; leave blank for note)`}
-      <input className={control} type="number" name="quantity" min="0" step={operation === 'settle' ? '0.0001' : '1'}
+        : 'Whole approved quantity in requested unit (leave blank for rejection)'}
+      <input className={control} type="number" name="quantity" min="0" step="1"
         max="9999999999.9999" required={operation === 'request'} />
     </label>}
-    {['cancel', 'decide', 'settle'].includes(operation) && <label className="block text-sm font-semibold">
-      Reason {role === 'super' && operation !== 'decide' ? '(required)' : '(optional)'}
-      <textarea className={control} name="reason" maxLength={200} rows={2}
-        required={role === 'super' && operation !== 'decide'} />
-    </label>}
-    {operation === 'settle' && <label className="block text-sm font-semibold">
-      Physical evidence or reference (required for return or partial delivery)
-      <input className={control} name="evidence_reference" maxLength={200} />
+    {['cancel', 'decide'].includes(operation) && <label className="block text-sm font-semibold">
+      Reason (optional)
+      <textarea className={control} name="reason" maxLength={200} rows={2} />
     </label>}
     <button className={button} type="submit" disabled={pending}>{pending ? 'Recording…' : label}</button>
     {state.status !== 'idle' && <p role={state.status === 'error' ? 'alert' : 'status'}
@@ -102,7 +86,7 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
   return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
     <div className="mx-auto max-w-6xl space-y-6">
       <header><h1 className="text-3xl font-extrabold text-[#19285f]">Interbranch Stock Requests</h1>
-        <p className="mt-2 text-slate-600">Track requests, dispatched stock, in-transit quantities, and immutable movement history.</p></header>
+        <p className="mt-2 text-slate-600">Track requests, atomic stock decisions, and immutable movement history.</p></header>
       {role === 'branch' && requestKey && <section aria-label="Request stock" className="max-w-2xl">
         <Form role={role} operation="request" operationKey={requestKey} catalog={catalog} branchId={branchId} />
       </section>}
@@ -110,24 +94,16 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
         <h2 className="text-xl font-bold text-[#19285f]">Requests and transfers</h2>
         {transfers.length === 0 && <p className="rounded-xl bg-white p-5 text-slate-600">No transfer requests are available.</p>}
         {transfers.map(transfer => {
-          const operations = role === 'super'
-            ? transfer.status === 'requested' ? ['decide', 'cancel']
-              : transfer.status === 'approved' ? ['cancel'] : transfer.status === 'dispatched' ? ['settle'] : []
-            : transfer.status === 'requested' || transfer.status === 'approved'
-              ? transfer.destination_branch_id === branchId ? ['cancel']
-                : transfer.status === 'approved' && transfer.source_branch_id === branchId ? ['dispatch'] : []
-              : transfer.status === 'dispatched' && transfer.destination_branch_id === branchId
-                && transfer.in_transit_base === transfer.dispatched_base ? ['receive'] : []
+          const operations = role === 'super' ? []
+            : transfer.status === 'requested' && transfer.source_branch_id === branchId ? ['decide']
+              : transfer.status === 'requested' && transfer.destination_branch_id === branchId ? ['cancel'] : []
           return <article key={transfer.id} className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-bold text-[#19285f]">
               {transfer.item_name}</h3><span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-bold capitalize text-teal-800">
                 {transfer.status.replaceAll('_', ' ')}</span></div>
             <p className="mt-2 text-sm text-slate-700">{transfer.source_branch_name} → {transfer.destination_branch_name}</p>
             <p className="mt-2 text-sm text-slate-700">Requested: {transfer.selected_quantity} {transfer.selected_unit}
-              {' · '}Approved: {transfer.approved_base} {transfer.base_unit}
-              {' · '}In transit: {transfer.in_transit_base} {transfer.base_unit}</p>
-            <p className="mt-1 text-sm text-slate-600">Dispatched {transfer.dispatched_base}; received {transfer.received_base};
-              returned {transfer.returned_base}; written off {transfer.written_off_base} {transfer.base_unit}.</p>
+              {' · '}Transferred: {transfer.received_base} {transfer.base_unit}</p>
             {operations.length > 0 && <div className="mt-4 grid gap-3 lg:grid-cols-2">{operations.map(operation =>
               <Form key={operation} role={role} operation={operation} transfer={transfer}
                 operationKey={operationKeys[`${transfer.id}:${operation}`]} catalog={catalog} />)}</div>}

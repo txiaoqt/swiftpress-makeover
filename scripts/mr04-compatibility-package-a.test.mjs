@@ -16,7 +16,7 @@ const enumVersion = '20261011120000';
 const historical = '20261011121000';
 const compatibility = '20261011121002';
 const successor = '20261011122001';
-const checksum = (bytes) => createHash('sha256').update(bytes).digest('hex').toUpperCase();
+const checksum = (bytes) => createHash('sha256').update(bytes.toString('utf8').replace(/\r\n/g, '\n')).digest('hex').toUpperCase();
 const readArtifact = (path) => readFileSync(join(root, path));
 const preview = (overrides = {}) => planCompatibilityPreview({ manifest, history: base,
   baseVersions: base, names: {}, targetClass: 'isolated-qa', postgresVersion: '17.6',
@@ -36,6 +36,12 @@ test('existing selector lineage and file-inventory regressions remain', () => {
   assert.equal(selectLineage(base, base), 'corrected-initial');
   assert.equal(selectLineage([...base, enumVersion, historical], base), 'historical-upgrade');
   assert.throws(() => selectLineage([...base, enumVersion, historical, '20261011121001'], base));
+  assert.equal(selectLineage([...base, enumVersion, '20261011121001', '20261011122000',
+    '20261011123000'], base), 'corrected-initial');
+  validatePackageFiles(['20261010120000_base.sql'], [
+    '20261011120000_enum.sql', '20261011121001_corrected.sql', '20261011122000_correction.sql',
+    '20261011123000_notification.sql', '20261011124000_atomic.sql',
+  ], 'corrected-initial');
   validatePackageFiles(['20261010120000_base.sql'], [
     '20261011120000_enum.sql', '20261011121000_historical.sql', '20261011122000_correction.sql',
   ], 'historical-upgrade');

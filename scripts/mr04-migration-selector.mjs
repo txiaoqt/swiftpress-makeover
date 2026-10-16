@@ -14,6 +14,8 @@ const enumVersion = '20261011120000';
 const historicalVersion = '20261011121000';
 const correctedVersion = '20261011121001';
 const correctionVersion = '20261011122000';
+const notificationVersion = '20261011123000';
+const atomicVersion = '20261011124000';
 const compatibilityId = 'mr04-historical-compatibility-qa-v1';
 const compatibilityVersion = '20261011121002';
 const successorVersion = '20261011122001';
@@ -29,7 +31,8 @@ function migrationFiles(dir) {
 }
 function versions(files) { return files.map((file) => file.slice(0, 14)); }
 function equal(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
-function sha256(bytes) { return createHash('sha256').update(bytes).digest('hex').toUpperCase(); }
+// Git stores these reviewed SQL artifacts with LF; Windows worktrees may check out CRLF.
+function sha256(bytes) { return createHash('sha256').update(bytes.toString('utf8').replace(/\r\n/g, '\n')).digest('hex').toUpperCase(); }
 function fail(reason) { throw new Error(reason); }
 
 export function validateCompatibilityManifest(manifest, readArtifact = (path) => readFileSync(join(root, path))) {
@@ -108,13 +111,13 @@ function assertPackageIntegrity() {
   const enumFile = '20261011120000_mr04_interbranch_transfer_contract.sql';
   for (const lineage of ['historical-upgrade', 'corrected-initial']) {
     const bytes = readFileSync(join(packages, lineage, 'migrations', enumFile));
-    if (createHash('sha256').update(bytes).digest('hex').toUpperCase() !==
+    if (sha256(bytes) !==
         'EA67E9AE6C59C4CFE8C04B50A68B945855D8A1C4739CC0BB939099A1AD913BF1')
       throw new Error('MR-04 enum migration bytes changed');
   }
   const historical = readFileSync(join(packages, 'historical-upgrade', 'migrations',
     '20261011121000_mr04_interbranch_requests_and_settlement.sql'));
-  const checksum = createHash('sha256').update(historical).digest('hex').toUpperCase();
+  const checksum = sha256(historical);
   if (checksum !== 'D00EDFDA2C71B639AEC87B0B7DD25EAEEEC77B26628278684955248E605E1EE7')
     throw new Error('Historical MR-04 migration bytes changed');
   const correction = '20261011122000_mr04_transfer_security_and_item_lock_correction.sql';
@@ -132,6 +135,8 @@ export function selectLineage(history, baseVersions) {
     ['corrected-initial', [...base]],
     ['corrected-initial', [...base, enumVersion, correctedVersion]],
     ['corrected-initial', [...base, enumVersion, correctedVersion, correctionVersion]],
+    ['corrected-initial', [...base, enumVersion, correctedVersion, correctionVersion, notificationVersion]],
+    ['corrected-initial', [...base, enumVersion, correctedVersion, correctionVersion, notificationVersion, atomicVersion]],
     ['historical-upgrade', [...base, enumVersion, historicalVersion]],
     ['historical-upgrade', [...base, enumVersion, historicalVersion, correctionVersion]],
   ];
@@ -144,7 +149,7 @@ export function validatePackageFiles(baseFiles, packageFiles, lineage) {
   const base = versions(baseFiles);
   const selected = versions(packageFiles);
   const expected = lineage === 'corrected-initial'
-    ? [enumVersion, correctedVersion, correctionVersion]
+    ? [enumVersion, correctedVersion, correctionVersion, notificationVersion, atomicVersion]
     : [enumVersion, historicalVersion, correctionVersion];
   if (!equal(selected, expected) || new Set([...base, ...selected]).size !== base.length + selected.length)
     throw new Error('Package versions or migration inventory changed');
@@ -197,7 +202,7 @@ function main() {
   cpSync(join(canonical, 'migrations'), join(workdir, 'migrations'), { recursive: true });
   for (const file of selectedFiles) copyFileSync(join(selectedDir, file), join(workdir, 'migrations', file));
   console.log(JSON.stringify({ target: { database: target.database, server: target.server, port: target.port },
-    lineage, selectedVersions: versions(selectedFiles),
+    lineage, atomicWorkflowPrepared: lineage === 'corrected-initial', selectedVersions: versions(selectedFiles),
     pendingVersions: versions(selectedFiles).filter((version) => !target.versions.includes(version)), workdir,
     dryRun: 'npx supabase db push --dry-run --workdir <selected workdir> --db-url <operator-supplied target URL>',
     warning: 'Preview only. Do not use generic supabase db push for MR-04.' }, null, 2));

@@ -13,7 +13,7 @@ export default async function BranchInventoryTransfersPage() {
   if (list.error || catalog.error) throw new Error('SwiftPress could not load stock transfers.')
   const transfers = parseTransfers(list.data)
   const keys = Object.fromEntries(transfers.flatMap(transfer =>
-    ['cancel','dispatch','receive'].map(operation => [`${transfer.id}:${operation}`, randomUUID()])))
+    ['cancel','decide'].map(operation => [`${transfer.id}:${operation}`, randomUUID()])))
   return <InventoryTransferWorkspace role="branch" branchId={branchId} transfers={transfers}
     catalog={parseTransferCatalog(catalog.data)} requestKey={randomUUID()} operationKeys={keys} />
 }

@@ -19,7 +19,8 @@ const normalizedHash = (body) => createHash('md5').update(body.replace(/\r\n/g, 
 
 test('corrected MR-04 guards retain all four expected hashes and normalize both comparisons', () => {
   const guard = "md5(replace(p.prosrc,E'\\r\\n',E'\\n'))";
-  assert.equal(correction.split(guard).length - 1, 2);
+  assert.ok(correction.includes(`IF (SELECT ${guard} FROM pg_catalog.pg_proc p WHERE p.oid=v_sigs[i]::regprocedure)<>v_newbody[i]`));
+  assert.ok(correction.includes(`AND ${guard}=v_newbody[i]`));
   const signatureArrays = [...correction.matchAll(/v_sigs text\[\]:=ARRAY\[([^\]]+)\]/g)].map((match) => match[1]);
   const hashArrays = [...correction.matchAll(/v_newbody text\[\]:=ARRAY\[([^\]]+)\]/g)].map((match) => match[1]);
   assert.equal(signatureArrays.length, 2);
@@ -42,4 +43,19 @@ test('each committed protected function accepts LF and equivalent CRLF, but reje
     const altered = lf.replace(/\bBEGIN\b/, "BEGIN\n RAISE EXCEPTION 'altered';");
     assert.notEqual(normalizedHash(altered), expected, `${name} altered body`);
   }
+});
+
+test('protected item-lock helper accepts LF and equivalent CRLF, but rejects a changed body', () => {
+  const expected = '91b4fa1355d33a3ee536f4c1cdd20403';
+  const guard = "md5(replace(p.prosrc,E'\\r\\n',E'\\n'))";
+  assert.equal(correction.split(guard).length - 1, 4);
+  assert.equal(correction.split(`'${expected}'`).length - 1, 2);
+
+  const match = correction.match(/CREATE FUNCTION public\.swiftpress_transfer_lock_item\b[\s\S]*? AS \$helper\$([\s\S]*?)\$helper\$\$definition\$;/);
+  assert.ok(match, 'helper body exists in the correction migration');
+  const lf = match[1].replace(/\r\n/g, '\n');
+  assert.equal(normalizedHash(lf), expected, 'helper LF body');
+  assert.equal(normalizedHash(lf.replace(/\n/g, '\r\n')), expected, 'helper CRLF body');
+  assert.match(lf, /FOR SHARE/);
+  assert.notEqual(normalizedHash(lf.replace('FOR SHARE', 'FOR UPDATE')), expected, 'altered helper body');
 });

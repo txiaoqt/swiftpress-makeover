@@ -63,7 +63,7 @@ BEGIN
   IF (SELECT pg_catalog.pg_get_userbyid(proowner) FROM pg_catalog.pg_proc
       WHERE oid='public.swiftpress_transfer_lock_item(uuid)'::regprocedure)<>'swiftpress_mr03_item_lock_owner'
   THEN RAISE EXCEPTION 'Helper owner mismatch'; END IF;
-  IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p
+  IF (SELECT md5(replace(p.prosrc,E'\r\n',E'\n')) FROM pg_catalog.pg_proc p
       WHERE p.oid='public.swiftpress_transfer_lock_item(uuid)'::regprocedure)<>
       '91b4fa1355d33a3ee536f4c1cdd20403'
   THEN RAISE EXCEPTION 'Helper source mismatch'; END IF;
@@ -356,7 +356,7 @@ BEGIN
    WHERE attrelid='public.inventory_items'::regclass AND attnum>0 AND NOT attisdropped
    AND has_column_privilege('swiftpress_transfer_owner','public.inventory_items',attname,'UPDATE'))
  THEN RAISE EXCEPTION 'Direct transfer-owner inventory UPDATE found'; END IF;
- IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p
+ IF (SELECT md5(replace(p.prosrc,E'\r\n',E'\n')) FROM pg_catalog.pg_proc p
      WHERE p.oid='public.swiftpress_transfer_lock_item(uuid)'::regprocedure)<>
      '91b4fa1355d33a3ee536f4c1cdd20403'
  THEN RAISE EXCEPTION 'Helper source mismatch'; END IF;

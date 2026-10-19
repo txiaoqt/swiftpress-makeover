@@ -12,7 +12,7 @@ export type NotificationSnapshot = {
 export const emptySnapshot: NotificationSnapshot = { status: 'missing', notifications: [], unreadCount: 0 }
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const customerTypes = new Set(['confirmed', 'processing', 'ready_for_claiming', 'completed'])
-const staffTypes = new Set(['tarpaulin_approved', 'tarpaulin_changes_requested', 'inventory_low_stock', 'inventory_out_of_stock', 'global_configuration_changed', 'interbranch_transfer_decided'])
+const staffTypes = new Set(['tarpaulin_approved', 'tarpaulin_changes_requested', 'inventory_low_stock', 'inventory_out_of_stock', 'global_configuration_changed', 'interbranch_transfer_requested', 'interbranch_transfer_decided'])
 const dateTime = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })
 function record(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value) }
 function json(value: unknown): value is JsonValue {
@@ -33,7 +33,7 @@ export function parseNotificationSnapshot(value: unknown, role: NotificationRole
     const type = role === 'customer' ? item.type : item.event_type
     if (typeof type !== 'string' || !(role === 'customer' ? customerTypes : staffTypes).has(type)) return invalid
     if (role !== 'customer' && (typeof item.branch_id !== 'string' || !uuidPattern.test(item.branch_id) || typeof item.event_id !== 'string' || !uuidPattern.test(item.event_id) || !nullableId(item.inventory_item_id))) return invalid
-    if (role === 'super_admin' && !type.startsWith('inventory_')) return invalid
+    if (role === 'super_admin' && !type.startsWith('inventory_') && !['interbranch_transfer_requested', 'interbranch_transfer_decided'].includes(type)) return invalid
     const data = item.data as Record<string, JsonValue>
     const changes: ConfigurationChange[] = []
     if (role === 'customer' || type.startsWith('tarpaulin_')) {
@@ -50,17 +50,22 @@ export function parseNotificationSnapshot(value: unknown, role: NotificationRole
         changes.push(change as ConfigurationChange)
       }
     }
-    if (type === 'interbranch_transfer_decided') {
-      if (role !== 'branch_admin' || !nullableId(data.request_id) || data.request_id === null ||
-        (data.decision !== 'approved' && data.decision !== 'rejected') ||
+    if (type === 'interbranch_transfer_requested' || type === 'interbranch_transfer_decided') {
+      const actorKey = type === 'interbranch_transfer_requested' ? 'requesting_actor_id' : 'deciding_actor_id'
+      if (!nullableId(data.request_id) || data.request_id === null ||
+        (type === 'interbranch_transfer_decided' && data.decision !== 'approved' && data.decision !== 'rejected') ||
+        (type === 'interbranch_transfer_requested' && 'decision' in data) ||
         !nullableId(data.requesting_branch_id) || data.requesting_branch_id === null ||
         !nullableId(data.fulfilling_branch_id) || data.fulfilling_branch_id === null ||
         data.requesting_branch_id === data.fulfilling_branch_id ||
-        (item.branch_id !== data.requesting_branch_id && item.branch_id !== data.fulfilling_branch_id) ||
+        (type === 'interbranch_transfer_requested' ? item.branch_id !== data.fulfilling_branch_id :
+          item.branch_id !== data.requesting_branch_id && item.branch_id !== data.fulfilling_branch_id) ||
         !nullableId(data.inventory_item_id) || data.inventory_item_id === null ||
         data.inventory_item_id !== item.inventory_item_id || item.order_id !== null ||
         typeof data.quantity_base !== 'number' || data.quantity_base <= 0 ||
-        !nullableId(data.deciding_actor_id) || data.deciding_actor_id === null) return invalid
+        typeof data.selected_quantity !== 'number' || data.selected_quantity <= 0 ||
+        typeof data.selected_unit !== 'string' || !data.selected_unit ||
+        !nullableId(data[actorKey]) || data[actorKey] === null) return invalid
     }
     ids.add(item.id)
     notifications.push({ id: item.id, orderId: item.order_id, type, title: item.title, body: item.body, data, changes, readAt: item.read_at, createdAt: item.created_at, createdLabel: dateTime.format(new Date(item.created_at)) })
@@ -72,6 +77,6 @@ export function notificationHref(item: NotificationItem, role: NotificationRole)
   if (role === 'customer' && item.orderId) return `/orders/${item.orderId}`
   if (item.type.startsWith('tarpaulin_') && item.orderId) return `/staff/tarpaulin/${item.orderId}`
   if (item.type.startsWith('inventory_')) return role === 'super_admin' ? '/super-admin/inventory' : '/staff/inventory'
-  if (item.type === 'interbranch_transfer_decided') return '/staff/inventory/transfers'
+  if (item.type === 'interbranch_transfer_requested' || item.type === 'interbranch_transfer_decided') return role === 'super_admin' ? '/super-admin/inventory/transfers' : '/staff/inventory/transfers'
   return null
 }

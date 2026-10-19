@@ -1,9 +1,11 @@
 'use client'
 
-import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { loadStaffNotificationRefreshAction } from '../../app/notifications/actions'
 import { useSyncRefresh } from '../sync/use-sync-refresh'
+import { usePrivateBroadcastRefresh } from '../sync/use-private-broadcast-refresh'
+import { createClient } from '../supabase/client'
 import { staffNotificationError, staffNotificationScopeKey, staffRefreshSnapshot, type StaffNotificationRefresh } from './staff-refresh'
 
 export function useStaffNotificationRefresh(initial: StaffNotificationRefresh) {
@@ -27,6 +29,17 @@ export function useStaffNotificationRefresh(initial: StaffNotificationRefresh) {
 
   useEffect(() => () => { generation.current += 1 }, [key])
 
+  const invalidate = useCallback(() => {
+    startTransition(() => { void requestRefresh() })
+  }, [requestRefresh])
+
+  const broadcastClient = useMemo(() => createClient(), [])
+  usePrivateBroadcastRefresh(broadcastClient, {
+    accountId: initial.scope.profileId, authRole: 'authenticated', profileRole: initial.scope.role,
+    profileActive: true, branchId: initial.scope.branchId, branchActive: true,
+    topics: [`swiftpress:notification:staff:${initial.scope.profileId}`],
+  }, async () => { await requestRefresh() }, () => {})
+
   const open = useCallback(() => {
     const requested = ++generation.current
     setLoadingKey(key)
@@ -38,7 +51,6 @@ export function useStaffNotificationRefresh(initial: StaffNotificationRefresh) {
   }, [key, requestRefresh])
 
   const close = useCallback(() => {
-    generation.current += 1
     setLoadingKey(null)
   }, [])
 
@@ -47,5 +59,6 @@ export function useStaffNotificationRefresh(initial: StaffNotificationRefresh) {
     loading: loadingKey === key,
     open,
     close,
+    invalidate,
   }
 }

@@ -40,8 +40,10 @@ export async function submitTransfer(role: Role, state: TransferActionState, for
     args = { p_transfer_id: transferId, p_operation_id: key, p_reason: reason || null }
   } else if (role === 'branch' && action === 'decide') {
     const decision = get(form, 'decision')
-    if (!['approve', 'reject'].includes(decision) || (decision === 'approve' && !whole.test(quantity)))
-      return error('Choose approval or rejection and a valid whole quantity.', key)
+    if (!['approve', 'reject'].includes(decision))
+      return error('Choose approval or rejection.', key)
+    if (decision === 'approve' && !whole.test(quantity))
+      return error('A valid full requested quantity is required.', key)
     name = 'decide_interbranch_stock'
     args = { p_transfer_id: transferId, p_action: decision,
       p_selected_quantity: decision === 'approve' ? quantity : null, p_operation_id: key, p_reason: reason || null }
@@ -58,7 +60,7 @@ export async function submitTransfer(role: Role, state: TransferActionState, for
     const message = rpcError.code === '42501' ? 'You are no longer authorized for this transfer.'
       : rpcError.code === 'PT409' ? 'Transfer state changed. Refresh and retry.'
         : rpcError.code === 'P0002' ? 'A branch, item, or transfer is unavailable.'
-          : rpcError.code === '22003' ? 'Insufficient stock or balance outside the supported range.'
+          : rpcError.code === '22003' ? 'The destination balance is outside the supported range.'
             : rpcError.code === '22023' ? 'Check the quantity, unit, and required details.'
               : rpcError.code === '23505' ? 'This operation identifier was used for a different action.'
                 : 'The outcome could not be confirmed. Retry with the same operation identifier.'
@@ -68,13 +70,22 @@ export async function submitTransfer(role: Role, state: TransferActionState, for
     return error('The result could not be confirmed. Retry this operation.', key)
   if (action === 'decide') {
     const result = data as Record<string, unknown>
+    const requestedAction = get(form, 'decision')
+    const fullApproval = requestedAction === 'approve' && result.status === 'settled' &&
+      result.requested_action === 'approve'
+    const explicitRejection = requestedAction === 'reject' && result.status === 'rejected' &&
+      result.requested_action === 'reject'
+    const insufficientStockRejection = requestedAction === 'approve' && result.status === 'rejected' &&
+      result.requested_action === 'approve' && result.rejection_code === 'INSUFFICIENT_STOCK'
     if (result.id !== transferId || result.contract_version !== 'atomic-v1' ||
-      result.status !== (get(form, 'decision') === 'approve' ? 'settled' : 'rejected'))
-      return error('The atomic transfer contract is unavailable. Retry after the transfer service is ready.', key)
+      !(fullApproval || explicitRejection || insufficientStockRejection))
+      return error('The atomic transfer contract is unavailable. Refresh and retry.', key)
   }
   revalidatePath('/staff/inventory/transfers')
   revalidatePath('/super-admin/inventory/transfers')
   revalidatePath('/staff/inventory')
   revalidatePath('/super-admin/inventory')
+  if (action === 'decide' && (data as Record<string, unknown>).rejection_code === 'INSUFFICIENT_STOCK')
+    return { status: 'success', message: 'Request rejected because the fulfilling branch has insufficient stock. No stock was transferred.', key: randomUUID() }
   return { status: 'success', message: 'Transfer action recorded. Review the updated status and history.', key: randomUUID() }
 }

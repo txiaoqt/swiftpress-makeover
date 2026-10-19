@@ -1,11 +1,13 @@
 'use client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { startTransition, useCallback, useId, useRef, useState, useEffect, useTransition } from 'react'
+import { startTransition, useCallback, useId, useMemo, useRef, useState, useEffect, useTransition } from 'react'
 import { loadCustomerNotificationRefreshAction, markNotificationReadAction } from '../../app/notifications/actions'
 import { notificationHref, type JsonValue, type NotificationRole, type NotificationSnapshot } from '../../lib/notifications/types'
 import { customerRefreshSnapshot } from '../../lib/notifications/customer-refresh'
 import { useSyncRefresh } from '../../lib/sync/use-sync-refresh'
+import { usePrivateBroadcastRefresh } from '../../lib/sync/use-private-broadcast-refresh'
+import { createClient } from '../../lib/supabase/client'
 export function NotificationBadge({ count }: { count: number }) {
   return count > 0 ? <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white"><span className="sr-only">Unread: </span>{count > 99 ? '99+' : count}</span> : null
 }
@@ -48,7 +50,7 @@ export function NotificationList({ snapshot, role, compact = false, onNavigate }
     {compact ? <Link href={viewAll} onClick={onNavigate} className="mt-4 inline-block rounded text-sm font-bold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600">View all notifications</Link> : <p className="mt-4 text-xs text-slate-500">Showing up to 50 newest notifications.</p>}
   </div>
 }
-export function NotificationBell({ profileId, initial }: { profileId: string; initial: NotificationSnapshot }) {
+export function NotificationBell({ profileId, initial, subscribeInvalidations }: { profileId: string; initial: NotificationSnapshot; subscribeInvalidations?: (invalidate: () => void) => () => void }) {
   const scope = `customer:${profileId}`
   const [open, setOpen] = useState(false)
   const [refreshed, setRefreshed] = useState<{ scope: string; initial: NotificationSnapshot; value: NotificationSnapshot } | null>(null)
@@ -63,15 +65,21 @@ export function NotificationBell({ profileId, initial }: { profileId: string; in
     const request = { opening: opening.current, scope, initial }
     running.current = request
     const result = await loadCustomerNotificationRefreshAction()
-    if (signal.aborted || !mounted.current || request.opening !== opening.current) return
+    if (signal.aborted || !mounted.current || request.scope !== scope || request.initial !== initial) return
     setRefreshed({ scope, initial, value: customerRefreshSnapshot(profileId, result) })
   }, () => {
     const request = running.current
     if (!mounted.current || request?.opening !== opening.current || request.scope !== scope || request.initial !== initial) return
     setRefreshed({ scope, initial, value: { status: 'error', notifications: [], unreadCount: 0 } })
   })
+  const invalidate = useCallback(() => { startTransition(() => { void requestRefresh() }) }, [requestRefresh])
+  const broadcastClient = useMemo(() => createClient(), [])
+  usePrivateBroadcastRefresh(broadcastClient, {
+    accountId: profileId, authRole: 'authenticated', profileRole: 'customer', profileActive: true,
+    branchId: null, branchActive: false, topics: [`swiftpress:notification:customer:${profileId}`],
+  }, async () => { await requestRefresh() }, () => {})
+  useEffect(() => subscribeInvalidations?.(invalidate), [subscribeInvalidations, invalidate, scope])
   const close = useCallback(() => {
-    opening.current += 1
     setLoadingScope(null)
     setOpen(false)
   }, [])

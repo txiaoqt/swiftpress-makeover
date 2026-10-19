@@ -99,6 +99,32 @@ test('scope preflight rejects inactive, foreign, global and malformed topics', (
   assert.deepEqual(authorizedPrivateTopics(scope({ topics: ['swiftpress:configuration', 'swiftpress:configuration'] })), ['swiftpress:configuration'])
 })
 
+test('notification topics are restricted to the authenticated customer or staff profile', () => {
+  assert.deepEqual(authorizedPrivateTopics(scope({ profileRole: 'customer', branchId: null, branchActive: false,
+    topics: [`swiftpress:notification:customer:${accountA}`] })), [`swiftpress:notification:customer:${accountA}`])
+  assert.deepEqual(authorizedPrivateTopics(scope({ profileRole: 'customer', branchId: null, branchActive: false,
+    topics: [`swiftpress:notification:customer:${branchB}`] })), [])
+  assert.deepEqual(authorizedPrivateTopics(scope({ topics: [`swiftpress:notification:staff:${accountA}`] })),
+    [`swiftpress:notification:staff:${accountA}`])
+  assert.deepEqual(authorizedPrivateTopics(scope({ topics: [`swiftpress:notification:staff:${branchB}`] })), [])
+})
+
+test('notification channels accept only content-free notification invalidations', async () => {
+  const fake = fakeClient()
+  let refreshes = 0
+  const current = scope({ topics: [`swiftpress:notification:staff:${accountA}`] })
+  const manager = subscription(fake.client, current, { refresh: async () => { refreshes += 1 } })
+  await manager.start()
+  const channel = fake.channels.get(`swiftpress:notification:staff:${accountA}`)!
+  channel.status('SUBSCRIBED')
+  channel.emit(invalidation('notifications'))
+  channel.emit(invalidation('notifications'))
+  channel.emit({ payload: { ...invalidation('notifications').payload, title: 'sensitive' } })
+  channel.emit(invalidation('orders', 'f5019132-6fae-403a-b9b2-701ff54a2b0c'))
+  assert.equal(refreshes, 1)
+  manager.dispose()
+})
+
 test('invalid scope and Auth failure never create a channel', async () => {
   const invalid = fakeClient()
   let failures = 0

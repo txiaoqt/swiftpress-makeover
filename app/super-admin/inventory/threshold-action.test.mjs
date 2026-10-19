@@ -55,7 +55,7 @@ const baseItem = { inventory_item_id: itemId, item_is_active: true, base_unit: '
   reporting_unit: 'ream', units_per_reporting_unit: 500 }
 
 for (const scenario of [
-  { name: 'base sheets', item: baseItem, quantity: '250', unit: 'sheet', target: '250' },
+  { name: 'base fallback', item: { ...baseItem, reporting_unit: null, units_per_reporting_unit: 1 }, quantity: '250', unit: 'sheet', target: '250' },
   { name: 'reporting reams', item: baseItem, quantity: '2', unit: 'ream', target: '1000' },
   { name: 'package packs', item: { ...baseItem, base_unit: 'piece', reporting_unit: 'pack', units_per_reporting_unit: 100 }, quantity: '3', unit: 'pack', target: '300' },
   { name: 'exact fractional ratio', item: { ...baseItem, base_unit: 'meter', reporting_unit: 'roll', units_per_reporting_unit: 0.3048 }, quantity: '1250', unit: 'roll', target: '381' },
@@ -78,6 +78,7 @@ for (const scenario of [
 
 for (const scenario of [
   { name: 'fractional selected quantity', quantity: '1.5', unit: 'ream' },
+  { name: 'tampered base selection', quantity: '250', unit: 'sheet' },
   { name: 'unsupported unit', quantity: '1', unit: 'bottle' },
   { name: 'inexact whole Base conversion', quantity: '1', unit: 'roll', item: { ...baseItem, base_unit: 'meter', reporting_unit: 'roll', units_per_reporting_unit: 0.3048 } },
   { name: 'overflowing conversion', quantity: '9999999999', unit: 'ream' },
@@ -134,4 +135,11 @@ test('authorization runs before inventory or threshold RPCs', async () => {
   const context = actionFor(baseItem, { authError: new Error('Unauthorized') })
   await assert.rejects(context.action({ status: 'idle', message: '' }, form(baseItem, '1', 'ream')), /Unauthorized/)
   assert.equal(context.calls.length, 0)
+})
+
+test('Base-unit FormData tampering reports the fixed Reporting/Package contract', async () => {
+  const context = actionFor(baseItem)
+  const result = await context.action({ status: 'idle', message: '' }, form(baseItem, '250', 'sheet'))
+  assert.deepEqual(result, { status: 'error', message: 'Use the configured Reporting/Package threshold unit.' })
+  assert.deepEqual(context.calls.map(call => call.name), ['get_super_admin_inventory'])
 })

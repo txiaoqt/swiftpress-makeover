@@ -159,9 +159,10 @@ function ThresholdForm({ item, instanceId, onSuccess }: { item: InventoryBalance
   const dialogRef = useRef<HTMLDialogElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const confirmedSubmission = useRef(false)
-  const [target, setTarget] = useState(String(item.minimum_threshold))
-  const [selectedUnit, setSelectedUnit] = useState(item.base_unit)
-  const [confirmedUnit, setConfirmedUnit] = useState(item.base_unit)
+  const selectedUnit = item.reporting_unit ?? item.base_unit
+  const exactCurrent = thresholdInputValue(item, selectedUnit)
+  const [target, setTarget] = useState(exactCurrent)
+  const [confirmedUnit, setConfirmedUnit] = useState(selectedUnit)
   const submitThreshold = async (previousState: ThresholdActionState, formData: FormData) => {
     const result = await updateSuperAdminInventoryThresholdAction(previousState, formData)
     if (result.status === 'success') onSuccess(result.message)
@@ -185,15 +186,9 @@ function ThresholdForm({ item, instanceId, onSuccess }: { item: InventoryBalance
     <input type="hidden" name="expected_conversion" value={item.units_per_reporting_unit} />
     <h3 className="text-lg font-bold text-[#17365d]">Minimum threshold for {item.display_name}</h3>
     <p className="text-sm text-slate-600">Current threshold: {thresholdPresentation(item)}. Low stock means quantity on hand is less than or equal to this threshold.</p>
-    <label className="block text-sm font-semibold">Threshold unit
-      <select className={`${control} mt-1`} name="threshold_unit" value={selectedUnit} onChange={event => {
-        const nextUnit = event.target.value
-        setSelectedUnit(nextUnit)
-        setTarget(thresholdInputValue(item, nextUnit))
-      }}><option value={item.base_unit}>{humanLabel(item.base_unit)} (Base)</option>
-        {item.reporting_unit && item.reporting_unit !== item.base_unit ? <option value={item.reporting_unit}>{humanLabel(item.reporting_unit)} (Reporting/Package)</option> : null}
-      </select>
-    </label>
+    <input type="hidden" name="threshold_unit" value={selectedUnit} />
+    <p className="text-sm font-semibold">Threshold unit: {humanLabel(selectedUnit)}{selectedUnit === item.base_unit ? ' (Base)' : ' (Reporting/Package)'}</p>
+    {exactCurrent === '' && <p className="text-sm text-amber-800">The stored threshold is not a whole {unit(selectedUnit)}. Enter a new whole {unit(selectedUnit)} value; the stored Base threshold will remain unchanged until you confirm.</p>}
     <label className="block text-sm font-semibold">New threshold ({unit(selectedUnit)})
       <input className={`${control} mt-1`} name="target_threshold" type="number" min={0} max={9999999999} step={1} inputMode="numeric" required value={target} onChange={event => setTarget(event.target.value)} />
     </label>

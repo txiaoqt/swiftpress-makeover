@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export type PrivateBroadcastClient = Pick<SupabaseClient, 'auth' | 'channel' | 'removeChannel'>
-export type PrivateBroadcastRole = 'branch_admin' | 'super_admin'
-export type PrivateBroadcastFeature = 'inventory' | 'transfer' | 'orders' | 'configuration'
+export type PrivateBroadcastRole = 'customer' | 'branch_admin' | 'super_admin'
+export type PrivateBroadcastFeature = 'inventory' | 'transfer' | 'orders' | 'configuration' | 'notifications'
 export type PrivateBroadcastStatus = 'connecting' | 'ready' | 'unavailable' | 'inactive'
 
 export type PrivateBroadcastScope = {
@@ -27,15 +27,28 @@ type SubscriptionOptions = {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const branchTopic = /^swiftpress:branch:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/
+const customerNotificationTopic = /^swiftpress:notification:customer:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/
+const staffNotificationTopic = /^swiftpress:notification:staff:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/
 const seenLimit = 256
 
 /** Client-side preflight only. Package A RLS remains the final channel authority. */
 export function authorizedPrivateTopics(scope: PrivateBroadcastScope | null): string[] {
   if (!scope || scope.authRole !== 'authenticated' || !scope.profileActive || !uuid.test(scope.accountId)) return []
-  if (scope.profileRole !== 'branch_admin' && scope.profileRole !== 'super_admin') return []
+  if (!['customer', 'branch_admin', 'super_admin'].includes(scope.profileRole)) return []
   const topics = [...new Set(scope.topics)]
   if (topics.length === 0) return []
   for (const topic of topics) {
+    const customer = customerNotificationTopic.exec(topic)?.[1]
+    if (customer) {
+      if (scope.profileRole !== 'customer' || customer !== scope.accountId) return []
+      continue
+    }
+    const staff = staffNotificationTopic.exec(topic)?.[1]
+    if (staff) {
+      if (scope.profileRole === 'customer' || staff !== scope.accountId) return []
+      continue
+    }
+    if (scope.profileRole === 'customer') return []
     if (topic === 'swiftpress:configuration') {
       if (scope.profileRole === 'branch_admin' && (!scope.branchActive || !scope.branchId || !uuid.test(scope.branchId))) return []
       continue
@@ -70,6 +83,7 @@ function validInvalidation(topic: string, message: unknown): string | null {
   if (topic === 'swiftpress:configuration' && feature === 'configuration') return `configuration:${fields.event_id}`
   if (topic === 'swiftpress:super' && (feature === 'inventory' || feature === 'transfer')) return `${feature}:${fields.event_id}`
   if (branchTopic.test(topic) && (feature === 'inventory' || feature === 'transfer' || feature === 'orders')) return `${feature}:${fields.event_id}`
+  if ((customerNotificationTopic.test(topic) || staffNotificationTopic.test(topic)) && feature === 'notifications') return `notifications:${fields.event_id}`
   return null
 }
 

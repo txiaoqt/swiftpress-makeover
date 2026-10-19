@@ -34,11 +34,18 @@ function harness(profileId = 'customer-a') {
   const effects = []
   let cursor = 0, mounted = true, currentProfile = profileId, initial = snapshot(1)
   let controller, controllerScope, latest
+  const invalidationListeners = new Set()
+  let subscriptionCount = 0, subscriptionCleanupCount = 0
+  const subscribeInvalidations = callback => {
+    subscriptionCount += 1
+    invalidationListeners.add(callback)
+    return () => { subscriptionCleanupCount += 1; invalidationListeners.delete(callback) }
+  }
   const same = (a, b) => a?.length === b?.length && a.every((value, i) => Object.is(value, b[i]))
   function slot(factory) { const i = cursor++; if (!(i in slots)) slots[i] = factory(); return [slots[i], i] }
   const react = {
     useState(value) {
-      const [state, i] = slot(() => ({ value }))
+      const [state] = slot(() => ({ value }))
       return [state.value, update => {
         assert.ok(mounted, 'state update after unmount')
         state.value = typeof update === 'function' ? update(state.value) : update
@@ -50,6 +57,11 @@ function harness(profileId = 'customer-a') {
       const [state] = slot(() => ({ callback, deps }))
       if (!same(state.deps, deps)) { state.callback = callback; state.deps = deps }
       return state.callback
+    },
+    useMemo(factory, deps) {
+      const [state] = slot(() => ({ value: factory(), deps }))
+      if (!same(state.deps, deps)) { state.value = factory(); state.deps = deps }
+      return state.value
     },
     useEffect(callback, deps) {
       const i = cursor++
@@ -84,11 +96,13 @@ function harness(profileId = 'customer-a') {
         return () => controller.request()
       },
     },
+    '../../lib/sync/use-private-broadcast-refresh': { usePrivateBroadcastRefresh() { return 'ready' } },
+    '../../lib/supabase/client': { createClient: () => ({}) },
   })
   globalThis.document = { addEventListener() {}, removeEventListener() {} }
   function render() {
     cursor = 0
-    const tree = NotificationBell({ profileId: currentProfile, initial })
+    const tree = NotificationBell({ profileId: currentProfile, initial, subscribeInvalidations })
     for (const effect of effects) if (effect?.pending) { effect.pending = false; effect.cleanup = effect.callback() }
     return tree
   }
@@ -106,10 +120,54 @@ function harness(profileId = 'customer-a') {
   }
   return {
     calls, view,
+    emitInvalidation() { for (const listener of [...invalidationListeners]) listener() },
+    subscriptions() { return { active: invalidationListeners.size, created: subscriptionCount, cleaned: subscriptionCleanupCount } },
     switchProfile(id) { currentProfile = id; initial = snapshot(2); return view() },
     unmount() { mounted = false; for (const effect of effects) effect?.cleanup?.(); controller?.dispose() },
   }
 }
+
+test('authorized invalidations refresh while closed and while open', async () => {
+  const app = harness()
+  app.view()
+  app.emitInvalidation()
+  assert.equal(app.calls.length, 1)
+  app.calls[0].resolve({ customerId: 'customer-a', snapshot: snapshot(5) })
+  await flush()
+  assert.equal(app.view().count, 5)
+
+  app.view().button.props.onClick()
+  app.calls[1].resolve({ customerId: 'customer-a', snapshot: snapshot(6) })
+  await flush()
+  app.emitInvalidation()
+  assert.equal(app.calls.length, 3)
+  app.calls[2].resolve({ customerId: 'customer-a', snapshot: snapshot(7) })
+  await flush()
+  assert.equal(app.view().list.props.snapshot.unreadCount, 7)
+  app.unmount()
+})
+
+test('invalidation subscription is replaced on profile change and disposed on unmount', () => {
+  const app = harness()
+  app.view()
+  assert.deepEqual(app.subscriptions(), { active: 1, created: 1, cleaned: 0 })
+  app.switchProfile('customer-b')
+  assert.deepEqual(app.subscriptions(), { active: 1, created: 2, cleaned: 1 })
+  app.unmount()
+  assert.deepEqual(app.subscriptions(), { active: 0, created: 2, cleaned: 2 })
+})
+
+test('failed invalidation refresh publishes a controlled error without stale data', async () => {
+  const app = harness()
+  app.view()
+  app.emitInvalidation()
+  app.calls[0].reject(new Error('unavailable'))
+  await flush()
+  assert.equal(app.view().count, 0)
+  app.view().button.props.onClick()
+  assert.equal(app.view().list.props.snapshot.status, 'error')
+  app.unmount()
+})
 
 test('close and reopen queues a fresh request; only its result publishes and clears loading', async () => {
   const app = harness()
@@ -122,12 +180,23 @@ test('close and reopen queues a fresh request; only its result publishes and cle
   app.calls[0].resolve({ customerId: 'customer-a', snapshot: snapshot(9) })
   await flush()
   assert.equal(app.calls.length, 2, 'controller starts trailing request B')
-  assert.equal(app.view().count, 1, 'request A cannot publish into B')
+  assert.equal(app.view().count, 9, 'current-profile badge remains fresh while request B runs')
   assert.equal(app.view().panel.props['aria-busy'], true, 'A cannot clear B loading')
   app.calls[1].resolve({ customerId: 'customer-a', snapshot: snapshot(7) })
   await flush()
   assert.equal(app.view().count, 7)
   assert.equal(app.view().panel.props['aria-busy'], false)
+  app.unmount()
+})
+
+test('a current-profile result updates the badge after the panel closes', async () => {
+  const app = harness()
+  app.view().button.props.onClick()
+  app.view().close.props.onClick()
+  app.calls[0].resolve({ customerId: 'customer-a', snapshot: snapshot(6) })
+  await flush()
+  assert.equal(app.view().count, 6)
+  assert.equal(app.view().panel, undefined)
   app.unmount()
 })
 

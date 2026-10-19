@@ -185,8 +185,9 @@ export async function updateSuperAdminInventoryThresholdAction(_state: Threshold
     return { status: 'error', message: 'Inventory configuration changed. Refresh the page and retry.' }
   }
   const selectedUnit = read(form, 'threshold_unit')
-  if (selectedUnit !== item.base_unit && (item.reporting_unit === null || selectedUnit !== item.reporting_unit)) {
-    return { status: 'error', message: 'Choose an available threshold unit.' }
+  const requiredUnit = item.reporting_unit ?? item.base_unit
+  if (selectedUnit !== requiredUnit) {
+    return { status: 'error', message: 'Use the configured Reporting/Package threshold unit.' }
   }
   let target = selectedQuantity
   if (selectedUnit !== item.base_unit) {

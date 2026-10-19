@@ -37,6 +37,11 @@ SELECT is((SELECT count(*)::int FROM pg_trigger WHERE tgenabled<>'D' AND
     ('public.orders'::regclass,'mr05_order_invalidate'),
     ('public.queue_entries'::regclass,'mr05_queue_invalidate'))),4,
   'four authoritative mutation sources have enabled invalidation triggers');
+SELECT is((SELECT count(*)::int FROM pg_trigger WHERE tgenabled<>'D' AND
+  (tgrelid,tgname) IN (
+    ('public.notifications'::regclass,'mr05_customer_notification_invalidate'),
+    ('public.staff_notifications'::regclass,'mr05_staff_notification_invalidate'))),2,
+  'customer and staff persisted notification changes have invalidation triggers');
 SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='realtime'
   AND tablename='messages' AND policyname='swiftpress_mr05_private_broadcast_read'
   AND roles @> ARRAY['authenticated']::name[]),
@@ -92,6 +97,11 @@ SELECT ok(NOT public.swiftpress_mr05_can_subscribe('swiftpress:branch:00000000-0
   'Branch Admin cannot subscribe to another branch or Super Admin topic');
 SELECT ok(public.swiftpress_mr05_can_subscribe('swiftpress:configuration'),
   'active assigned Branch Admin may receive approved operational invalidation');
+SELECT ok(public.swiftpress_mr05_can_subscribe(
+ 'swiftpress:notification:staff:00000000-0000-4000-8000-000000208011')
+ AND NOT public.swiftpress_mr05_can_subscribe(
+ 'swiftpress:notification:staff:00000000-0000-4000-8000-000000208012'),
+ 'Branch Admin notification subscription is restricted to its own active profile');
 RESET ROLE;
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000208013',true);
@@ -100,6 +110,11 @@ SELECT ok(public.swiftpress_mr05_can_subscribe('swiftpress:super')
   AND public.swiftpress_mr05_can_subscribe('swiftpress:branch:00000000-0000-4000-8000-000000208002')
   AND public.swiftpress_mr05_can_subscribe('swiftpress:configuration'),
   'active Super Admin may subscribe to approved global and branch topics');
+SELECT ok(public.swiftpress_mr05_can_subscribe(
+ 'swiftpress:notification:staff:00000000-0000-4000-8000-000000208013')
+ AND NOT public.swiftpress_mr05_can_subscribe(
+ 'swiftpress:notification:staff:00000000-0000-4000-8000-000000208011'),
+ 'Super Admin notification subscription is restricted to its own profile');
 RESET ROLE;
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000208014',true);
@@ -108,6 +123,12 @@ SELECT ok(NOT public.swiftpress_mr05_can_subscribe('swiftpress:super')
   AND NOT public.swiftpress_mr05_can_subscribe('swiftpress:configuration')
   AND NOT public.swiftpress_mr05_can_subscribe('swiftpress:branch:00000000-0000-4000-8000-000000208001'),
   'customer cannot subscribe to staff topics');
+SELECT ok(public.swiftpress_mr05_can_subscribe(
+ 'swiftpress:notification:customer:00000000-0000-4000-8000-000000208014')
+ AND NOT public.swiftpress_mr05_can_subscribe(
+ 'swiftpress:notification:customer:00000000-0000-4000-8000-000000208011')
+ AND NOT public.swiftpress_mr05_can_subscribe('swiftpress:notification:staff:not-a-uuid'),
+ 'customer notification subscription is own-account only and malformed topics fail closed');
 RESET ROLE;
 
 SELECT set_config('request.jwt.claim.sub','',true);

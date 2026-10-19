@@ -29,15 +29,16 @@ test('missing or invalid conversion displays only the stored base value', () => 
   }
 })
 
-test('threshold form offers configured units and submits the selected unit', () => {
-  assert.match(source, /name="threshold_unit" value=\{selectedUnit\}/)
-  assert.match(source, /item\.reporting_unit && item\.reporting_unit !== item\.base_unit/)
+test('threshold form fixes the configured reporting unit and explains non-exact history', () => {
+  assert.match(source, /type="hidden" name="threshold_unit" value=\{selectedUnit\}/)
+  assert.doesNotMatch(source, /<select[^>]*name="threshold_unit"/)
+  assert.match(source, /The stored threshold is not a whole/)
   assert.match(source, /name="target_threshold" type="number" min=\{0\} max=\{9999999999\} step=\{1\}/)
   assert.match(source, /name="expected_threshold" value=\{item\.minimum_threshold\}/)
   assert.match(source, /name="expected_conversion" value=\{item\.units_per_reporting_unit\}/)
 })
 
-test('threshold unit switches prefill only exact whole reporting quantities', () => {
+test('threshold prefill requires an exact whole reporting quantity', () => {
   const item = { minimum_threshold: 1000, base_unit: 'sheet', reporting_unit: 'ream', units_per_reporting_unit: 500 }
   assert.equal(thresholdInputValue(item, 'sheet'), '1000')
   assert.equal(thresholdInputValue(item, 'ream'), '2')

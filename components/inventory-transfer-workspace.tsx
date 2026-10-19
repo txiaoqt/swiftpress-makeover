@@ -62,15 +62,19 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
     </>}
     {operation === 'decide' && <label className="block text-sm font-semibold">Decision
       <select name="decision" className={control} required defaultValue="approve">
-        <option value="approve">Approve full or partial quantity</option><option value="reject">Reject</option>
+        <option value="approve">Approve full requested quantity</option><option value="reject">Reject</option>
       </select>
     </label>}
-    {['request', 'decide'].includes(operation) && <label className="block text-sm font-semibold">
-      {operation === 'request' ? 'Whole quantity in selected unit'
-        : 'Whole approved quantity in requested unit (leave blank for rejection)'}
-      <input className={control} type="number" name="quantity" min="0" step="1"
-        max="9999999999.9999" required={operation === 'request'} />
+    {operation === 'request' && <label className="block text-sm font-semibold">
+      Whole quantity in selected unit
+      <input className={control} type="number" name="quantity" min="1" step="1"
+        max="9999999999" required />
     </label>}
+    {operation === 'decide' && transfer && <>
+      <input type="hidden" name="quantity" value={transfer.selected_quantity} />
+      <p className="text-sm text-slate-700">Requested quantity: {transfer.selected_quantity} {transfer.selected_unit}</p>
+      <p className="text-sm text-slate-600">Approval transfers the full requested quantity. If the fulfilling branch has insufficient stock, the request will be rejected.</p>
+    </>}
     {['cancel', 'decide'].includes(operation) && <label className="block text-sm font-semibold">
       Reason (optional)
       <textarea className={control} name="reason" maxLength={200} rows={2} />

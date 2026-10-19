@@ -1,3 +1,5 @@
+import { readCancelledOrdersReport, type CancelledOrdersReport } from '../reporting/cancelled-orders'
+import { parseReceiptReconciliation, validateOperatingReport, validateOperatingPartition, type ReceiptReconciliation } from '../payments/reporting-classification'
 import 'server-only'
 
 import { requireBranchAdmin } from '../auth/branch-admin'
@@ -60,6 +62,8 @@ export type ReportInventoryMovement = {
 }
 
 export type BranchAdminReport = {
+  cancelledOrders?: CancelledOrdersReport | null
+  financialReconciliation: ReceiptReconciliation | null
   report: { branchName: string; branchAddress: string; startDate: string; endDate: string; generatedAt: string; currency: 'PHP' }
   kpis: {
     ordersReceived: number; confirmedOrders: number; completedOrders: number
@@ -192,7 +196,7 @@ function parseMovement(value: unknown): ReportInventoryMovement | null {
     consumptionInReportingUnit: reportingConsumption, netMovement: net!, transactionCount: count! }
 }
 
-function parseReport(value: unknown): BranchAdminReport | null {
+function parseLegacyReport(value: unknown): BranchAdminReport | null {
   if (!record(value) || !exactKeys(value, ['report','kpis','order_operations','customer_activity','revenue_payments','daily_sales','service_performance','resource_utilization','inventory_status','queue_performance','tarpaulin_production'])
       || !record(value.report) || !record(value.kpis) || !record(value.order_operations)
       || !record(value.customer_activity) || !record(value.revenue_payments)
@@ -269,6 +273,7 @@ function parseReport(value: unknown): BranchAdminReport | null {
     || (turnaround === null && queue.average_confirmation_to_ready_seconds !== null)) return null
 
   return {
+    financialReconciliation: null,
     report: { branchName: meta.branch_name, branchAddress: meta.branch_address, startDate: meta.start_date, endDate: meta.end_date, generatedAt: meta.generated_at, currency: 'PHP' },
     kpis: { ordersReceived: integer(k.orders_received)!, confirmedOrders: integer(k.confirmed_orders)!, completedOrders: integer(k.completed_orders)!,
       collectedRevenue, successfulPaymentCount: integer(k.successful_payment_count)!, averageOrderValue,
@@ -288,13 +293,39 @@ function parseReport(value: unknown): BranchAdminReport | null {
   }
 }
 
+export function parseBranchAdminReport(value: unknown): BranchAdminReport | null {
+  if (!record(value)) return null
+  if (!Object.hasOwn(value, 'reporting_contract_version')) return parseLegacyReport(value)
+  if (value.reporting_contract_version !== 2 || !Object.hasOwn(value, 'financial_reconciliation')) return null
+  try {
+    const { reporting_contract_version: version, financial_reconciliation: financial, ...legacy } = value
+    if (version !== 2) return null
+    const report = parseLegacyReport(legacy)
+    if (!report) return null
+    const classified = parseReceiptReconciliation(financial)
+    validateOperatingReport(classified, report.kpis.collectedRevenue, report.kpis.successfulPaymentCount)
+    validateOperatingReport(classified, report.revenuePayments.collectedRevenue, report.revenuePayments.successfulPaymentCount)
+    validateOperatingReport(classified, report.dailySales.reduce((sum, row) => sum + row.collectedRevenue, 0), report.dailySales.reduce((sum, row) => sum + row.successfulPayments, 0))
+    validateOperatingReport(classified, report.servicePerformance.reduce((sum, row) => sum + row.collectedRevenue, 0), report.servicePerformance.reduce((sum, row) => sum + row.successfulPayments, 0))
+    for (const row of report.dailySales) validateOperatingPartition(classified, partition => partition.activity_date === row.date, row.collectedRevenue, row.successfulPayments)
+    for (const row of report.servicePerformance) validateOperatingPartition(classified, partition => partition.service_code === row.serviceCode, row.collectedRevenue, row.successfulPayments)
+    for (const [method, amount] of [['cash',report.revenuePayments.byPaymentMethod.cash],['gcash_counter',report.revenuePayments.byPaymentMethod.gcashCounter],['gcash_online',report.revenuePayments.byPaymentMethod.gcashOnline]] as const) validateOperatingPartition(classified, partition => partition.method === method, amount)
+    validateOperatingPartition(classified, row => row.order_type === 'registered', report.revenuePayments.byOrderType.registered)
+    validateOperatingPartition(classified, row => row.order_type === 'walk_in', report.revenuePayments.byOrderType.walkIn)
+    if (new Set(classified.partitions.map(row => row.branch_id)).size > 1 || classified.partitions.some(row => row.activity_date < report.report.startDate || row.activity_date > report.report.endDate)) return null
+    return { ...report, financialReconciliation: classified }
+  } catch { return null }
+}
+
 export async function getBranchAdminReport(period: ReportPeriod): Promise<BranchAdminReport> {
-  const { supabase } = await requireBranchAdmin()
+  const { supabase, branchId } = await requireBranchAdmin()
   const { data, error } = await supabase.rpc('get_branch_admin_reports', {
     p_start_date: period.startDate,
     p_end_date: period.endDate,
   })
-  const report = error ? null : parseReport(data)
+  const report = error ? null : parseBranchAdminReport(data)
   if (!report) throw new Error('SwiftPress could not load a valid Branch Performance & Operations Report.')
-  return report
+  if (report.report.startDate !== period.startDate || report.report.endDate !== period.endDate) throw new Error('Invalid protected reporting period.')
+  const cancelledOrders = report.financialReconciliation ? await readCancelledOrdersReport(supabase, branchId, period.startDate, period.endDate) : null
+  return { ...report, cancelledOrders }
 }

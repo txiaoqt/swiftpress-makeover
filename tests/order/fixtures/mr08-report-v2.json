@@ -1,0 +1,701 @@
+{
+  "day14": {
+    "kpis": {
+      "active_orders": 5,
+      "walk_in_orders": 2,
+      "low_stock_items": 0,
+      "orders_received": 9,
+      "released_orders": 0,
+      "completed_orders": 1,
+      "confirmed_orders": 8,
+      "collected_revenue": 10.0,
+      "registered_orders": 7,
+      "average_order_value": 10.0,
+      "current_queue_count": 3,
+      "total_customers_served": 3,
+      "walk_in_customer_visits": 2,
+      "successful_payment_count": 1,
+      "unique_registered_customers": 1
+    },
+    "report": {
+      "currency": "PHP",
+      "end_date": "2026-10-14",
+      "start_date": "2026-10-14",
+      "branch_name": "Capacity 229 A",
+      "generated_at": "2026-10-13T21:29:21.256958+00:00",
+      "branch_address": "Test Address"
+    },
+    "daily_sales": [
+      {
+        "date": "2026-10-14",
+        "orders_received": 9,
+        "collected_revenue": 10.0,
+        "successful_payments": 1
+      }
+    ],
+    "inventory_status": [],
+    "order_operations": {
+      "peak_ordering_hour": 4,
+      "current_status_counts": {
+        "pending": 1,
+        "completed": 1,
+        "confirmed": 3,
+        "processing": 0,
+        "ready_for_claiming": 1
+      }
+    },
+    "revenue_payments": {
+      "by_order_type": {
+        "walk_in": 0,
+        "registered": 10.0
+      },
+      "by_payment_method": {
+        "cash": 10.0,
+        "gcash_online": 0,
+        "gcash_counter": 0
+      },
+      "collected_revenue": 10.0,
+      "average_order_value": 10.0,
+      "successful_payment_count": 1
+    },
+    "customer_activity": {
+      "total_customers_served": 3,
+      "walk_in_customer_visits": 2,
+      "unique_registered_customers": 1
+    },
+    "queue_performance": {
+      "queue_entries": 5,
+      "current_queue_count": 3,
+      "average_queue_wait_seconds": 3480.0,
+      "longest_queue_wait_seconds": 3480.0,
+      "average_job_duration_seconds": null,
+      "average_confirmation_to_ready_seconds": null
+    },
+    "service_performance": [
+      {
+        "output_unit": "binding jobs",
+        "service_code": "book_binding",
+        "orders_received": 9,
+        "output_quantity": 36.0,
+        "completed_orders": 1,
+        "collected_revenue": 10.0,
+        "average_order_value": 10.0,
+        "successful_payments": 1,
+        "percentage_of_orders": 100.0,
+        "service_display_name": "Book Binding"
+      },
+      {
+        "output_unit": "pages",
+        "service_code": "bw_print",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0.0,
+        "service_display_name": "B&W Print"
+      },
+      {
+        "output_unit": "pages",
+        "service_code": "colored_print",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0.0,
+        "service_display_name": "Colored Print"
+      },
+      {
+        "output_unit": "pieces",
+        "service_code": "photo_print",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0.0,
+        "service_display_name": "Photo Print"
+      },
+      {
+        "output_unit": "pieces",
+        "service_code": "tarpaulin_printing",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0.0,
+        "service_display_name": "Tarpaulin Printing"
+      }
+    ],
+    "resource_utilization": [],
+    "tarpaulin_production": {
+      "orders_received": 0,
+      "pieces_received": 0,
+      "completed_orders": 0,
+      "square_feet_received": 0
+    },
+    "financial_reconciliation": {
+      "totals": {
+        "gross_payment_count": 5,
+        "integrity_exception": 12.0,
+        "other_payment_count": 2,
+        "operating_collections": 10.0,
+        "open_order_exceptional": 2.0,
+        "cancelled_payment_count": 2,
+        "gross_verified_receipts": 32.0,
+        "operating_payment_count": 1,
+        "other_verified_receipts": 14.0,
+        "cancelled_order_receipts": 8.0,
+        "integrity_exception_count": 1,
+        "submission_only_exceptional": 0
+      },
+      "partitions": [
+        {
+          "method": "cash",
+          "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+          "order_type": "registered",
+          "customer_id": "00000000-0000-4000-8000-000000229099",
+          "service_code": "book_binding",
+          "activity_date": "2026-10-14",
+          "gross_payment_count": 2,
+          "integrity_exception": 0,
+          "other_payment_count": 0,
+          "operating_collections": 10.0,
+          "open_order_exceptional": 0,
+          "cancelled_payment_count": 1,
+          "gross_verified_receipts": 17.0,
+          "operating_payment_count": 1,
+          "other_verified_receipts": 0,
+          "cancelled_order_receipts": 7.0,
+          "integrity_exception_count": 0,
+          "submission_only_exceptional": 0
+        },
+        {
+          "method": "gcash_counter",
+          "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+          "order_type": null,
+          "customer_id": null,
+          "service_code": null,
+          "activity_date": "2026-10-14",
+          "gross_payment_count": 1,
+          "integrity_exception": 12.0,
+          "other_payment_count": 1,
+          "operating_collections": 0,
+          "open_order_exceptional": 0,
+          "cancelled_payment_count": 0,
+          "gross_verified_receipts": 12.0,
+          "operating_payment_count": 0,
+          "other_verified_receipts": 12.0,
+          "cancelled_order_receipts": 0,
+          "integrity_exception_count": 1,
+          "submission_only_exceptional": 0
+        },
+        {
+          "method": "gcash_online",
+          "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+          "order_type": "registered",
+          "customer_id": "00000000-0000-4000-8000-000000229099",
+          "service_code": "book_binding",
+          "activity_date": "2026-10-14",
+          "gross_payment_count": 2,
+          "integrity_exception": 0,
+          "other_payment_count": 1,
+          "operating_collections": 0,
+          "open_order_exceptional": 2.0,
+          "cancelled_payment_count": 1,
+          "gross_verified_receipts": 3.0,
+          "operating_payment_count": 0,
+          "other_verified_receipts": 2.0,
+          "cancelled_order_receipts": 1.0,
+          "integrity_exception_count": 0,
+          "submission_only_exceptional": 0
+        }
+      ],
+      "cancellations_in_period": 2,
+      "currently_cancelled_orders": 3
+    },
+    "reporting_contract_version": 2
+  },
+  "day15": {
+    "kpis": {
+      "active_orders": 5,
+      "walk_in_orders": 0,
+      "low_stock_items": 0,
+      "orders_received": 0,
+      "released_orders": 0,
+      "completed_orders": 0,
+      "confirmed_orders": 0,
+      "collected_revenue": 0.0,
+      "registered_orders": 0,
+      "average_order_value": 0,
+      "current_queue_count": 3,
+      "total_customers_served": 0,
+      "walk_in_customer_visits": 0,
+      "successful_payment_count": 0,
+      "unique_registered_customers": 0
+    },
+    "report": {
+      "currency": "PHP",
+      "end_date": "2026-10-15",
+      "start_date": "2026-10-15",
+      "branch_name": "Capacity 229 A",
+      "generated_at": "2026-10-13T21:29:21.715978+00:00",
+      "branch_address": "Test Address"
+    },
+    "daily_sales": [
+      {
+        "date": "2026-10-15",
+        "orders_received": 0,
+        "collected_revenue": 0,
+        "successful_payments": 0
+      }
+    ],
+    "inventory_status": [],
+    "order_operations": {
+      "peak_ordering_hour": null,
+      "current_status_counts": {
+        "pending": 1,
+        "completed": 1,
+        "confirmed": 3,
+        "processing": 0,
+        "ready_for_claiming": 1
+      }
+    },
+    "revenue_payments": {
+      "by_order_type": {
+        "walk_in": 0,
+        "registered": 0
+      },
+      "by_payment_method": {
+        "cash": 0,
+        "gcash_online": 0,
+        "gcash_counter": 0
+      },
+      "collected_revenue": 0.0,
+      "average_order_value": 0,
+      "successful_payment_count": 0
+    },
+    "customer_activity": {
+      "total_customers_served": 0,
+      "walk_in_customer_visits": 0,
+      "unique_registered_customers": 0
+    },
+    "queue_performance": {
+      "queue_entries": 0,
+      "current_queue_count": 3,
+      "average_queue_wait_seconds": null,
+      "longest_queue_wait_seconds": null,
+      "average_job_duration_seconds": null,
+      "average_confirmation_to_ready_seconds": null
+    },
+    "service_performance": [
+      {
+        "output_unit": "binding jobs",
+        "service_code": "book_binding",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0,
+        "service_display_name": "Book Binding"
+      },
+      {
+        "output_unit": "pages",
+        "service_code": "bw_print",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0,
+        "service_display_name": "B&W Print"
+      },
+      {
+        "output_unit": "pages",
+        "service_code": "colored_print",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0,
+        "service_display_name": "Colored Print"
+      },
+      {
+        "output_unit": "pieces",
+        "service_code": "photo_print",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0,
+        "service_display_name": "Photo Print"
+      },
+      {
+        "output_unit": "pieces",
+        "service_code": "tarpaulin_printing",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0,
+        "service_display_name": "Tarpaulin Printing"
+      }
+    ],
+    "resource_utilization": [],
+    "tarpaulin_production": {
+      "orders_received": 0,
+      "pieces_received": 0,
+      "completed_orders": 0,
+      "square_feet_received": 0
+    },
+    "financial_reconciliation": {
+      "totals": {
+        "gross_payment_count": 1,
+        "integrity_exception": 0,
+        "other_payment_count": 1,
+        "operating_collections": 0,
+        "open_order_exceptional": 0,
+        "cancelled_payment_count": 0,
+        "gross_verified_receipts": 33.01,
+        "operating_payment_count": 0,
+        "other_verified_receipts": 33.01,
+        "cancelled_order_receipts": 0,
+        "integrity_exception_count": 0,
+        "submission_only_exceptional": 33.01
+      },
+      "partitions": [
+        {
+          "method": "gcash_online",
+          "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+          "order_type": "registered",
+          "customer_id": "00000000-0000-4000-8000-000000229099",
+          "service_code": "colored_print",
+          "activity_date": "2026-10-15",
+          "gross_payment_count": 1,
+          "integrity_exception": 0,
+          "other_payment_count": 1,
+          "operating_collections": 0,
+          "open_order_exceptional": 0,
+          "cancelled_payment_count": 0,
+          "gross_verified_receipts": 33.01,
+          "operating_payment_count": 0,
+          "other_verified_receipts": 33.01,
+          "cancelled_order_receipts": 0,
+          "integrity_exception_count": 0,
+          "submission_only_exceptional": 33.01
+        }
+      ],
+      "cancellations_in_period": 0,
+      "currently_cancelled_orders": 3
+    },
+    "reporting_contract_version": 2
+  },
+  "superDay": {
+    "kpis": {
+      "branch_count": 1,
+      "active_orders": 5,
+      "walk_in_orders": 2,
+      "low_stock_items": 0,
+      "orders_received": 9,
+      "released_orders": 0,
+      "completed_orders": 1,
+      "confirmed_orders": 8,
+      "collected_revenue": 10.0,
+      "registered_orders": 7,
+      "out_of_stock_items": 0,
+      "active_branch_count": 1,
+      "average_order_value": 10.0,
+      "total_customers_served": 3,
+      "walk_in_customer_visits": 2,
+      "successful_payment_count": 1,
+      "unique_registered_customers": 1,
+      "current_standard_queue_count": 3
+    },
+    "report": {
+      "scope": "branch",
+      "currency": "PHP",
+      "end_date": "2026-10-14",
+      "start_date": "2026-10-14",
+      "generated_at": "2026-10-13T21:29:22.192721+00:00",
+      "selected_branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+      "selected_branch_name": "Capacity 229 A"
+    },
+    "branches": [
+      {
+        "id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+        "name": "Capacity 229 A",
+        "address": "Test Address",
+        "is_active": true
+      },
+      {
+        "id": "f2ebb520-20f9-472a-939f-1a12d653c4b1",
+        "name": "Capacity 229 B",
+        "address": "Test Address",
+        "is_active": true
+      },
+      {
+        "id": "c3ec5ebc-2e9e-48d9-9f6e-f041c34a96d3",
+        "name": "MR01 Local Test Shop",
+        "address": "Docker Desktop ? Local Testing",
+        "is_active": true
+      }
+    ],
+    "daily_sales": [
+      {
+        "date": "2026-10-14",
+        "orders_received": 9,
+        "collected_revenue": 10.0,
+        "successful_payments": 1
+      }
+    ],
+    "inventory_status": [],
+    "order_operations": {
+      "peak_ordering_hour": 4,
+      "current_status_counts": {
+        "pending": 1,
+        "completed": 1,
+        "confirmed": 3,
+        "processing": 0,
+        "ready_for_claiming": 1
+      }
+    },
+    "revenue_payments": {
+      "by_order_type": {
+        "walk_in": 0.0,
+        "registered": 10.0
+      },
+      "by_payment_method": {
+        "cash": 10.0,
+        "gcash_online": 0.0,
+        "gcash_counter": 0.0
+      },
+      "collected_revenue": 10.0,
+      "average_order_value": 10.0,
+      "successful_payment_count": 1
+    },
+    "customer_activity": {
+      "registered_customers": [
+        {
+          "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+          "branch_name": "Capacity 229 A",
+          "customer_id": "00000000-0000-4000-8000-000000229099",
+          "orders_received": 7,
+          "last_activity_at": "2026-10-13T20:29:18.58028+00:00",
+          "collected_revenue": 10.0,
+          "successful_payments": 1,
+          "customer_display_name": "Capacity 229 Customer"
+        }
+      ],
+      "total_customers_served": 3,
+      "walk_in_customer_visits": 2,
+      "unique_registered_customers": 1
+    },
+    "queue_performance": {
+      "branches": [
+        {
+          "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+          "branch_name": "Capacity 229 A",
+          "queue_entries": 5,
+          "average_queue_wait_seconds": 3480.0,
+          "longest_queue_wait_seconds": 3480.0,
+          "average_job_duration_seconds": null,
+          "current_standard_queue_count": 3,
+          "average_confirmation_to_ready_seconds": null
+        }
+      ],
+      "queue_entries": 5,
+      "average_queue_wait_seconds": 3480.0,
+      "longest_queue_wait_seconds": 3480.0,
+      "average_job_duration_seconds": null,
+      "current_standard_queue_count": 3,
+      "average_confirmation_to_ready_seconds": null
+    },
+    "branch_performance": [
+      {
+        "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+        "branch_name": "Capacity 229 A",
+        "active_orders": 5,
+        "walk_in_orders": 2,
+        "low_stock_items": 0,
+        "orders_received": 9,
+        "released_orders": 0,
+        "branch_is_active": true,
+        "completed_orders": 1,
+        "confirmed_orders": 8,
+        "collected_revenue": 10.0,
+        "registered_orders": 7,
+        "out_of_stock_items": 0,
+        "average_order_value": 10.0,
+        "successful_payments": 1,
+        "inventory_transaction_count": 0,
+        "current_standard_queue_count": 3
+      }
+    ],
+    "service_performance": [
+      {
+        "output_unit": "pages",
+        "service_code": "bw_print",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0.0,
+        "service_display_name": "B&W Print"
+      },
+      {
+        "output_unit": "pages",
+        "service_code": "colored_print",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0.0,
+        "service_display_name": "Colored Print"
+      },
+      {
+        "output_unit": "binding jobs",
+        "service_code": "book_binding",
+        "orders_received": 9,
+        "output_quantity": 36.0,
+        "completed_orders": 1,
+        "collected_revenue": 10.0,
+        "average_order_value": 10.0,
+        "successful_payments": 1,
+        "percentage_of_orders": 100.0,
+        "service_display_name": "Book Binding"
+      },
+      {
+        "output_unit": "pieces",
+        "service_code": "photo_print",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0.0,
+        "service_display_name": "Photo Print"
+      },
+      {
+        "output_unit": "pieces",
+        "service_code": "tarpaulin_printing",
+        "orders_received": 0,
+        "output_quantity": 0.0,
+        "completed_orders": 0,
+        "collected_revenue": 0.0,
+        "average_order_value": 0,
+        "successful_payments": 0,
+        "percentage_of_orders": 0.0,
+        "service_display_name": "Tarpaulin Printing"
+      }
+    ],
+    "resource_utilization": [],
+    "tarpaulin_production": {
+      "branches": [],
+      "orders_received": 0,
+      "pieces_received": 0,
+      "completed_orders": 0,
+      "square_feet_received": 0
+    },
+    "financial_reconciliation": {
+      "totals": {
+        "gross_payment_count": 5,
+        "integrity_exception": 12.0,
+        "other_payment_count": 2,
+        "operating_collections": 10.0,
+        "open_order_exceptional": 2.0,
+        "cancelled_payment_count": 2,
+        "gross_verified_receipts": 32.0,
+        "operating_payment_count": 1,
+        "other_verified_receipts": 14.0,
+        "cancelled_order_receipts": 8.0,
+        "integrity_exception_count": 1,
+        "submission_only_exceptional": 0
+      },
+      "partitions": [
+        {
+          "method": "cash",
+          "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+          "order_type": "registered",
+          "customer_id": "00000000-0000-4000-8000-000000229099",
+          "service_code": "book_binding",
+          "activity_date": "2026-10-14",
+          "gross_payment_count": 2,
+          "integrity_exception": 0,
+          "other_payment_count": 0,
+          "operating_collections": 10.0,
+          "open_order_exceptional": 0,
+          "cancelled_payment_count": 1,
+          "gross_verified_receipts": 17.0,
+          "operating_payment_count": 1,
+          "other_verified_receipts": 0,
+          "cancelled_order_receipts": 7.0,
+          "integrity_exception_count": 0,
+          "submission_only_exceptional": 0
+        },
+        {
+          "method": "gcash_counter",
+          "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+          "order_type": null,
+          "customer_id": null,
+          "service_code": null,
+          "activity_date": "2026-10-14",
+          "gross_payment_count": 1,
+          "integrity_exception": 12.0,
+          "other_payment_count": 1,
+          "operating_collections": 0,
+          "open_order_exceptional": 0,
+          "cancelled_payment_count": 0,
+          "gross_verified_receipts": 12.0,
+          "operating_payment_count": 0,
+          "other_verified_receipts": 12.0,
+          "cancelled_order_receipts": 0,
+          "integrity_exception_count": 1,
+          "submission_only_exceptional": 0
+        },
+        {
+          "method": "gcash_online",
+          "branch_id": "113e5de0-3295-401d-8b3d-e24773c83ed1",
+          "order_type": "registered",
+          "customer_id": "00000000-0000-4000-8000-000000229099",
+          "service_code": "book_binding",
+          "activity_date": "2026-10-14",
+          "gross_payment_count": 2,
+          "integrity_exception": 0,
+          "other_payment_count": 1,
+          "operating_collections": 0,
+          "open_order_exceptional": 2.0,
+          "cancelled_payment_count": 1,
+          "gross_verified_receipts": 3.0,
+          "operating_payment_count": 0,
+          "other_verified_receipts": 2.0,
+          "cancelled_order_receipts": 1.0,
+          "integrity_exception_count": 0,
+          "submission_only_exceptional": 0
+        }
+      ],
+      "cancellations_in_period": 2,
+      "currently_cancelled_orders": 3
+    },
+    "reporting_contract_version": 2
+  }
+}

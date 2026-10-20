@@ -1,4 +1,5 @@
 import { requireSuperAdmin } from '../../../../lib/auth/super-admin'
+import { collectionLabel, reportFinancialValue } from '../../../../lib/payments/reporting-classification'
 import { getSuperAdminReport, isISODate, normalizeBranch, type SuperAdminReport } from '../../../../lib/super-admin/reporting-and-export'
 
 type Cell = string | number | null
@@ -16,7 +17,7 @@ function csv(headers: string[], rows: Cell[][]): string {
   return '\uFEFF' + [headers, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }
 
-function dataFor(dataset: Dataset, report: SuperAdminReport): { headers: string[]; rows: Cell[][] } {
+function operatingDataFor(dataset: Dataset, report: SuperAdminReport): { headers: string[]; rows: Cell[][] } {
   switch (dataset) {
     case 'daily-sales': return { headers: ['Date', 'Orders Received', 'Successful Payments', 'Collected Revenue (PHP)'],
       rows: report.daily_sales.map((r) => [r.date, r.orders_received, r.successful_payments, r.collected_revenue]) }
@@ -36,6 +37,18 @@ function dataFor(dataset: Dataset, report: SuperAdminReport): { headers: string[
         ...report.tarpaulin_production.branches.map((r): Cell[] => ['Branch', r.branch_id, r.branch_name, r.orders_received, r.completed_orders, r.pieces_received, r.square_feet_received])] }
     case 'customer-activity': return { headers: ['Branch ID', 'Branch Name', 'Customer ID', 'Customer Name', 'Orders Received', 'Successful Payments', 'Collected Revenue (PHP)', 'Last Activity'],
       rows: report.customer_activity.registered_customers.map((r) => [r.branch_id, r.branch_name, r.customer_id, r.customer_display_name, r.orders_received, r.successful_payments, r.collected_revenue, r.last_activity_at]) }
+  }
+}
+
+function dataFor(dataset: Dataset, report: SuperAdminReport): { headers: string[]; rows: Cell[][] } {
+  const data = operatingDataFor(dataset, report)
+  const financialColumns = data.headers.flatMap((header, index) =>
+    ['Successful Payments', 'Collected Revenue (PHP)', 'Average Order Value (PHP)'].includes(header) ? [index] : [])
+  if (financialColumns.length === 0) return data
+  return {
+    headers: data.headers.map(header => header === 'Collected Revenue (PHP)' ? `${collectionLabel(report.financialReconciliation)} (PHP)` : header),
+    rows: data.rows.map(row => row.map((value, index) => financialColumns.includes(index)
+      ? reportFinancialValue(report.financialReconciliation, Number(value)) : value)),
   }
 }
 

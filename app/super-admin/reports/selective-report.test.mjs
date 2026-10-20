@@ -78,8 +78,10 @@ const metrics = {
   total_customers_served: 0, released_orders: 0, active_orders: 0, current_standard_queue_count: 0,
   low_stock_items: 0, out_of_stock_items: 0,
 }
+let reconciliationAvailable = true
 function reportFor(branch, period) {
   return {
+    financialReconciliation: reconciliationAvailable ? { totals: { operating_collections: 0 } } : null,
     report: {
       scope: branch ? 'branch' : 'all_branches', selected_branch_id: branch,
       selected_branch_name: branch ? 'Fixture Branch' : null,
@@ -106,6 +108,7 @@ function reportFor(branch, period) {
 const calls = []
 let authChecks = 0
 const route = load('app/super-admin/reports/print/page.tsx', name => {
+  if (name.includes('reporting-classification')) return load('lib/payments/reporting-classification.ts')
   if (name === 'react/jsx-runtime') return require(name)
   if (name.includes('shop-branding')) return { getPublicShopBranding: async () => ({ shop_name: 'SwiftPress' }) }
   if (name.includes('report-print-control')) return {
@@ -126,6 +129,48 @@ const route = load('app/super-admin/reports/print/page.tsx', name => {
 async function renderPrint(params) {
   return renderToStaticMarkup(await route.default({ searchParams: Promise.resolve(params) }))
 }
+
+test('on-screen daily sales keeps order dates and counts when reconciliation is missing', () => {
+  const component = load('components/super-admin/reporting-and-export.tsx', name => {
+    if (name === 'react/jsx-runtime') return require(name)
+    if (name.includes('reporting-classification')) return load('lib/payments/reporting-classification.ts')
+    if (name.includes('report-section-navigation')) return { ReportSectionNavigation: ({ sales }) => sales }
+    if (name.includes('report-controls')) return { ReportControls: () => null }
+    if (name.includes('reporting-data-tables')) return { DailySalesTable: () => null, InventoryStatusTable: () => null }
+    if (name.includes('stat-card-styles')) return { SUPER_ADMIN_STAT_CARD_SURFACE: '', SUPER_ADMIN_STAT_ICON: '' }
+    if (name.includes('status-badge')) return { StatusBadge: ({ children }) => children }
+    throw new Error(`Unexpected dependency ${name}`)
+  })
+  const period = periods.normalizeReportPeriod({ period: 'day' })
+  const report = reportFor(null, period)
+  report.financialReconciliation = null
+  report.daily_sales = [{ date: '2026-10-14', orders_received: 7, successful_payments: 987654, collected_revenue: 11900 }]
+  const html = renderToStaticMarkup(React.createElement(component.ReportingAndExport, { shopName: 'SwiftPress', report, period }))
+  assert.match(html, /2026-10-14/)
+  assert.match(html, /Orders Received<\/th>/)
+  assert.match(html, />7<\/td>/)
+  assert.match(html, /Temporarily unavailable/)
+  assert.doesNotMatch(html, /987654|11,900/)
+})
+
+test('missing reconciliation hides financial values in full, section, and category output', async () => {
+  reconciliationAvailable = false
+  try {
+    const full = await renderPrint({ period: 'day' })
+    assert.match(full, /Key Findings and Management Analysis/)
+    assert.match(full, /Inventory &amp; Resource Utilization/)
+    for (const params of [
+      { period: 'day', mode: 'selected', section: 'financial' },
+      { period: 'day', mode: 'categories', category: 'registered-sales' },
+    ]) {
+      const html = await renderPrint(params)
+      assert.match(html, /Temporarily unavailable/)
+      assert.doesNotMatch(html, /₱0\.00/)
+    }
+    assert.match(full, /Temporarily unavailable/)
+    assert.doesNotMatch(full, /₱0\.00/)
+  } finally { reconciliationAvailable = true }
+})
 for (const [label, params] of [
   ['missing period', {}],
   ['conflicting predefined dates', { period: 'day', from: '2026-10-01', to: '2026-10-02' }],

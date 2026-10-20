@@ -47,6 +47,7 @@ test('selection validates one, many, all, malformed, duplicate and unknown IDs',
 })
 
 const report = {
+  financialReconciliation: { totals: { operating_collections: 12 } },
   report: { branchName: 'Fixture Branch', branchAddress: 'Fixture Address', startDate: '2026-10-01', endDate: '2026-10-02', generatedAt: '2026-10-02T04:00:00Z' },
   kpis: { ordersReceived: 2, confirmedOrders: 2, completedOrders: 1, releasedOrders: 1, activeOrders: 1,
     currentQueueCount: 0, lowStockItems: 0, collectedRevenue: 12, successfulPaymentCount: 1, averageOrderValue: 12,
@@ -72,6 +73,7 @@ let receivedPeriod
 let resolvedPeriod
 const periods = load('lib/staff/branch-admin-reports.ts')
 const page = load('app/staff/reports/page.tsx', name => {
+  if (name.includes('reporting-classification')) return load('lib/payments/reporting-classification.ts')
   if (name === 'react/jsx-runtime') return require(name)
   if (name === 'next/link' || name === 'next/form') return { default: ({ children, ...props }) => React.createElement('a', props, children) }
   if (name.includes('shop-branding')) return { getPublicShopBranding: async () => ({ shop_name: 'SwiftPress' }) }
@@ -92,6 +94,24 @@ async function renderPrint(sectionIds, mode = 'selected') {
 async function renderPrintParams(params) {
   return renderToStaticMarkup(await page.BranchReportView({ searchParams: Promise.resolve(params), printMode: true }))
 }
+
+test('missing reconciliation hides financial values in full, section, and category output', async () => {
+  const original = report.financialReconciliation
+  report.financialReconciliation = null
+  try {
+    const full = await renderPrintParams({ period: 'custom', from: '2026-10-01', to: '2026-10-02' })
+    assert.match(full, /Key Findings and Management Analysis/)
+    assert.match(full, /Inventory &amp; Resource Utilization/)
+    for (const html of [
+      full,
+      await renderPrint('revenue'),
+      await renderPrintParams({ mode: 'categories', category: 'registered-sales', period: 'custom', from: '2026-10-01', to: '2026-10-02' }),
+    ]) {
+      assert.match(html, /Temporarily unavailable/)
+      assert.doesNotMatch(html, /₱12\.00/)
+    }
+  } finally { report.financialReconciliation = original }
+})
 for (const [label, dates] of [
   ['invalid custom date', { period: 'custom', from: '2026-02-30', to: '2026-03-01' }],
   ['reversed custom date range', { period: 'custom', from: '2026-10-02', to: '2026-10-01' }],

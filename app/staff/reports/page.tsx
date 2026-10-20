@@ -1,6 +1,7 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
 import Form from 'next/form'
+import { collectionLabel, reportFinancialValue } from '../../../lib/payments/reporting-classification'
 
 import { getBranchAdminContext } from '../../../lib/staff/branch-admin-workspace'
 import { getBranchAdminReport, normalizeReportPeriod, parsePrintableReportPeriod, type BranchAdminReport } from '../../../lib/staff/branch-admin-reports'
@@ -13,6 +14,8 @@ import { parseReportCategories, parseReportSelection, reportCategories, type Rep
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
 const currency = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
+const financial = (report: BranchAdminReport, amount: number) => reportFinancialValue(report.financialReconciliation, amount, currency)
+const financialCount = (report: BranchAdminReport, count: number) => reportFinancialValue(report.financialReconciliation, count)
 const quantity = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 4 })
 const reportDate = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium' })
 const reportDateTime = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })
@@ -141,9 +144,9 @@ function observations(report: BranchAdminReport) {
   ].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   return [
     frequent ? `${frequent.serviceDisplayName} was the most frequently ordered service with ${frequent.ordersReceived} order${frequent.ordersReceived === 1 ? '' : 's'}.` : 'No service orders were received in the selected period.',
-    revenueService ? `${revenueService.serviceDisplayName} contributed the highest collected revenue at ${currency.format(revenueService.collectedRevenue)}.` : 'No successful paid revenue was recorded in the selected period.',
+    !report.financialReconciliation ? 'Service revenue is temporarily unavailable.' : revenueService ? `${revenueService.serviceDisplayName} contributed the highest collected revenue at ${financial(report, revenueService.collectedRevenue)}.` : 'No successful paid revenue was recorded in the selected period.',
     `${report.kpis.lowStockItems} inventory item${report.kpis.lowStockItems === 1 ? ' is' : 's are'} currently at or below the minimum stock threshold.`,
-    methods[0][1] > 0 ? `${methods[0][0]} contributed the highest collected payment-method revenue at ${currency.format(methods[0][1])}.` : 'No payment method contributed collected revenue in the selected period.',
+    !report.financialReconciliation ? 'Revenue by Payment Method is temporarily unavailable.' : methods[0][1] > 0 ? `${methods[0][0]} contributed the highest collected payment-method revenue at ${financial(report, methods[0][1])}.` : 'No payment method contributed collected revenue in the selected period.',
     report.orderOperations.peakOrderingHour === null ? 'No peak ordering hour is available for this period.' : `The peak ordering hour was ${peakHour(report.orderOperations.peakOrderingHour)} (Asia/Manila).`,
   ]
 }
@@ -164,12 +167,12 @@ function formalFindings(report: BranchAdminReport) {
     highestVolume
       ? `${highestVolume.serviceDisplayName} recorded the highest order volume with ${highestVolume.ordersReceived} order${highestVolume.ordersReceived === 1 ? '' : 's'}.`
       : 'No service orders were received during the selected period.',
-    highestRevenue
-      ? `${highestRevenue.serviceDisplayName} recorded the highest collected service revenue at ${currency.format(highestRevenue.collectedRevenue)}.`
+    !report.financialReconciliation ? 'Service revenue is temporarily unavailable.' : highestRevenue
+      ? `${highestRevenue.serviceDisplayName} recorded the highest collected service revenue at ${financial(report, highestRevenue.collectedRevenue)}.`
       : 'No successful paid revenue was recorded during the selected period.',
     `${status.processing} order${status.processing === 1 ? ' was' : 's were'} Processing and ${status.readyForClaiming} order${status.readyForClaiming === 1 ? ' was' : 's were'} Ready for Claiming at report generation.`,
-    paymentMethods[0][1] > 0
-      ? `${paymentMethods[0][0]} contributed the highest collected payment-method revenue at ${currency.format(paymentMethods[0][1])}.`
+    !report.financialReconciliation ? 'Revenue by Payment Method is temporarily unavailable.' : paymentMethods[0][1] > 0
+      ? `${paymentMethods[0][0]} contributed the highest collected payment-method revenue at ${financial(report, paymentMethods[0][1])}.`
       : 'No payment method contributed collected revenue during the selected period.',
     report.kpis.lowStockItems > 0
       ? `${report.kpis.lowStockItems} inventory item${report.kpis.lowStockItems === 1 ? ' was' : 's were'} at or below the configured minimum threshold.`
@@ -239,7 +242,7 @@ function FormalPrintReport({ shopName, report, preparedBy, documentTitle, return
 
         <section className="staff-formal-summary" aria-labelledby="formal-summary-heading">
           <h2 id="formal-summary-heading">Executive Summary</h2>
-          <p>For {formatDate(report.report.startDate)} through {formatDate(report.report.endDate)}, {report.report.branchName} received <strong>{report.kpis.ordersReceived}</strong> orders, completed <strong>{report.kpis.completedOrders}</strong>, and recorded <strong>{currency.format(report.kpis.collectedRevenue)}</strong> in collected revenue. {mostFrequent && mostFrequent.ordersReceived > 0 ? `${mostFrequent.serviceDisplayName} had the highest order volume. ` : 'No service orders were received. '}Customer activity comprised {customerPhrase}. At report generation, <strong>{report.kpis.lowStockItems}</strong> inventory item{report.kpis.lowStockItems === 1 ? ' was' : 's were'} at or below the configured minimum threshold.</p>
+          <p>For {formatDate(report.report.startDate)} through {formatDate(report.report.endDate)}, {report.report.branchName} received <strong>{report.kpis.ordersReceived}</strong> orders, completed <strong>{report.kpis.completedOrders}</strong>, and recorded <strong>{financial(report, report.kpis.collectedRevenue)}</strong> in collected revenue. {mostFrequent && mostFrequent.ordersReceived > 0 ? `${mostFrequent.serviceDisplayName} had the highest order volume. ` : 'No service orders were received. '}Customer activity comprised {customerPhrase}. At report generation, <strong>{report.kpis.lowStockItems}</strong> inventory item{report.kpis.lowStockItems === 1 ? ' was' : 's were'} at or below the configured minimum threshold.</p>
         </section>
 
         <FormalSection number={1} title="Introduction and Report Purpose">
@@ -263,15 +266,15 @@ function FormalPrintReport({ shopName, report, preparedBy, documentTitle, return
 
         <FormalSection number={4} title="Financial Performance">
           <FormalTable label="Financial performance summary"><thead><tr><th>Measure</th><th>Amount / Count</th><th>Revenue source</th><th>Collected revenue</th></tr></thead><tbody>
-            <tr><td>Total collected revenue</td><td>{currency.format(report.revenuePayments.collectedRevenue)}</td><td>Cash</td><td>{currency.format(report.revenuePayments.byPaymentMethod.cash)}</td></tr>
-            <tr><td>Successful payments</td><td>{report.revenuePayments.successfulPaymentCount}</td><td>Counter GCash</td><td>{currency.format(report.revenuePayments.byPaymentMethod.gcashCounter)}</td></tr>
-            <tr><td>Average order value</td><td>{currency.format(report.revenuePayments.averageOrderValue)}</td><td>Online GCash</td><td>{currency.format(report.revenuePayments.byPaymentMethod.gcashOnline)}</td></tr>
-            <tr><td>Registered-order revenue</td><td>{currency.format(report.revenuePayments.byOrderType.registered)}</td><td>Walk-In-order revenue</td><td>{currency.format(report.revenuePayments.byOrderType.walkIn)}</td></tr>
+            <tr><td>Total collected revenue</td><td>{financial(report, report.revenuePayments.collectedRevenue)}</td><td>Cash</td><td>{financial(report, report.revenuePayments.byPaymentMethod.cash)}</td></tr>
+            <tr><td>Successful payments</td><td>{financialCount(report, report.revenuePayments.successfulPaymentCount)}</td><td>Counter GCash</td><td>{financial(report, report.revenuePayments.byPaymentMethod.gcashCounter)}</td></tr>
+            <tr><td>Average order value</td><td>{financial(report, report.revenuePayments.averageOrderValue)}</td><td>Online GCash</td><td>{financial(report, report.revenuePayments.byPaymentMethod.gcashOnline)}</td></tr>
+            <tr><td>Registered-order revenue</td><td>{financial(report, report.revenuePayments.byOrderType.registered)}</td><td>Walk-In-order revenue</td><td>{financial(report, report.revenuePayments.byOrderType.walkIn)}</td></tr>
           </tbody></FormalTable>
         </FormalSection>
 
         <FormalSection number={5} title="Service Performance">
-          <FormalTable label="Service performance summary"><thead><tr><th>Service</th><th>Orders</th><th>Completed</th><th>Collected revenue</th></tr></thead><tbody>{report.servicePerformance.map((service) => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.ordersReceived}</td><td>{service.completedOrders}</td><td>{currency.format(service.collectedRevenue)}</td></tr>)}</tbody></FormalTable>
+          <FormalTable label="Service performance summary"><thead><tr><th>Service</th><th>Orders</th><th>Completed</th><th>Collected revenue</th></tr></thead><tbody>{report.servicePerformance.map((service) => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.ordersReceived}</td><td>{service.completedOrders}</td><td>{financial(report, service.collectedRevenue)}</td></tr>)}</tbody></FormalTable>
           <p>Detailed service shares, payment counts, average values, and output quantities are provided in Appendix B.</p>
         </FormalSection>
 
@@ -296,16 +299,16 @@ function FormalPrintReport({ shopName, report, preparedBy, documentTitle, return
         </FormalSection>
 
         <FormalSection number={8} title="Conclusion">
-          <p>During the selected period, the branch received {report.kpis.ordersReceived} orders, completed {report.kpis.completedOrders}, and collected {currency.format(report.kpis.collectedRevenue)}. At report generation, {status.processing} order{status.processing === 1 ? ' remained' : 's remained'} Processing, {status.readyForClaiming} {status.readyForClaiming === 1 ? 'was' : 'were'} Ready for Claiming, and {report.queuePerformance.currentQueueCount} {report.queuePerformance.currentQueueCount === 1 ? 'was' : 'were'} waiting in the Standard queue. The current inventory snapshot identified {report.kpis.lowStockItems} item{report.kpis.lowStockItems === 1 ? '' : 's'} at or below minimum threshold.</p>
+          <p>During the selected period, the branch received {report.kpis.ordersReceived} orders, completed {report.kpis.completedOrders}, and collected {financial(report, report.kpis.collectedRevenue)}. At report generation, {status.processing} order{status.processing === 1 ? ' remained' : 's remained'} Processing, {status.readyForClaiming} {status.readyForClaiming === 1 ? 'was' : 'were'} Ready for Claiming, and {report.queuePerformance.currentQueueCount} {report.queuePerformance.currentQueueCount === 1 ? 'was' : 'were'} waiting in the Standard queue. The current inventory snapshot identified {report.kpis.lowStockItems} item{report.kpis.lowStockItems === 1 ? '' : 's'} at or below minimum threshold.</p>
         </FormalSection>
 
         <FormalSection number={9} title="Recommendations / Management Actions">
           <ol className="staff-formal-findings">{managementActions(report).map((action) => <li key={action}>{action}</li>)}</ol>
         </FormalSection>
 
-        <section className="staff-formal-appendix"><h2>Appendix A — Daily Sales</h2><FormalTable label="Daily sales detail"><thead><tr><th>Date</th><th>Orders received</th><th>Successful payments</th><th>Collected revenue</th></tr></thead><tbody>{report.dailySales.map((row) => <tr key={row.date}><td>{formatDate(row.date)}</td><td>{row.ordersReceived}</td><td>{row.successfulPayments}</td><td>{currency.format(row.collectedRevenue)}</td></tr>)}</tbody><tfoot><tr><th>Selected-period total</th><th>{report.kpis.ordersReceived}</th><th>{report.kpis.successfulPaymentCount}</th><th>{currency.format(report.kpis.collectedRevenue)}</th></tr></tfoot></FormalTable></section>
+        <section className="staff-formal-appendix"><h2>Appendix A — Daily Sales</h2><FormalTable label="Daily sales detail"><thead><tr><th>Date</th><th>Orders received</th><th>Successful payments</th><th>Collected revenue</th></tr></thead><tbody>{report.dailySales.map((row) => <tr key={row.date}><td>{formatDate(row.date)}</td><td>{row.ordersReceived}</td><td>{financialCount(report, row.successfulPayments)}</td><td>{financial(report, row.collectedRevenue)}</td></tr>)}</tbody><tfoot><tr><th>Selected-period total</th><th>{report.kpis.ordersReceived}</th><th>{financialCount(report, report.kpis.successfulPaymentCount)}</th><th>{financial(report, report.kpis.collectedRevenue)}</th></tr></tfoot></FormalTable></section>
 
-        <section className="staff-formal-appendix"><h2>Appendix B — Service Detail</h2><FormalTable label="Service volume detail"><thead><tr><th>Service</th><th>Orders</th><th>Share</th><th>Completed</th><th>Received output</th></tr></thead><tbody>{report.servicePerformance.map((service) => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.ordersReceived}</td><td>{service.percentageOfOrders.toFixed(2)}%</td><td>{service.completedOrders}</td><td>{service.outputQuantity === null ? 'Not available' : `${quantity.format(service.outputQuantity)} ${service.outputUnit}`}</td></tr>)}</tbody></FormalTable><FormalTable label="Service revenue detail"><thead><tr><th>Service</th><th>Successful payments</th><th>Collected revenue</th><th>Average order value</th></tr></thead><tbody>{report.servicePerformance.map((service) => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.successfulPayments}</td><td>{currency.format(service.collectedRevenue)}</td><td>{currency.format(service.averageOrderValue)}</td></tr>)}</tbody></FormalTable></section>
+        <section className="staff-formal-appendix"><h2>Appendix B — Service Detail</h2><FormalTable label="Service volume detail"><thead><tr><th>Service</th><th>Orders</th><th>Share</th><th>Completed</th><th>Received output</th></tr></thead><tbody>{report.servicePerformance.map((service) => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.ordersReceived}</td><td>{service.percentageOfOrders.toFixed(2)}%</td><td>{service.completedOrders}</td><td>{service.outputQuantity === null ? 'Not available' : `${quantity.format(service.outputQuantity)} ${service.outputUnit}`}</td></tr>)}</tbody></FormalTable><FormalTable label="Service revenue detail"><thead><tr><th>Service</th><th>Successful payments</th><th>Collected revenue</th><th>Average order value</th></tr></thead><tbody>{report.servicePerformance.map((service) => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{financialCount(report, service.successfulPayments)}</td><td>{financial(report, service.collectedRevenue)}</td><td>{financial(report, service.averageOrderValue)}</td></tr>)}</tbody></FormalTable></section>
 
         <section className="staff-formal-appendix"><h2>Appendix C — Inventory Movements</h2>{report.resourceUtilization.length ? <><FormalTable label="Inventory movement quantities"><thead><tr><th>Item / base unit</th><th>Restocked</th><th>Adjustment</th><th>System Adjustment</th><th>Transfer Dispatch</th><th>Transfer Receipt</th><th>Transfer Return</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>{report.resourceUtilization.map((item) => <tr key={item.itemCode}><td>{item.itemDisplayName}<small>{item.baseUnit}</small></td><td>{quantity.format(item.manualRestock)}</td><td>{quantity.format(item.manualAdjustment)}</td><td>{quantity.format(item.systemAdjustment)}</td><td>{quantity.format(item.transferDispatch)}</td><td>{quantity.format(item.transferReceipt)}</td><td>{quantity.format(item.transferReturn)}</td><td>{quantity.format(item.automaticConsumption)}</td><td>{quantity.format(item.netMovement)}</td></tr>)}</tbody></FormalTable><FormalTable label="Inventory movement reporting detail"><thead><tr><th>Item</th><th>Reporting-unit consumption</th><th>Transaction count</th></tr></thead><tbody>{report.resourceUtilization.map((item) => <tr key={item.itemCode}><td>{item.itemDisplayName}</td><td>{item.consumptionInReportingUnit === null ? 'Not configured' : `${quantity.format(item.consumptionInReportingUnit)} ${item.reportingUnit}`}</td><td>{item.transactionCount}</td></tr>)}</tbody></FormalTable></> : <p>No inventory movements were recorded during the selected period.</p>}</section>
 
@@ -348,9 +351,9 @@ function SelectivePrintReport({ shopName, report, preparedBy, documentTitle, ret
         <FormalTable label="Key performance indicators"><thead><tr><th>Selected-period measure</th><th>Value</th><th>Current snapshot</th><th>Value</th></tr></thead><tbody>
           <tr><td>Orders received</td><td>{report.kpis.ordersReceived}</td><td>Active orders</td><td>{report.kpis.activeOrders}</td></tr>
           <tr><td>Completed orders</td><td>{report.kpis.completedOrders}</td><td>Current Standard queue</td><td>{report.kpis.currentQueueCount}</td></tr>
-          <tr><td>Successful payments</td><td>{report.kpis.successfulPaymentCount}</td><td>Low-stock items</td><td>{report.kpis.lowStockItems}</td></tr>
-          <tr><td>Collected revenue</td><td>{currency.format(report.kpis.collectedRevenue)}</td><td>Released orders</td><td>{report.kpis.releasedOrders}</td></tr>
-          <tr><td>Average order value</td><td>{currency.format(report.kpis.averageOrderValue)}</td><td>Total customers served</td><td>{report.kpis.totalCustomersServed}</td></tr>
+          <tr><td>Successful payments</td><td>{financialCount(report, report.kpis.successfulPaymentCount)}</td><td>Low-stock items</td><td>{report.kpis.lowStockItems}</td></tr>
+          <tr><td>Collected revenue</td><td>{financial(report, report.kpis.collectedRevenue)}</td><td>Released orders</td><td>{report.kpis.releasedOrders}</td></tr>
+          <tr><td>Average order value</td><td>{financial(report, report.kpis.averageOrderValue)}</td><td>Total customers served</td><td>{report.kpis.totalCustomersServed}</td></tr>
           <tr><td>Registered orders</td><td>{report.kpis.registeredOrders}</td><td>Walk-In orders</td><td>{report.kpis.walkInOrders}</td></tr>
         </tbody></FormalTable>
         <p>Current snapshot values describe branch state at report generation, not the selected period.</p>
@@ -374,10 +377,10 @@ function SelectivePrintReport({ shopName, report, preparedBy, documentTitle, ret
       </FormalSection>}
       {chosen.has('revenue') && <FormalSection number={4} title="Revenue & Payments">
         <FormalTable label="Revenue and payments"><thead><tr><th>Measure</th><th>Amount / count</th><th>Revenue source</th><th>Amount</th></tr></thead><tbody>
-          <tr><td>Collected revenue</td><td>{currency.format(report.revenuePayments.collectedRevenue)}</td><td>Cash</td><td>{currency.format(report.revenuePayments.byPaymentMethod.cash)}</td></tr>
-          <tr><td>Successful payments</td><td>{report.revenuePayments.successfulPaymentCount}</td><td>Counter GCash</td><td>{currency.format(report.revenuePayments.byPaymentMethod.gcashCounter)}</td></tr>
-          <tr><td>Average order value</td><td>{currency.format(report.revenuePayments.averageOrderValue)}</td><td>Online GCash</td><td>{currency.format(report.revenuePayments.byPaymentMethod.gcashOnline)}</td></tr>
-          <tr><td>Registered-order revenue</td><td>{currency.format(report.revenuePayments.byOrderType.registered)}</td><td>Walk-In-order revenue</td><td>{currency.format(report.revenuePayments.byOrderType.walkIn)}</td></tr>
+          <tr><td>Collected revenue</td><td>{financial(report, report.revenuePayments.collectedRevenue)}</td><td>Cash</td><td>{financial(report, report.revenuePayments.byPaymentMethod.cash)}</td></tr>
+          <tr><td>Successful payments</td><td>{financialCount(report, report.revenuePayments.successfulPaymentCount)}</td><td>Counter GCash</td><td>{financial(report, report.revenuePayments.byPaymentMethod.gcashCounter)}</td></tr>
+          <tr><td>Average order value</td><td>{financial(report, report.revenuePayments.averageOrderValue)}</td><td>Online GCash</td><td>{financial(report, report.revenuePayments.byPaymentMethod.gcashOnline)}</td></tr>
+          <tr><td>Registered-order revenue</td><td>{financial(report, report.revenuePayments.byOrderType.registered)}</td><td>Walk-In-order revenue</td><td>{financial(report, report.revenuePayments.byOrderType.walkIn)}</td></tr>
         </tbody></FormalTable>
       </FormalSection>}
       {chosen.has('services') && <FormalSection number={5} title="Service Performance">
@@ -407,15 +410,15 @@ function SelectivePrintReport({ shopName, report, preparedBy, documentTitle, ret
       </FormalSection>}
       {chosen.has('revenue') && <section className="staff-formal-appendix"><h2>Daily Sales</h2>
         <FormalTable label="Daily sales detail"><thead><tr><th>Date</th><th>Orders received</th><th>Successful payments</th><th>Collected revenue</th></tr></thead><tbody>
-          {report.dailySales.map(row => <tr key={row.date}><td>{formatDate(row.date)}</td><td>{row.ordersReceived}</td><td>{row.successfulPayments}</td><td>{currency.format(row.collectedRevenue)}</td></tr>)}
-        </tbody><tfoot><tr><th>Selected-period total</th><th>{report.kpis.ordersReceived}</th><th>{report.kpis.successfulPaymentCount}</th><th>{currency.format(report.kpis.collectedRevenue)}</th></tr></tfoot></FormalTable>
+          {report.dailySales.map(row => <tr key={row.date}><td>{formatDate(row.date)}</td><td>{row.ordersReceived}</td><td>{financialCount(report, row.successfulPayments)}</td><td>{financial(report, row.collectedRevenue)}</td></tr>)}
+        </tbody><tfoot><tr><th>Selected-period total</th><th>{report.kpis.ordersReceived}</th><th>{financialCount(report, report.kpis.successfulPaymentCount)}</th><th>{financial(report, report.kpis.collectedRevenue)}</th></tr></tfoot></FormalTable>
       </section>}
       {chosen.has('services') && <section className="staff-formal-appendix"><h2>Service Detail</h2>
         <FormalTable label="Service volume detail"><thead><tr><th>Service</th><th>Orders</th><th>Share</th><th>Completed</th><th>Received output</th></tr></thead><tbody>
           {report.servicePerformance.map(service => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.ordersReceived}</td><td>{service.percentageOfOrders.toFixed(2)}%</td><td>{service.completedOrders}</td><td>{service.outputQuantity === null ? 'Not available' : `${quantity.format(service.outputQuantity)} ${service.outputUnit}`}</td></tr>)}
         </tbody></FormalTable>
         <FormalTable label="Service revenue detail"><thead><tr><th>Service</th><th>Successful payments</th><th>Collected revenue</th><th>Average order value</th></tr></thead><tbody>
-          {report.servicePerformance.map(service => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.successfulPayments}</td><td>{currency.format(service.collectedRevenue)}</td><td>{currency.format(service.averageOrderValue)}</td></tr>)}
+          {report.servicePerformance.map(service => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{financialCount(report, service.successfulPayments)}</td><td>{financial(report, service.collectedRevenue)}</td><td>{financial(report, service.averageOrderValue)}</td></tr>)}
         </tbody></FormalTable>
       </section>}
       {chosen.has('resources') && <section className="staff-formal-appendix"><h2>Inventory Movements</h2>
@@ -457,13 +460,13 @@ function CategoryPrintReport({ shopName, report, preparedBy, documentTitle, retu
             <p>Selected-period summary from validated order and successful-payment totals. No transaction detail is included.</p>
             <FormalTable label={`${category.title} summary`}><thead><tr><th>Orders received</th><th>Collected revenue</th></tr></thead><tbody><tr>
               <td>{category.id === 'registered-sales' ? report.kpis.registeredOrders : report.kpis.walkInOrders}</td>
-              <td>{currency.format(category.id === 'registered-sales' ? report.revenuePayments.byOrderType.registered : report.revenuePayments.byOrderType.walkIn)}</td>
+              <td>{financial(report, category.id === 'registered-sales' ? report.revenuePayments.byOrderType.registered : report.revenuePayments.byOrderType.walkIn)}</td>
             </tr></tbody></FormalTable></> : null}
           {category.id === 'branch-performance' ? <FormalTable label="Branch performance summary"><thead><tr><th>Branch</th><th>Orders received</th><th>Completed orders</th><th>Collected revenue</th></tr></thead><tbody><tr>
-            <td>{report.report.branchName}</td><td>{report.kpis.ordersReceived}</td><td>{report.kpis.completedOrders}</td><td>{currency.format(report.kpis.collectedRevenue)}</td>
+            <td>{report.report.branchName}</td><td>{report.kpis.ordersReceived}</td><td>{report.kpis.completedOrders}</td><td>{financial(report, report.kpis.collectedRevenue)}</td>
           </tr></tbody></FormalTable> : null}
           {category.id === 'service' ? <FormalTable label="Service performance"><thead><tr><th>Service</th><th>Orders received</th><th>Completed</th><th>Collected revenue</th></tr></thead><tbody>{report.servicePerformance.map(row =>
-            <tr key={row.serviceCode}><td>{row.serviceDisplayName}</td><td>{row.ordersReceived}</td><td>{row.completedOrders}</td><td>{currency.format(row.collectedRevenue)}</td></tr>)}</tbody></FormalTable> : null}
+            <tr key={row.serviceCode}><td>{row.serviceDisplayName}</td><td>{row.ordersReceived}</td><td>{row.completedOrders}</td><td>{financial(report, row.collectedRevenue)}</td></tr>)}</tbody></FormalTable> : null}
           {category.id === 'inventory-status' ? <><p>Current snapshot at report generation; not limited to the selected period.</p><FormalTable label="Inventory status"><thead><tr><th>Item</th><th>On hand</th><th>Minimum</th><th>Status</th></tr></thead><tbody>{report.inventoryStatus.map(row =>
             <tr key={row.itemCode}><td>{row.itemDisplayName}</td><td>{quantity.format(row.quantityOnHand)} {row.baseUnit}</td><td>{quantity.format(row.minimumThreshold)} {row.baseUnit}</td><td>{stockLabel(row.stockStatus)}</td></tr>)}</tbody></FormalTable></> : null}
           {category.id === 'inventory-movement' ? <FormalTable label="Inventory movement"><thead><tr><th>Item</th><th>Restock</th><th>Adjustment</th><th>System Adjustment</th><th>Transfer Dispatch</th><th>Transfer Receipt</th><th>Transfer Return</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>{report.resourceUtilization.map(row =>
@@ -553,7 +556,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
         {[
           { label: 'Orders Received', value: report.kpis.ordersReceived, accent: 'bg-blue-50 text-blue-700', icon: <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg> },
           { label: 'Completed Orders', value: report.kpis.completedOrders, accent: 'bg-emerald-50 text-emerald-700', icon: <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg> },
-          { label: 'Collected Revenue', value: currency.format(report.kpis.collectedRevenue), accent: 'bg-teal-50 text-teal-700', icon: <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 7v10M9 7h4a3 3 0 0 1 0 6H9M7 10h7"/></svg> },
+          { label: collectionLabel(report.financialReconciliation), value: financial(report, report.kpis.collectedRevenue), accent: 'bg-teal-50 text-teal-700', icon: <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 7v10M9 7h4a3 3 0 0 1 0 6H9M7 10h7"/></svg> },
           { label: 'Total Customers Served', value: report.kpis.totalCustomersServed, accent: 'bg-cyan-50 text-cyan-700', icon: <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 4.5a3 3 0 0 1 0 5.8M16.5 14a5 5 0 0 1 4 5"/></svg> },
         ].map((item) => <div key={item.label} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4"><span className={`grid size-10 shrink-0 place-items-center rounded-lg ${item.accent}`}>{item.icon}</span><div className="min-w-0"><p className="text-sm font-semibold text-slate-600">{item.label}</p><p className="mt-1 break-words text-2xl font-extrabold tabular-nums text-[#1f3177]">{item.value}</p></div></div>)}
       </div>
@@ -578,7 +581,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
           <span aria-hidden="true" className="shrink-0 text-teal-700"><svg viewBox="0 0 20 20" className="hidden size-5 fill-none stroke-current stroke-2 group-open:block" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5-5 5 5"/></svg><svg viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-2 group-open:hidden" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 5 5 5-5"/></svg></span>
         </summary>
         <div className="border-t border-teal-200 bg-teal-50/20 px-4 py-4 sm:px-5">
-          <p className="leading-7 text-slate-800">For the selected reporting period, {report.report.branchName} received <strong>{report.kpis.ordersReceived}</strong> orders and completed <strong>{report.kpis.completedOrders}</strong> orders, with collected revenue of <strong>{currency.format(report.kpis.collectedRevenue)}</strong>. {mostFrequent && mostFrequent.ordersReceived > 0 ? `${mostFrequent.serviceDisplayName} was the most frequently ordered service. ` : 'No service orders were received. '}The branch served {customerPhrase}. As of report generation, {report.kpis.lowStockItems} inventory item{report.kpis.lowStockItems === 1 ? ' is' : 's are'} at or below the minimum stock threshold.</p>
+          <p className="leading-7 text-slate-800">For the selected reporting period, {report.report.branchName} received <strong>{report.kpis.ordersReceived}</strong> orders and completed <strong>{report.kpis.completedOrders}</strong> orders, with collected revenue of <strong>{financial(report, report.kpis.collectedRevenue)}</strong>. {mostFrequent && mostFrequent.ordersReceived > 0 ? `${mostFrequent.serviceDisplayName} was the most frequently ordered service. ` : 'No service orders were received. '}The branch served {customerPhrase}. As of report generation, {report.kpis.lowStockItems} inventory item{report.kpis.lowStockItems === 1 ? ' is' : 's are'} at or below the minimum stock threshold.</p>
         </div>
       </details>
     </section>
@@ -634,7 +637,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
         </section>
 
         <section aria-labelledby="revenue-analytics-heading" className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
-          <div className="min-w-0"><p className="text-sm font-semibold text-slate-600">Collected Revenue</p><h3 id="revenue-analytics-heading" className="mt-1 break-words text-3xl font-extrabold tabular-nums text-[#1f3177]">{currency.format(report.kpis.collectedRevenue)}</h3></div>
+          <div className="min-w-0"><p className="text-sm font-semibold text-slate-600">Collected Revenue</p><h3 id="revenue-analytics-heading" className="mt-1 break-words text-3xl font-extrabold tabular-nums text-[#1f3177]">{financial(report, report.kpis.collectedRevenue)}</h3></div>
           <div className="mt-2 min-h-0 flex-1"><DailyTrendChart kind="revenue" points={report.dailySales.map((row) => ({ date: row.date, value: row.collectedRevenue }))} /></div>
         </section>
 
@@ -643,8 +646,8 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
           <div className="grid h-full gap-2.5 sm:grid-cols-2 xl:grid-cols-2 xl:grid-rows-2">
             {[
               { label: 'Completed Orders', value: report.kpis.completedOrders, color: 'bg-emerald-50 text-emerald-700', icon: <><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></> },
-              { label: 'Successful Payments', value: report.kpis.successfulPaymentCount, color: 'bg-teal-50 text-teal-700', icon: <><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></> },
-              { label: 'Average Order Value', value: currency.format(report.kpis.averageOrderValue), color: 'bg-blue-50 text-blue-700', icon: <><circle cx="12" cy="12" r="9"/><path d="M9 7v10M9 7h4a3 3 0 0 1 0 6H9M7 10h7"/></> },
+              { label: 'Successful Payments', value: financialCount(report, report.kpis.successfulPaymentCount), color: 'bg-teal-50 text-teal-700', icon: <><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></> },
+              { label: 'Average Order Value', value: financial(report, report.kpis.averageOrderValue), color: 'bg-blue-50 text-blue-700', icon: <><circle cx="12" cy="12" r="9"/><path d="M9 7v10M9 7h4a3 3 0 0 1 0 6H9M7 10h7"/></> },
               { label: 'Released Orders', value: report.kpis.releasedOrders, color: 'bg-violet-50 text-violet-700', icon: <><path d="M4 13h16l-2 8H6l-2-8Z"/><path d="M8 13V8a4 4 0 0 1 8 0v5M9 17l2 2 4-4"/></> },
             ].map((item) => <div key={item.label} className="flex min-h-0 flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-3"><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold leading-5 text-slate-600">{item.label}</p><span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full ${item.color}`}><svg viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round">{item.icon}</svg></span></div><p className="mt-1.5 break-words text-2xl font-extrabold tabular-nums text-[#1f3177]">{item.value}</p></div>)}
           </div>
@@ -732,20 +735,20 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
     <Section number={4} title="Revenue & Payments">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {[
-          ['Total Collected Revenue', currency.format(report.revenuePayments.collectedRevenue)],
-          ['Successful Payments', report.revenuePayments.successfulPaymentCount],
-          ['Average Order Value', currency.format(report.revenuePayments.averageOrderValue)],
+          ['Total Collected Revenue', financial(report, report.revenuePayments.collectedRevenue)],
+          ['Successful Payments', financialCount(report, report.revenuePayments.successfulPaymentCount)],
+          ['Average Order Value', financial(report, report.revenuePayments.averageOrderValue)],
         ].map(([label, value]) => <article key={label} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4"><h3 className="text-sm font-semibold text-[#19285f]">{label}</h3><p className="mt-2 break-words text-3xl font-extrabold tabular-nums text-[#1f3177]">{value}</p></article>)}
       </div>
 
-      <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-2">
+      {report.financialReconciliation ? <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-2">
         <section aria-labelledby="payment-method-revenue-heading" className="rounded-xl border border-slate-200 bg-white p-4">
           <h3 id="payment-method-revenue-heading" className="font-bold text-[#19285f]">Revenue by payment method</h3>
           <div className="mt-4 space-y-4">{[
             ['Cash', report.revenuePayments.byPaymentMethod.cash, 'bg-blue-500'],
             ['Counter GCash', report.revenuePayments.byPaymentMethod.gcashCounter, 'bg-teal-500'],
             ['Online GCash', report.revenuePayments.byPaymentMethod.gcashOnline, 'bg-cyan-500'],
-          ].map(([label, rawValue, color]) => { const value = Number(rawValue); const percentage = paymentMethodRevenueTotal === 0 ? 0 : (value / paymentMethodRevenueTotal) * 100; return <div key={label}><div className="flex items-center justify-between gap-4 text-sm"><p className="font-semibold text-slate-600">{label}</p><p className="font-bold tabular-nums text-[#1f3177]">{currency.format(value)}</p></div><div className="mt-1.5 flex items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${color}`} style={{ width: `${percentage}%` }}/></div><p className="w-12 text-right text-xs font-semibold tabular-nums text-slate-500">{percentage.toFixed(1)}%</p></div></div> })}</div>
+          ].map(([label, rawValue, color]) => { const value = Number(rawValue); const percentage = paymentMethodRevenueTotal === 0 ? 0 : (value / paymentMethodRevenueTotal) * 100; return <div key={label}><div className="flex items-center justify-between gap-4 text-sm"><p className="font-semibold text-slate-600">{label}</p><p className="font-bold tabular-nums text-[#1f3177]">{financial(report, value)}</p></div><div className="mt-1.5 flex items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${color}`} style={{ width: `${percentage}%` }}/></div><p className="w-12 text-right text-xs font-semibold tabular-nums text-slate-500">{percentage.toFixed(1)}%</p></div></div> })}</div>
         </section>
 
         <section aria-labelledby="order-type-revenue-heading" className="rounded-xl border border-slate-200 bg-white p-4">
@@ -753,9 +756,9 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
           <div className="mt-4 space-y-4">{[
             ['Registered', report.revenuePayments.byOrderType.registered, 'bg-blue-500'],
             ['Walk-In', report.revenuePayments.byOrderType.walkIn, 'bg-teal-500'],
-          ].map(([label, rawValue, color]) => { const value = Number(rawValue); const percentage = orderTypeRevenueTotal === 0 ? 0 : (value / orderTypeRevenueTotal) * 100; return <div key={label}><div className="flex items-center justify-between gap-4 text-sm"><p className="font-semibold text-slate-600">{label}</p><p className="font-bold tabular-nums text-[#1f3177]">{currency.format(value)}</p></div><div className="mt-1.5 flex items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${color}`} style={{ width: `${percentage}%` }}/></div><p className="w-12 text-right text-xs font-semibold tabular-nums text-slate-500">{percentage.toFixed(1)}%</p></div></div> })}</div>
+          ].map(([label, rawValue, color]) => { const value = Number(rawValue); const percentage = orderTypeRevenueTotal === 0 ? 0 : (value / orderTypeRevenueTotal) * 100; return <div key={label}><div className="flex items-center justify-between gap-4 text-sm"><p className="font-semibold text-slate-600">{label}</p><p className="font-bold tabular-nums text-[#1f3177]">{financial(report, value)}</p></div><div className="mt-1.5 flex items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${color}`} style={{ width: `${percentage}%` }}/></div><p className="w-12 text-right text-xs font-semibold tabular-nums text-slate-500">{percentage.toFixed(1)}%</p></div></div> })}</div>
         </section>
-      </div>
+      </div> : <p className="mt-4" role="status">Financial breakdown is temporarily unavailable.</p>}
 
       <h3 className="mt-6 font-bold text-[#19285f]">Daily Sales</h3>
       <section aria-labelledby="daily-sales-activity-heading" className="mt-3 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
@@ -763,14 +766,16 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
         <p className="mt-1 text-sm text-slate-500">Orders received, successful payments, and collected revenue per day.</p>
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{[
           { title: 'Orders Received', total: report.kpis.ordersReceived, kind: 'orders' as const, accent: '#2563eb', areaAccent: '#bfdbfe', points: report.dailySales.map((row) => ({ date: row.date, value: row.ordersReceived })) },
-          { title: 'Successful Payments', total: report.kpis.successfulPaymentCount, kind: 'payments' as const, accent: '#0f766e', areaAccent: '#99f6e4', points: report.dailySales.map((row) => ({ date: row.date, value: row.successfulPayments })) },
-          { title: 'Collected Revenue', total: currency.format(report.kpis.collectedRevenue), kind: 'revenue' as const, accent: '#7c3aed', areaAccent: '#ddd6fe', points: report.dailySales.map((row) => ({ date: row.date, value: row.collectedRevenue })) },
+          ...(report.financialReconciliation ? [
+            { title: 'Successful Payments', total: financialCount(report, report.kpis.successfulPaymentCount), kind: 'payments' as const, accent: '#0f766e', areaAccent: '#99f6e4', points: report.dailySales.map((row) => ({ date: row.date, value: row.successfulPayments })) },
+            { title: 'Collected Revenue', total: financial(report, report.kpis.collectedRevenue), kind: 'revenue' as const, accent: '#7c3aed', areaAccent: '#ddd6fe', points: report.dailySales.map((row) => ({ date: row.date, value: row.collectedRevenue })) },
+          ] : []),
         ].map((chart) => <article key={chart.title} className="flex min-h-52 min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-start justify-between gap-3"><h5 className="text-sm font-semibold text-slate-600">{chart.title}</h5><p className="shrink-0 font-extrabold tabular-nums text-[#1f3177]">{chart.total}</p></div><div className="mt-3 min-h-0 flex-1"><DailyTrendChart kind={chart.kind} accent={chart.accent} areaAccent={chart.areaAccent} points={chart.points} /></div></article>)}
         </div>
 
         <details className="group mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-4 text-sm font-bold text-[#19285f] outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700 [&::-webkit-details-marker]:hidden"><span>View daily breakdown</span><span aria-hidden="true" className="text-slate-500 transition-transform group-open:rotate-90">›</span></summary>
-          <div className="border-t border-slate-200"><TableWrap><table className="min-w-[40rem] w-full text-left"><thead className="bg-[#243b81] text-white"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3 text-right">Orders Received</th><th className="px-4 py-3 text-right">Successful Payments</th><th className="px-4 py-3 text-right">Collected Revenue</th></tr></thead><tbody className="divide-y divide-slate-200">{report.dailySales.map((row) => <tr key={row.date}><td className="px-4 py-3">{formatDate(row.date)}</td><td className="px-4 py-3 text-right">{row.ordersReceived}</td><td className="px-4 py-3 text-right">{row.successfulPayments}</td><td className="px-4 py-3 text-right font-semibold">{currency.format(row.collectedRevenue)}</td></tr>)}</tbody><tfoot className="bg-slate-100 font-bold"><tr><td className="px-4 py-3">Selected-period total</td><td className="px-4 py-3 text-right">{report.kpis.ordersReceived}</td><td className="px-4 py-3 text-right">{report.kpis.successfulPaymentCount}</td><td className="px-4 py-3 text-right">{currency.format(report.kpis.collectedRevenue)}</td></tr></tfoot></table></TableWrap></div>
+          <div className="border-t border-slate-200"><TableWrap><table className="min-w-[40rem] w-full text-left"><thead className="bg-[#243b81] text-white"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3 text-right">Orders Received</th><th className="px-4 py-3 text-right">Successful Payments</th><th className="px-4 py-3 text-right">Collected Revenue</th></tr></thead><tbody className="divide-y divide-slate-200">{report.dailySales.map((row) => <tr key={row.date}><td className="px-4 py-3">{formatDate(row.date)}</td><td className="px-4 py-3 text-right">{row.ordersReceived}</td><td className="px-4 py-3 text-right">{financialCount(report, row.successfulPayments)}</td><td className="px-4 py-3 text-right font-semibold">{financial(report, row.collectedRevenue)}</td></tr>)}</tbody><tfoot className="bg-slate-100 font-bold"><tr><td className="px-4 py-3">Selected-period total</td><td className="px-4 py-3 text-right">{report.kpis.ordersReceived}</td><td className="px-4 py-3 text-right">{financialCount(report, report.kpis.successfulPaymentCount)}</td><td className="px-4 py-3 text-right">{financial(report, report.kpis.collectedRevenue)}</td></tr></tfoot></table></TableWrap></div>
         </details>
       </section>
     </Section>
@@ -783,8 +788,8 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
           <td className="px-4 py-3 text-right tabular-nums">{service.ordersReceived}</td>
           <td className="w-36 px-4 py-3"><div className="text-right font-semibold tabular-nums text-slate-700">{service.percentageOfOrders.toFixed(2)}%</div><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-500" style={{ width: `${service.percentageOfOrders}%` }}/></div></td>
           <td className="px-4 py-3 text-right tabular-nums">{service.completedOrders}</td>
-          <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#1f3177]">{currency.format(service.collectedRevenue)}</td>
-          <td className="px-4 py-3 text-right tabular-nums">{currency.format(service.averageOrderValue)}</td>
+          <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#1f3177]">{financial(report, service.collectedRevenue)}</td>
+          <td className="px-4 py-3 text-right tabular-nums">{financial(report, service.averageOrderValue)}</td>
           <td className="px-4 py-3 text-right">{service.outputQuantity === null ? 'Not available' : `${quantity.format(service.outputQuantity)} ${service.outputUnit}`}</td>
         </tr>)}</tbody>
       </table></TableWrap>

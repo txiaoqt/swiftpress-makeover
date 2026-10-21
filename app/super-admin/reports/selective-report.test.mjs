@@ -239,7 +239,7 @@ test('each Super Admin category renders under the selected branch without changi
     assert.equal(calls[0].branch, branchId)
     assert.match(html, /Fixture Branch/)
     assert.match(html, new RegExp(category.title))
-    for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.ok(html.includes(heading))
+    for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.equal(html.split(heading).length - 1, 1)
   }
   const registered = await renderPrint({ mode: 'categories', category: 'registered-sales', period: 'day' })
   assert.match(registered, /Registered Sales/)
@@ -252,7 +252,7 @@ test('combined categories, default full report, and malformed category requests 
   assert.ok(combined.indexOf('Walk-in Sales') < combined.indexOf('Service'))
   assert.ok(combined.indexOf('Service') < combined.indexOf('Inventory Movement'))
   assert.match(combined, /All branches/)
-  for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.equal(combined.split(heading).length - 1, 3)
+  for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.equal(combined.split(heading).length - 1, 1)
   assert.match(await renderPrint({ mode: 'categories', category: 'full', period: 'day' }), /Executive Summary/)
   for (const category of [undefined, 'unknown', ['service', 'service'], ['full', 'service']]) {
     calls.length = 0
@@ -283,4 +283,18 @@ test('Full Super Admin print preserves cancellation history in all-branch and br
     }
     assert.doesNotMatch(await renderPrint({ period: 'day', mode: 'categories', category: 'inventory-status' }), /CANCELLED-SUPER-FIXTURE/)
   } finally { cancellationHistory = null }
+})
+
+
+test('all enterprise categories have one opening narrative and retain detail order', async () => {
+  const categories = superAdminReportCategories.slice(1)
+  const html = await renderPrint({ mode: 'categories', category: categories.map(category => category.id), period: 'day' })
+  for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) {
+    assert.equal(html.split(heading).length - 1, 1)
+  }
+  categories.forEach((category, index) => assert.ok(html.includes(`${index + 3}. ${category.title}`)))
+  assert.ok(html.indexOf('2. KEY FINDINGS AND MANAGEMENT ANALYSIS') < html.indexOf('3. Registered Sales'))
+  for (const label of ['Registered Sales summary', 'Walk-in Sales summary', 'Service performance', 'Branch performance', 'Inventory status', 'Inventory movement', 'Tarpaulin production']) {
+    assert.ok(html.includes(`aria-label="${label}"`), label)
+  }
 })

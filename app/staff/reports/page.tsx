@@ -1,4 +1,4 @@
-import { categoryAnalysis } from '../../../lib/reporting/category-analysis'
+import { selectedReportAnalysis } from '../../../lib/reporting/category-analysis'
 import { CancelledOrders } from '../../../components/order/cancelled-orders'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
@@ -447,6 +447,7 @@ function CategoryPrintReport({ shopName, report, preparedBy, documentTitle, retu
   categories: Extract<ReportCategorySelection, { mode: 'selected' }>['categories']
 }) {
   const chosen = new Set(categories)
+  const analysis = selectedReportAnalysis(categories, report, amount => financial(report, amount))
   return <main className="staff-report-print px-4 py-8 sm:px-6"><div className="mx-auto max-w-5xl">
     <PrintReportControl returnUrl={returnUrl} title={documentTitle} />
     <article className="staff-report-document staff-formal-report">
@@ -457,18 +458,14 @@ function CategoryPrintReport({ shopName, report, preparedBy, documentTitle, retu
           <div><dt>Reporting period</dt><dd>{formatDate(report.report.startDate)} – {formatDate(report.report.endDate)}</dd></div>
           <div><dt>Generated</dt><dd>{reportDateTime.format(new Date(report.report.generatedAt))} (Asia/Manila)</dd></div>
           <div><dt>Prepared by</dt><dd>{preparedBy}</dd></div></dl></header>
-      {reportCategories.filter(category => category.id !== 'full' && chosen.has(category.id)).map((category, index) =>
-        <FormalSection key={category.id} number={index + 1} title={category.title}>
-          {(() => {
-            const analysis = categoryAnalysis(category.id, report, amount => financial(report, amount))
-            return <>
-              <h3>EXECUTIVE SUMMARY</h3><p>{analysis.summary}</p>
-              <h3>1. INTRODUCTION AND REPORT PURPOSE</h3><p>{analysis.introduction}</p>
-              <h3>2. KEY FINDINGS AND MANAGEMENT ANALYSIS</h3>
-              <ul>{analysis.findings.map((finding, index) => <li key={index}>{finding}</li>)}</ul>
-            </>
-          })()}
 
+      <section className="staff-formal-summary" aria-label="Executive Summary"><h2>EXECUTIVE SUMMARY</h2><p>{analysis.summary}</p></section>
+      <FormalSection number={1} title="INTRODUCTION AND REPORT PURPOSE"><p>{analysis.introduction}</p></FormalSection>
+      <FormalSection number={2} title="KEY FINDINGS AND MANAGEMENT ANALYSIS">
+        <ul className="staff-formal-findings">{analysis.findings.map((finding, index) => <li key={index}>{finding}</li>)}</ul>
+      </FormalSection>
+      {reportCategories.filter(category => category.id !== 'full' && chosen.has(category.id)).map((category, index) =>
+        <FormalSection key={category.id} number={index + 3} title={category.title}>
           {category.id === 'registered-sales' || category.id === 'walk-in-sales' ? <>
             <p>Selected-period summary from validated order and successful-payment totals. No transaction detail is included.</p>
             <FormalTable label={`${category.title} summary`}><thead><tr><th>Orders received</th><th>Collected revenue</th></tr></thead><tbody><tr>

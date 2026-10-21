@@ -1,4 +1,4 @@
-import { categoryAnalysis } from '../../../../lib/reporting/category-analysis'
+import { selectedReportAnalysis } from '../../../../lib/reporting/category-analysis'
 import { reportFinancialValue } from '../../../../lib/payments/reporting-classification'
 import { CancelledOrders } from '../../../../components/order/cancelled-orders'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
@@ -274,6 +274,7 @@ function CategoryReport({ shopName, report, backHref, categories }: {
   categories: Extract<SuperAdminReportCategorySelection, { mode: 'selected' }>['categories']
 }) {
   const chosen = new Set(categories)
+  const analysis = selectedReportAnalysis(categories, report, amount => financial(report, amount))
   const scope = report.report.scope === 'all_branches' ? 'All branches' : report.report.selected_branch_name ?? 'Selected branch'
   return <main className="staff-report-print px-4 py-8 sm:px-6"><div className="mx-auto max-w-5xl">
     <ReportPrintControl backHref={backHref} title={`SwiftPress Selected Report Categories — ${scope}`}/>
@@ -284,18 +285,14 @@ function CategoryReport({ shopName, report, backHref, categories }: {
         <div><dt>Reporting Period</dt><dd>{formatDate(report.report.start_date)} – {formatDate(report.report.end_date)}</dd></div>
         <div><dt>Generated</dt><dd>{dateTime.format(new Date(report.report.generated_at))} (Asia/Manila)</dd></div>
         <div><dt>Prepared By</dt><dd>Super Admin</dd></div></dl></header>
-      {superAdminReportCategories.filter(category => category.id !== 'full' && chosen.has(category.id)).map((category, index) =>
-        <Section key={category.id} number={index + 1} title={category.title}>
-          {(() => {
-            const analysis = categoryAnalysis(category.id, report, amount => financial(report, amount))
-            return <>
-              <h3>EXECUTIVE SUMMARY</h3><p>{analysis.summary}</p>
-              <h3>1. INTRODUCTION AND REPORT PURPOSE</h3><p>{analysis.introduction}</p>
-              <h3>2. KEY FINDINGS AND MANAGEMENT ANALYSIS</h3>
-              <ul>{analysis.findings.map((finding, index) => <li key={index}>{finding}</li>)}</ul>
-            </>
-          })()}
 
+      <section className="staff-formal-summary" aria-label="Executive Summary"><h2>EXECUTIVE SUMMARY</h2><p>{analysis.summary}</p></section>
+      <Section number={1} title="INTRODUCTION AND REPORT PURPOSE"><p>{analysis.introduction}</p></Section>
+      <Section number={2} title="KEY FINDINGS AND MANAGEMENT ANALYSIS">
+        <ul className="staff-formal-findings">{analysis.findings.map((finding, index) => <li key={index}>{finding}</li>)}</ul>
+      </Section>
+      {superAdminReportCategories.filter(category => category.id !== 'full' && chosen.has(category.id)).map((category, index) =>
+        <Section key={category.id} number={index + 3} title={category.title}>
           {category.id === 'registered-sales' || category.id === 'walk-in-sales' ? <>
             <p>Selected-period summary from validated order and successful-payment totals. No transaction detail is included.</p>
             <Table label={`${category.title} summary`} columns={['Orders received', 'Collected Revenue']} rows={[[

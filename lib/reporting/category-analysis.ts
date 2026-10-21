@@ -2,80 +2,172 @@ import type { BranchAdminReport } from '../staff/branch-admin-reports'
 import type { SuperAdminReport } from '../super-admin/reporting-and-export'
 import type { ReportCategoryId } from '../staff/selective-report-sections'
 
+type SelectedCategory = Exclude<ReportCategoryId, 'full'>
 type Analysis = { summary: string; introduction: string; findings: string[] }
+type Activity = { name: string; received: number; completed: number }
+type AnalysisData = {
+  scope: string; start: string; end: string
+  registered: { orders: number; revenue: number | null }
+  walkIn: { orders: number; revenue: number | null }
+  services: Activity[]; branches: Activity[]
+  stock: string[]
+  movements: { transactions: number; net: number; estimatedInk: boolean }[]
+  tarpaulin: { received: number; completed: number; pieces: number; area: number }
+}
+const titles: Record<SelectedCategory, string> = {
+  'registered-sales': 'Registered Sales', 'walk-in-sales': 'Walk-in Sales', service: 'Service',
+  'branch-performance': 'Branch Performance', 'inventory-status': 'Inventory Status',
+  'inventory-movement': 'Inventory Movement', 'tarpaulin-production': 'Tarpaulin Production',
+}
 const quantity = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 4 })
+const percent = (part: number, total: number) => new Intl.NumberFormat('en-PH', { style: 'percent', maximumFractionDigits: 1 }).format(part / total)
+const list = (values: string[]) => new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(values)
+const amount = (available: boolean, value: number) => available && Number.isFinite(value) && value >= 0 ? value : null
 
-// Only selected-category renderers call this helper. Financial formatting retains
-// the caller's existing reconciliation/unavailable-value policy.
-export function categoryAnalysis(category: ReportCategoryId, report: BranchAdminReport | SuperAdminReport,
-  financial: (amount: number) => string | number): Analysis {
-  const branch = 'servicePerformance' in report ? report : null
-  const enterprise = 'service_performance' in report ? report : null
-  const scope = branch ? branch.report.branchName : enterprise!.report.scope === 'all_branches'
-    ? 'All branches' : enterprise!.report.selected_branch_name ?? 'Selected branch'
-  const start = branch ? branch.report.startDate : enterprise!.report.start_date
-  const end = branch ? branch.report.endDate : enterprise!.report.end_date
-  const period = `${start} to ${end}, inclusive (Asia/Manila)`
-  const introduction = (subject: string, purpose: string) =>
-    `${subject} for ${scope}, covering ${period}. ${purpose}`
-  const cohorts = 'Orders received and orders completed are separate period measures and may describe different order cohorts; they do not establish a completion rate.'
-  switch (category) {
-    case 'registered-sales':
-    case 'walk-in-sales': {
-      const registered = category === 'registered-sales'
-      const label = registered ? 'Registered' : 'Walk-in'
-      const orders = branch ? registered ? branch.kpis.registeredOrders : branch.kpis.walkInOrders
-        : registered ? enterprise!.kpis.registered_orders : enterprise!.kpis.walk_in_orders
-      const revenue = branch ? registered ? branch.revenuePayments.byOrderType.registered : branch.revenuePayments.byOrderType.walkIn
-        : registered ? enterprise!.revenue_payments.by_order_type.registered : enterprise!.revenue_payments.by_order_type.walk_in
-      return {
-        summary: `${label} sales: orders received, ${orders}; collected revenue, ${financial(revenue)}.`,
-        introduction: introduction(`${label} sales`, `This category supports review of the existing ${label} order channel and its successful-payment collections.`),
-        findings: [orders === 0 ? `No ${label} orders were received during this period; this alone does not indicate poor performance.`
-          : `${orders} ${label} orders were received during this period.`,
-          `Collected revenue is ${financial(revenue)}, subject to the existing successful-payment and cancellation/exception rules. Receipt timing and order-received timing may differ; this summary contains no transaction-level detail.`],
+// Role-specific adapters retain the authorized scope and gate every financial
+// value with the existing reconciliation contract. No protected reads occur here.
+function branchData(report: BranchAdminReport): AnalysisData {
+  const available = report.financialReconciliation != null
+  return {
+    scope: report.report.branchName, start: report.report.startDate, end: report.report.endDate,
+    registered: { orders: report.kpis.registeredOrders, revenue: amount(available, report.revenuePayments.byOrderType.registered) },
+    walkIn: { orders: report.kpis.walkInOrders, revenue: amount(available, report.revenuePayments.byOrderType.walkIn) },
+    services: report.servicePerformance.map(row => ({ name: row.serviceDisplayName, received: row.ordersReceived, completed: row.completedOrders })),
+    branches: [{ name: report.report.branchName, received: report.kpis.ordersReceived, completed: report.kpis.completedOrders }],
+    stock: report.inventoryStatus.map(row => row.stockStatus),
+    movements: report.resourceUtilization.map(row => ({ transactions: row.transactionCount, net: row.netMovement,
+      estimatedInk: row.itemCode.endsWith('_ink') && row.automaticConsumption > 0 })),
+    tarpaulin: { received: report.tarpaulinProduction.ordersReceived, completed: report.tarpaulinProduction.completedOrders,
+      pieces: report.tarpaulinProduction.piecesReceived, area: report.tarpaulinProduction.squareFeetReceived },
+  }
+}
+function enterpriseData(report: SuperAdminReport): AnalysisData {
+  const available = report.financialReconciliation != null
+  return {
+    scope: report.report.scope === 'all_branches' ? 'All branches' : report.report.selected_branch_name ?? 'Selected branch',
+    start: report.report.start_date, end: report.report.end_date,
+    registered: { orders: report.kpis.registered_orders, revenue: amount(available, report.revenue_payments.by_order_type.registered) },
+    walkIn: { orders: report.kpis.walk_in_orders, revenue: amount(available, report.revenue_payments.by_order_type.walk_in) },
+    services: report.service_performance.map(row => ({ name: row.service_display_name, received: row.orders_received, completed: row.completed_orders })),
+    branches: report.branch_performance.map(row => ({ name: row.branch_name, received: row.orders_received, completed: row.completed_orders })),
+    stock: report.inventory_status.map(row => row.stock_status),
+    movements: report.resource_utilization.map(row => ({ transactions: row.transaction_count, net: row.net_movement,
+      estimatedInk: row.item_code.endsWith('_ink') && row.automatic_consumption > 0 })),
+    tarpaulin: { received: report.tarpaulin_production.orders_received, completed: report.tarpaulin_production.completed_orders,
+      pieces: report.tarpaulin_production.pieces_received, area: report.tarpaulin_production.square_feet_received },
+  }
+}
+
+function activityFinding(rows: Activity[], subject: 'service' | 'branch'): string {
+  if (rows.length === 0) return `No ${subject} activity summaries were returned for this scope and period.`
+  const total = rows.reduce((sum, row) => sum + row.received, 0)
+  const completed = rows.reduce((sum, row) => sum + row.completed, 0)
+  if (total === 0) return `No order intake was recorded across the ${rows.length} reported ${subject} entries; ${completed} orders were completed during the period. Zero intake alone is not evidence of poor performance.`
+  if (rows.length === 1) return `${rows[0].name} recorded ${total} orders received and ${completed} orders completed. These describe intake and completion activity separately.`
+  const highest = Math.max(...rows.map(row => row.received))
+  const leaders = rows.filter(row => row.received === highest).map(row => row.name)
+  return `${list(leaders)} ${leaders.length === 1 ? 'has' : 'share'} the highest recorded ${subject} intake at ${highest} orders${leaders.length > 1 ? ' each' : ''} (${percent(highest, total)} of the reported ${subject} intake per entry). This identifies the largest incoming workload, not a ranking of efficiency or service quality.`
+}
+
+function activitySummary(rows: Activity[], subject: 'service' | 'branch'): string {
+  if (rows.length === 0) return `No ${subject} activity summaries were returned.`
+  const total = rows.reduce((sum, row) => sum + row.received, 0)
+  if (total === 0) return `No order intake was recorded across the reported ${subject} entries.`
+  if (rows.length === 1) return `${rows[0].name} received ${total} orders within the reporting scope.`
+  const highest = Math.max(...rows.map(row => row.received))
+  const leaders = rows.filter(row => row.received === highest).map(row => row.name)
+  return `${list(leaders)} ${leaders.length === 1 ? 'accounts' : 'each account'} for ${percent(highest, total)} of recorded ${subject} intake, the largest share in the selected scope.`
+}
+
+export function selectedReportAnalysis(categories: readonly SelectedCategory[], report: BranchAdminReport | SuperAdminReport,
+  financial: (value: number) => string | number): Analysis {
+  if (categories.length === 0 || new Set(categories).size !== categories.length || categories.some(id => !Object.hasOwn(titles, id))) {
+    throw new Error('Report analysis requires a valid selected-category list.')
+  }
+  const data = 'servicePerformance' in report ? branchData(report) : enterpriseData(report)
+  const chosen = new Set(categories)
+  const summary: string[] = []
+  const findings: string[] = []
+  const purposes: string[] = []
+  const money = (value: number | null) => value === null ? 'Temporarily unavailable' : financial(value)
+  const bothSales = chosen.has('registered-sales') && chosen.has('walk-in-sales')
+  if (bothSales) {
+    const { registered, walkIn } = data
+    const orders = registered.orders + walkIn.orders
+    const distribution = orders > 0
+      ? `Registered orders account for ${percent(registered.orders, orders)} and Walk-in orders for ${percent(walkIn.orders, orders)} of the ${orders} orders received across the two channels.`
+      : 'Neither channel recorded orders received in the selected period.'
+    summary.push(distribution)
+    findings.push(`Sales channel mix: ${registered.orders} Registered and ${walkIn.orders} Walk-in orders were received. ${orders > 0 ? 'The intake shares indicate the relative demand served through each channel.' : 'No order-share comparison is defined when total intake is zero.'}`)
+    if (registered.revenue === null || walkIn.revenue === null) {
+      findings.push('Collected revenue: Temporarily unavailable. Financial comparisons and revenue shares are withheld because reconciled channel values are unavailable.')
+    } else {
+      const revenue = registered.revenue + walkIn.revenue
+      findings.push(`Reconciled collected revenue is ${money(registered.revenue)} for Registered Sales and ${money(walkIn.revenue)} for Walk-in Sales. ${revenue > 0 ? `Their shares of combined channel collections are ${percent(registered.revenue, revenue)} and ${percent(walkIn.revenue, revenue)}, respectively.` : 'Both channels have zero collected revenue; revenue shares are undefined.'} Order shares measure intake, while revenue shares measure successful-payment collections; their timing can differ, so no payment-per-received-order average is inferred.`)
+    }
+    purposes.push('compare channel demand and reconciled collections as separate measures')
+  }
+  for (const category of categories) {
+    switch (category) {
+      case 'registered-sales':
+      case 'walk-in-sales': {
+        if (bothSales) break
+        const label = titles[category]
+        const channel = category === 'registered-sales' ? data.registered : data.walkIn
+        summary.push(`${label} recorded ${channel.orders} orders received; collected revenue: ${money(channel.revenue)}.`)
+        findings.push(`${label}: ${channel.orders > 0 ? 'The recorded intake measures demand through this channel.' : 'No orders were received; this alone does not indicate poor performance.'} Successful-payment collections are ${money(channel.revenue)}. Receipt timing may differ from order intake, so these figures do not establish an average payment per received order.`)
+        purposes.push('review selected-channel demand and reconciled collections')
+        break
+      }
+      case 'service': {
+        summary.push(activitySummary(data.services, 'service'))
+        findings.push(activityFinding(data.services, 'service'))
+        purposes.push('identify the composition of incoming service workload')
+        break
+      }
+      case 'branch-performance': {
+        summary.push(activitySummary(data.branches, 'branch'))
+        findings.push(activityFinding(data.branches, 'branch'))
+        purposes.push('review the distribution of recorded branch activity')
+        break
+      }
+      case 'inventory-status': {
+        const out = data.stock.filter(status => status === 'out_of_stock').length
+        const low = data.stock.filter(status => status === 'low_stock').length
+        summary.push(data.stock.length ? `Current stock requires attention for ${out + low} of ${data.stock.length} item balances (${out} Out of Stock; ${low} Low Stock).` : 'No current inventory balances were returned.')
+        findings.push(data.stock.length ? `Stock availability: ${out + low} balances (${percent(out + low, data.stock.length)}) meet the existing stock-alert definitions. ${out + low > 0 ? 'Review the listed affected balances for replenishment, using their actual base-unit quantities and thresholds.' : 'No returned balance is currently Low Stock or Out of Stock.'}` : 'Inventory availability cannot be assessed without returned balances.')
+        purposes.push('identify current replenishment priorities')
+        break
+      }
+      case 'inventory-movement': {
+        const count = data.movements.reduce((sum, row) => sum + row.transactions, 0)
+        summary.push(data.movements.length ? `Period inventory activity represents ${count} transactions across ${data.movements.length} item movement summaries.` : 'No inventory movement summaries were returned.')
+        findings.push(data.movements.length ? `Movement pattern: ${data.movements.filter(row => row.net < 0).length} item balances have a negative net movement, ${data.movements.filter(row => row.net > 0).length} have a positive net movement and ${data.movements.filter(row => row.net === 0).length} have zero net movement. Negative net movement identifies stock reduction during the period, not an Out of Stock classification. Quantities remain in the base unit of each item and are not combined across unlike units.` : 'No inventory movement summaries were returned for the selected period.')
+        if (data.movements.some(row => row.estimatedInk)) findings.push('Automatic ink consumption in the movement detail is a provisional material estimate, not a physical printer measurement.')
+        purposes.push('review period stock-flow and reconciliation patterns')
+        break
+      }
+      case 'tarpaulin-production': {
+        const t = data.tarpaulin
+        summary.push(`Tarpaulin intake comprises ${t.received} orders and ${quantity.format(t.area)} square feet.`)
+        findings.push(`Tarpaulin workload: ${quantity.format(t.pieces)} pieces and ${quantity.format(t.area)} square feet were received; ${t.completed} orders were completed during the period. Intake area describes incoming production demand, not completed output or Standard queue capacity. ${t.received === 0 ? 'Zero intake alone does not indicate poor performance.' : ''}`.trim())
+        purposes.push('assess incoming Tarpaulin production demand')
+        break
       }
     }
-    case 'service': {
-      const rows = branch ? branch.servicePerformance.map(row => ({ name: row.serviceDisplayName, received: row.ordersReceived, completed: row.completedOrders, revenue: row.collectedRevenue }))
-        : enterprise!.service_performance.map(row => ({ name: row.service_display_name, received: row.orders_received, completed: row.completed_orders, revenue: row.collected_revenue }))
-      return { summary: `${rows.reduce((total, row) => total + row.received, 0)} orders were received and ${rows.reduce((total, row) => total + row.completed, 0)} orders were completed across ${rows.length} reported services. These are separate period measures.`,
-        introduction: introduction('Service activity', 'This category supports production planning and review of the reported service mix.'),
-        findings: [...(rows.length ? rows.map(row => `${row.name}: orders received, ${row.received}; orders completed, ${row.completed}; collected revenue, ${financial(row.revenue)}.`)
-          : ['No service summaries were returned for this scope and period.']), cohorts] }
-    }
-    case 'branch-performance': {
-      const rows = branch ? [{ name: branch.report.branchName, received: branch.kpis.ordersReceived, completed: branch.kpis.completedOrders, revenue: branch.kpis.collectedRevenue }]
-        : enterprise!.branch_performance.map(row => ({ name: row.branch_name, received: row.orders_received, completed: row.completed_orders, revenue: row.collected_revenue }))
-      return { summary: `${rows.reduce((total, row) => total + row.received, 0)} orders were received and ${rows.reduce((total, row) => total + row.completed, 0)} orders were completed across ${rows.length} reported branches. These are separate period measures.`,
-        introduction: introduction('Branch performance', 'This category supports review of branch order activity and collected revenue without assigning unsupported performance rankings.'),
-        findings: [...(rows.length ? rows.map(row => `${row.name}: orders received, ${row.received}; orders completed, ${row.completed}; collected revenue, ${financial(row.revenue)}.`)
-          : ['No branch performance summaries were returned.']), cohorts, 'Zero activity alone does not indicate poor branch performance.'] }
-    }
-    case 'inventory-status': {
-      const statuses = branch ? branch.inventoryStatus.map(row => row.stockStatus) : enterprise!.inventory_status.map(row => row.stock_status)
-      return { summary: `The current inventory snapshot contains ${statuses.length} item balances: ${statuses.filter(status => status === 'out_of_stock').length} Out of Stock and ${statuses.filter(status => status === 'low_stock').length} Low Stock.`,
-        introduction: `Inventory status for ${scope} at report generation. This is a current snapshot, not activity limited to ${period}. It supports replenishment review using authoritative base-unit balances and thresholds.`,
-        findings: [statuses.length ? `${statuses.filter(status => status === 'in_stock').length} item balances are In Stock. Review the listed Low Stock and Out of Stock balances for replenishment.` : 'No inventory balances were returned for this scope.',
-          'Stock classifications retain the database definitions. This snapshot does not establish historical stock levels or period consumption.'] }
-    }
-    case 'inventory-movement': {
-      const rows = branch ? branch.resourceUtilization.map(row => ({ transactions: row.transactionCount, net: row.netMovement }))
-        : enterprise!.resource_utilization.map(row => ({ transactions: row.transaction_count, net: row.net_movement }))
-      return { summary: `${rows.reduce((total, row) => total + row.transactions, 0)} inventory transactions are represented across ${rows.length} item movement summaries.`,
-        introduction: introduction('Inventory movements', 'This category supports reconciliation of restock, adjustments, interbranch transfers and automatic consumption in the base unit of each item.'),
-        findings: [rows.length ? `${rows.filter(row => row.net > 0).length} item balances show a positive net movement, ${rows.filter(row => row.net < 0).length} show a negative net movement and ${rows.filter(row => row.net === 0).length} show zero net movement. Quantities remain item-specific and are not summed across unlike units.` : 'No inventory movement summaries were returned for this scope and period.',
-          'Automatic ink consumption remains a provisional material estimate, not a physical printer measurement. Period movements are not current stock balances.'] }
-    }
-    case 'tarpaulin-production': {
-      const data = branch ? branch.tarpaulinProduction : { ordersReceived: enterprise!.tarpaulin_production.orders_received,
-        completedOrders: enterprise!.tarpaulin_production.completed_orders, piecesReceived: enterprise!.tarpaulin_production.pieces_received,
-        squareFeetReceived: enterprise!.tarpaulin_production.square_feet_received }
-      return { summary: `Tarpaulin production recorded ${data.ordersReceived} orders received and ${data.completedOrders} orders completed.`,
-        introduction: introduction('Tarpaulin production', 'This category supports review of the separate Tarpaulin production lane and incoming physical workload.'),
-        findings: [`Received workload totals ${quantity.format(data.piecesReceived)} pieces and ${quantity.format(data.squareFeetReceived)} square feet; these are intake measures, not completed output.`, cohorts,
-          data.ordersReceived === 0 ? 'No Tarpaulin orders were received during this period; zero intake alone does not indicate poor performance.' : 'Tarpaulin activity is evaluated separately from Standard queue performance.'] }
-    }
-    default: throw new Error('Category analysis requires a selected report category.')
+  }
+  if (chosen.has('inventory-status') && chosen.has('inventory-movement')) {
+    findings.push('Read the current stock alerts alongside the period movement patterns when reviewing replenishment. The snapshot and activity cover different time bases; these data alone do not establish opening balances or the cause of a current shortage.')
+  }
+  if (chosen.has('service') || chosen.has('branch-performance') || chosen.has('tarpaulin-production')) {
+    findings.push('Orders received and orders completed are separate period measures and may represent different cohorts; no completion rate is inferred.')
+  }
+  const timing = chosen.has('inventory-status')
+    ? categories.length === 1 ? 'Inventory Status is a current snapshot at report generation, not a historical period balance.' : 'Inventory Status is a current snapshot at report generation; the other selected subjects describe period activity.'
+    : 'The selected subjects describe activity within the reporting period.'
+  return {
+    summary: summary.join(' '),
+    introduction: `This report covers ${list(categories.map(id => titles[id]))} for ${data.scope}, for ${data.start} to ${data.end}, inclusive (Asia/Manila). Its purpose is to ${list([...new Set(purposes)])}. ${timing}`,
+    findings,
   }
 }

@@ -222,7 +222,7 @@ test('every Branch Admin category renders from the assigned-branch payload only'
     reads = 0
     const html = await renderCategories(category.id)
     assert.equal(reads, 1)
-    for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.ok(html.includes(heading))
+    for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.equal(html.split(heading).length - 1, 1)
     assert.match(html, /Fixture Branch/)
     assert.match(html, new RegExp(category.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
     assert.equal((html.match(/staff-formal-section/g) ?? []).length >= 1, true)
@@ -238,7 +238,7 @@ test('multiple categories stay in registry order and malformed inputs fail befor
   assert.ok(html.indexOf('Registered Sales') < html.indexOf('Service'))
   assert.ok(html.indexOf('Service') < html.indexOf('Inventory Movement'))
   assert.equal((html.match(/Selected Branch Report Categories/g) ?? []).length, 1)
-  for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.equal(html.split(heading).length - 1, 3)
+  for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.equal(html.split(heading).length - 1, 1)
   for (const extra of [{ category: ['service', 'service'] }, { category: 'unknown' }, { category: undefined },
     { category: 'service', section: 'revenue' }]) {
     reads = 0
@@ -275,9 +275,23 @@ test('category narratives handle empty data and zero intake without inventing pe
   const prior = { services: report.servicePerformance, movements: report.resourceUtilization, stock: report.inventoryStatus }
   report.servicePerformance = []; report.resourceUtilization = []; report.inventoryStatus = []
   try {
-    assert.match(await renderCategories('service'), /No service summaries were returned/)
+    assert.match(await renderCategories('service'), /No service activity summaries were returned/)
     assert.match(await renderCategories('inventory-movement'), /No inventory movement summaries were returned/)
-    assert.match(await renderCategories('inventory-status'), /No inventory balances were returned/)
-    assert.match(await renderCategories('tarpaulin-production'), /zero intake alone does not indicate poor performance/)
+    assert.match(await renderCategories('inventory-status'), /No current inventory balances were returned/)
+    assert.match(await renderCategories('tarpaulin-production'), /Zero intake alone does not indicate poor performance/)
   } finally { report.servicePerformance = prior.services; report.resourceUtilization = prior.movements; report.inventoryStatus = prior.stock }
+})
+
+
+test('all seven categories have one opening narrative before unchanged detail tables', async () => {
+  const categories = selection.reportCategories.slice(1)
+  const html = await renderCategories(categories.map(category => category.id))
+  for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) {
+    assert.equal(html.split(heading).length - 1, 1)
+  }
+  categories.forEach((category, index) => assert.ok(html.includes(`${index + 3}. ${category.title}`)))
+  assert.ok(html.indexOf('2. KEY FINDINGS AND MANAGEMENT ANALYSIS') < html.indexOf('3. Registered Sales'))
+  for (const label of ['Registered Sales summary', 'Walk-in Sales summary', 'Service performance', 'Branch performance summary', 'Inventory status', 'Inventory movement', 'Tarpaulin production']) {
+    assert.ok(html.includes(`aria-label="${label}"`), label)
+  }
 })

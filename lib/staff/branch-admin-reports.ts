@@ -52,6 +52,9 @@ export type ReportInventoryMovement = {
   manualRestock: number
   manualAdjustment: number
   systemAdjustment: number
+  transferDispatch: number
+  transferReceipt: number
+  transferReturn: number
   automaticConsumption: number
   consumptionInReportingUnit: number | null
   netMovement: number
@@ -149,6 +152,14 @@ export function normalizeReportPeriod(input: { period?: SearchValue; from?: Sear
   return { ...defaultPeriod('month', today), customRangeInvalid: true }
 }
 
+export function parsePrintableReportPeriod(input: { period?: SearchValue; from?: SearchValue; to?: SearchValue }): ReportPeriod | null {
+  const mode = input.period
+  if (typeof mode !== 'string' || !reportPeriodModes.includes(mode as ReportPeriodMode)) return null
+  if (mode === 'custom') {
+    if (!isDate(input.from) || !isDate(input.to) || input.from > input.to) return null
+  } else if (input.from !== undefined || input.to !== undefined) return null
+  return normalizeReportPeriod(input)
+}
 function parseInventoryItem(value: unknown): ReportInventoryItem | null {
   if (!record(value) || !exactKeys(value, ['item_code','item_display_name','category','base_unit','reporting_unit','units_per_reporting_unit','quantity_on_hand','minimum_threshold','stock_status'])
       || !string(value.item_code) || !string(value.item_display_name) || !string(value.category)
@@ -165,18 +176,23 @@ function parseInventoryItem(value: unknown): ReportInventoryItem | null {
 }
 
 function parseMovement(value: unknown): ReportInventoryMovement | null {
-  const keys = ['item_code','item_display_name','category','base_unit','reporting_unit','units_per_reporting_unit','manual_restock','manual_adjustment','system_adjustment','automatic_consumption','consumption_in_reporting_unit','net_movement','transaction_count']
-  if (!record(value) || !(exactKeys(value, keys) || exactKeys(value, keys.filter(key => key !== 'system_adjustment')))
+  const keys = ['item_code','item_display_name','category','base_unit','reporting_unit','units_per_reporting_unit','manual_restock','manual_adjustment','system_adjustment','transfer_dispatch','transfer_receipt','transfer_return','automatic_consumption','consumption_in_reporting_unit','net_movement','transaction_count']
+  const transferKeys = ['transfer_dispatch','transfer_receipt','transfer_return']
+  if (!record(value) || !(exactKeys(value, keys) || exactKeys(value, keys.filter(key => !transferKeys.includes(key)))
+      || exactKeys(value, keys.filter(key => key !== 'system_adjustment' && !transferKeys.includes(key))))
       || !string(value.item_code) || !string(value.item_display_name) || !string(value.category)
       || !string(value.base_unit) || !nullableString(value.reporting_unit)) return null
   const units = nonnegative(value.units_per_reporting_unit); const restock = nonnegative(value.manual_restock)
   const adjustment = number(value.manual_adjustment); const system = Object.hasOwn(value, 'system_adjustment') ? number(value.system_adjustment) : 0; const consumption = nonnegative(value.automatic_consumption)
+  const dispatch = Object.hasOwn(value, 'transfer_dispatch') ? nonnegative(value.transfer_dispatch) : 0
+  const receipt = Object.hasOwn(value, 'transfer_receipt') ? nonnegative(value.transfer_receipt) : 0
+  const returned = Object.hasOwn(value, 'transfer_return') ? nonnegative(value.transfer_return) : 0
   const reportingConsumption = nullableNonnegative(value.consumption_in_reporting_unit)
   const net = number(value.net_movement); const count = integer(value.transaction_count)
-  if ([units, restock, adjustment, system, consumption, net, count].some((item) => item === null) || units === 0 || reportingConsumption === null && value.consumption_in_reporting_unit !== null) return null
+  if ([units, restock, adjustment, system, dispatch, receipt, returned, consumption, net, count].some((item) => item === null) || units === 0 || reportingConsumption === null && value.consumption_in_reporting_unit !== null) return null
   return { itemCode: value.item_code, itemDisplayName: value.item_display_name, category: value.category,
     baseUnit: value.base_unit, reportingUnit: value.reporting_unit, unitsPerReportingUnit: units!,
-    manualRestock: restock!, manualAdjustment: adjustment!, systemAdjustment: system!,  automaticConsumption: consumption!,
+    manualRestock: restock!, manualAdjustment: adjustment!, systemAdjustment: system!, transferDispatch: dispatch!, transferReceipt: receipt!, transferReturn: returned!, automaticConsumption: consumption!,
     consumptionInReportingUnit: reportingConsumption, netMovement: net!, transactionCount: count! }
 }
 

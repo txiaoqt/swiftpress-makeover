@@ -2,7 +2,11 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT no_plan();
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'capacity follow-up preserves the current 41-table application contract');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NOT NULL AND to_regclass('public.interbranch_stock_events') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relkind='r')
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relkind='r') THEN 43
+ WHEN to_regclass('public.interbranch_stock_requests') IS NULL AND to_regclass('public.interbranch_stock_events') IS NULL THEN 41
+ ELSE -1 END)::bigint,'capacity follow-up coexists with two MR04 transfer tables');
 SELECT is((SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20260915012000'),1::bigint,'capacity follow-up migration is applied exactly once');
 SELECT has_column('public','branches','standard_processing_capacity','branches exposes Standard capacity');
 SELECT col_type_is('public','branches','standard_processing_capacity','smallint','Standard capacity uses smallint');

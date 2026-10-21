@@ -4,7 +4,11 @@ SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT no_plan();
 
 SELECT is((SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20261001122000'),1::bigint,'Tarpaulin correction migration applied once');
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'public application table count remains 41');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NOT NULL AND to_regclass('public.interbranch_stock_events') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relkind='r')
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relkind='r') THEN 43
+ WHEN to_regclass('public.interbranch_stock_requests') IS NULL AND to_regclass('public.interbranch_stock_events') IS NULL THEN 41
+ ELSE -1 END)::bigint,'public application table count includes MR04 transfers');
 SELECT ok((SELECT is_active AND allows_registered_orders AND NOT allows_walk_in_orders AND NOT requires_afa AND maximum_files=1 AND maximum_file_size_bytes=104857600 AND queue_lane='tarpaulin' AND estimate_mode='production_window' FROM public.services WHERE code='tarpaulin_printing'),'Registered-only Tarpaulin contract and exact 100 MiB limit remain');
 SELECT is((SELECT allowed_extensions FROM public.services WHERE code='tarpaulin_printing'),ARRAY['pdf','docx','png','jpg','jpeg'],'customer artwork formats remain unchanged');
 SELECT ok(NOT has_table_privilege('authenticated','public.order_files','SELECT') AND NOT has_table_privilege('service_role','public.order_files','SELECT'),'upload reason projection adds no direct browser or gateway file-table SELECT');

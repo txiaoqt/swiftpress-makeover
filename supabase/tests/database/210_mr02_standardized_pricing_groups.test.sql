@@ -21,6 +21,15 @@ INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000
 SELECT set_config('request.jwt.claims',jsonb_build_object('sub',(SELECT id FROM mr02_actor),'role','authenticated')::text,true);
 CREATE TEMP TABLE mr02_state(k text PRIMARY KEY,v jsonb);
 GRANT SELECT,INSERT,UPDATE ON mr02_state TO authenticated;
+-- Rollback-only test authority for this exact internal helper.
+CREATE TEMP TABLE helper_authority_210 AS SELECT p.proacl,m.set_option,m.inherit_option,m.admin_option
+ FROM pg_proc p LEFT JOIN pg_auth_members m ON m.roleid=p.proowner
+ AND m.member='postgres'::regrole AND m.grantor='postgres'::regrole
+ WHERE p.oid='public.swiftpress_standard_pricing_group(text,public.paper_size)'::regprocedure;
+GRANT swiftpress_super_admin_configuration_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
+SET LOCAL ROLE swiftpress_super_admin_configuration_owner;
+GRANT EXECUTE ON FUNCTION public.swiftpress_standard_pricing_group(text,public.paper_size) TO postgres;
+RESET ROLE;
 INSERT INTO mr02_state VALUES('bw',public.swiftpress_standard_pricing_group('bw_base',NULL)),('visual',public.swiftpress_standard_pricing_group('bw_visual',NULL)),('colored',public.swiftpress_standard_pricing_group('colored','a4'));
 CREATE TEMP TABLE mr02_before AS SELECT (SELECT count(*) FROM public.document_print_rates) rate_count,(SELECT count(*) FROM public.staff_notifications) notification_count;
 SET LOCAL ROLE authenticated;
@@ -61,6 +70,18 @@ SELECT is((g->>'base')::numeric,5+ord::numeric,g->>'paper_size'||': distinct pap
 RESET ROLE;
 SELECT is(public.swiftpress_standard_pricing_group('bw_visual',NULL),(SELECT v FROM mr02_state WHERE k='visual'),'Colored selector saves retain independent Visual values');
 SELECT ok(NOT EXISTS(SELECT 1 FROM pg_proc WHERE proname IN('calculate_bw_print_cost_engine','calculate_colored_print_cost_engine','calculate_registered_customer_colored_print_cost_engine') AND prosrc NOT LIKE '%pg_advisory_xact_lock_shared%swiftpress:super-admin:global-configuration%'),'cost readers share the group mutation lock');
+SET LOCAL ROLE swiftpress_super_admin_configuration_owner;
+REVOKE EXECUTE ON FUNCTION public.swiftpress_standard_pricing_group(text,public.paper_size) FROM postgres;
+RESET ROLE;
+DO $restore_helper$ DECLARE b record; BEGIN
+ SELECT * INTO STRICT b FROM pg_temp.helper_authority_210;
+ IF b.set_option IS NULL THEN
+  REVOKE swiftpress_super_admin_configuration_owner FROM postgres GRANTED BY postgres;
+ ELSE
+  EXECUTE format('GRANT swiftpress_super_admin_configuration_owner TO postgres WITH ADMIN %s, INHERIT %s, SET %s GRANTED BY postgres',b.admin_option,b.inherit_option,b.set_option);
+ END IF;
+END $restore_helper$;
+SELECT ok((SELECT proacl IS NOT DISTINCT FROM (SELECT proacl FROM helper_authority_210) FROM pg_proc WHERE oid='public.swiftpress_standard_pricing_group(text,public.paper_size)'::regprocedure),'exact helper ACL restored');
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000210012","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.get_super_admin_standard_pricing()$$,'42501',NULL,'Branch Admin cannot manage pricing');

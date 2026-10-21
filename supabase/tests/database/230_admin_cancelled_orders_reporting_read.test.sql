@@ -108,7 +108,11 @@ SELECT ok((SELECT proowner='swiftpress_registered_order_owner'::regrole AND pros
 SELECT ok(has_function_privilege('authenticated','public.get_admin_cancelled_orders_report(uuid,date,date)','EXECUTE'),'Authenticated execution');
 SELECT ok(NOT has_function_privilege('anon','public.get_admin_cancelled_orders_report(uuid,date,date)','EXECUTE'),'No anon execution');
 SELECT ok(NOT has_function_privilege('service_role','public.get_admin_cancelled_orders_report(uuid,date,date)','EXECUTE'),'No service-role execution');
-SELECT is((SELECT count(*)::integer FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41,'41 base tables');
+SELECT is((SELECT count(*)::integer FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NULL
+ AND to_regclass('public.interbranch_stock_events') IS NULL THEN 41
+ WHEN EXISTS(SELECT FROM pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relnamespace='public'::regnamespace AND relkind='r')
+ AND EXISTS(SELECT FROM pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relnamespace='public'::regnamespace AND relkind='r') THEN 43
+ ELSE -1 END)::integer,'stage-sensitive application base tables');
 SELECT ok(NOT has_schema_privilege('swiftpress_registered_order_owner','public','CREATE'),'No permanent schema CREATE');
 SELECT set_config('request.jwt.claims',jsonb_build_object('sub',(SELECT admin_id FROM capacity_230_branches WHERE label='A'),'role','authenticated')::text,true);
 SET LOCAL ROLE authenticated;

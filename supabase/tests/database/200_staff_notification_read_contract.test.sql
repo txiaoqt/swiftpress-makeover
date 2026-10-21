@@ -2,7 +2,11 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT no_plan();
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),41::bigint,'exactly 41 application tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NOT NULL AND to_regclass('public.interbranch_stock_events') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relkind='r')
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relkind='r') THEN 43
+ WHEN to_regclass('public.interbranch_stock_requests') IS NULL AND to_regclass('public.interbranch_stock_events') IS NULL THEN 41
+ ELSE -1 END)::bigint,'exactly 43 application tables with MR04 transfers');
 SELECT has_table('public','staff_notifications','shared staff table exists');
 SELECT ok(to_regclass('public.branch_admin_notifications') IS NULL AND to_regclass('public.super_admin_notifications') IS NULL,'no separate role tables');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.staff_notifications'::regclass),'staff table has RLS');

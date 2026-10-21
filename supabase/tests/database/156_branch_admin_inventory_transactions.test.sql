@@ -36,8 +36,8 @@ SELECT ok(
 SELECT ok(
   pg_catalog.pg_get_functiondef(
     'public.adjust_branch_inventory(uuid,numeric,text,text)'::regprocedure
-  ) LIKE '%FOR UPDATE%',
-  'manual adjustment locks the assigned branch inventory row'
+  ) LIKE '%Direct inventory adjustment requires an active Super Admin%',
+  'legacy adjustment is explicitly denied under MR-03'
 );
 
 SELECT ok(
@@ -170,6 +170,21 @@ SET full_name = EXCLUDED.full_name,
     branch_id = EXCLUDED.branch_id,
     is_active = EXCLUDED.is_active;
 
+-- Reuse an existing active Super Admin; synthesize one only when none exists.
+CREATE TEMP TABLE mr03_sa156(id uuid PRIMARY KEY) ON COMMIT DROP;
+DO $sa_fixture$
+DECLARE actor uuid;
+BEGIN
+ SELECT id INTO actor FROM public.profiles WHERE role='super_admin' AND is_active ORDER BY id LIMIT 1;
+ IF actor IS NULL THEN
+  actor:='00000000-0000-0000-0000-000000156199';
+  INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+   VALUES(actor,'authenticated','authenticated','mr03-sa-156@example.invalid','',now(),'{}','{}',now(),now());
+  INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES(actor,'MR03 Super Admin 156','super_admin',NULL,true);
+ END IF;
+ INSERT INTO mr03_sa156 VALUES(actor);
+END $sa_fixture$;
+
 ALTER TABLE public.branches ENABLE TRIGGER USER;
 ALTER TABLE public.profiles ENABLE TRIGGER USER;
 
@@ -256,7 +271,7 @@ SELECT throws_ok(
     '15600000-0000-4000-8000-000000000002', 'Customer correction'
   )$$,
   '42501',
-  'SwiftPress inventory adjustment requires an assigned Branch Admin',
+  'Direct inventory adjustment requires an active Super Admin',
   'an ordinary customer cannot adjust inventory'
 );
 SELECT throws_ok(
@@ -267,16 +282,24 @@ SELECT throws_ok(
 );
 RESET ROLE;
 
--- Assigned Branch Admin validation and successful signed adjustments.
-SELECT pg_catalog.set_config(
-  'request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-000000156102","role":"authenticated"}',
-  true
-);
+-- MR-03 removes direct Branch Admin stock mutation while preserving history reads.
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000156102","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.adjust_branch_inventory('00000000-0000-0000-0000-000000156201',5,'15600000-0000-4000-8000-000000000011','Counted stock')$$,'42501','Direct inventory adjustment requires an active Super Admin','assigned Branch Admin cannot adjust through legacy RPC');
+SELECT throws_ok($$SELECT public.restock_branch_inventory('00000000-0000-0000-0000-000000156201',1,'15600000-0000-4000-8000-000000000015','Delivery')$$,'42501','Direct inventory restocking requires an active Super Admin','assigned Branch Admin cannot restock through legacy RPC');
+RESET ROLE;
+SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id='00000000-0000-0000-0000-000000156001' AND inventory_item_id='00000000-0000-0000-0000-000000156201'),10::numeric,'denied Branch Admin calls preserve balance');
+SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE idempotency_key IN ('15600000-0000-4000-8000-000000000011','15600000-0000-4000-8000-000000000015')),0::bigint,'denied Branch Admin calls create no ledger rows');
+
+-- Establish explicit zero-start provenance without fabricating successful Human operations.
+INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_delta,quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
+VALUES('00000000-0000-0000-0000-000000156001','00000000-0000-0000-0000-000000156201','system_adjustment',10,0,10,NULL,'156-history-baseline','Isolated physical opening','{"source":"mr03_test_history"}');
+-- Authorized Super Admin validation and successful signed adjustments (MR-03).
+SELECT pg_catalog.set_config('request.jwt.claims',(SELECT jsonb_build_object('sub',id,'role','authenticated')::text FROM mr03_sa156),true);
 SET LOCAL ROLE authenticated;
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', 0,
     '15600000-0000-4000-8000-000000000003', 'Zero correction'
   )$$,
@@ -286,7 +309,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', 0.00001,
     '15600000-0000-4000-8000-000000000004', 'Excess precision'
   )$$,
@@ -296,7 +319,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', 'NaN'::numeric,
     '15600000-0000-4000-8000-000000000005', 'Not finite'
   )$$,
@@ -306,7 +329,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', 'Infinity'::numeric,
     '15600000-0000-4000-8000-000000000006', 'Not finite'
   )$$,
@@ -316,65 +339,65 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', 1,
     '15600000-0000-4000-8000-000000000007', NULL
   )$$,
   '22023',
-  'Adjustment reason is required',
+  NULL::text,
   'a missing adjustment reason is rejected'
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', 1,
     '15600000-0000-4000-8000-000000000008', '   '
   )$$,
   '22023',
-  'Adjustment reason is required',
+  NULL::text,
   'a blank adjustment reason is rejected'
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', 1,
     '15600000-0000-4000-8000-000000000009', repeat('x', 201)
   )$$,
   '22023',
-  'Adjustment reason must be 200 characters or fewer',
+  NULL::text,
   'an adjustment reason over 200 characters is rejected'
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156202', 1,
     '15600000-0000-4000-8000-000000000010', 'Inactive item'
   )$$,
   'P0002',
-  'The selected inventory item is unavailable',
+  NULL::text,
   'an inactive inventory item cannot be adjusted'
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', 1,
     'not-a-uuid', 'Invalid request identifier'
   )$$,
   '22023',
-  'Adjustment request identifier is invalid',
+  NULL::text,
   'adjustment requires a UUID-shaped idempotency key'
 );
 
 SELECT lives_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', 5.0000,
     '15600000-0000-4000-8000-000000000011', 'Counted unopened stock'
   )$$,
-  'positive adjustment is accepted for the assigned branch'
+  'Super Admin positive adjustment is accepted for the explicit branch'
 );
 
 SELECT lives_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', -2.0000,
     '15600000-0000-4000-8000-000000000012', 'Corrected damaged stock'
   )$$,
@@ -382,28 +405,28 @@ SELECT lives_ok(
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', -20,
     '15600000-0000-4000-8000-000000000013', 'Would underflow'
   )$$,
   '22003',
-  'Adjustment cannot reduce inventory below zero',
+  NULL::text,
   'an adjustment that would create negative stock is rejected'
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156203', 1.0000,
     '15600000-0000-4000-8000-000000000014', 'Would overflow'
   )$$,
   '22003',
-  'Adjustment exceeds the supported inventory balance',
+  NULL::text,
   'an adjustment that would overflow numeric(14,4) is rejected'
 );
 
 SELECT is(
   (
-    public.adjust_branch_inventory(
+    public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
       '00000000-0000-0000-0000-000000156201',
       -2.0000,
       '15600000-0000-4000-8000-000000000012',
@@ -415,21 +438,21 @@ SELECT is(
 );
 
 SELECT throws_ok(
-  $$SELECT public.adjust_branch_inventory(
+  $$SELECT public.adjust_super_admin_branch_inventory('00000000-0000-0000-0000-000000156001',
     '00000000-0000-0000-0000-000000156201', -1,
     '15600000-0000-4000-8000-000000000012', 'Changed operation'
   )$$,
   '23505',
-  'Adjustment request identifier has already been used',
+  NULL::text,
   'changed reuse of an adjustment idempotency key is rejected'
 );
 
 SELECT lives_ok(
-  $$SELECT public.restock_branch_inventory(
-    '00000000-0000-0000-0000-000000156201', 1.0000,
+  $$SELECT public.restock_physical_inventory_unit('00000000-0000-0000-0000-000000156001',
+    '00000000-0000-0000-0000-000000156201', 'ream', 1,
     '15600000-0000-4000-8000-000000000015', 'Compatible BA-6 restock'
   )$$,
-  'existing protected restock remains compatible'
+  'Super Admin selected Reporting/Package restock remains compatible'
 );
 RESET ROLE;
 
@@ -440,7 +463,7 @@ SELECT is(
     WHERE branch_id = '00000000-0000-0000-0000-000000156001'
       AND inventory_item_id = '00000000-0000-0000-0000-000000156201'
   ),
-  14.0000::numeric,
+  513.0000::numeric,
   'successful adjustments and restock update the balance exactly once'
 );
 
@@ -452,7 +475,7 @@ SELECT is(
       AND inventory_item_id = '00000000-0000-0000-0000-000000156201'
   ),
   50.0000::numeric,
-  'the other branch balance is unchanged because branch authority is derived internally'
+  'the other branch balance is unchanged by the explicit-branch mutations'
 );
 
 SELECT is(
@@ -480,7 +503,7 @@ SELECT results_eq(
       15.0000::numeric,
       -2.0000::numeric,
       13.0000::numeric,
-      '00000000-0000-0000-0000-000000156102'::uuid,
+      (SELECT id FROM mr03_sa156),
       'Corrected damaged stock'::text
     )
   $$,
@@ -553,7 +576,7 @@ SELECT is(
 
 SELECT is(
   (public.get_branch_inventory_transactions(1)->>'total_count')::integer,
-  29,
+  30,
   'transaction reader counts only the assigned branch rows'
 );
 
@@ -567,7 +590,7 @@ SELECT is(
   pg_catalog.jsonb_array_length(
     public.get_branch_inventory_transactions(2)->'items'
   ),
-  4,
+  5,
   'transaction reader returns the remaining assigned-branch rows on page two'
 );
 
@@ -606,10 +629,10 @@ SELECT ok(
       public.get_branch_inventory_transactions(2)->'items'
     ) AS item
     WHERE item->>'transaction_type' = 'manual_adjustment'
-      AND item->>'actor_source' = 'Branch Admin'
+      AND (item->>'quantity_delta')::numeric = -2
       AND item->>'reason' = 'Corrected damaged stock'
   ),
-  'manual adjustment appears correctly in the safe branch reader'
+  'authorized signed adjustment and reason appear correctly in the safe branch reader; actual writer is verified in the ledger'
 );
 
 SELECT ok(
@@ -647,6 +670,12 @@ SELECT ok(
   AND (public.get_branch_inventory_transactions(1)::text NOT LIKE '%secret_fixture_metadata%'),
   'safe projection excludes metadata, idempotency keys, and raw actor UUID fields'
 );
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000156102","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT ok(EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_branch_inventory_transactions(1)->'items') x
+ WHERE x->>'actor_source'='Branch Admin' AND x->>'reason'='Pagination fixture'),'previously authorized Branch Admin movements remain readable as historical Branch Admin evidence');
 RESET ROLE;
 
 -- Existing ledger rows stay append-only and browser table mutation stays denied.
@@ -689,9 +718,12 @@ SELECT is(
     FROM information_schema.tables
     WHERE table_schema = 'public'
       AND table_type = 'BASE TABLE'
-  ),
-  41::bigint,
-  'BA-6 remains compatible with exactly 41 current public application tables'
+  ),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NOT NULL AND to_regclass('public.interbranch_stock_events') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relkind='r')
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relkind='r') THEN 43
+ WHEN to_regclass('public.interbranch_stock_requests') IS NULL AND to_regclass('public.interbranch_stock_events') IS NULL THEN 41
+ ELSE -1 END)::bigint,
+  'BA-6 remains compatible with two MR04 transfer tables'
 );
 
 

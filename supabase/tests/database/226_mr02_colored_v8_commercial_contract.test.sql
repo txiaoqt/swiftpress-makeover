@@ -26,11 +26,33 @@ INSERT INTO v8_cases VALUES('mixed','00000000-0000-4000-8000-000000226108','0000
 INSERT INTO v8_cases VALUES('logo','00000000-0000-4000-8000-000000226109','00000000-0000-4000-8000-000000226209','00000000-0000-4000-8000-000000226309',pg_temp.v8_payload('colored_visual',1,0,'MONOCHROME'),1,'colored_minimum','a4',5,NULL,NULL);
 INSERT INTO v8_cases VALUES('tiny_visual','00000000-0000-4000-8000-000000226110','00000000-0000-4000-8000-000000226210','00000000-0000-4000-8000-000000226310',pg_temp.v8_payload('colored_visual',0.01,0,'MONOCHROME'),0.01,'colored_minimum','a5',5,NULL,NULL);
 
+-- Rollback-only test authority for this exact internal helper.
+CREATE TEMP TABLE helper_authority_226 AS SELECT p.proacl,m.set_option,m.inherit_option,m.admin_option
+ FROM pg_proc p LEFT JOIN pg_auth_members m ON m.roleid=p.proowner
+ AND m.member='postgres'::regrole AND m.grantor='postgres'::regrole
+ WHERE p.oid='public.swiftpress_colored_v8_evidence_valid(jsonb,numeric,text)'::regprocedure;
+SELECT ok(NOT has_function_privilege(r,'public.swiftpress_colored_v8_evidence_valid(jsonb,numeric,text)','EXECUTE'),'V8 internal evidence helper denies '||r) FROM unnest(ARRAY['anon','authenticated','service_role']) r;
+GRANT swiftpress_colored_cost_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
+SET LOCAL ROLE swiftpress_colored_cost_owner;
+GRANT EXECUTE ON FUNCTION public.swiftpress_colored_v8_evidence_valid(jsonb,numeric,text) TO postgres;
+RESET ROLE;
 SELECT ok(public.swiftpress_colored_v8_evidence_valid(payload,coverage,tier_code),kind||': synthetic commercial evidence validates') FROM v8_cases;
 SELECT ok(NOT public.swiftpress_colored_v8_evidence_valid(payload||'{"commercial_tier_policy":"wrong"}',coverage,tier_code),kind||': wrong policy rejected') FROM v8_cases;
 SELECT ok(NOT public.swiftpress_colored_v8_evidence_valid(jsonb_set(payload,'{evidence,commercial_visual_pixel_count}','9999'),coverage,tier_code),kind||': wrong visual count rejected') FROM v8_cases;
 SELECT ok(public.swiftpress_colored_v8_evidence_valid(pg_temp.v8_payload('blank',0,0,'BLANK'),0,'colored_blank'),'genuine blank evidence validates');
 SELECT ok(NOT public.swiftpress_colored_v8_evidence_valid(pg_temp.v8_payload('bw_text',0,0,'MONOCHROME')||'{"commercial_pricing_mode":"blank"}',0,'colored_blank'),'nonblank text cannot become free');
+SET LOCAL ROLE swiftpress_colored_cost_owner;
+REVOKE EXECUTE ON FUNCTION public.swiftpress_colored_v8_evidence_valid(jsonb,numeric,text) FROM postgres;
+RESET ROLE;
+DO $restore_helper$ DECLARE b record; BEGIN
+ SELECT * INTO STRICT b FROM pg_temp.helper_authority_226;
+ IF b.set_option IS NULL THEN
+  REVOKE swiftpress_colored_cost_owner FROM postgres GRANTED BY postgres;
+ ELSE
+  EXECUTE format('GRANT swiftpress_colored_cost_owner TO postgres WITH ADMIN %s, INHERIT %s, SET %s GRANTED BY postgres',b.admin_option,b.inherit_option,b.set_option);
+ END IF;
+END $restore_helper$;
+SELECT ok((SELECT proacl IS NOT DISTINCT FROM (SELECT proacl FROM helper_authority_226) FROM pg_proc WHERE oid='public.swiftpress_colored_v8_evidence_valid(jsonb,numeric,text)'::regprocedure),'exact helper ACL restored');
 INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order_type,status,paper_size,colored_paper_stock,quantity,branch_locked_at)
 SELECT submission_id,'00000000-0000-4000-8000-000000226001','00000000-0000-4000-8000-000000226011','colored_print','registered','draft',paper_size,CASE WHEN paper_size='a5' THEN 'c2s_glossy_120'::public.colored_paper_stock ELSE NULL END,1,now() FROM v8_cases;
 INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,page_count,validation_status)

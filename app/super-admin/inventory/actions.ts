@@ -43,6 +43,7 @@ function validResult(data: unknown, branchId: string, itemId: string): data is {
 }
 function failureMessage(code: string | undefined, operation: 'restock' | 'adjustment' | 'threshold') {
   if (code === '42501') return 'Your Super Admin access is no longer active.'
+  if (code === 'PT409') return 'Inventory configuration changed. Refresh the page and retry.'
   if (code === 'P0002') return 'The branch, item, or balance is no longer available. Refresh the page.'
   if (code === '22003') return 'The resulting balance would be outside the supported range.'
   if (code === '40001') return 'The threshold changed. Refresh and retry.'
@@ -57,7 +58,6 @@ export async function restockSuperAdminInventoryAction(state: InventoryActionSta
   const itemId = read(form, 'inventory_item_id')
   const key = read(form, 'idempotency_key')
   const quantity = whole(read(form, 'quantity'))
-  const unit = read(form, 'stock_unit')
   const reason = read(form, 'reason')
   if (!uuid.test(branchId) || !uuid.test(itemId) || !uuid.test(key) || key !== state.idempotencyKey) {
     return fail('Invalid request. Refresh the page and try again.', state.idempotencyKey)
@@ -73,11 +73,13 @@ export async function restockSuperAdminInventoryAction(state: InventoryActionSta
     return fail('Unable to verify the current inventory item. Refresh the page.', key)
   }
   if (!item || !item.item_is_active) return fail('This active inventory item is no longer available.', key)
-  if (unit !== item.base_unit && (item.reporting_unit === null || unit !== item.reporting_unit)) {
-    return fail('Choose an available restock unit.', key)
+  const unit = item.reporting_unit ?? item.base_unit
+  if (read(form, 'expected_restock_unit') !== unit || read(form, 'expected_base_unit') !== item.base_unit ||
+    read(form, 'expected_conversion') !== String(item.units_per_reporting_unit)) {
+    return fail('Inventory configuration changed. Refresh the page and retry.', key)
   }
   let baseQuantity = quantity
-  if (unit !== item.base_unit && unit === item.reporting_unit) {
+  if (unit !== item.base_unit) {
     const conversion = decimal(String(item.units_per_reporting_unit))
     if (conversion === null || conversion <= BigInt(0)) return fail('The configured conversion is unavailable.', key)
     const product = quantity * conversion
@@ -164,14 +166,52 @@ export async function updateSuperAdminInventoryThresholdAction(_state: Threshold
   const branchId = read(form, 'branch_id')
   const itemId = read(form, 'inventory_item_id')
   const expected = decimal(read(form, 'expected_threshold'))
-  const target = whole(read(form, 'target_threshold'))
-  if (!uuid.test(branchId) || !uuid.test(itemId) || expected === null || target === null) {
+  const selectedQuantity = whole(read(form, 'target_threshold'))
+  if (!uuid.test(branchId) || !uuid.test(itemId) || expected === null || selectedQuantity === null) {
     return { status: 'error', message: 'Enter a valid whole nonnegative threshold.' }
   }
-  const { data, error } = await supabase.rpc('set_super_admin_inventory_minimum_threshold', {
+  const inventoryResult = await supabase.rpc('get_super_admin_inventory', { p_branch_id: branchId })
+  if (inventoryResult.error) return { status: 'error', message: 'Unable to verify the current inventory item. Refresh the page.' }
+  let item
+  try {
+    item = parseInventorySnapshot(inventoryResult.data, branchId).items.find(x => x.inventory_item_id === itemId)
+  } catch {
+    return { status: 'error', message: 'Unable to verify the current inventory item. Refresh the page.' }
+  }
+  if (!item || !item.item_is_active) return { status: 'error', message: 'This active inventory item is no longer available.' }
+  if (read(form, 'expected_base_unit') !== item.base_unit ||
+    read(form, 'expected_reporting_unit') !== (item.reporting_unit ?? '') ||
+    read(form, 'expected_conversion') !== String(item.units_per_reporting_unit)) {
+    return { status: 'error', message: 'Inventory configuration changed. Refresh the page and retry.' }
+  }
+  const selectedUnit = read(form, 'threshold_unit')
+  const requiredUnit = item.reporting_unit ?? item.base_unit
+  if (selectedUnit !== requiredUnit) {
+    return { status: 'error', message: 'Use the configured Reporting/Package threshold unit.' }
+  }
+  let target = selectedQuantity
+  if (selectedUnit !== item.base_unit) {
+    const conversion = decimal(String(item.units_per_reporting_unit))
+    if (conversion === null || conversion <= BigInt(0)) {
+      return { status: 'error', message: 'The configured conversion is unavailable.' }
+    }
+    const product = selectedQuantity * conversion
+    if (product % BigInt(100000000) !== BigInt(0)) {
+      return { status: 'error', message: 'The selected threshold must convert to a whole base-unit quantity. No rounding was applied.' }
+    }
+    target = product / BigInt(10000)
+  }
+  if (target > maxScaled) return { status: 'error', message: 'The converted threshold is outside the supported range.' }
+  const { data, error } = await supabase.rpc('set_super_admin_inventory_threshold_unit', {
     p_branch_id: branchId, p_inventory_item_id: itemId,
-    p_expected_minimum_threshold: asText(expected), p_target_minimum_threshold: asText(target),
+    p_expected_minimum_threshold: asText(expected), p_quantity: read(form, 'target_threshold'),
+    p_unit: selectedUnit, p_expected_base_unit: item.base_unit,
+    p_expected_reporting_unit: item.reporting_unit,
+    p_expected_conversion: String(item.units_per_reporting_unit),
   })
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    return { status: 'error', message: 'Threshold updates are temporarily unavailable. Please try again after the inventory contract is installed.' }
+  }
   if (error) return { status: 'error', message: failureMessage(error.code, 'threshold') }
   if (!data || typeof data !== 'object' || Array.isArray(data) || data.branch_id !== branchId ||
     data.inventory_item_id !== itemId || data.minimum_threshold !== Number(asText(target))) {

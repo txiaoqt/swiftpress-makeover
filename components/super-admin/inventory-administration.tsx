@@ -29,11 +29,28 @@ const issueLabel: Record<ReconciliationIssue, string> = {
 const number = (v: number) => new Intl.NumberFormat('en-PH', { maximumFractionDigits: 4 }).format(v)
 const unit = (v: string) => v === 'pack' ? 'package' : v.replaceAll('_', ' ')
 const humanLabel = (v: string) => unit(v).replace(/\b\w/g, character => character.toUpperCase())
+export function thresholdPresentation(item: Pick<InventoryBalance, 'minimum_threshold' | 'base_unit' | 'reporting_unit' | 'units_per_reporting_unit'>): string {
+  const base = `${number(item.minimum_threshold)} ${unit(item.base_unit)}`
+  const factor = Number(item.units_per_reporting_unit)
+  if (!item.reporting_unit || item.reporting_unit === item.base_unit || !Number.isFinite(factor) || factor <= 0) return base
+  const converted = item.minimum_threshold / factor
+  if (!Number.isFinite(converted)) return base
+  const approximate = Math.abs(converted - Number(converted.toFixed(4))) > 1e-9 ? 'approximately ' : ''
+  return `${approximate}${number(converted)} ${unit(item.reporting_unit)} (${base} base)`
+}
 const date = (v: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v))
 const url = (branch: string | null, page = 1) => `/super-admin/inventory${branch ? `?branch=${encodeURIComponent(branch)}&page=${page}` : page > 1 ? `?page=${page}` : ''}`
 function scaled(text: string): bigint | null {
   const match = /^(\d+)(?:\.(\d{1,4}))?$/.exec(text)
   return match ? BigInt(match[1]) * BigInt(10000) + BigInt((match[2] ?? '').padEnd(4, '0') || '0') : null
+}
+export function thresholdInputValue(item: Pick<InventoryBalance, 'minimum_threshold' | 'base_unit' | 'reporting_unit' | 'units_per_reporting_unit'>, selectedUnit: string): string {
+  if (selectedUnit === item.base_unit) return String(item.minimum_threshold)
+  if (!item.reporting_unit || selectedUnit !== item.reporting_unit) return ''
+  const base = scaled(String(item.minimum_threshold))
+  const conversion = scaled(String(item.units_per_reporting_unit))
+  if (base === null || conversion === null || conversion <= BigInt(0) || base % conversion !== BigInt(0)) return ''
+  return String(base / conversion)
 }
 function basePreview(quantity: string, selectedUnit: string, item: InventoryBalance): string | null {
   const entered = scaled(quantity)
@@ -68,7 +85,7 @@ function RestockForm({ item, instanceId, requestKey, onSuccess }: { item: Invent
   }
   const [state, action, pending] = useActionState(submitRestock, initial)
   const [quantity, setQuantity] = useState('')
-  const [selectedUnit, setSelectedUnit] = useState(item.base_unit)
+  const selectedUnit = item.reporting_unit ?? item.base_unit
   const preview = basePreview(quantity, selectedUnit, item)
   const confirmationPreview = preview === 'More than four base-unit decimal places' ? null : preview
   const requestConfirmation = (event: React.FormEvent<HTMLFormElement>) => {
@@ -80,16 +97,16 @@ function RestockForm({ item, instanceId, requestKey, onSuccess }: { item: Invent
   return <form ref={formRef} action={action} onSubmit={requestConfirmation} className="space-y-4" aria-busy={pending}>
     <input type="hidden" name="branch_id" value={item.branch_id} /><input type="hidden" name="inventory_item_id" value={item.inventory_item_id} />
     <input type="hidden" name="idempotency_key" value={state.idempotencyKey} />
+    <input type="hidden" name="expected_restock_unit" value={selectedUnit} />
+    <input type="hidden" name="expected_base_unit" value={item.base_unit} />
+    <input type="hidden" name="expected_conversion" value={String(item.units_per_reporting_unit)} />
     <h3 className="text-lg font-bold text-[#17365d]">Restock {item.display_name}</h3>
     <p className="text-sm text-slate-600">Adds physically received stock to the recorded balance. This does not overwrite the balance.</p>
     <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Quantity
       <input className={`${control} mt-1`} name="quantity" type="number" min={1} max={9999999999} step={1} inputMode="numeric" required value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="0" />
-    </label><label className="block text-sm font-semibold">Restock unit
-      {item.reporting_unit && item.reporting_unit !== item.base_unit ? <>      <span className="relative mt-1 block"><select className={`${control} appearance-none pr-10`} name="stock_unit" value={selectedUnit} onChange={e => setSelectedUnit(e.target.value)}>
-        <option value={item.base_unit}>{unit(item.base_unit)}</option>
-        {item.reporting_unit && item.reporting_unit !== item.base_unit && <option value={item.reporting_unit}>{unit(item.reporting_unit)}</option>}
-      </select><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500"><svg viewBox="0 0 20 20" fill="currentColor" className="size-4"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" /></svg></span></span></> : <><input type="hidden" name="stock_unit" value={item.base_unit} /><span className="mt-1 flex min-h-11 items-center rounded-lg border border-slate-300 bg-slate-50 px-3">{humanLabel(item.base_unit)}</span></>}
-</label></div>
+    </label><div className="block text-sm font-semibold">Restock unit
+      <span className="mt-1 flex min-h-11 items-center rounded-lg border border-slate-300 bg-slate-50 px-3">{humanLabel(selectedUnit)}</span>
+    </div></div>
     {item.reporting_unit && <p className="text-sm text-slate-600">1 {unit(item.reporting_unit)} = {number(item.units_per_reporting_unit)} {unit(item.base_unit)}.</p>}
     {preview && <p className="text-sm font-semibold text-teal-800">Base quantity to add: {preview}</p>}
     <label className="block text-sm font-semibold">Note (optional)<textarea className={`${control} mt-1`} name="reason" maxLength={200} rows={2} /></label>
@@ -142,7 +159,10 @@ function ThresholdForm({ item, instanceId, onSuccess }: { item: InventoryBalance
   const dialogRef = useRef<HTMLDialogElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const confirmedSubmission = useRef(false)
-  const [target, setTarget] = useState(String(item.minimum_threshold))
+  const selectedUnit = item.reporting_unit ?? item.base_unit
+  const exactCurrent = thresholdInputValue(item, selectedUnit)
+  const [target, setTarget] = useState(exactCurrent)
+  const [confirmedUnit, setConfirmedUnit] = useState(selectedUnit)
   const submitThreshold = async (previousState: ThresholdActionState, formData: FormData) => {
     const result = await updateSuperAdminInventoryThresholdAction(previousState, formData)
     if (result.status === 'success') onSuccess(result.message)
@@ -154,19 +174,26 @@ function ThresholdForm({ item, instanceId, onSuccess }: { item: InventoryBalance
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     setTarget(String(formData.get('target_threshold') ?? ''))
+    setConfirmedUnit(String(formData.get('threshold_unit') ?? ''))
     dialogRef.current?.showModal()
   }
   const confirmThreshold = () => { dialogRef.current?.close(); confirmedSubmission.current = true; formRef.current?.requestSubmit() }
   return <form ref={formRef} action={action} onSubmit={requestConfirmation} className="space-y-4" aria-busy={pending}>
     <input type="hidden" name="branch_id" value={item.branch_id} /><input type="hidden" name="inventory_item_id" value={item.inventory_item_id} />
     <input type="hidden" name="expected_threshold" value={item.minimum_threshold} />
+    <input type="hidden" name="expected_base_unit" value={item.base_unit} />
+    <input type="hidden" name="expected_reporting_unit" value={item.reporting_unit ?? ''} />
+    <input type="hidden" name="expected_conversion" value={item.units_per_reporting_unit} />
     <h3 className="text-lg font-bold text-[#17365d]">Minimum threshold for {item.display_name}</h3>
-    <p className="text-sm text-slate-600">Current threshold: {number(item.minimum_threshold)} {unit(item.base_unit)}. Low stock means quantity on hand is less than or equal to this threshold.</p>
-    <label className="block text-sm font-semibold">New threshold ({unit(item.base_unit)})
-      <input className={`${control} mt-1`} name="target_threshold" type="number" min={0} max={9999999999} step={1} inputMode="numeric" required defaultValue={item.minimum_threshold} />
+    <p className="text-sm text-slate-600">Current threshold: {thresholdPresentation(item)}. Low stock means quantity on hand is less than or equal to this threshold.</p>
+    <input type="hidden" name="threshold_unit" value={selectedUnit} />
+    <p className="text-sm font-semibold">Threshold unit: {humanLabel(selectedUnit)}{selectedUnit === item.base_unit ? ' (Base)' : ' (Reporting/Package)'}</p>
+    {exactCurrent === '' && <p className="text-sm text-amber-800">The stored threshold is not a whole {unit(selectedUnit)}. Enter a new whole {unit(selectedUnit)} value; the stored Base threshold will remain unchanged until you confirm.</p>}
+    <label className="block text-sm font-semibold">New threshold ({unit(selectedUnit)})
+      <input className={`${control} mt-1`} name="target_threshold" type="number" min={0} max={9999999999} step={1} inputMode="numeric" required value={target} onChange={event => setTarget(event.target.value)} />
     </label>
     <Submit>Update threshold</Submit><Feedback state={state} />
-    <dialog ref={dialogRef} aria-labelledby={`${instanceId}-threshold-title`} aria-describedby={`${instanceId}-threshold-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-threshold-title`} className="text-lg font-extrabold text-[#17365d]">Update minimum threshold?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-threshold-description`} className="mt-2 text-sm leading-6 text-slate-600">This will change the minimum threshold from {number(item.minimum_threshold)} to {target || 'the entered value'} {unit(item.base_unit)}. The current stock quantity will not change.</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmThreshold} disabled={pending} className={button}>Confirm update</button></div></dialog>
+    <dialog ref={dialogRef} aria-labelledby={`${instanceId}-threshold-title`} aria-describedby={`${instanceId}-threshold-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-threshold-title`} className="text-lg font-extrabold text-[#17365d]">Update minimum threshold?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-threshold-description`} className="mt-2 text-sm leading-6 text-slate-600">This will change the minimum threshold from {thresholdPresentation(item)} to {target || 'the entered value'} {unit(confirmedUnit)}. The current stock quantity will not change.</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmThreshold} disabled={pending} className={button}>Confirm update</button></div></dialog>
   </form>
 }
 
@@ -252,9 +279,9 @@ export function InventoryAdministration({ workspace, requestKeys }: {
             {!selectedBranch && <td className="px-5 py-3.5"><span className="font-medium text-slate-800">{item.branch_name}</span>{!item.branch_is_active && <span className="mt-1 block text-xs text-slate-500">Inactive branch</span>}</td>}
             <td className="px-5 py-3.5"><p className="font-bold text-[#17365d]">{item.display_name}</p><ItemState item={item} /></td>
             <td className="px-5 py-3.5"><p className="font-medium text-slate-700">{humanLabel(item.category)}</p></td>
-            <td className="px-5 py-3.5"><span className="font-bold tabular-nums text-slate-900">{number(item.quantity_on_hand)}</span> <span className="text-xs text-slate-500">{unit(item.base_unit)}</span></td><td className="px-5 py-3.5"><span className="font-semibold tabular-nums text-slate-700">{number(item.minimum_threshold)}</span> <span className="text-xs text-slate-500">{unit(item.base_unit)}</span></td>
+            <td className="px-5 py-3.5"><span className="font-bold tabular-nums text-slate-900">{number(item.quantity_on_hand)}</span> <span className="text-xs text-slate-500">{unit(item.base_unit)}</span></td><td className="px-5 py-3.5"><span className="font-semibold tabular-nums text-slate-700">{thresholdPresentation(item)}</span></td>
             <td className="px-5 py-3.5">{item.item_is_active ? <StockStatusBadge status={item.stock_status} /> : <span className="text-xs text-slate-500">History</span>}</td>{selectedBranch && <td className="px-5 py-3.5">{manage(item, `inventory-management-desktop-${item.inventory_item_id}`)}</td>}
-          </tr>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <tr><td colSpan={7} className="p-0"><ManagementPanel item={item} panelId={`inventory-management-desktop-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /></td></tr> : null}</Fragment>)}</tbody></table></div><div className="divide-y divide-slate-200 lg:hidden">{visibleItems.map(item => <article key={`${item.branch_id}:${item.inventory_item_id}`}><div className="px-4 py-4 sm:px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-bold text-[#17365d]">{item.display_name}</p><ItemState item={item} /></div>{item.item_is_active ? <StockStatusBadge status={item.stock_status} /> : <span className="text-xs text-slate-500">History</span>}</div>{!selectedBranch ? <p className="mt-3 text-sm font-medium text-slate-700">{item.branch_name}{!item.branch_is_active ? <span className="ml-2 text-xs font-normal text-slate-500">Inactive branch</span> : null}</p> : null}<dl className="mt-3 grid gap-3 text-sm min-[430px]:grid-cols-3"><div><dt className="text-xs text-slate-500">Category</dt><dd className="mt-1 font-medium text-slate-700">{humanLabel(item.category)}</dd></div><div><dt className="text-xs text-slate-500">Quantity</dt><dd className="mt-1 font-bold tabular-nums text-slate-900">{number(item.quantity_on_hand)} <span className="text-xs font-normal text-slate-500">{unit(item.base_unit)}</span></dd></div><div><dt className="text-xs text-slate-500">Minimum</dt><dd className="mt-1 font-semibold tabular-nums text-slate-700">{number(item.minimum_threshold)} <span className="text-xs font-normal text-slate-500">{unit(item.base_unit)}</span></dd></div></dl>{selectedBranch ? <div className="mt-3">{manage(item, `inventory-management-mobile-${item.inventory_item_id}`)}</div> : null}</div>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <ManagementPanel item={item} panelId={`inventory-management-mobile-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /> : null}</article>)}</div></>}
+          </tr>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <tr><td colSpan={7} className="p-0"><ManagementPanel item={item} panelId={`inventory-management-desktop-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /></td></tr> : null}</Fragment>)}</tbody></table></div><div className="divide-y divide-slate-200 lg:hidden">{visibleItems.map(item => <article key={`${item.branch_id}:${item.inventory_item_id}`}><div className="px-4 py-4 sm:px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-bold text-[#17365d]">{item.display_name}</p><ItemState item={item} /></div>{item.item_is_active ? <StockStatusBadge status={item.stock_status} /> : <span className="text-xs text-slate-500">History</span>}</div>{!selectedBranch ? <p className="mt-3 text-sm font-medium text-slate-700">{item.branch_name}{!item.branch_is_active ? <span className="ml-2 text-xs font-normal text-slate-500">Inactive branch</span> : null}</p> : null}<dl className="mt-3 grid gap-3 text-sm min-[430px]:grid-cols-3"><div><dt className="text-xs text-slate-500">Category</dt><dd className="mt-1 font-medium text-slate-700">{humanLabel(item.category)}</dd></div><div><dt className="text-xs text-slate-500">Quantity</dt><dd className="mt-1 font-bold tabular-nums text-slate-900">{number(item.quantity_on_hand)} <span className="text-xs font-normal text-slate-500">{unit(item.base_unit)}</span></dd></div><div><dt className="text-xs text-slate-500">Minimum</dt><dd className="mt-1 font-semibold tabular-nums text-slate-700">{thresholdPresentation(item)}</dd></div></dl>{selectedBranch ? <div className="mt-3">{manage(item, `inventory-management-mobile-${item.inventory_item_id}`)}</div> : null}</div>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <ManagementPanel item={item} panelId={`inventory-management-mobile-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /> : null}</article>)}</div></>}
       <PaginationControls page={currentBalancesPage} pageSize={CURRENT_BALANCES_PAGE_SIZE} total={inventory.items.length} label="Current balances" onChange={(nextPage) => { setSelectedItemId(null); setBalancesPage(nextPage) }} />
     </section>
     <section className={panel} aria-labelledby="ledger-heading"><h2 id="ledger-heading" className="text-xl font-bold text-[#17365d]">Movement History</h2>

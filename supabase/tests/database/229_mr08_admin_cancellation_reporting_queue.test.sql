@@ -246,7 +246,11 @@ SELECT throws_ok(format('SELECT public.close_mr08_order_with_reason(%L,%L,false)
 SELECT throws_ok('SELECT public.get_branch_admin_reports(current_date,current_date)','42501',NULL,'inactive administrator cannot report');
 RESET ROLE;
 SELECT ok(NOT EXISTS(SELECT 1 FROM protected_before229 b JOIN pg_proc p USING(oid) WHERE b.evidence IS DISTINCT FROM to_jsonb(p)),'provider excess and queue start contracts remain byte-identical');
-SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41::bigint,'base-table contract unchanged');
+SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NULL
+ AND to_regclass('public.interbranch_stock_events') IS NULL THEN 41
+ WHEN EXISTS(SELECT FROM pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relnamespace='public'::regnamespace AND relkind='r')
+ AND EXISTS(SELECT FROM pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relnamespace='public'::regnamespace AND relkind='r') THEN 43
+ ELSE -1 END)::bigint,'base-table contract unchanged');
 SELECT ok(NOT has_schema_privilege('swiftpress_registered_order_owner','public','CREATE') AND NOT has_schema_privilege('swiftpress_super_admin_reporting_owner','public','CREATE'),'temporary schema authority cleaned up');
 -- BEGIN AR-01 FOCUSED CUSTOMER-SERVED REGRESSION
 RESET ROLE;

@@ -1,4 +1,7 @@
 'use client'
+
+import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
+import { initialQuantity } from '@/lib/order/positive-quantity'
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatPhp } from '../../../../../../lib/order/registered-customer-book-binding-cost'
@@ -12,7 +15,7 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
   const [mode, setMode] = useState<PhotoMode>(initial?.category ?? 'package')
   const [optionCode, setOptionCode] = useState(initial?.code ?? '')
   const [material, setMaterial] = useState<PhotoMaterial | null>(configuration.selected_material)
-  const [quantity, setQuantity] = useState(configuration.quantity)
+  const [quantity, setQuantity] = useState(Number(initialQuantity(configuration.quantity)))
   const [addOns, setAddOns] = useState<PhotoAddOnCode[]>(configuration.selected_add_ons)
   const [name, setName] = useState(configuration.name_to_display ?? '')
   const [message, setMessage] = useState('')
@@ -48,7 +51,7 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
             return <label key={option.code} className={`flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border bg-white p-4 transition focus-within:ring-2 focus-within:ring-[#315fdc] ${optionCode === option.code ? 'border-[#4774f6] bg-blue-50/40 shadow-sm' : 'border-slate-200 hover:border-slate-300'}`}><input type="radio" name="photo_option" checked={optionCode === option.code} onChange={() => setOptionCode(option.code)} className="mt-1 size-5 shrink-0" /><span className="min-w-0 flex-1"><span className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1"><strong className="text-[#19285f]">{option.display_name}</strong>{showPricing ? <span className="shrink-0 font-semibold text-[#19285f]">{rate ? formatPhp(rate.amount) : ''}</span> : null}</span><span className="mt-1 block text-sm leading-6 text-slate-600">{option.description}</span></span></label>
           })}</div>
         </fieldset>
-        <label className="block rounded-xl border border-slate-200 bg-slate-50 p-5 font-semibold text-[#19285f]">Number of sets<input type="number" min={1} step={1} disabled={pending} value={quantity} onChange={event => setQuantity(Number(event.target.value))} className="mt-3 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc]" /></label>
+        <label className="block rounded-xl border border-slate-200 bg-slate-50 p-5 font-semibold text-[#19285f]">Number of sets<PositiveQuantityInput min={1} disabled={pending} value={quantity}  className="mt-3 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc]" onValueChange={value => { setQuantity(Number(value)) }} /></label>
       </div>
     ) : (
       <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.8fr)] lg:items-start">
@@ -57,7 +60,7 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
           return <label key={option.code} className={`flex min-h-24 cursor-pointer gap-3 rounded-xl border bg-white p-4 transition focus-within:ring-2 focus-within:ring-[#315fdc] ${optionCode === option.code ? 'border-[#4774f6] shadow-sm' : 'border-slate-200 hover:border-slate-300'}`}><input type="radio" name="photo_option" checked={optionCode === option.code} onChange={() => setOptionCode(option.code)} className="mt-1 size-5 shrink-0" /><span><strong className="block text-[#19285f]">{option.display_name}</strong><span className="mt-1 block text-sm text-slate-600">{option.description}</span>{showPricing ? <span className="mt-2 block text-sm font-semibold">{rate ? formatPhp(rate.amount) : 'Choose material for price'}</span> : null}</span></label>
         })}</div></fieldset>
         <div className="space-y-5"><fieldset disabled={pending} className="rounded-xl border border-slate-200 bg-slate-50 p-5"><legend className="sr-only">Photo paper</legend><h3 className="text-lg font-bold text-[#19285f]">Photo paper</h3><div className="mt-3 grid gap-3">{([['glossy', 'Glossy Photo Paper'], ['matte', 'Matte Photo Paper']] as const).map(([value, label]) => <label key={value} className={`flex min-h-12 items-center gap-3 rounded-lg border bg-white px-4 focus-within:ring-2 focus-within:ring-[#315fdc] ${material === value ? 'border-[#4774f6]' : 'border-slate-200'}`}><input type="radio" name="photo_material" checked={material === value} onChange={() => setMaterial(value)} className="size-5" />{label}</label>)}</div></fieldset>
-        <label className="block rounded-xl border border-slate-200 bg-slate-50 p-5 font-semibold text-[#19285f]">Pieces<input type="number" min={1} step={1} disabled={pending} value={quantity} onChange={event => setQuantity(Number(event.target.value))} className="mt-3 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc]" /></label></div>
+        <label className="block rounded-xl border border-slate-200 bg-slate-50 p-5 font-semibold text-[#19285f]">Pieces<PositiveQuantityInput min={1} disabled={pending} value={quantity}  className="mt-3 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc]" onValueChange={value => { setQuantity(Number(value)) }} /></label></div>
       </div>
     )}
 

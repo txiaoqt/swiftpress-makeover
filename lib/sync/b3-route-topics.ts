@@ -6,7 +6,7 @@ const batchDetail = new RegExp(`^/staff/job-batches/${detail}$`)
 export function staffB3Topics(path: string, branchId: string): string[] {
   const branch = `swiftpress:branch:${branchId}`
   if (path === '/staff' || path === '/staff/orders' || orderDetail.test(path)) return [branch]
-  if (path === '/staff/standard-operations' || path === '/staff/tarpaulin'
+  if (path === '/staff/reports' || path === '/staff/standard-operations' || path === '/staff/tarpaulin'
     || tarpaulinDetail.test(path)
     || ['/staff/bw-print', '/staff/colored-print', '/staff/book-binding', '/staff/photo-print', '/staff/job-batches'].includes(path)
     || batchDetail.test(path)) return [branch, 'swiftpress:configuration']
@@ -15,4 +15,9 @@ export function staffB3Topics(path: string, branchId: string): string[] {
 
 export function sameB3Route(expectedPath: string, expectedQuery: string, currentPath: string, currentQuery: string): boolean {
   return expectedPath === currentPath && expectedQuery === new URLSearchParams(currentQuery).toString()
+}
+
+export function superB3Topics(path: string, operationalOnly = false): string[] {
+  if (path === '/super-admin' || path === '/super-admin/reports') return ['swiftpress:super', 'swiftpress:configuration']
+  return !operationalOnly && path === '/super-admin/configuration' ? ['swiftpress:configuration'] : []
 }

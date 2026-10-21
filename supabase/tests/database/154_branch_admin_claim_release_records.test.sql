@@ -2,7 +2,11 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT plan(84);
 
-SELECT is((SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r'),43,'current schema contains 43 application tables');
+SELECT is((SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NOT NULL AND to_regclass('public.interbranch_stock_events') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relkind='r')
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relkind='r') THEN 43
+ WHEN to_regclass('public.interbranch_stock_requests') IS NULL AND to_regclass('public.interbranch_stock_events') IS NULL THEN 41
+ ELSE -1 END),'schema count matches the explicit pre-MR04 or integrated stage');
 SELECT has_function('public','suppress_registered_notification_for_walk_in_completed',ARRAY[]::text[],'Completed compatibility function exists');
 SELECT has_function('public','throttle_branch_admin_claim_verification',ARRAY[]::text[],'claim throttle exists');
 SELECT has_function('public','get_branch_admin_release_records',ARRAY['integer'],'release-record reader exists');

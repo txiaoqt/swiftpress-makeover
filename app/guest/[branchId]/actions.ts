@@ -53,7 +53,9 @@ export async function startGuestSessionAction(
       status: 'error',
       message: error?.code === '22023'
         ? 'This SwiftPress branch is unavailable.'
-        : 'SwiftPress could not start a secure Guest session. Please try again.',
+        : error?.code === '55000' && error.message === 'SwiftPress Guest ordering is unavailable outside branch operating hours'
+          ? 'Guest ordering is currently unavailable because this branch is closed. Please try again during operating hours.'
+          : 'SwiftPress could not start a secure Guest session. Please try again.',
     }
   }
 

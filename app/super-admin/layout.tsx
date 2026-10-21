@@ -1,3 +1,4 @@
+import { B3BroadcastRoute } from '../../components/b3-broadcast-route'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import { getStaffNotificationRefresh } from '../../lib/notifications/server'
 import { SuperAdminShell } from '../../components/super-admin/super-admin-shell'
@@ -8,5 +9,5 @@ export default async function SuperAdminLayout({ children }: Readonly<{ children
   const { shop_name: shopName } = await getPublicShopBranding()
   const management = await getBranchManagement()
   const notifications = await getStaffNotificationRefresh('super_admin')
-  return <SuperAdminShell shopName={shopName} displayName={management.display_name} notifications={notifications} signOutAction={superAdminSignOutAction}>{children}</SuperAdminShell>
+  return <SuperAdminShell shopName={shopName} displayName={management.display_name} notifications={notifications} signOutAction={superAdminSignOutAction}><B3BroadcastRoute accountId={notifications.scope.profileId} role="super_admin" operationalOnly>{children}</B3BroadcastRoute></SuperAdminShell>
 }

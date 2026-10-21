@@ -21,13 +21,26 @@ GRANT USAGE ON SCHEMA public TO swiftpress_mr03_item_lock_owner;
 GRANT USAGE ON TYPE public.inventory_unit TO swiftpress_mr03_item_lock_owner;
 GRANT SELECT(id,reporting_unit,is_active), UPDATE(reporting_unit)
   ON public.inventory_items TO swiftpress_mr03_item_lock_owner;
-GRANT swiftpress_function_owner TO postgres WITH INHERIT FALSE, SET TRUE;
+-- Preserve pre-existing owner memberships; temporary SET authority has an explicit grantor.
+DO $membership_guard$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid=m.roleid
+  WHERE m.member='postgres'::regrole AND m.grantor='postgres'::regrole AND m.inherit_option
+   AND r.rolname IN ('swiftpress_function_owner','swiftpress_super_admin_inventory_owner')) THEN
+  RAISE EXCEPTION 'Unexpected inherited owner authority; reconcile catalog' USING ERRCODE='55000'; END IF;
+END $membership_guard$;
+CREATE TEMP TABLE mr03_lock_memberships ON COMMIT DROP AS
+ SELECT r.rolname,m.set_option FROM pg_catalog.pg_roles r
+ LEFT JOIN pg_catalog.pg_auth_members m ON m.roleid=r.oid
+  AND m.member='postgres'::regrole AND m.grantor='postgres'::regrole
+ WHERE r.rolname IN ('swiftpress_function_owner','swiftpress_super_admin_inventory_owner');
+GRANT swiftpress_function_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
 SET ROLE swiftpress_function_owner;
 GRANT EXECUTE ON FUNCTION public.is_super_admin(), public.current_user_role()
   TO swiftpress_mr03_item_lock_owner;
 RESET ROLE;
-REVOKE swiftpress_function_owner FROM postgres;
-GRANT swiftpress_mr03_item_lock_owner TO postgres WITH INHERIT FALSE, SET TRUE;
+
+GRANT swiftpress_mr03_item_lock_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
 GRANT CREATE ON SCHEMA public TO swiftpress_mr03_item_lock_owner;
 SET ROLE swiftpress_mr03_item_lock_owner;
 
@@ -55,9 +68,9 @@ GRANT EXECUTE ON FUNCTION public.swiftpress_mr03_lock_restock_item_unit(uuid)
   TO swiftpress_super_admin_inventory_owner;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_mr03_item_lock_owner;
-REVOKE swiftpress_mr03_item_lock_owner FROM postgres;
+REVOKE swiftpress_mr03_item_lock_owner FROM postgres GRANTED BY postgres;
 
-GRANT swiftpress_super_admin_inventory_owner TO postgres WITH INHERIT FALSE, SET TRUE;
+GRANT swiftpress_super_admin_inventory_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
 GRANT CREATE ON SCHEMA public TO swiftpress_super_admin_inventory_owner;
 DO $replace$
 DECLARE v_definition text; v_old text; v_new text;
@@ -81,6 +94,17 @@ BEGIN
 END;
 $replace$;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_super_admin_inventory_owner;
-REVOKE swiftpress_super_admin_inventory_owner FROM postgres;
 
+
+DO $restore$
+DECLARE r record;
+BEGIN
+ FOR r IN SELECT * FROM pg_temp.mr03_lock_memberships LOOP
+  IF r.set_option IS NULL THEN
+   EXECUTE format('REVOKE %I FROM postgres GRANTED BY postgres',r.rolname);
+  ELSIF NOT r.set_option THEN
+   EXECUTE format('GRANT %I TO postgres WITH SET FALSE GRANTED BY postgres',r.rolname);
+  END IF;
+ END LOOP;
+END $restore$;
 COMMIT;

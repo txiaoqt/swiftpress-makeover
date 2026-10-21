@@ -10,6 +10,9 @@ import {
 } from '../../../../../lib/order/registered-customer-submission'
 import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
 
+import { readFinancialState } from '../../../../../lib/payments/mr08-financial-reader'
+import { parseFinancialState, type FinancialState } from '../../../../../lib/payments/mr08-financial-state'
+
 type RecordValue = Record<string, unknown>
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -18,6 +21,8 @@ function isRecord(value: unknown): value is RecordValue {
 }
 
 export type PaymentState = {
+  financial: FinancialState | null
+  requiresFinancialContract: boolean
   submissionId: string
   submissionStatus: 'payment_pending' | 'converted'
   totalAmount: number
@@ -45,6 +50,8 @@ function parsePaymentState(value: unknown): PaymentState | null {
   if (value.order_reference !== null && typeof value.order_reference !== 'string') return null
   if (value.order_status !== null && typeof value.order_status !== 'string') return null
   return {
+    financial: null,
+    requiresFinancialContract: value.payment_arrangement === 'installments',
     submissionId: String(value.submission_id),
     submissionStatus: value.submission_status,
     totalAmount,
@@ -63,7 +70,12 @@ export async function readRegisteredCustomerPaymentState(submissionId: unknown) 
   const { data, error } = await supabase.rpc('get_registered_customer_payment_state', {
     p_submission_id: normalized,
   })
-  return error ? null : parsePaymentState(data)
+  const state = error ? null : parsePaymentState(data)
+  if (state) {
+    state.financial=await readFinancialState(supabase,normalized)
+    if (!state.financial && state.requiresFinancialContract) throw new Error('Installment information is temporarily unavailable. Payment remains blocked.')
+  }
+  return state
 }
 
 export async function startPayMongoCheckout(submissionId: unknown): Promise<
@@ -74,6 +86,12 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
   if (!normalized) return { status: 'error', message: 'This payment is unavailable.' }
 
   const { supabase } = await requireRegisteredCustomer()
+  let financial: FinancialState | null
+  try { financial=await readFinancialState(supabase,normalized) } catch {
+    return {status:'error',message:'Payment information could not be verified. Please refresh or contact the branch.'}
+  }
+  if (financial?.collection_blocked) return {status:'error',message:'Further collection is unavailable for this order.'}
+  if (financial?.order_id && !financial.balance_due) return {status:'error',message:'The remaining balance becomes payable when your order is Ready for Claiming.'}
   const { data, error } = await supabase.rpc(
     'get_or_create_registered_customer_paymongo_payment',
     { p_submission_id: normalized },
@@ -97,6 +115,9 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
     return { status: 'error', message: 'Payment could not be prepared. Please try again.' }
   }
 
+  if (!financial && (data.arrangement === 'installments' || (data.installment_kind && data.installment_kind !== 'full'))) {
+    return {status:'error',message:'Installment information is temporarily unavailable. Payment remains blocked.'}
+  }
   if (typeof data.checkout_url === 'string' && /^https:\/\/checkout\.paymongo\.com\//.test(data.checkout_url)) {
     return { status: 'success', checkoutUrl: data.checkout_url }
   }
@@ -113,14 +134,14 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
 
   try {
     const siteUrl = getSiteUrl()
-    const paymentPath = registeredCustomerPaymentPath(normalized)
+    const paymentPath = financial?.order_id ? `/orders/${financial.order_id}` : registeredCustomerPaymentPath(normalized)
     const checkout = await createPayMongoCheckout({
       amountCentavos,
       paymentId: data.payment_id,
       submissionId: normalized,
       idempotencyKey: data.idempotency_key,
       successUrl: `${siteUrl}${paymentPath}?returned=success`,
-      cancelUrl: `${siteUrl}${registeredCustomerReviewPath(normalized)}?payment=cancelled`,
+      cancelUrl: `${siteUrl}${financial?.order_id ? paymentPath : registeredCustomerReviewPath(normalized)}?payment=cancelled`,
       serviceDisplayName: data.service_display_name,
     })
 
@@ -140,4 +161,14 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
   } catch {
     return { status: 'error', message: 'PayMongo is temporarily unavailable. Your order remains safely locked.' }
   }
+}
+
+export async function selectPaymentArrangement(submissionId:string, arrangement:'full'|'installments') {
+ const normalized=normalizeRegisteredCustomerSubmissionId(submissionId)
+ if (!normalized) return {status:'error' as const,message:'This arrangement is unavailable.'}
+ const {supabase}=await requireRegisteredCustomer()
+ const {data,error}=await supabase.rpc('select_mr08_payment_arrangement',{p_submission_id:normalized,p_arrangement:arrangement})
+ const state=error?null:parseFinancialState(data)
+ if (!state) return {status:'error' as const,message:'The arrangement could not be changed. Earlier attempts must be resolved before switching.'}
+ return {status:'success' as const,state}
 }

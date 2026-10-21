@@ -1,3 +1,6 @@
+import { BulkOrderBadge } from '../../../../../components/order/bulk-order-badge'
+import { consolidateCustomerPageCosts } from '../../../../../lib/order/customer-page-costs'
+import { CustomerPageCostTable } from '../../../../../components/order/customer-page-cost-table'
 import { TarpaulinReview } from './tarpaulin-review'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -54,6 +57,9 @@ export default async function OrderReviewPage({
   const isBwPrint = preview.service.code === 'bw_print'
   const isColoredPrint = preview.service.code === 'colored_print'
 
+  const pageCosts = isBwPrint || isColoredPrint ? consolidateCustomerPageCosts(preview) : { state: 'legacy' as const }
+  if (pageCosts.state === 'invalid') throw new Error('SwiftPress received inconsistent page costs')
+
   const isLocked = preview.status === 'payment_pending' && preview.is_locked
   const isEditable = preview.status === 'draft' && !preview.is_locked
   if (!isLocked && !isEditable) notFound()
@@ -69,7 +75,7 @@ export default async function OrderReviewPage({
 
           <header className="mt-5 text-center">
             <p className="text-sm font-bold uppercase tracking-[0.18em] text-teal-700">{isLocked ? 'Accepted order summary' : 'Review before payment'}</p>
-            <h1 className="mt-3 text-4xl font-bold text-[#19285f]">Cost Breakdown</h1>
+            <h1 className="mt-3 text-4xl font-bold text-[#19285f]">Cost Breakdown</h1><div className="mt-3"><BulkOrderBadge type="registered" service={preview.service.code} quantity={preview.quantity}/></div>
             <p className="mt-3 text-lg text-slate-700">{isLocked ? 'This authoritative summary is locked and read-only while payment is pending.' : 'Confirm the authoritative details calculated for your order.'}</p>
           </header>
 
@@ -115,7 +121,7 @@ export default async function OrderReviewPage({
               {preview.files.map((file) => <CanonicalPdfPreview key={file.id} fileId={file.id} fileName={file.original_file_name} isDocx={isDocxFileName(file.original_file_name)} showDisplayFileName={false} customerHelperText="Review the final document that will be used for printing." />)}
 
               <h2 className="mt-8 text-xl font-bold text-[#19285f]">Itemized Cost</h2>
-              <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
+              {pageCosts.state === 'consolidated' ? <CustomerPageCostTable costs={pageCosts} /> : <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full min-w-[620px] text-left text-sm">
                   <thead className="bg-[#c7d4ff] text-xs uppercase tracking-wide text-[#19285f]">
                     <tr><th className="px-4 py-3">Description</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Unit</th><th className="px-4 py-3 text-right">Amount</th></tr>
@@ -131,7 +137,7 @@ export default async function OrderReviewPage({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div>}
 
               {preview.uses_provisional_configuration ? (
                 <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This order uses approved provisional {isBwPrint ? 'B&W Print' : isColoredPrint ? 'Colored Print' : 'Book Binding'} configuration. The accepted amount will be preserved when you proceed.</p>

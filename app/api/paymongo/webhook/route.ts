@@ -1,4 +1,4 @@
-import { parsePayMongoPaidEvent, verifyPayMongoWebhookSignature } from '../../../../lib/payments/paymongo'
+import { isPayMongoPaidNotification, parsePayMongoPaidEvents, verifyPayMongoWebhookSignature } from '../../../../lib/payments/paymongo'
 import { createAdminClient } from '../../../../lib/supabase/admin'
 import { logRegisteredOrderRpcDiagnostic } from '../../../../lib/order/registered-order-rpc-diagnostic'
 
@@ -17,10 +17,14 @@ export async function POST(request: Request) {
     return Response.json({ received: false }, { status: 400 })
   }
 
-  const event = parsePayMongoPaidEvent(payload)
-  if (!event) return Response.json({ received: true, ignored: true })
+  const events = parsePayMongoPaidEvents(payload)
+  if (!events) return isPayMongoPaidNotification(payload)
+    ? Response.json({ received: false }, { status: 400 })
+    : Response.json({ received: true, ignored: true })
 
   const admin = createAdminClient()
+  // Each receipt is independently idempotent; a partial failure remains retryable.
+  for (const event of events) {
   const { data, error } = await admin.rpc('confirm_paymongo_payment', {
     p_payment_id: event.paymentId,
     p_checkout_session_id: event.checkoutSessionId,
@@ -39,6 +43,7 @@ export async function POST(request: Request) {
       data,
     })
     return Response.json({ received: false }, { status: 500 })
+  }
   }
   return Response.json({ received: true })
 }

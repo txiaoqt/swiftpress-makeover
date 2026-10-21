@@ -1,12 +1,14 @@
 'use client'
 
+import { StandardPricingGroups } from './standard-pricing-groups'
+import type { StandardPricing } from '../../lib/super-admin/standard-pricing'
 import { PhysicalInventoryPrinting } from './physical-inventory-printing'
 import type { PhysicalInventoryConfiguration } from '../../lib/super-admin/physical-inventory-configuration'
 
 import { Fragment, useActionState, useEffect, useRef, useState } from 'react'
 import { StatusNotice } from '@/components/ui/status-notice'
 import { updateConfigurationAction, type ConfigurationActionState } from '../../app/super-admin/configuration/actions'
-import type { BookBindingRate, ConfigService, ConfigurationRow, CoverageTier, DocumentRate, FinishingOption, FinishingRate, GlobalConfiguration, GlobalEtcBaseline, PhotoOption, PhotoRate, TarpaulinAddonOption, TarpaulinAddonRate, TarpaulinMaterial, TarpaulinRate, TarpaulinSize } from '../../lib/super-admin/global-configuration'
+import type { BookBindingRate, ConfigService, ConfigurationRow, FinishingOption, FinishingRate, GlobalConfiguration, GlobalEtcBaseline, PhotoOption, PhotoRate, TarpaulinAddonOption, TarpaulinAddonRate, TarpaulinMaterial, TarpaulinRate, TarpaulinSize } from '../../lib/super-admin/global-configuration'
 import { StatusBadge } from './status-badge'
 
 const initial: ConfigurationActionState = { status: 'idle', message: '' }
@@ -338,212 +340,8 @@ function MatrixFields({ axis, rows }: { axis: 'material_id' | 'size_id'; rows: C
   </fieldset>
 }
 
-function documentPaperSize(value: DocumentRate['paper_size']) {
-  if (!value) return '—'
-  if (value === 'a4' || value === 'a5') return value.toUpperCase()
-  return value.charAt(0).toUpperCase() + value.slice(1)
-}
-
-function coverageRule(tier: CoverageTier) {
-  if (tier.minimum_coverage_pct !== null && tier.maximum_coverage_pct !== null) return `${tier.minimum_coverage_pct}–${tier.maximum_coverage_pct}% coverage`
-  if (tier.trigger_type === 'blank_content') return 'Blank content'
-  if (tier.trigger_type === 'graphic_presence') return 'Graphic content classification'
-  if (tier.trigger_type === 'minimum_text') return 'Minimum text classification'
-  return label(tier.trigger_type)
-}
-
-const bwVisualDescriptions: Record<string, string> = {
-  bw_visual_quarter: '8.58–13.29% visual coverage',
-  bw_visual_medium: '13.30–19.95% visual coverage',
-  bw_visual_whole: '19.96–100% visual coverage',
-  bw_visual_low: 'Colored Print monochrome compatibility · 30–49.99% visual coverage',
-  bw_visual_high: 'Colored Print monochrome compatibility · 50–100% visual coverage',
-  bw_logo: 'Fixed confirmed-logo surcharge for mixed-content pages',
-}
-
-const bwVisualNames: Record<string, string> = {
-  bw_visual_quarter: 'Quarter Visual',
-  bw_visual_medium: 'Medium Visual',
-  bw_visual_whole: 'Whole Visual',
-}
-
-function standardRateName(tier: CoverageTier | undefined) {
-  if (!tier) return '—'
-  return bwVisualNames[tier.tier_code] ?? tier.display_name
-}
-
-function standardRateDescription(tier: CoverageTier | undefined) {
-  if (!tier) return '—'
-  if (tier.tier_code === 'bw_blank') return 'Blank page/content'
-  return bwVisualDescriptions[tier.tier_code] ?? coverageRule(tier)
-}
-
 function StandardRateStatus({ fixed, provisional }: { fixed: boolean; provisional: boolean }) {
   return <StatusBadge tone={fixed ? 'slate' : provisional ? 'amber' : 'emerald'}>{fixed ? 'Fixed' : provisional ? 'Provisional' : 'Approved'}</StatusBadge>
-}
-
-function StandardRateEditor({ rate, rateName, onCancel, onSuccess }: { rate: DocumentRate; rateName: string; onCancel: () => void; onSuccess: (message: string) => void }) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const formRef = useRef<HTMLFormElement>(null)
-  const confirmedSubmission = useRef(false)
-  const [confirmation, setConfirmation] = useState({ amount: '', provisional: rate.is_provisional })
-  const replaceRate = async (previousState: ConfigurationActionState, formData: FormData) => {
-    const result = await updateConfigurationAction(previousState, formData)
-    if (result.status === 'success') onSuccess(`${rateName} rate replaced successfully.`)
-    return result
-  }
-  const [state, action, pending] = useActionState(replaceRate, initial)
-  const requestConfirmation = (event: React.FormEvent<HTMLFormElement>) => {
-    if (confirmedSubmission.current) {
-      confirmedSubmission.current = false
-      return
-    }
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    setConfirmation({ amount: String(formData.get('amount') ?? ''), provisional: formData.get('is_provisional') === 'true' })
-    dialogRef.current?.showModal()
-  }
-  const confirmReplacement = () => {
-    dialogRef.current?.close()
-    confirmedSubmission.current = true
-    formRef.current?.requestSubmit()
-  }
-
-  return <form ref={formRef} action={action} onSubmit={requestConfirmation} className="rounded-lg bg-slate-50 p-4 sm:p-5" aria-busy={pending}>
-    <input type="hidden" name="operation" value="document_rate" />
-    <input type="hidden" name="id" value={rate.id} />
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field name="amount" title="New amount (PHP)" value={rate.amount} placeholder="Enter new amount" step="0.01" />
-      <Flag value={rate.is_provisional} />
-    </div>
-    <p className="mt-3 text-sm leading-6 text-slate-500">Replacing this rate creates a new active rate while preserving the previous rate.</p>
-    <div className="mt-4 flex flex-wrap justify-end gap-3">
-      <button type="button" onClick={onCancel} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 disabled:opacity-60">Cancel</button>
-      <button type="submit" disabled={pending} className={buttonClass}>{pending ? 'Saving…' : 'Replace rate'}</button>
-    </div>
-    {state.status === 'error' ? <StatusNotice tone="error" className="mt-3">{state.message}</StatusNotice> : null}
-    <dialog ref={dialogRef} aria-labelledby={`replace-rate-title-${rate.id}`} aria-describedby={`replace-rate-description-${rate.id}`} onCancel={(event) => { if (pending) event.preventDefault() }} className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60">
-      <div className="p-5 sm:p-6"><h3 id={`replace-rate-title-${rate.id}`} className="text-lg font-extrabold text-[#17365d]">Replace rate?</h3><p className="mt-3 font-semibold text-slate-800">{rateName}</p><p className="mt-1 text-sm text-slate-600">PHP {Number(rate.amount).toFixed(2)} <span aria-hidden="true">→</span> PHP {Number(confirmation.amount).toFixed(2)}</p><p className="mt-1 text-sm text-slate-600">Status: {confirmation.provisional ? 'Provisional' : 'Approved'}</p><p id={`replace-rate-description-${rate.id}`} className="mt-4 text-sm leading-6 text-slate-500">Replacing this rate will create a new active rate while preserving the previous rate.</p></div>
-      <div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmReplacement} disabled={pending} className={buttonClass}>Replace rate</button></div>
-    </dialog>
-  </form>
-}
-
-function StandardPricingServiceCard({ code, tiers, rates, searchQuery, editingRateId, onEdit, onCancel, onSuccess }: {
-  code: 'bw_print' | 'colored_print'
-  tiers: CoverageTier[]
-  rates: DocumentRate[]
-  searchQuery: string
-  editingRateId: string | null
-  onEdit: (id: string) => void
-  onCancel: () => void
-  onSuccess: (message: string) => void
-}) {
-  type RateFilter = 'all' | 'base' | 'visual' | 'compatibility' | 'minimum' | 'quarter' | 'medium' | 'whole'
-  const [rateFilter, setRateFilter] = useState<RateFilter>('all')
-  const [amountSort, setAmountSort] = useState<'default' | 'ascending' | 'descending'>('default')
-  const tierById = new Map(tiers.map((tier) => [tier.id, tier]))
-  const title = code === 'bw_print' ? 'B&W Print' : 'Colored Print'
-  const fixedTierCodes = new Set(['bw_blank', 'bw_logo', 'colored_blank'])
-
-  const showPaperSize = code === 'colored_print'
-  const columnCount = showPaperSize ? 5 : 4
-  const bwRateCategories = {
-    base: new Set(['bw_blank', 'bw_minimum', 'bw_quarter', 'bw_half', 'bw_whole']),
-    visual: new Set(['bw_visual_quarter', 'bw_visual_medium', 'bw_visual_whole']),
-    compatibility: new Set(['bw_visual_low', 'bw_visual_high', 'bw_logo']),
-  }
-  const coloredRateCategories = {
-    minimum: new Set(['colored_minimum']),
-    quarter: new Set(['colored_quarter']),
-    medium: new Set(['colored_medium']),
-    whole: new Set(['colored_whole']),
-  }
-  const categoryRates = rateFilter === 'all' ? rates : rates.filter((rate) => {
-    const tierCode = tierById.get(rate.coverage_tier_id)?.tier_code ?? ''
-    if (code === 'bw_print' && rateFilter in bwRateCategories) return bwRateCategories[rateFilter as keyof typeof bwRateCategories].has(tierCode)
-    if (code === 'colored_print' && rateFilter in coloredRateCategories) return coloredRateCategories[rateFilter as keyof typeof coloredRateCategories].has(tierCode)
-    return false
-  })
-  const normalizedSearch = searchQuery.trim().toLocaleLowerCase()
-  const searchedRates = normalizedSearch ? categoryRates.filter((rate) => {
-    const tier = tierById.get(rate.coverage_tier_id)
-    const fixed = fixedTierCodes.has(tier?.tier_code ?? '')
-    const amount = Number(rate.amount)
-    const status = fixed ? 'Fixed' : rate.is_provisional ? 'Provisional' : 'Approved'
-    return [standardRateName(tier), standardRateDescription(tier), documentPaperSize(rate.paper_size), `PHP ${amount.toFixed(2)}`, amount.toFixed(2), String(amount), status]
-      .some((value) => value.toLocaleLowerCase().includes(normalizedSearch))
-  }) : categoryRates
-  const visibleRates = amountSort === 'default' ? searchedRates : [...searchedRates].sort((left, right) => {
-    const difference = Number(left.amount) - Number(right.amount)
-    return amountSort === 'ascending' ? difference : -difference
-  })
-  const cycleAmountSort = () => setAmountSort((current) => current === 'default' ? 'ascending' : current === 'ascending' ? 'descending' : 'default')
-  const selectRateFilter = (filter: RateFilter) => {
-    setRateFilter(filter)
-    onCancel()
-  }
-  const rateFilters: ReadonlyArray<readonly [RateFilter, string]> = code === 'bw_print' ? [
-    ['all', 'All'],
-    ['base', 'Base Page'],
-    ['visual', 'Visual Surcharges'],
-    ['compatibility', 'Compatibility'],
-  ] : [
-    ['all', 'All'],
-    ['minimum', 'Minimum'],
-    ['quarter', 'Quarter'],
-    ['medium', 'Medium'],
-    ['whole', 'Whole'],
-  ]
-
-  return <article id={`standard-pricing-panel-${code}`} role="tabpanel" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-    <div className="p-4 sm:p-5"><h3 className="font-bold text-[#17365d]">{title}</h3><p className="mt-1 text-sm text-slate-500">Standard document printing rates.</p><div aria-label={`${title} rate type`} className="mt-4 flex flex-wrap gap-2">{rateFilters.map(([value, text]) => <button key={value} type="button" aria-pressed={rateFilter === value} onClick={() => selectRateFilter(value)} className={`min-h-8 rounded-full px-3 py-1 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 ${rateFilter === value ? 'bg-teal-100 text-teal-800' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800'}`}>{text}</button>)}</div></div>
-    <div className="overflow-x-auto">
-      <table className={`${showPaperSize ? 'min-w-[46rem]' : 'min-w-[38rem]'} w-full border-collapse text-left text-sm`}>
-        <thead className="bg-slate-50 text-xs font-semibold text-slate-500"><tr><th scope="col" className="px-4 py-3 sm:px-5">Rate / Coverage Tier</th>{showPaperSize ? <th scope="col" className="px-4 py-3">Paper Size</th> : null}<th scope="col" aria-sort={amountSort === 'default' ? 'none' : amountSort} className="px-4 py-3"><button type="button" onClick={cycleAmountSort} aria-label={`Sort Current Amount; currently ${amountSort}`} className="inline-flex items-center gap-1.5 rounded-sm text-left outline-none hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"><span>Current Amount</span><svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 shrink-0 fill-none stroke-current stroke-[1.5]" strokeLinecap="round" strokeLinejoin="round">{amountSort === 'ascending' ? <path d="m4.5 10 3.5-4 3.5 4" /> : amountSort === 'descending' ? <path d="m4.5 6 3.5 4 3.5-4" /> : <><path d="m4.5 6.5 3.5-3 3.5 3" /><path d="m4.5 9.5 3.5 3 3.5-3" /></>}</svg></button></th><th scope="col" className="px-4 py-3">Status</th><th scope="col" className="px-4 py-3 text-right sm:px-5">Action</th></tr></thead>
-        <tbody className="divide-y divide-slate-200">{visibleRates.map((rate) => {
-          const tier = tierById.get(rate.coverage_tier_id)
-          const fixed = fixedTierCodes.has(tier?.tier_code ?? '')
-          const editing = editingRateId === rate.id
-          return <Fragment key={rate.id}><tr className="align-top">
-              <td className="px-4 py-3.5 sm:px-5"><p className="font-semibold text-slate-800">{standardRateName(tier)}</p><p className="mt-0.5 text-xs text-slate-500">{standardRateDescription(tier)}</p></td>
-              {showPaperSize ? <td className="px-4 py-3.5 font-medium text-slate-700">{documentPaperSize(rate.paper_size)}</td> : null}
-              <td className="px-4 py-3.5 whitespace-nowrap font-semibold text-slate-800">PHP {Number(rate.amount).toFixed(2)}</td>
-              <td className="px-4 py-3.5"><StandardRateStatus fixed={fixed} provisional={rate.is_provisional} /></td>
-              <td className="px-4 py-3.5 text-right sm:px-5">{fixed ? <span className="text-slate-400" aria-label="No action available">—</span> : <button type="button" onClick={() => onEdit(rate.id)} aria-expanded={editing} className="min-h-9 rounded-lg px-3 text-sm font-semibold text-teal-700 outline-none transition-colors hover:bg-teal-50 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2">Edit</button>}</td>
-            </tr>
-            {editing ? <tr><td colSpan={columnCount} className="px-6 py-4 sm:px-8 sm:py-5"><StandardRateEditor rate={rate} rateName={standardRateName(tier)} onCancel={onCancel} onSuccess={onSuccess} /></td></tr> : null}
-          </Fragment>
-        })}{visibleRates.length === 0 ? <tr><td colSpan={columnCount} className="px-4 py-8 text-center text-sm text-slate-500 sm:px-5">No rates match your search.</td></tr> : null}</tbody>
-      </table>
-    </div>
-  </article>
-}
-
-function StandardPricingSection({ tiers, rates }: { tiers: CoverageTier[]; rates: DocumentRate[] }) {
-  const [selectedService, setSelectedService] = useState<'bw_print' | 'colored_print'>('bw_print')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [editingRateId, setEditingRateId] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<string | null>(null)
-  useEffect(() => {
-    if (!feedback) return
-    const timeout = window.setTimeout(() => setFeedback(null), 4000)
-    return () => window.clearTimeout(timeout)
-  }, [feedback])
-  const selectService = (service: 'bw_print' | 'colored_print') => {
-    setSelectedService(service)
-    setSearchQuery('')
-    setEditingRateId(null)
-  }
-  const searchRates = (value: string) => {
-    setSearchQuery(value)
-    setEditingRateId(null)
-  }
-  return <Section id="pricing" title="Standard Pricing" description="Manage B&W and colored printing rates used for future or unlocked submissions.">
-    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div role="tablist" aria-label="Standard Pricing service" className="inline-flex self-start rounded-lg bg-slate-100 p-1">{(['bw_print', 'colored_print'] as const).map((service) => <button key={service} type="button" role="tab" aria-selected={selectedService === service} aria-controls={`standard-pricing-panel-${service}`} onClick={() => selectService(service)} className={`min-h-10 rounded-md px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 ${selectedService === service ? 'bg-white text-[#17365d] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>{service === 'bw_print' ? 'B&W Print' : 'Colored Print'}</button>)}</div><label className="relative block w-full sm:w-64"><span className="sr-only">Search rates</span><svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 fill-none stroke-slate-400 stroke-2" strokeLinecap="round"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" /></svg><input type="search" value={searchQuery} onChange={(event) => searchRates(event.target.value)} placeholder="Search rates..." className="min-h-10 w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-600 focus-visible:ring-2 focus-visible:ring-teal-700" /></label></div>
-    {feedback ? <StatusNotice tone="success" className="mb-4 font-medium">{feedback}</StatusNotice> : null}
-    <StandardPricingServiceCard key={selectedService} code={selectedService} tiers={tiers.filter((tier) => tier.service_code === selectedService)} rates={rates.filter((rate) => rate.service_code === selectedService)} searchQuery={searchQuery} editingRateId={editingRateId} onEdit={(id) => { setFeedback(null); setEditingRateId(id) }} onCancel={() => setEditingRateId(null)} onSuccess={(message) => { setEditingRateId(null); setFeedback(message) }} />
-  </Section>
 }
 
 function bookPaperName(paperSize: BookBindingRate['paper_size']) {
@@ -1476,7 +1274,7 @@ function ProvisionalReviewSection({ items, total }: { items: ProvisionalReviewIt
   </Section>
 }
 
-export function GlobalConfigurationManagement({ configuration: c, physicalInventory, requestIds }: { configuration: GlobalConfiguration; physicalInventory: PhysicalInventoryConfiguration | null; requestIds: { standard: string; tarpaulin: string } }) {
+export function GlobalConfigurationManagement({ configuration: c, physicalInventory, standardPricing, requestIds }: { configuration: GlobalConfiguration; standardPricing: StandardPricing | null; physicalInventory: PhysicalInventoryConfiguration | null; requestIds: { standard: string; tarpaulin: string } }) {
   const activeMaterials = c.tarpaulin_materials.filter((row) => asBoolean(row.is_active))
   const activeSizes = c.tarpaulin_sizes.filter((row) => asBoolean(row.is_active))
   const tierById = new Map(c.coverage_tiers.map((row) => [String(row.id), row]))
@@ -1543,7 +1341,7 @@ export function GlobalConfigurationManagement({ configuration: c, physicalInvent
     }
   }
   const provisionalItems = provisionalGroups.flatMap(([kind, family, rows, category]) => rows
-    .filter((row) => row.is_provisional === true && (currentIdentityKinds.has(kind) || row.is_active === true))
+    .filter((row) => !(['document_rate', 'coverage_tier'].includes(kind) && ['bw_visual_low', 'bw_visual_high'].includes(String(kind === 'coverage_tier' ? row.tier_code : c.coverage_tiers.find(t => t.id === row.coverage_tier_id)?.tier_code))) && row.is_provisional === true && (currentIdentityKinds.has(kind) || row.is_active === true))
     .map((row) => provisionalItem(kind, family, category, row)))
   if (c.tarpaulin_settings.is_provisional) provisionalItems.push({ key: 'tarpaulin_settings:1', kind: 'tarpaulin_settings', identifier: '1', category: 'tarpaulin', title: 'Tarpaulin settings', family: 'Tarpaulin configuration', currentValue: `${c.tarpaulin_settings.minimum_short_side_ft}–${c.tarpaulin_settings.maximum_short_side_ft} × ${c.tarpaulin_settings.minimum_long_side_ft}–${c.tarpaulin_settings.maximum_long_side_ft} ft`, availability: null, details: [['Minimum billable area', `${c.tarpaulin_settings.minimum_billable_area_sq_ft} sq ft`], ['Maximum quantity', String(c.tarpaulin_settings.maximum_quantity)], ['Recommended resolution', `${c.tarpaulin_settings.recommended_resolution_dpi} DPI`]] })
 
@@ -1555,7 +1353,7 @@ export function GlobalConfigurationManagement({ configuration: c, physicalInvent
     <ServiceAvailabilitySection services={c.services} />
 
     <section aria-labelledby="printing-heading" className="space-y-6"><h2 id="printing-heading" className="text-2xl font-bold text-[#17365d]">Printing</h2>
-    <StandardPricingSection tiers={c.coverage_tiers} rates={c.document_print_rates} />
+    <StandardPricingGroups pricing={standardPricing} tiers={c.coverage_tiers} rates={c.document_print_rates} />
 
     <BookBindingRulesSection rules={c.book_binding_rates} />
 

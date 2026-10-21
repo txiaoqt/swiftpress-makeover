@@ -1,5 +1,9 @@
 # MR-04 migration release bundles
 
+## Phase 3 integrated-source notice - October 20, 2026
+
+The active root now preserves the full pinned production migration inventory, including newer MR08 migrations. The historical pre-MR04 release-preview description below remains a point-in-time package contract. Its selector deliberately refuses this integrated root as a pre-MR04 base; do not weaken that guard or use the old preview as an authorized integrated release. All three lineages remain separate and byte-preserved. Forward-only allocation awaits authoritative history. Transfer regression identity is provisionally `240_interbranch_stock_requests_and_transfers.test.sql`; production Test 231 is protected and present. See `docs/dev2-migration-replacement-manifest.md` for the current source dependency plan.
+
 The ordinary `supabase/migrations` directory intentionally ends before MR-04.
 Do not use an unselected `supabase db push` for this release. Select a bundle
 with `node scripts/mr04-migration-selector.mjs --preview` first.

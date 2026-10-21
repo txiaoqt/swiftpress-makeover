@@ -11,6 +11,14 @@ BEGIN
   OR to_regclass('public.staff_notifications') IS NULL
   OR to_regrole('swiftpress_notification_owner') IS NULL
  THEN RAISE EXCEPTION 'MR-04 notification prerequisites unavailable' USING ERRCODE='55000'; END IF;
+ IF to_regprocedure('public.swiftpress_emit_interbranch_request_notification()') IS NOT NULL
+  OR NOT EXISTS(SELECT 1 FROM pg_catalog.pg_constraint
+   WHERE conrelid='public.staff_notifications'::regclass AND conname='staff_notifications_event_type_check'
+    AND contype='c' AND convalidated
+    AND (SELECT array_agg(x[1] ORDER BY x[1]) FROM regexp_matches(pg_get_constraintdef(oid),
+      '''([a-z_]+)''','g') x)=ARRAY['global_configuration_changed','interbranch_transfer_decided',
+      'inventory_low_stock','inventory_out_of_stock','tarpaulin_approved','tarpaulin_changes_requested']) THEN
+  RAISE EXCEPTION 'MR-04 request notification lineage mismatch' USING ERRCODE='55000'; END IF;
 END $preflight$;
 
 ALTER TABLE public.staff_notifications DROP CONSTRAINT staff_notifications_event_type_check;
@@ -19,7 +27,21 @@ ALTER TABLE public.staff_notifications ADD CONSTRAINT staff_notifications_event_
   'inventory_low_stock','inventory_out_of_stock','global_configuration_changed',
   'interbranch_transfer_requested','interbranch_transfer_decided'));
 
-GRANT swiftpress_notification_owner TO postgres WITH INHERIT FALSE, SET TRUE;
+DO $membership_guard$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid=m.roleid
+  WHERE m.member='postgres'::regrole AND m.grantor='postgres'::regrole AND m.inherit_option
+   AND r.rolname IN ('swiftpress_notification_owner')) THEN
+  RAISE EXCEPTION 'Unexpected inherited owner authority; reconcile catalog' USING ERRCODE='55000'; END IF;
+END $membership_guard$;
+CREATE TEMP TABLE mr04_successor_memberships ON COMMIT DROP AS
+ SELECT r.rolname,m.set_option,
+  pg_catalog.has_schema_privilege(r.oid,'public','CREATE') AS had_schema_create
+ FROM pg_catalog.pg_roles r
+ LEFT JOIN pg_catalog.pg_auth_members m ON m.roleid=r.oid
+  AND m.member='postgres'::regrole AND m.grantor='postgres'::regrole
+ WHERE r.rolname IN ('swiftpress_notification_owner');
+GRANT swiftpress_notification_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
 GRANT CREATE ON SCHEMA public TO swiftpress_notification_owner;
 SET LOCAL ROLE swiftpress_notification_owner;
 CREATE FUNCTION public.swiftpress_emit_interbranch_request_notification() RETURNS trigger
@@ -48,7 +70,9 @@ BEGIN
   jsonb_build_object('request_id',v_request.id,'requesting_branch_id',v_request.destination_branch_id,
    'fulfilling_branch_id',v_request.source_branch_id,'inventory_item_id',v_request.inventory_item_id,
    'quantity_base',v_request.requested_base,'selected_quantity',v_request.selected_quantity,
-   'selected_unit',v_request.selected_unit,'requesting_actor_id',v_request.requested_by)
+   'selected_unit',v_request.selected_unit,'requesting_actor_id',v_request.requested_by,
+   'requesting_branch_name',v_request.destination_name,'fulfilling_branch_name',v_request.source_name,
+   'item_display_name',v_request.item_name,'status','requested')
  FROM public.profiles p
  WHERE p.is_active AND ((p.role='branch_admin' AND p.branch_id=v_request.source_branch_id
    AND EXISTS(SELECT 1 FROM public.branches b WHERE b.id=p.branch_id AND b.is_active))
@@ -69,11 +93,29 @@ BEGIN
 END $f$;
 REVOKE ALL ON FUNCTION public.swiftpress_emit_interbranch_request_notification()
  FROM PUBLIC,anon,authenticated,service_role,postgres;
+-- CREATE TRIGGER checks the installer's EXECUTE, independently of SET authority.
+GRANT EXECUTE ON FUNCTION public.swiftpress_emit_interbranch_request_notification() TO postgres;
 RESET ROLE;
-REVOKE CREATE ON SCHEMA public FROM swiftpress_notification_owner;
-REVOKE swiftpress_notification_owner FROM postgres;
+
 
 CREATE TRIGGER mr04_request_created_notification AFTER INSERT ON public.interbranch_stock_events
  FOR EACH ROW WHEN (NEW.event_type='requested')
  EXECUTE FUNCTION public.swiftpress_emit_interbranch_request_notification();
+SET LOCAL ROLE swiftpress_notification_owner;
+REVOKE EXECUTE ON FUNCTION public.swiftpress_emit_interbranch_request_notification() FROM postgres;
+RESET ROLE;
+DO $restore$
+DECLARE r record;
+BEGIN
+ FOR r IN SELECT * FROM pg_temp.mr04_successor_memberships LOOP
+  IF NOT r.had_schema_create THEN
+   EXECUTE format('REVOKE CREATE ON SCHEMA public FROM %I',r.rolname);
+  END IF;
+  IF r.set_option IS NULL THEN
+   EXECUTE format('REVOKE %I FROM postgres GRANTED BY postgres',r.rolname);
+  ELSIF NOT r.set_option THEN
+   EXECUTE format('GRANT %I TO postgres WITH SET FALSE GRANTED BY postgres',r.rolname);
+  END IF;
+ END LOOP;
+END $restore$;
 COMMIT;

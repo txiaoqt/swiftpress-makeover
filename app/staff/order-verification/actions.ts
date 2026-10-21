@@ -122,7 +122,7 @@ export async function verifyAndReleaseOrderAction(input: ClaimInput, expectedOrd
     return { ok: false, error: 'This order cannot be released because required stock is insufficient.', inventoryHelp: true }
   }
   if (release.error?.code === '55000') {
-    return { ok: false, error: 'This order is no longer Ready for Claiming. Refresh and check its current status.' }
+    return { ok: false, error: 'This order could not be released. Refresh and check its release requirements before trying again.' }
   }
   if (release.error) return { ok: false, error: 'This order cannot be released right now.' }
 

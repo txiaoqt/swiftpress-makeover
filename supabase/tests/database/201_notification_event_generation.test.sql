@@ -6,7 +6,7 @@ SELECT no_plan();
 INSERT INTO public.branches(id,name,address,is_active) VALUES
 ('00000000-0000-4000-8000-000000201001','Tarpaulin Branch 201','Branch 201',true),
 ('00000000-0000-4000-8000-000000201002','Other Branch 201','Other 201',true);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
 ('00000000-0000-4000-8000-000000201011','authenticated','authenticated','customer-201@example.invalid','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000201012','authenticated','authenticated','admin-201@example.invalid','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000201013','authenticated','authenticated','other-admin-201@example.invalid','',now(),'{}','{}',now(),now());
@@ -35,7 +35,7 @@ INSERT INTO public.branches(id,name,address,is_active) VALUES('00000000-0000-400
 ALTER TABLE public.profiles DISABLE TRIGGER USER;
 UPDATE public.profiles SET role='branch_admin',branch_id='00000000-0000-4000-8000-000000201002' WHERE id='00000000-0000-4000-8000-000000201013';
 UPDATE public.profiles SET is_active=false WHERE role='super_admin' AND is_active;
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000201014','authenticated','authenticated','second-ba201@example.invalid','',now(),'{}','{}',now(),now()),('00000000-0000-4000-8000-000000201015','authenticated','authenticated','super201@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000201014','authenticated','authenticated','second-ba201@example.invalid','',now(),'{}','{}',now(),now()),('00000000-0000-4000-8000-000000201015','authenticated','authenticated','super201@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-4000-8000-000000201014','Second BA 201','branch_admin','00000000-0000-4000-8000-000000201003',true),('00000000-0000-4000-8000-000000201015','Super 201','super_admin',NULL,true);
 ALTER TABLE public.profiles ENABLE TRIGGER USER;
 INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,idempotency_key,reason,metadata) SELECT branch_id,inventory_item_id,'system_adjustment',0,quantity_on_hand,quantity_on_hand,'201-baseline-'||inventory_item_id,'Isolated notification test stock','{"source":"test201"}' FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000201001' AND quantity_on_hand>0;

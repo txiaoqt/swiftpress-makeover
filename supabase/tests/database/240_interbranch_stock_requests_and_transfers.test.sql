@@ -26,7 +26,7 @@ UPDATE public.profiles SET is_active=false WHERE role='super_admin'::public.user
 INSERT INTO public.branches(id,name,address,is_active) VALUES
  ('00000000-0000-4000-8000-000000207001','MR04 Source','Source',true),
  ('00000000-0000-4000-8000-000000207002','MR04 Destination','Destination',true);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
  ('00000000-0000-4000-8000-000000207011','authenticated','authenticated','mr04-source@example.invalid','',now(),'{}','{}',now(),now()),
  ('00000000-0000-4000-8000-000000207012','authenticated','authenticated','mr04-dest@example.invalid','',now(),'{}','{}',now(),now()),
  ('00000000-0000-4000-8000-000000207013','authenticated','authenticated','mr04-super@example.invalid','',now(),'{}','{}',now(),now());
@@ -55,20 +55,34 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011'
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',10,
- '00000000-0000-4000-8000-000000207101')$$,
+ '00000000-0000-4000-8000-000000207101', 'QA request reason 207101')$$,
  '22023',NULL::text,'source and receiving branch cannot be the same');
 RESET ROLE;
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.request_interbranch_stock('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',1,gen_random_uuid())$$,'42501',NULL::text,'obsolete request cannot bypass mandatory remarks');
+SELECT throws_ok(format('SELECT public.request_interbranch_stock(%L,%L,%L,1,gen_random_uuid(),%L)',
+ '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',reason),'22023',NULL::text,'invalid reason denied: '||label)
+ FROM (VALUES('missing',NULL::text),('blank',''),('spaces','   '),('tabs/newlines',E'\t\n'),('overlength',repeat('x',201))) v(label,reason);
+
 SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',10,
- '00000000-0000-4000-8000-000000207102')->>'status'),'requested',
+ '00000000-0000-4000-8000-000000207102', E' \tQA request reason 207102\n ')->>'status'),'requested',
  'receiving Branch Admin creates a request');
 SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',10,
- '00000000-0000-4000-8000-000000207102')->>'status'),'requested',
+ '00000000-0000-4000-8000-000000207102', 'QA request reason 207102')->>'status'),'requested',
  'same request identifier replays without a second request');
+SELECT throws_ok($$SELECT public.request_interbranch_stock('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',10,'00000000-0000-4000-8000-000000207102','Different reason')$$,'23505',NULL::text,'same request ID with different reason fails');
+SELECT throws_ok($$SELECT public.request_interbranch_stock('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',11,'00000000-0000-4000-8000-000000207102','QA request reason 207102')$$,'23505',NULL::text,'same request ID with different quantity fails');
+RESET ROLE;
+SELECT is((SELECT reason FROM public.interbranch_stock_events WHERE operation_id='00000000-0000-4000-8000-000000207102'),'QA request reason 207102','immutable request event stores normalized remarks');
+SELECT is((SELECT count(*) FROM public.interbranch_stock_events WHERE operation_id='00000000-0000-4000-8000-000000207102'),1::bigint,'request retry appends no duplicate event');
+SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id='00000000-0000-4000-8000-000000207001' AND inventory_item_id='00000000-0000-4000-8000-000000207021'),20::numeric,'request and retries do not move stock');
+SET LOCAL ROLE authenticated;
+
+RESET ROLE;
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id=
  '00000000-0000-4000-8000-000000207102' AND event_type='interbranch_transfer_requested'),2::bigint,
  'request creation notifies the eligible fulfilling Branch Admin and Super Admin once each');
@@ -80,6 +94,7 @@ SELECT ok(NOT EXISTS(SELECT 1 FROM public.staff_notifications WHERE event_id=
  '00000000-0000-4000-8000-000000207102' AND branch_id<>
  '00000000-0000-4000-8000-000000207001'),
  'every request-created notification is attributed to the fulfilling branch');
+SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.decide_interbranch_stock(
  '00000000-0000-4000-8000-000000207102','approve',8,
  '00000000-0000-4000-8000-000000207103',NULL)$$,
@@ -113,9 +128,11 @@ SELECT throws_ok($$SELECT public.decide_interbranch_stock(
  '00000000-0000-4000-8000-000000207102','approve',6,
  '00000000-0000-4000-8000-000000207109',NULL)$$,
  '22023',NULL::text,'partial approval is rejected even when stock is sufficient');
+RESET ROLE; -- privileged fixture inspection; no browser ledger grant
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE metadata->>'transfer_id'=
  '00000000-0000-4000-8000-000000207102'),0::bigint,
  'partial approval creates no movement');
+SET LOCAL ROLE authenticated;
 SELECT is((public.decide_interbranch_stock(
  '00000000-0000-4000-8000-000000207102','approve',10,
  '00000000-0000-4000-8000-000000207106',NULL)->>'status'),'settled',
@@ -154,18 +171,18 @@ SELECT is((SELECT count(*) FROM public.interbranch_stock_events WHERE transfer_i
  'one immutable approved decision event');
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id=
  '00000000-0000-4000-8000-000000207106' AND event_type='interbranch_transfer_decided'),
- 1::bigint,'requesting Branch Admin notified once');
+ 2::bigint,'requesting Branch Admin and Super Admin notified once each');
 SELECT is((SELECT recipient_profile_id FROM public.staff_notifications WHERE event_id=
- '00000000-0000-4000-8000-000000207106'),
+ '00000000-0000-4000-8000-000000207106' AND recipient_profile_id='00000000-0000-4000-8000-000000207012'),
  '00000000-0000-4000-8000-000000207012'::uuid,
- 'only the requesting branch active Branch Admin receives approval notification');
+ 'the requesting branch active Branch Admin receives approval notification');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.staff_notifications WHERE event_id=
  '00000000-0000-4000-8000-000000207106'
  AND recipient_profile_id='00000000-0000-4000-8000-000000207011'),
  'deciding actor excluded from fulfilling recipients');
 SELECT ok(NOT EXISTS(SELECT 1 FROM public.staff_notifications n JOIN public.profiles p
  ON p.id=n.recipient_profile_id WHERE n.event_id='00000000-0000-4000-8000-000000207106'
- AND (n.branch_id<>p.branch_id OR n.data->>'request_id'<>
+ AND (n.branch_id IS DISTINCT FROM CASE WHEN p.role='super_admin' THEN '00000000-0000-4000-8000-000000207002'::uuid ELSE p.branch_id END OR n.data->>'request_id'<>
  '00000000-0000-4000-8000-000000207102' OR n.data->>'decision'<>'approved'
  OR n.data->>'deciding_actor_id'<>'00000000-0000-4000-8000-000000207011'
  OR (n.data->>'quantity_base')::numeric<>10)),
@@ -183,7 +200,7 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012'
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',10,
- '00000000-0000-4000-8000-000000207111')->>'status'),'requested',
+ '00000000-0000-4000-8000-000000207111', 'QA request reason 207111')->>'status'),'requested',
  'requesting branch creates exact-stock request');
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
@@ -203,7 +220,7 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012'
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',6,
- '00000000-0000-4000-8000-000000207201')->>'status'),'requested',
+ '00000000-0000-4000-8000-000000207201', 'QA request reason 207201')->>'status'),'requested',
  'requesting branch creates rejection-path request');
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
@@ -220,18 +237,18 @@ RESET ROLE;
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE metadata->>'transfer_id'=
  '00000000-0000-4000-8000-000000207201'),0::bigint,'rejection has no ledger movement');
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id=
- '00000000-0000-4000-8000-000000207202'),1::bigint,
- 'rejection persists one eligible recipient atomically');
+ '00000000-0000-4000-8000-000000207202'),2::bigint,
+ 'rejection persists requester and Super Admin recipients atomically');
 SELECT is((SELECT recipient_profile_id FROM public.staff_notifications WHERE event_id=
- '00000000-0000-4000-8000-000000207202'),
+ '00000000-0000-4000-8000-000000207202' AND recipient_profile_id='00000000-0000-4000-8000-000000207012'),
  '00000000-0000-4000-8000-000000207012'::uuid,
- 'only the requesting branch active Branch Admin receives rejection notification');
+ 'the requesting branch active Branch Admin receives rejection notification');
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',10,
- '00000000-0000-4000-8000-000000207301')->>'status'),'requested',
+ '00000000-0000-4000-8000-000000207301', 'QA request reason 207301')->>'status'),'requested',
  'requesting branch creates insufficient-stock request');
 RESET ROLE;
 UPDATE public.branch_inventory SET quantity_on_hand=6 WHERE branch_id=
@@ -261,15 +278,15 @@ SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id=
  '00000000-0000-4000-8000-000000207021'),6::numeric,'automatic rejection preserves source stock');
 SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id=
  '00000000-0000-4000-8000-000000207002' AND inventory_item_id=
- '00000000-0000-4000-8000-000000207021'),10::numeric,'automatic rejection preserves destination stock');
+ '00000000-0000-4000-8000-000000207021'),20::numeric,'automatic rejection preserves destination stock after both full approvals');
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE metadata->>'transfer_id'=
  '00000000-0000-4000-8000-000000207301'),0::bigint,'automatic rejection creates no transfer ledger movement');
 SELECT is((SELECT count(*) FROM public.interbranch_stock_events WHERE transfer_id=
  '00000000-0000-4000-8000-000000207301' AND event_type='rejected' AND quantity_base=0),1::bigint,
  'automatic rejection records one zero-quantity rejected event');
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id=
- '00000000-0000-4000-8000-000000207302'),1::bigint,
- 'automatic rejection invokes the rejection notification path once');
+ '00000000-0000-4000-8000-000000207302'),2::bigint,
+ 'automatic rejection notifies requester and Super Admin once each');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.decide_interbranch_stock(
@@ -290,7 +307,7 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012'
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',10,
- '00000000-0000-4000-8000-000000207311')->>'status'),'requested',
+ '00000000-0000-4000-8000-000000207311', 'QA request reason 207311')->>'status'),'requested',
  'requesting branch creates zero-stock request');
 RESET ROLE;
 UPDATE public.branch_inventory SET quantity_on_hand=0 WHERE branch_id=
@@ -315,7 +332,7 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012'
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',1,
- '00000000-0000-4000-8000-000000207306')->>'status'),'requested',
+ '00000000-0000-4000-8000-000000207306', 'QA request reason 207306')->>'status'),'requested',
  'requesting branch creates notification-rollback rejection case');
 RESET ROLE;
 
@@ -340,7 +357,7 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012'
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',1,
- '00000000-0000-4000-8000-000000207401')->>'status'),'requested',
+ '00000000-0000-4000-8000-000000207401', 'QA request reason 207401')->>'status'),'requested',
  'requesting branch creates notification-rollback approval case');
 RESET ROLE;
 UPDATE public.branch_inventory SET quantity_on_hand=1 WHERE branch_id=
@@ -402,5 +419,17 @@ SELECT ok(NOT has_function_privilege('authenticated',
  AND NOT has_function_privilege('authenticated',
  'public.settle_interbranch_stock_exception(uuid,text,numeric,uuid,text,text)','EXECUTE'),
  'obsolete receipt and exception RPCs have no browser execution grant');
+RESET ROLE;
+SELECT is((SELECT branch_id FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106' AND recipient_profile_id='00000000-0000-4000-8000-000000207013'),'00000000-0000-4000-8000-000000207002'::uuid,'Super Admin decision associates requesting branch');
+SELECT ok((SELECT data ?& ARRAY['request_id','decision','requesting_branch_id','fulfilling_branch_id','inventory_item_id','quantity_base','selected_quantity','decision_selected_quantity','selected_unit','deciding_actor_id','requesting_branch_name','fulfilling_branch_name','item_display_name','status','reason','rejection_code','rejection_reason'] FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106' AND recipient_profile_id='00000000-0000-4000-8000-000000207013'),'all rich decision payload fields retained');
+SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106'),2::bigint,'retries preserve one notification per eligible recipient');
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok(format('SELECT public.request_interbranch_stock(%L,%L,%L,1,gen_random_uuid(),%L)',
+ '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',repeat('x',n)),'valid reason length '||n) FROM (VALUES(1),(200)) v(n);
+SELECT is((SELECT event->>'reason' FROM jsonb_array_elements(public.get_interbranch_stock_requests()) r CROSS JOIN LATERAL jsonb_array_elements(r->'events') event WHERE r->>'id'='00000000-0000-4000-8000-000000207102' AND event->>'event_type'='requested'),'QA request reason 207102','authorized history preserves submitted reason');
+RESET ROLE;
+
 SELECT * FROM finish();
 ROLLBACK;

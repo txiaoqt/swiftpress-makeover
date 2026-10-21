@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import UUID
 
+import pytest
+
 from app.models import (
     AnalyzeOutcome,
     AnalyzeResponse,
@@ -19,6 +21,8 @@ from app.models import (
 )
 from app.orchestrator import AnalysisOrchestrator
 from app.worker import DurableAnalysisWorker
+from test_gateway import ANALYSIS_ID
+from test_mr02_policy_capability import POLICY, setup_claim
 
 
 def claim(number: int) -> ClaimContext:
@@ -458,3 +462,80 @@ def test_heartbeat_terminal_stop_wins_in_flight_renewal() -> None:
     worker._heartbeat_executor.shutdown(wait=True)
     worker._processor_executor.shutdown(wait=True)
     assert not lease_lost.is_set()
+
+
+# MR-02: the post-claim policy failure must return from a fill cycle without
+# handing unsafe work to a processor or reclaiming the released row immediately.
+@pytest.mark.parametrize("guest", [False, True])
+@pytest.mark.parametrize("release_available", [False, True])
+def test_policy_blocked_claim_is_released_once_without_processing_or_fill_loop(settings, guest, release_available, caplog):
+    async def scenario():
+        subject, client, release_rpc = setup_claim(settings, guest=guest)
+        client.responses["get_file_analyzer_colored_commercial_policy"] = None
+        if not release_available:
+            client.errors[release_rpc] = RuntimeError("backend offline")
+        orchestrator = BoundedOrchestrator()
+        worker = DurableAnalysisWorker(subject, orchestrator, settings, worker_id="worker-test", workload_class="interactive")
+        try:
+            await worker._fill_capacity("interactive", 1)
+            assert not worker._active
+            assert not orchestrator.processed
+            assert sum(name == release_rpc for name, _ in client.calls) == 1
+            assert sum(name == "get_file_analyzer_colored_commercial_policy" for name, _ in client.calls) == 1
+            assert sum(name == "claim_next_registered_customer_file_analysis_lane" for name, _ in client.calls) == 1
+            assert not subject._guest_analysis_ids
+        finally:
+            await worker.stop()
+        return client
+
+    asyncio.run(scenario())
+    record = next(record for record in caplog.records if record.message == "Colored policy blocked claimed analysis")
+    assert record.released == release_available
+    assert record.lease_recovery_pending == (not release_available)
+
+
+@pytest.mark.parametrize("guest", [False, True])
+def test_valid_colored_policy_claim_keeps_normal_heartbeat_and_owned_completion(settings, guest):
+    async def scenario():
+        subject, client, release_rpc = setup_claim(settings, guest=guest)
+        client.responses["get_file_analyzer_colored_commercial_policy"] = POLICY
+        client.responses["renew_registered_customer_file_analysis_lease"] = True
+        client.responses["is_registered_customer_analysis_cancellation_requested"] = False
+        completion = "complete_guest_file_analysis_attempt" if guest else "complete_registered_customer_file_analysis_attempt"
+        if guest:
+            error = RuntimeError("not registered")
+            error.code = "P0002"
+            client.errors["complete_registered_customer_file_analysis_attempt"] = error
+        client.responses[completion] = str(ANALYSIS_ID)
+
+        class Processor:
+            requires_artifact = False
+            calls = 0
+
+            def process(self, context, artifact=None, cancellation_checkpoint=None):
+                self.calls += 1
+                assert context.colored_commercial_policy == POLICY
+                deadline = time.monotonic() + 1.0
+                while not any(name == "renew_registered_customer_file_analysis_lease" for name, _ in client.calls):
+                    assert time.monotonic() < deadline, "owned heartbeat did not start"
+                    time.sleep(0.005)
+                cancellation_checkpoint()
+                return ProcessorResult(total_pages=7, summary={}, page_results=[])
+
+        processor = Processor()
+        orchestrator = AnalysisOrchestrator(subject, settings, {"colored_print": processor})
+        configured = settings.model_copy(update={"swiftpress_afa_heartbeat_seconds": 0.01})
+        worker = DurableAnalysisWorker(subject, orchestrator, configured, worker_id="worker-test", workload_class="interactive")
+        try:
+            await worker._fill_capacity("interactive", 1)
+            await asyncio.wait_for(asyncio.gather(*(entry[1] for entry in worker._active.values())), 2.0)
+            assert processor.calls == 1
+            owned = [(name, params) for name, params in client.calls if name in ("renew_registered_customer_file_analysis_lease", completion)]
+            assert {name for name, _ in owned} == {"renew_registered_customer_file_analysis_lease", completion}
+            assert all(params["p_worker_id"] == "worker-test" and params["p_analysis_id"] == str(ANALYSIS_ID) for _, params in owned)
+            assert not any(name == release_rpc for name, _ in client.calls)
+            assert not subject._guest_analysis_ids
+        finally:
+            await worker.stop()
+
+    asyncio.run(scenario())

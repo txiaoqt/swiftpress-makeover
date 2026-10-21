@@ -60,7 +60,7 @@ const report = {
   servicePerformance: [{ serviceCode: 'bw_print', serviceDisplayName: 'B&W Print', ordersReceived: 2, completedOrders: 1,
     collectedRevenue: 12, percentageOfOrders: 100, outputQuantity: 4, outputUnit: 'pages', successfulPayments: 1, averageOrderValue: 12 }],
   resourceUtilization: [{ itemCode: 'paper', itemDisplayName: 'Paper', baseUnit: 'sheet', manualRestock: 0,
-    manualAdjustment: 0, systemAdjustment: 0, transferDispatch: 0, transferReceipt: 0, transferReturn: 0,
+    manualAdjustment: 0, systemAdjustment: 0, transferDispatch: 4, transferReceipt: 5, transferReturn: 6,
     automaticConsumption: 0, netMovement: 0, consumptionInReportingUnit: null, reportingUnit: null, transactionCount: 0 }],
   inventoryStatus: [{ itemCode: 'paper', itemDisplayName: 'Paper', baseUnit: 'sheet', reportingUnit: null,
     quantityOnHand: 8, minimumThreshold: 1, stockStatus: 'in_stock' }],
@@ -75,7 +75,11 @@ const periods = load('lib/staff/branch-admin-reports.ts')
 const page = load('app/staff/reports/page.tsx', name => {
   if (name.includes('reporting-classification')) return load('lib/payments/reporting-classification.ts')
   if (name === 'react/jsx-runtime') return require(name)
+  if (name.includes('components/order/cancelled-orders')) return load('components/order/cancelled-orders.tsx', name => require(name))
   if (name === 'next/link' || name === 'next/form') return { default: ({ children, ...props }) => React.createElement('a', props, children) }
+  if (name.includes('inventory-status-table')) return { default: () => null }
+  if (name.includes('custom-range-panel')) return { CustomRangePanel: () => null }
+  if (name.includes('selective-export-control')) return { SelectiveExportControl: () => null }
   if (name.includes('shop-branding')) return { getPublicShopBranding: async () => ({ shop_name: 'SwiftPress' }) }
   if (name.includes('branch-admin-workspace')) return { getBranchAdminContext: async () => ({ displayName: 'Admin' }) }
   if (name.includes('branch-admin-reports')) return {
@@ -161,7 +165,9 @@ test('single section renders its detail once, excludes other sections, and uses 
   assert.equal(reads, 1)
   assert.deepEqual(receivedPeriod, { period: 'custom', from: '2026-10-01', to: '2026-10-02' })
   assert.match(html, /6\. Resource Utilization/)
-  assert.match(html, /Restocked.*Adjustment.*System Adjustment.*Consumption.*Net movement/)
+  assert.match(html, /Restocked.*Adjustment.*System Adjustment.*Transfer Dispatch.*Transfer Receipt.*Transfer Return.*Consumption.*Net movement/)
+  assert.match(html, /staff-inventory-movement-table/)
+  assert.match(html, /<td>4<\/td><td>5<\/td><td>6<\/td>/)
   assert.equal((html.match(/<h2>Inventory Movements<\/h2>/g) ?? []).length, 1)
   assert.doesNotMatch(html, /7\. Inventory Status|Inventory Status Detail|4\. Revenue &amp; Payments/)
 })
@@ -244,4 +250,19 @@ test('category print rejects an invalid date before reading the branch report', 
   const html = await renderCategories('service', { from: '2026-02-30' })
   assert.match(html, /Report unavailable/)
   assert.equal(reads, 0)
+})
+
+test('Full Report includes cancellation history in normal and print views; selected categories stay selective', async () => {
+  report.cancelledOrders = { total_count: 1, items: [{ order_id: 'cancelled-fixture',
+    order_reference: 'CANCELLED-BRANCH-FIXTURE', customer_display_name: 'Fixture Customer',
+    closed_at: '2026-10-01T03:00:00Z', closure_reason: 'Fixture cancellation reason', branch_name: 'Fixture Branch' }] }
+  try {
+    for (const printMode of [false, true]) {
+      const html = renderToStaticMarkup(await page.BranchReportView({ searchParams: Promise.resolve({ period: 'day' }), printMode }))
+      assert.match(html, /CANCELLED-BRANCH-FIXTURE/)
+      assert.match(html, /Fixture cancellation reason/)
+      assert.match(html, /Cancelled Orders/)
+    }
+    assert.doesNotMatch(await renderPrintParams({ period: 'day', mode: 'categories', category: 'inventory-status' }), /CANCELLED-BRANCH-FIXTURE/)
+  } finally { delete report.cancelledOrders }
 })

@@ -202,10 +202,16 @@ export async function updateSuperAdminInventoryThresholdAction(_state: Threshold
     target = product / BigInt(10000)
   }
   if (target > maxScaled) return { status: 'error', message: 'The converted threshold is outside the supported range.' }
-  const { data, error } = await supabase.rpc('set_super_admin_inventory_minimum_threshold', {
+  const { data, error } = await supabase.rpc('set_super_admin_inventory_threshold_unit', {
     p_branch_id: branchId, p_inventory_item_id: itemId,
-    p_expected_minimum_threshold: asText(expected), p_target_minimum_threshold: asText(target),
+    p_expected_minimum_threshold: asText(expected), p_quantity: read(form, 'target_threshold'),
+    p_unit: selectedUnit, p_expected_base_unit: item.base_unit,
+    p_expected_reporting_unit: item.reporting_unit,
+    p_expected_conversion: String(item.units_per_reporting_unit),
   })
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    return { status: 'error', message: 'Threshold updates are temporarily unavailable. Please try again after the inventory contract is installed.' }
+  }
   if (error) return { status: 'error', message: failureMessage(error.code, 'threshold') }
   if (!data || typeof data !== 'object' || Array.isArray(data) || data.branch_id !== branchId ||
     data.inventory_item_id !== itemId || data.minimum_threshold !== Number(asText(target))) {

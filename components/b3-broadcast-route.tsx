@@ -6,12 +6,12 @@ import { Suspense, useState, type ReactNode } from 'react'
 import { verifyStaffBroadcastScope } from '../app/staff/broadcast-scope-action'
 import { verifySuperBroadcastScope } from '../app/super-admin/configuration/broadcast-scope-action'
 import { createClient } from '../lib/supabase/client'
-import { sameB3Route, staffB3Topics } from '../lib/sync/b3-route-topics'
+import { sameB3Route, staffB3Topics, superB3Topics } from '../lib/sync/b3-route-topics'
 import { publishProtectedRead } from '../lib/sync/guarded-protected-read'
 import type { PrivateBroadcastScope } from '../lib/sync/private-broadcast'
 import { usePrivateBroadcastRefresh } from '../lib/sync/use-private-broadcast-refresh'
 
-type Props = { accountId: string; branchId?: string; role: 'branch_admin' | 'super_admin'; children: ReactNode }
+type Props = { accountId: string; branchId?: string; role: 'branch_admin' | 'super_admin'; operationalOnly?: boolean; children: ReactNode }
 
 function ActiveB3Route({ accountId, branchId, role, path, query, topics, children }: Props & {
   path: string; query: string; topics: string[]
@@ -52,7 +52,7 @@ function RouteSelector(props: Props) {
   const path = usePathname()
   const query = useSearchParams().toString()
   const topics = props.role === 'branch_admin' && props.branchId ? staffB3Topics(path, props.branchId)
-    : props.role === 'super_admin' && path === '/super-admin/configuration' ? ['swiftpress:configuration'] : []
+    : props.role === 'super_admin' ? superB3Topics(path, props.operationalOnly) : []
   if (topics.length === 0) return props.children
   return <ActiveB3Route key={`${path}?${query}`} {...props} path={path} query={query} topics={topics} />
 }

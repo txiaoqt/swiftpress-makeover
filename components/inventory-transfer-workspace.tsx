@@ -75,9 +75,9 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
       <p className="text-sm text-slate-700">Requested quantity: {transfer.selected_quantity} {transfer.selected_unit}</p>
       <p className="text-sm text-slate-600">Approval transfers the full requested quantity. If the fulfilling branch has insufficient stock, the request will be rejected.</p>
     </>}
-    {['cancel', 'decide'].includes(operation) && <label className="block text-sm font-semibold">
-      Reason (optional)
-      <textarea className={control} name="reason" maxLength={200} rows={2} />
+    {['request', 'cancel', 'decide'].includes(operation) && <label className="block text-sm font-semibold">
+      {operation === 'request' ? 'Reason / Remarks (required)' : 'Reason (optional)'}
+      <textarea className={control} name="reason" maxLength={200} rows={2} required={operation === 'request'} />
     </label>}
     <button className={button} type="submit" disabled={pending}>{pending ? 'Recording…' : label}</button>
     {state.status !== 'idle' && <p role={state.status === 'error' ? 'alert' : 'status'}

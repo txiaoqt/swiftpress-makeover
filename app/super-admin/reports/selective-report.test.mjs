@@ -78,9 +78,11 @@ const metrics = {
   total_customers_served: 0, released_orders: 0, active_orders: 0, current_standard_queue_count: 0,
   low_stock_items: 0, out_of_stock_items: 0,
 }
+let cancellationHistory = null
 let reconciliationAvailable = true
 function reportFor(branch, period) {
   return {
+    cancelledOrders: cancellationHistory,
     financialReconciliation: reconciliationAvailable ? { totals: { operating_collections: 0 } } : null,
     report: {
       scope: branch ? 'branch' : 'all_branches', selected_branch_id: branch,
@@ -110,6 +112,7 @@ let authChecks = 0
 const route = load('app/super-admin/reports/print/page.tsx', name => {
   if (name.includes('reporting-classification')) return load('lib/payments/reporting-classification.ts')
   if (name === 'react/jsx-runtime') return require(name)
+  if (name.includes('components/order/cancelled-orders')) return load('components/order/cancelled-orders.tsx', name => require(name))
   if (name.includes('shop-branding')) return { getPublicShopBranding: async () => ({ shop_name: 'SwiftPress' }) }
   if (name.includes('report-print-control')) return {
     ReportPrintControl: ({ backHref }) => React.createElement('div', { 'data-back': backHref }),
@@ -133,6 +136,7 @@ async function renderPrint(params) {
 test('on-screen daily sales keeps order dates and counts when reconciliation is missing', () => {
   const component = load('components/super-admin/reporting-and-export.tsx', name => {
     if (name === 'react/jsx-runtime') return require(name)
+  if (name.includes('components/order/cancelled-orders')) return load('components/order/cancelled-orders.tsx', name => require(name))
     if (name.includes('reporting-classification')) return load('lib/payments/reporting-classification.ts')
     if (name.includes('report-section-navigation')) return { ReportSectionNavigation: ({ sales }) => sales }
     if (name.includes('report-controls')) return { ReportControls: () => null }
@@ -261,4 +265,19 @@ test('category print rejects invalid branch and date inputs before reading the r
     assert.match(await renderPrint({ mode: 'categories', category: 'service', ...input }), /Report unavailable/)
     assert.equal(calls.length, 0)
   }
+})
+
+test('Full Super Admin print preserves cancellation history in all-branch and branch scopes', async () => {
+  cancellationHistory = { total_count: 1, items: [{ order_id: 'cancelled-fixture',
+    order_reference: 'CANCELLED-SUPER-FIXTURE', customer_display_name: 'Fixture Customer',
+    closed_at: '2026-10-01T03:00:00Z', closure_reason: 'Fixture cancellation reason', branch_name: 'Fixture Branch' }] }
+  try {
+    for (const branch of [undefined, branchId]) {
+      const html = await renderPrint({ period: 'day', branch })
+      assert.match(html, /CANCELLED-SUPER-FIXTURE/)
+      assert.match(html, /Fixture cancellation reason/)
+      assert.equal(html.includes('<th scope="col" class="p-2 font-semibold">Branch</th>'), branch === undefined)
+    }
+    assert.doesNotMatch(await renderPrint({ period: 'day', mode: 'categories', category: 'inventory-status' }), /CANCELLED-SUPER-FIXTURE/)
+  } finally { cancellationHistory = null }
 })

@@ -1,5 +1,5 @@
-import { requireSuperAdmin } from '../../../../lib/auth/super-admin'
 import { collectionLabel, reportFinancialValue } from '../../../../lib/payments/reporting-classification'
+import { requireSuperAdmin } from '../../../../lib/auth/super-admin'
 import { getSuperAdminReport, isISODate, normalizeBranch, type SuperAdminReport } from '../../../../lib/super-admin/reporting-and-export'
 
 type Cell = string | number | null
@@ -19,11 +19,11 @@ function csv(headers: string[], rows: Cell[][]): string {
 
 function operatingDataFor(dataset: Dataset, report: SuperAdminReport): { headers: string[]; rows: Cell[][] } {
   switch (dataset) {
-    case 'daily-sales': return { headers: ['Date', 'Orders Received', 'Successful Payments', 'Collected Revenue (PHP)'],
+    case 'daily-sales': return { headers: ['Date', 'Orders Received', 'Successful Payments', collectionLabel(report.financialReconciliation) + ' (PHP)'],
       rows: report.daily_sales.map((r) => [r.date, r.orders_received, r.successful_payments, r.collected_revenue]) }
-    case 'service-performance': return { headers: ['Service Code', 'Service Name', 'Orders Received', 'Share (%)', 'Completed Orders', 'Successful Payments', 'Collected Revenue (PHP)', 'Average Order Value (PHP)', 'Output Quantity', 'Output Unit'],
+    case 'service-performance': return { headers: ['Service Code', 'Service Name', 'Orders Received', 'Share (%)', 'Completed Orders', 'Successful Payments', collectionLabel(report.financialReconciliation) + ' (PHP)', 'Average Order Value (PHP)', 'Output Quantity', 'Output Unit'],
       rows: report.service_performance.map((r) => [r.service_code, r.service_display_name, r.orders_received, r.percentage_of_orders, r.completed_orders, r.successful_payments, r.collected_revenue, r.average_order_value, r.output_quantity, r.output_unit]) }
-    case 'branch-performance': return { headers: ['Branch ID', 'Branch Name', 'Branch Status', 'Orders Received', 'Confirmed Orders', 'Completed Orders', 'Registered Orders', 'Walk-In Orders', 'Successful Payments', 'Collected Revenue (PHP)', 'Average Order Value (PHP)', 'Released Orders', 'Inventory Transactions', 'Current Active Orders', 'Current Standard Queue', 'Current Low Stock Items', 'Current Out of Stock Items'],
+    case 'branch-performance': return { headers: ['Branch ID', 'Branch Name', 'Branch Status', 'Orders Received', 'Confirmed Orders', 'Completed Orders', 'Registered Orders', 'Walk-In Orders', 'Successful Payments', collectionLabel(report.financialReconciliation) + ' (PHP)', 'Average Order Value (PHP)', 'Released Orders', 'Inventory Transactions', 'Current Active Orders', 'Current Standard Queue', 'Current Low Stock Items', 'Current Out of Stock Items'],
       rows: report.branch_performance.map((r) => [r.branch_id, r.branch_name, r.branch_is_active ? 'Active' : 'Inactive', r.orders_received, r.confirmed_orders, r.completed_orders, r.registered_orders, r.walk_in_orders, r.successful_payments, r.collected_revenue, r.average_order_value, r.released_orders, r.inventory_transaction_count, r.active_orders, r.current_standard_queue_count, r.low_stock_items, r.out_of_stock_items]) }
     case 'inventory-status': return { headers: ['Branch ID', 'Branch Name', 'Item Code', 'Item Name', 'Category', 'Base Unit', 'Reporting Unit', 'Units per Reporting Unit', 'Current Quantity on Hand', 'Current Minimum Threshold', 'Current Stock Status'],
       rows: report.inventory_status.map((r) => [r.branch_id, r.branch_name, r.item_code, r.item_display_name, r.category, r.base_unit, r.reporting_unit, r.units_per_reporting_unit, r.quantity_on_hand, r.minimum_threshold, r.stock_status]) }
@@ -35,7 +35,7 @@ function operatingDataFor(dataset: Dataset, report: SuperAdminReport): { headers
     case 'tarpaulin-production': return { headers: ['Scope', 'Branch ID', 'Branch Name', 'Orders Received', 'Completed Orders', 'Pieces Received', 'Square Feet Received'],
       rows: [['Overall', null, report.report.selected_branch_name ?? 'All branches', report.tarpaulin_production.orders_received, report.tarpaulin_production.completed_orders, report.tarpaulin_production.pieces_received, report.tarpaulin_production.square_feet_received],
         ...report.tarpaulin_production.branches.map((r): Cell[] => ['Branch', r.branch_id, r.branch_name, r.orders_received, r.completed_orders, r.pieces_received, r.square_feet_received])] }
-    case 'customer-activity': return { headers: ['Branch ID', 'Branch Name', 'Customer ID', 'Customer Name', 'Orders Received', 'Successful Payments', 'Collected Revenue (PHP)', 'Last Activity'],
+    case 'customer-activity': return { headers: ['Branch ID', 'Branch Name', 'Customer ID', 'Customer Name', 'Orders Received', 'Successful Payments', collectionLabel(report.financialReconciliation) + ' (PHP)', 'Last Activity'],
       rows: report.customer_activity.registered_customers.map((r) => [r.branch_id, r.branch_name, r.customer_id, r.customer_display_name, r.orders_received, r.successful_payments, r.collected_revenue, r.last_activity_at]) }
   }
 }
@@ -44,12 +44,8 @@ function dataFor(dataset: Dataset, report: SuperAdminReport): { headers: string[
   const data = operatingDataFor(dataset, report)
   const financialColumns = data.headers.flatMap((header, index) =>
     ['Successful Payments', 'Collected Revenue (PHP)', 'Average Order Value (PHP)'].includes(header) ? [index] : [])
-  if (financialColumns.length === 0) return data
-  return {
-    headers: data.headers.map(header => header === 'Collected Revenue (PHP)' ? `${collectionLabel(report.financialReconciliation)} (PHP)` : header),
-    rows: data.rows.map(row => row.map((value, index) => financialColumns.includes(index)
-      ? reportFinancialValue(report.financialReconciliation, Number(value)) : value)),
-  }
+  return { headers: data.headers, rows: data.rows.map(row => row.map((value, index) =>
+    financialColumns.includes(index) ? reportFinancialValue(report.financialReconciliation, Number(value)) : value)) }
 }
 
 export async function GET(request: Request): Promise<Response> {

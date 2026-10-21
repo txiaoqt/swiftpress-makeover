@@ -291,4 +291,68 @@ a {
     background: #eee !important;
     color: black !important;
   }
+  .staff-inventory-movement-table {
+    border: 0 !important;
+    overflow: visible !important;
+  }
+
+  .staff-inventory-movement-table table {
+    border: 1px solid #94a3b8;
+    font-size: 7pt;
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+
+  .staff-inventory-movement-table th,
+  .staff-inventory-movement-table td {
+    hyphens: none;
+    line-height: 1.2;
+    overflow-wrap: normal;
+    padding: 0.4rem 0.25rem;
+    word-break: normal;
+  }
+
+  .staff-inventory-movement-table th:first-child,
+  .staff-inventory-movement-table td:first-child {
+    width: 17%;
+  }
+
+  .staff-inventory-movement-table th:not(:first-child),
+  .staff-inventory-movement-table td:not(:first-child) {
+    border-left: 1px solid #cbd5e1;
+  }
+
+  .staff-inventory-movement-table th:nth-child(2),
+  .staff-inventory-movement-table td:nth-child(2),
+  .staff-inventory-movement-table th:nth-child(3),
+  .staff-inventory-movement-table td:nth-child(3) {
+    width: 9%;
+  }
+
+  .staff-inventory-movement-table th:nth-child(n+4):nth-child(-n+8),
+  .staff-inventory-movement-table td:nth-child(n+4):nth-child(-n+8) {
+    width: 11%;
+  }
+
+  .staff-inventory-movement-table th:nth-child(9),
+  .staff-inventory-movement-table td:nth-child(9) {
+    width: 10%;
+  }
+
+  .staff-inventory-movement-table th {
+    font-size: 6.75pt;
+  }
+
+  .staff-inventory-movement-table thead {
+    display: table-header-group !important;
+  }
+
+  .staff-inventory-movement-table tbody {
+    display: table-row-group;
+  }
+
+  .staff-inventory-movement-table tr {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
 }

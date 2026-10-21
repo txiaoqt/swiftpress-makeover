@@ -2,7 +2,7 @@ import Link from 'next/link'
 import Form from 'next/form'
 
 import { BranchOrderTable } from '../../../components/staff/branch-order-table'
-import { getBranchDashboard, getBranchOrders, normalizeOrderType, normalizePage, normalizeSearch, normalizeService, normalizeStatus, serviceLabels, staffStatuses, type StaffStatus } from '../../../lib/staff/branch-admin-workspace'
+import { getBranchDashboard, getBranchOrders, normalizeOrderType, normalizePage, normalizeSearch, normalizeService, normalizeStatus, serviceLabels, staffStatuses, CancellationContractUnavailableError, type StaffStatus } from '../../../lib/staff/branch-admin-workspace'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -16,8 +16,14 @@ const statusLabels: Record<StaffStatus, string> = { pending: 'Pending', confirme
 
 export default async function BranchOrdersPage({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams
-  const filters = { status: normalizeStatus(raw.status), service: normalizeService(raw.service), orderType: normalizeOrderType(raw.type), search: normalizeSearch(raw.q), page: normalizePage(raw.page) }
-  const [orders, dashboard] = await Promise.all([getBranchOrders(filters), getBranchDashboard()])
+  const selectedStatus = normalizeStatus(raw.status)
+  const filters = { status: selectedStatus === 'closed' ? 'confirmed' as const : selectedStatus, service: normalizeService(raw.service), orderType: normalizeOrderType(raw.type), search: normalizeSearch(raw.q), page: normalizePage(raw.page) }
+  const result = await Promise.all([getBranchOrders(filters), getBranchDashboard()]).catch(error => {
+    if (error instanceof CancellationContractUnavailableError) return error
+    throw error
+  })
+  if (result instanceof CancellationContractUnavailableError) return <main className="px-4 py-7 sm:px-6"><h1 className="text-3xl font-bold text-[#19285f]">Orders</h1><p role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950">{result.message}</p><Link href="/staff" className="mt-4 inline-block text-blue-700">View Dashboard</Link></main>
+  const [orders, dashboard] = result
   const base = { status: filters.status, service: filters.service, type: filters.orderType, q: filters.search }
   const hasActiveFilters = Boolean(filters.service || filters.orderType || filters.search)
   const emptyMessage = hasActiveFilters ? 'No orders match these filters.' : `No ${statusLabels[filters.status].toLowerCase()} orders.`

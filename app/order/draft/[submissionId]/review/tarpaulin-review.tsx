@@ -1,3 +1,4 @@
+import { BulkOrderBadge } from '../../../../../components/order/bulk-order-badge'
 import Link from 'next/link'
 
 import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
@@ -39,7 +40,7 @@ export async function TarpaulinReview({ submissionId }: { submissionId: string }
         <span aria-hidden="true" className="mr-2">←</span>{cost.is_locked ? 'Back to Payment' : 'Back to Configuration'}
       </Link>
 
-      <header className="mt-5 text-center">
+      <header className="mt-5 text-center"><BulkOrderBadge type="registered" service="tarpaulin_printing" quantity={cost.configuration.quantity}/>
         <ol aria-label="Order setup progress" className="mx-auto flex max-w-md items-center">
           <li className="flex flex-1 items-center"><span className="flex size-8 items-center justify-center rounded-full bg-[#243b81] text-sm font-bold text-white">1</span><span className="h-1 flex-1 bg-[#243b81]" /></li>
           <li className="flex flex-1 items-center"><span className="flex size-8 items-center justify-center rounded-full bg-[#243b81] text-sm font-bold text-white">2</span><span className="h-1 flex-1 bg-[#243b81]" /></li>

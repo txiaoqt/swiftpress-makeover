@@ -20,7 +20,20 @@ BEGIN
   END IF;
 END;
 $guard$;
-GRANT swiftpress_function_owner TO postgres WITH INHERIT FALSE, SET TRUE;
+-- Preserve pre-existing owner memberships; temporary SET authority has an explicit grantor.
+DO $membership_guard$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid=m.roleid
+  WHERE m.member='postgres'::regrole AND m.grantor='postgres'::regrole AND m.inherit_option
+   AND r.rolname IN ('swiftpress_function_owner','swiftpress_super_admin_inventory_owner','swiftpress_inventory_finishing_owner')) THEN
+  RAISE EXCEPTION 'Unexpected inherited owner authority; reconcile catalog' USING ERRCODE='55000'; END IF;
+END $membership_guard$;
+CREATE TEMP TABLE mr03_units_memberships ON COMMIT DROP AS
+ SELECT r.rolname,m.set_option FROM pg_catalog.pg_roles r
+ LEFT JOIN pg_catalog.pg_auth_members m ON m.roleid=r.oid
+  AND m.member='postgres'::regrole AND m.grantor='postgres'::regrole
+ WHERE r.rolname IN ('swiftpress_function_owner','swiftpress_super_admin_inventory_owner','swiftpress_inventory_finishing_owner');
+GRANT swiftpress_function_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
 GRANT CREATE ON SCHEMA public TO swiftpress_function_owner;
 SET ROLE swiftpress_function_owner;
 CREATE OR REPLACE FUNCTION public.restock_branch_inventory(
@@ -44,12 +57,12 @@ END;
 $function$;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_function_owner;
-REVOKE swiftpress_function_owner FROM postgres;
+
 
 -- Preserve the protected owners, signatures, grants and original stock/ledger
 -- bodies. Guard each source replacement so an unexpected later definition
 -- aborts the migration instead of silently weakening the contract.
-GRANT swiftpress_super_admin_inventory_owner, swiftpress_inventory_finishing_owner TO postgres WITH INHERIT FALSE, SET TRUE;
+GRANT swiftpress_super_admin_inventory_owner, swiftpress_inventory_finishing_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
 GRANT CREATE ON SCHEMA public TO swiftpress_super_admin_inventory_owner, swiftpress_inventory_finishing_owner;
 DO $mr03$
 DECLARE
@@ -113,6 +126,17 @@ BEGIN
 END;
 $mr03$;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_super_admin_inventory_owner, swiftpress_inventory_finishing_owner;
-REVOKE swiftpress_super_admin_inventory_owner, swiftpress_inventory_finishing_owner FROM postgres;
 
+
+DO $restore$
+DECLARE r record;
+BEGIN
+ FOR r IN SELECT * FROM pg_temp.mr03_units_memberships LOOP
+  IF r.set_option IS NULL THEN
+   EXECUTE format('REVOKE %I FROM postgres GRANTED BY postgres',r.rolname);
+  ELSIF NOT r.set_option THEN
+   EXECUTE format('GRANT %I TO postgres WITH SET FALSE GRANTED BY postgres',r.rolname);
+  END IF;
+ END LOOP;
+END $restore$;
 COMMIT;

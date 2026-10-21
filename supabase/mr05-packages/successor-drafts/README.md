@@ -1,6 +1,6 @@
 # MR-05 private Broadcast successor candidates
 
-These files are unversioned and non-executable planning candidates. They preserve the original approved MR-05 Package A and Package B definitions and add successor preflights that reject prior or partial package installation.
+These files are unversioned and non-executable planning candidates. They preserve the approved operational function bodies and add preflights rejecting prior or partial installation. Package A temporary protected-owner authority now names its grantor and restores existing memberships.
 
 ## Mapping and order
 
@@ -15,3 +15,6 @@ MR05-A requires the selected effective MR-04 lineage, `interbranch_stock_events`
 MR05-B requires the effective MR05-A emitter with its dedicated owner and the target `realtime.messages` RLS model. Preserve its column-limited INSERT grant, exact private `invalidate` payload, topic/feature allowlist, and emitter-only policy. Test 232 covers catalog ownership, grants, policy composition, topics, and triggers; runtime delivery still requires separately authorized authenticated multi-session QA.
 
 Repository filenames do not authorize inclusion. Final timestamps require the selected lineage plus authoritative applied and reserved migration history.
+
+
+4. `mr05_guest_order_broadcast.sql` follows the notification successor. It adds the gated service-only Guest lease contract, dedicated limited JWT role and helper owner, exact session/order read authorization and bounded private Guest invalidations. It verifies the notification successor's exact order/emitter source and INSERT-policy fingerprints before extension. It creates no permanent application table and grants no client publish authority. A trusted imported ES256 key, exact durable issuer configuration and actual private-subscriber acceptance remain separate activation gates. The existing cookie-authenticated fallback remains enabled until a private subscription succeeds. See the Guest source-completion handoff and Phase 3 dependency plan.

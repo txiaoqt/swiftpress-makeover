@@ -29,8 +29,8 @@ export type GuestClaimCredential = { orderId: string; orderReference: string; to
 
 const textOrNull = (value: unknown) => typeof value === 'string' ? value : null
 
-function parseTracking(value: unknown): GuestTracking | null {
-  if (!record(value) || !uuid.test(String(value.order_id)) || typeof value.order_reference !== 'string' || typeof value.service_display_name !== 'string' || !record(value.branch)) return null
+function parseTracking(value: unknown, expectedOrderId: string): GuestTracking | null {
+  if (!record(value) || value.order_id !== expectedOrderId || !uuid.test(String(value.order_id)) || typeof value.order_reference !== 'string' || typeof value.service_display_name !== 'string' || !record(value.branch)) return null
   const status = String(value.status)
   if (!['pending', 'confirmed', 'processing', 'ready_for_claiming', 'completed'].includes(status)) return null
   const quantity = Number(value.quantity)
@@ -47,7 +47,7 @@ export async function readGuestOrderTracking(orderId: string) {
   if (!credentials) redirect('/guest/session-ended')
   const { data, error } = await createAdminClient().rpc('get_guest_order_tracking', { p_session_id: credentials.sessionId, p_access_token: credentials.token, p_order_id: orderId })
   if (error?.code === '28000') redirect('/guest/session-ended')
-  return error ? null : parseTracking(data)
+  return error ? null : parseTracking(data, orderId)
 }
 
 export async function readGuestClaimCredential(orderId: string): Promise<GuestClaimCredential | null> {

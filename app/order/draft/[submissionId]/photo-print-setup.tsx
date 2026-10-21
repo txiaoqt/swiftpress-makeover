@@ -1,5 +1,8 @@
 'use client'
 
+import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
+import { initialQuantity } from '@/lib/order/positive-quantity'
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
@@ -14,7 +17,7 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
   const [mode, setMode] = useState<PhotoMode>(initialOption?.category ?? 'package')
   const [optionCode, setOptionCode] = useState(initialOption?.code ?? '')
   const [material, setMaterial] = useState<PhotoMaterial | null>(configuration.selected_material)
-  const [quantity, setQuantity] = useState(configuration.quantity)
+  const [quantity, setQuantity] = useState(Number(initialQuantity(configuration.quantity)))
   const [addOns, setAddOns] = useState<PhotoAddOnCode[]>(configuration.selected_add_ons)
   const [nameToDisplay, setNameToDisplay] = useState(configuration.name_to_display ?? '')
   const [message, setMessage] = useState('')
@@ -133,7 +136,7 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
 
           <label className="block rounded-lg border border-slate-200 bg-slate-50 p-4 font-semibold text-[#19285f]">
             {mode === 'package' ? 'Number of sets' : 'Pieces'}
-            <input type="number" min={1} step={1} value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-950 outline-none focus:border-[#315fdc] focus:ring-2 focus:ring-[#315fdc]/20" />
+            <PositiveQuantityInput min={1} value={quantity}  className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-950 outline-none focus:border-[#315fdc] focus:ring-2 focus:ring-[#315fdc]/20" onValueChange={value => { setQuantity(Number(value)) }} />
           </label>
         </div>
       </div>

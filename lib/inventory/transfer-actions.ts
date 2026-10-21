@@ -28,13 +28,14 @@ export async function submitTransfer(role: Role, state: TransferActionState, for
   let name: string
   let args: Record<string, unknown>
   if (role === 'branch' && action === 'request') {
+    if (!reason) return error('Reason / Remarks is required.', key)
     const source = get(form, 'source_branch_id')
     const item = get(form, 'inventory_item_id')
     const unit = get(form, 'unit')
     if (!uuid.test(source) || !uuid.test(item) || !unit || !whole.test(quantity))
       return error('Choose a source, item, and positive whole quantity.', key)
     name = 'request_interbranch_stock'
-    args = { p_source_branch_id: source, p_item_id: item, p_unit: unit, p_quantity: quantity, p_request_id: key }
+    args = { p_source_branch_id: source, p_item_id: item, p_unit: unit, p_quantity: quantity, p_request_id: key, p_reason: reason }
   } else if (role === 'branch' && action === 'cancel') {
     name = 'cancel_interbranch_stock'
     args = { p_transfer_id: transferId, p_operation_id: key, p_reason: reason || null }
@@ -57,7 +58,9 @@ export async function submitTransfer(role: Role, state: TransferActionState, for
   }
   const { data, error: rpcError } = response
   if (rpcError) {
-    const message = rpcError.code === '42501' ? 'You are no longer authorized for this transfer.'
+    const message = action === 'request' && ['PGRST202', '42883'].includes(rpcError.code ?? '')
+      ? 'Stock requests are temporarily unavailable until the approved request contract is installed.'
+      : rpcError.code === '42501' ? 'You are no longer authorized for this transfer.'
       : rpcError.code === 'PT409' ? 'Transfer state changed. Refresh and retry.'
         : rpcError.code === 'P0002' ? 'A branch, item, or transfer is unavailable.'
           : rpcError.code === '22003' ? 'The destination balance is outside the supported range.'

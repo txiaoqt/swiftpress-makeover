@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from typing import Any
 from uuid import UUID
 
@@ -26,6 +28,8 @@ class GatewayUnavailable(RuntimeError):
 class AnalysisNotEligible(RuntimeError):
     """The protected database boundary rejected the file or analysis."""
 
+
+LOGGER = logging.getLogger("swiftpress.file_analyzer.gateway")
 
 _UUID_ADAPTER = TypeAdapter(UUID)
 
@@ -130,9 +134,60 @@ class SupabaseGateway:
             context = ClaimContext.model_validate(data)
         except ValidationError as error:
             raise GatewayUnavailable("analysis claim returned an invalid response") from error
+        # Record the route before any post-claim dependency can fail. Release
+        # must use the same protected Registered/Guest boundary that claimed it.
         if guest_claim:
             self._guest_analysis_ids.add(context.analysis_id)
+        if context.service_code == "colored_print":
+            try:
+                try:
+                    policy = self._client.rpc("get_file_analyzer_colored_commercial_policy", {}).execute().data
+                except Exception as error:
+                    if _error_code(error) not in {"PGRST202", "42883"}:
+                        raise GatewayUnavailable("Colored commercial policy is unavailable") from error
+                    policy = None
+                else:
+                    if not isinstance(policy, str) or policy not in {"colored-v7-mr02-visual-only-bw-text-v1", "colored-v8-mr02-neutral-black-text-v1"}:
+                        raise GatewayUnavailable("Colored commercial policy is malformed")
+            except GatewayUnavailable:
+                self._release_policy_blocked_claim(context, worker_id)
+                raise
+            context = context.model_copy(update={"colored_commercial_policy": policy})
         return context
+
+    def _release_policy_blocked_claim(
+        self, context: ClaimContext, worker_id: str
+    ) -> None:
+        # One controlled release only; never turn a policy failure into V6 or
+        # reclaim here. If ownership/backend confirmation is unavailable, the
+        # existing bounded stale-lease recovery remains authoritative.
+        released = False
+        canceled_submission_id = None
+        try:
+            if context.worker_id == worker_id:
+                release = self.release_analysis(context.analysis_id, worker_id)
+                released = release.released
+                canceled_submission_id = release.canceled_submission_id
+        except (GatewayUnavailable, AnalysisNotEligible):
+            pass
+        finally:
+            # This claim is not being handed to a consumer. Guest routing state
+            # must not outlive it, even if the database lease must expire.
+            self._guest_analysis_ids.discard(context.analysis_id)
+        LOGGER.warning(
+            "Colored policy blocked claimed analysis",
+            extra={
+                "analysis_id": str(context.analysis_id),
+                "worker_id": worker_id,
+                "released": released,
+                "lease_recovery_pending": not released,
+            },
+        )
+        if released and canceled_submission_id is not None:
+            try:
+                self.finalize_canceled_submission(canceled_submission_id)
+            except (GatewayUnavailable, AnalysisNotEligible):
+                LOGGER.warning("Canceled policy-blocked analysis cleanup remains pending")
 
     def renew_analysis_lease(
         self, analysis_id: UUID, worker_id: str, lease_seconds: int

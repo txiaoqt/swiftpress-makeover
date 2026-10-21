@@ -1,3 +1,4 @@
+import { BulkOrderBadge } from '../../../components/order/bulk-order-badge'
 import Link from 'next/link'
 
 import { StandardOrderAction } from '../../../components/staff/standard-order-action'
@@ -31,7 +32,7 @@ function OrderCard({ order }: { order: TarpaulinQueueRow }) {
     <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-start">
       {order.status === 'confirmed' && order.position ? <div className="flex size-11 shrink-0 flex-col items-center justify-center rounded-lg bg-slate-100 text-[#19285f]" aria-label={`Queue position ${order.position}`}><span className="text-[10px] font-bold uppercase leading-none text-slate-500">Queue</span><strong className="mt-0.5 leading-none">#{order.position}</strong></div> : null}
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="break-all text-lg font-extrabold text-[#19285f]">{order.order_reference}</h3><span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{readableOrderStatus(order.status)}</span></div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="break-all text-lg font-extrabold text-[#19285f]">{order.order_reference}</h3><BulkOrderBadge type="registered" service="tarpaulin_printing" quantity={order.artwork.configuration.quantity}/><span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{readableOrderStatus(order.status)}</span></div>
         <p className="mt-2 break-words text-sm font-semibold text-slate-800">{order.customer_name}</p>
       </div>
       <div className="flex shrink-0 flex-col-reverse gap-3 sm:flex-row xl:flex-col-reverse xl:items-stretch">

@@ -2,7 +2,11 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT no_plan();
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'exactly 43 application tables with MR04 transfers');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NOT NULL AND to_regclass('public.interbranch_stock_events') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relkind='r')
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relkind='r') THEN 43
+ WHEN to_regclass('public.interbranch_stock_requests') IS NULL AND to_regclass('public.interbranch_stock_events') IS NULL THEN 41
+ ELSE -1 END)::bigint,'exactly 43 application tables with MR04 transfers');
 SELECT has_table('public','staff_notifications','shared staff table exists');
 SELECT ok(to_regclass('public.branch_admin_notifications') IS NULL AND to_regclass('public.super_admin_notifications') IS NULL,'no separate role tables');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.staff_notifications'::regclass),'staff table has RLS');
@@ -36,19 +40,19 @@ SELECT ok(NOT has_table_privilege('service_role','public.staff_notifications','D
 INSERT INTO public.branches(id,name,address,is_active) VALUES('00000000-0000-4000-8000-000000200001','Notifications 200 A','Test',true),('00000000-0000-4000-8000-000000200002','Notifications 200 B','Test',true);
 ALTER TABLE public.profiles DISABLE TRIGGER USER;
 UPDATE public.profiles SET is_active=false WHERE role='super_admin' AND is_active;
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200011','authenticated','authenticated','notification-11-200@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200011','authenticated','authenticated','notification-11-200@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-4000-8000-000000200011','Notification 11', 'customer',NULL,true);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200012','authenticated','authenticated','notification-12-200@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200012','authenticated','authenticated','notification-12-200@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-4000-8000-000000200012','Notification 12', 'customer',NULL,true);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200013','authenticated','authenticated','notification-13-200@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200013','authenticated','authenticated','notification-13-200@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-4000-8000-000000200013','Notification 13', 'branch_admin','00000000-0000-4000-8000-000000200001',true);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200014','authenticated','authenticated','notification-14-200@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200014','authenticated','authenticated','notification-14-200@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-4000-8000-000000200014','Notification 14', 'branch_admin','00000000-0000-4000-8000-000000200002',true);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200015','authenticated','authenticated','notification-15-200@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200015','authenticated','authenticated','notification-15-200@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-4000-8000-000000200015','Notification 15', 'super_admin',NULL,true);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200016','authenticated','authenticated','notification-16-200@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200016','authenticated','authenticated','notification-16-200@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-4000-8000-000000200016','Notification 16', 'super_admin',NULL,false);
-INSERT INTO auth.users(id,aud,role,email,encrypted_password,confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200017','authenticated','authenticated','notification-17-200@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES('00000000-0000-4000-8000-000000200017','authenticated','authenticated','notification-17-200@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES('00000000-0000-4000-8000-000000200017','Notification 17', 'super_admin',NULL,false);
 ALTER TABLE public.profiles ENABLE TRIGGER USER;
 INSERT INTO public.notifications(id,customer_id,type,title,body) VALUES('00000000-0000-4000-8000-000000200101','00000000-0000-4000-8000-000000200011','confirmed','Own','Own row'),('00000000-0000-4000-8000-000000200102','00000000-0000-4000-8000-000000200012','confirmed','Other','Other row');

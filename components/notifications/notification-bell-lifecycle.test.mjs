@@ -20,6 +20,7 @@ function load(path, dependencies) {
 }
 
 const { RefreshController } = load('lib/sync/refresh-controller.ts', {})
+const customerRefresh = load('lib/notifications/customer-refresh.ts', {})
 function deferred() {
   let resolve, reject
   const promise = new Promise((yes, no) => { resolve = yes; reject = no })
@@ -35,7 +36,7 @@ function harness(profileId = 'customer-a') {
   let cursor = 0, mounted = true, currentProfile = profileId, initial = snapshot(1)
   let controller, controllerScope, latest
   const invalidationListeners = new Set()
-  let subscriptionCount = 0, subscriptionCleanupCount = 0
+  let subscriptionCount = 0, subscriptionCleanupCount = 0, routeRefreshes = 0
   const subscribeInvalidations = callback => {
     subscriptionCount += 1
     invalidationListeners.add(callback)
@@ -79,12 +80,10 @@ function harness(profileId = 'customer-a') {
     'react/jsx-runtime': require('react/jsx-runtime'),
     react,
     'next/link': { default: () => null },
-    'next/navigation': { useRouter: () => ({ refresh() {} }) },
+    'next/navigation': { useRouter: () => ({ refresh() { routeRefreshes++ } }) },
     '../../app/notifications/actions': { loadCustomerNotificationRefreshAction: action, markNotificationReadAction: async () => ({ status: 'success' }) },
     '../../lib/notifications/types': { notificationHref: () => null },
-    '../../lib/notifications/customer-refresh': {
-      customerRefreshSnapshot: (id, result) => result.customerId === id ? result.snapshot : { status: 'error', notifications: [], unreadCount: 0 },
-    },
+    '../../lib/notifications/customer-refresh': customerRefresh,
     '../../lib/sync/use-sync-refresh': {
       useSyncRefresh(scope, refresh, onError) {
         latest = { refresh, onError }
@@ -119,7 +118,7 @@ function harness(profileId = 'customer-a') {
     }
   }
   return {
-    calls, view,
+    calls, view, routeRefreshes: () => routeRefreshes,
     emitInvalidation() { for (const listener of [...invalidationListeners]) listener() },
     subscriptions() { return { active: invalidationListeners.size, created: subscriptionCount, cleaned: subscriptionCleanupCount } },
     switchProfile(id) { currentProfile = id; initial = snapshot(2); return view() },
@@ -243,4 +242,27 @@ test('profile switch and mismatched server identity never display another custom
   assert.equal(app.view().count, 0)
   assert.equal(app.view().list.props.snapshot.status, 'error')
   app.unmount()
+})
+
+test('existing invalidation subscription refreshes only the current authorized order route', async () => {
+  const previous = globalThis.window
+  try {
+    for (const scenario of ['current', 'navigated', 'query changed', 'wrong identity', 'unavailable snapshot']) {
+      globalThis.window = { location: { pathname: '/orders', search: '?page=1' } }
+      const app = harness()
+      app.view()
+      app.emitInvalidation()
+      if (scenario === 'navigated') window.location.pathname = '/orders/00000000-0000-4000-8000-000000000001'
+      if (scenario === 'query changed') window.location.search = '?page=2'
+      app.calls[0].resolve({ customerId: scenario === 'wrong identity' ? 'customer-b' : 'customer-a',
+        snapshot: scenario === 'unavailable snapshot' ? { status: 'missing', notifications: [], unreadCount: 0 } : snapshot(3) })
+      await flush()
+      assert.equal(app.routeRefreshes(), scenario === 'current' ? 1 : 0, scenario)
+      assert.equal(app.subscriptions().active, 1)
+      app.unmount()
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.window
+    else globalThis.window = previous
+  }
 })

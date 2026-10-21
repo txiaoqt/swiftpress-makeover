@@ -17,7 +17,7 @@ function actionFor(item, options = {}) {
     if (name === 'get_super_admin_inventory') return { data: {}, error: options.loadError ?? null }
     return options.mutationResult ?? { data: {
       branch_id: branchId, inventory_item_id: itemId,
-      minimum_threshold: Number(args.p_target_minimum_threshold),
+      minimum_threshold: Number(args.p_quantity) * (args.p_unit === item.base_unit ? 1 : item.units_per_reporting_unit),
     }, error: null }
   } }
   const loaded = { exports: {} }
@@ -61,16 +61,18 @@ for (const scenario of [
   { name: 'exact fractional ratio', item: { ...baseItem, base_unit: 'meter', reporting_unit: 'roll', units_per_reporting_unit: 0.3048 }, quantity: '1250', unit: 'roll', target: '381' },
   { name: 'zero reporting threshold', item: baseItem, quantity: '0', unit: 'ream', target: '0' },
 ]) {
-  test(`${scenario.name} submits exact Base-unit threshold to protected RPC`, async () => {
+  test(`${scenario.name} submits selected quantity and metadata to protected RPC`, async () => {
     const context = actionFor(scenario.item)
     const result = await context.action({ status: 'idle', message: '' }, form(scenario.item, scenario.quantity, scenario.unit))
     assert.equal(result.status, 'success')
     assert.deepEqual(context.calls.map(call => call.name), [
-      'get_super_admin_inventory', 'set_super_admin_inventory_minimum_threshold',
+      'get_super_admin_inventory', 'set_super_admin_inventory_threshold_unit',
     ])
     assert.deepEqual(context.calls[1].args, {
       p_branch_id: branchId, p_inventory_item_id: itemId,
-      p_expected_minimum_threshold: '1', p_target_minimum_threshold: scenario.target,
+      p_expected_minimum_threshold: '1', p_quantity: scenario.quantity, p_unit: scenario.unit,
+      p_expected_base_unit: scenario.item.base_unit, p_expected_reporting_unit: scenario.item.reporting_unit,
+      p_expected_conversion: String(scenario.item.units_per_reporting_unit),
     })
     assert.equal(context.wasRevalidated(), true)
   })
@@ -121,7 +123,7 @@ test('reporting-unit round trip preserves the expected Base threshold', async ()
     form(baseItem, '2', 'ream', { expected_threshold: '1000' }))
   assert.equal(result.status, 'success')
   assert.equal(context.calls[1].args.p_expected_minimum_threshold, '1000')
-  assert.equal(context.calls[1].args.p_target_minimum_threshold, '1000')
+  assert.equal(context.calls[1].args.p_quantity, '2')
 })
 
 test('malformed protected threshold response fails closed', async () => {
@@ -143,3 +145,15 @@ test('Base-unit FormData tampering reports the fixed Reporting/Package contract'
   assert.deepEqual(result, { status: 'error', message: 'Use the configured Reporting/Package threshold unit.' })
   assert.deepEqual(context.calls.map(call => call.name), ['get_super_admin_inventory'])
 })
+
+for (const code of ['PGRST202', '42883', 'PT409', '42501', 'XX000']) {
+  test(`threshold ${code} fails without fallback mutation or revalidation`, async () => {
+    const context = actionFor(baseItem, { mutationResult: { data: null, error: { code } } })
+    const result = await context.action({ status: 'idle', message: '' }, form(baseItem, '1', 'ream'))
+    assert.equal(result.status, 'error')
+    assert.equal(context.calls.length, 2)
+    assert.equal(context.calls[1].name, 'set_super_admin_inventory_threshold_unit')
+    assert.equal(context.wasRevalidated(), false)
+    assert.equal(result.message.includes('temporarily unavailable'), ['PGRST202', '42883'].includes(code))
+  })
+}

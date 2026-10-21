@@ -1,3 +1,5 @@
+import { reportFinancialValue } from '../../../../lib/payments/reporting-classification'
+import { CancelledOrders } from '../../../../components/order/cancelled-orders'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import type { ReactNode } from 'react'
 
@@ -9,8 +11,8 @@ import { parseSuperAdminReportCategories, parseSuperAdminReportSelection, superA
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
 const currency = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
-const financial = (report: SuperAdminReport, amount: number) => report.financialReconciliation ? currency.format(amount) : 'Temporarily unavailable'
-const financialCount = (report: SuperAdminReport, count: number) => report.financialReconciliation ? count : 'Temporarily unavailable'
+const financial = (report: SuperAdminReport, amount: number) => reportFinancialValue(report.financialReconciliation, amount, currency)
+const financialCount = (report: SuperAdminReport, count: number) => reportFinancialValue(report.financialReconciliation, count)
 const quantity = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 4 })
 const date = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium' })
 const dateTime = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })
@@ -248,10 +250,11 @@ function FormalReport({ shopName, report, backHref, selection }: { shopName: str
         <Table label="Registered customer activity" columns={['Customer', 'Branch', 'Orders', 'Payments', 'Revenue', 'Last activity']} rows={report.customer_activity.registered_customers.map((row) => [row.customer_display_name, row.branch_name, row.orders_received, financialCount(report, row.successful_payments), financial(report, row.collected_revenue), dateTime.format(new Date(row.last_activity_at))])}/>
       </Appendix>}
 
+      {selection.mode === 'full' && <CancelledOrders history={report.cancelledOrders ?? null} showBranch={report.report.scope === 'all_branches'} printMode/>}
       <aside className="staff-formal-notes" aria-labelledby="report-notes"><h2 id="report-notes">Report Notes</h2>
         <ul>
           <li>Current Snapshot values represent state at report generation and are not limited to the selected reporting period.</li>
-          <li>Collected Revenue uses successful {shopName} payments based on payment date.</li>
+          <li>Collected Revenue includes successful, nonexceptional payments on noncancelled orders, using original payment dates in Asia/Manila. Average Order Value uses noncancelled operational quotations.</li>
           <li>Walk-In activity represents order/session visits and does not identify unique physical persons.</li>
           <li>Material utilization is derived from inventory records and configured consumption rules, not physical printer-sensor measurements.</li>
           <li>Business-event dates use Asia/Manila calendar dates.</li>

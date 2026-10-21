@@ -81,7 +81,7 @@ function validInvalidation(topic: string, message: unknown): string | null {
     || typeof fields.event_id !== 'string' || !uuid.test(fields.event_id)) return null
   const feature = fields.feature
   if (topic === 'swiftpress:configuration' && feature === 'configuration') return `configuration:${fields.event_id}`
-  if (topic === 'swiftpress:super' && (feature === 'inventory' || feature === 'transfer')) return `${feature}:${fields.event_id}`
+  if (topic === 'swiftpress:super' && (feature === 'inventory' || feature === 'transfer' || feature === 'orders')) return `${feature}:${fields.event_id}`
   if (branchTopic.test(topic) && (feature === 'inventory' || feature === 'transfer' || feature === 'orders')) return `${feature}:${fields.event_id}`
   if ((customerNotificationTopic.test(topic) || staffNotificationTopic.test(topic)) && feature === 'notifications') return `notifications:${fields.event_id}`
   return null

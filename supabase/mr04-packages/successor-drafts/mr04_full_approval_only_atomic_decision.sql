@@ -11,18 +11,32 @@ BEGIN
    SELECT 1 FROM pg_catalog.pg_proc
    WHERE oid='public.decide_interbranch_stock(uuid,text,numeric,uuid,text)'::pg_catalog.regprocedure
     AND pg_catalog.pg_get_userbyid(proowner)='swiftpress_transfer_owner'
-    AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[])
+    AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[]
+    AND md5(replace(prosrc,E'\r\n',E'\n'))='8473030273526ce68ce83e2f36c78d7d')
  THEN RAISE EXCEPTION 'Protected atomic transfer decision contract unavailable' USING ERRCODE='55000'; END IF;
  IF to_regprocedure('public.swiftpress_emit_interbranch_transfer_notification(uuid)') IS NULL
   OR NOT EXISTS (
    SELECT 1 FROM pg_catalog.pg_proc
    WHERE oid='public.swiftpress_emit_interbranch_transfer_notification(uuid)'::pg_catalog.regprocedure
     AND pg_catalog.pg_get_userbyid(proowner)='swiftpress_notification_owner'
-    AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[])
+    AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[]
+    AND md5(replace(prosrc,E'\r\n',E'\n'))='3a5714ce2adfde8a643814fe7f9bdd03')
  THEN RAISE EXCEPTION 'Protected transfer notification contract unavailable' USING ERRCODE='55000'; END IF;
 END $preflight$;
 
-GRANT swiftpress_transfer_owner TO postgres WITH INHERIT FALSE, SET TRUE;
+DO $membership_guard$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid=m.roleid
+  WHERE m.member='postgres'::regrole AND m.grantor='postgres'::regrole AND m.inherit_option
+   AND r.rolname IN ('swiftpress_transfer_owner','swiftpress_notification_owner')) THEN
+  RAISE EXCEPTION 'Unexpected inherited owner authority; reconcile catalog' USING ERRCODE='55000'; END IF;
+END $membership_guard$;
+CREATE TEMP TABLE mr04_successor_memberships ON COMMIT DROP AS
+ SELECT r.rolname,m.set_option FROM pg_catalog.pg_roles r
+ LEFT JOIN pg_catalog.pg_auth_members m ON m.roleid=r.oid
+  AND m.member='postgres'::regrole AND m.grantor='postgres'::regrole
+ WHERE r.rolname IN ('swiftpress_transfer_owner','swiftpress_notification_owner');
+GRANT swiftpress_transfer_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
 GRANT CREATE ON SCHEMA public TO swiftpress_transfer_owner;
 SET LOCAL ROLE swiftpress_transfer_owner;
 
@@ -99,6 +113,7 @@ BEGIN
    UPDATE public.interbranch_stock_requests SET status='rejected' WHERE id=r.id;
    v_result:=jsonb_build_object('id',r.id,'status','rejected','contract_version','atomic-v1',
     'requested_action','approve','rejection_code','INSUFFICIENT_STOCK',
+    'rejection_reason','Insufficient fulfilling-branch stock for the full requested quantity',
     'approved_base',0,'selected_quantity',p_selected_quantity);
   ELSE
    IF v_destination_before+v_base>9999999999.9999 THEN
@@ -113,11 +128,13 @@ BEGIN
     v_source_before,v_source_before-v_base,public.current_profile_id(),
     p_operation_id::text||':source','Atomic interbranch transfer',
     jsonb_build_object('transfer_id',r.id,'operation','atomic_transfer',
+     'operation_id',p_operation_id,'transaction_id',pg_catalog.txid_current(),
      'destination_branch_id',r.destination_branch_id)),
     (r.destination_branch_id,r.inventory_item_id,'transfer_receipt',v_base,
     v_destination_before,v_destination_before+v_base,public.current_profile_id(),
     p_operation_id::text||':destination','Atomic interbranch transfer',
     jsonb_build_object('transfer_id',r.id,'operation','atomic_transfer',
+     'operation_id',p_operation_id,'transaction_id',pg_catalog.txid_current(),
      'source_branch_id',r.source_branch_id));
    UPDATE public.interbranch_stock_requests
     SET approved_base=v_base,dispatched_base=v_base,received_base=v_base,status='settled'
@@ -143,5 +160,76 @@ END $f$;
 
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_transfer_owner;
-REVOKE swiftpress_transfer_owner FROM postgres;
+
+GRANT swiftpress_notification_owner TO postgres WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
+GRANT CREATE ON SCHEMA public TO swiftpress_notification_owner;
+SET LOCAL ROLE swiftpress_notification_owner;
+CREATE OR REPLACE FUNCTION public.swiftpress_emit_interbranch_transfer_notification(p_operation_id uuid)
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $f$
+DECLARE v_decision record;
+BEGIN
+ SELECT r.id,r.source_branch_id,r.destination_branch_id,r.inventory_item_id,
+  r.selected_unit,r.selected_quantity,r.requested_base,r.approved_base,r.status,
+  e.event_type,e.actor_id,e.quantity_base,e.reason,e.result,
+  s.name AS source_name,d.name AS destination_name,i.display_name AS item_name
+ INTO v_decision
+ FROM public.interbranch_stock_events e
+ JOIN public.interbranch_stock_requests r ON r.id=e.transfer_id
+ JOIN public.branches s ON s.id=r.source_branch_id
+ JOIN public.branches d ON d.id=r.destination_branch_id
+ JOIN public.inventory_items i ON i.id=r.inventory_item_id
+ WHERE e.operation_id=p_operation_id AND e.event_type IN ('approved','rejected');
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'Transfer decision event unavailable' USING ERRCODE='P0002';
+ END IF;
+ IF (v_decision.event_type='approved' AND (v_decision.status<>'settled'
+   OR v_decision.approved_base<>v_decision.quantity_base))
+  OR (v_decision.event_type='rejected' AND v_decision.status<>'rejected') THEN
+  RAISE EXCEPTION 'Transfer decision state mismatch' USING ERRCODE='PT409';
+ END IF;
+ INSERT INTO public.staff_notifications(event_id,recipient_profile_id,branch_id,event_type,
+  inventory_item_id,title,body,data)
+ SELECT p_operation_id,p.id,CASE WHEN p.role='super_admin' THEN v_decision.source_branch_id ELSE p.branch_id END,'interbranch_transfer_decided',v_decision.inventory_item_id,
+  CASE WHEN v_decision.event_type='approved' THEN 'Interbranch stock request approved'
+   ELSE 'Interbranch stock request rejected' END,
+  v_decision.source_name||' '||v_decision.event_type||' the stock request from '||
+   v_decision.destination_name||' for '||v_decision.item_name||'.',
+  jsonb_build_object('request_id',v_decision.id,'decision',v_decision.event_type,
+   'requesting_branch_id',v_decision.destination_branch_id,
+   'fulfilling_branch_id',v_decision.source_branch_id,
+   'inventory_item_id',v_decision.inventory_item_id,
+   'quantity_base',CASE WHEN v_decision.event_type='approved' THEN v_decision.quantity_base
+    ELSE v_decision.requested_base END,
+   'selected_quantity',v_decision.selected_quantity,
+   'decision_selected_quantity',v_decision.result->'selected_quantity',
+   'selected_unit',v_decision.selected_unit,
+   'deciding_actor_id',v_decision.actor_id,
+   'requesting_branch_name',v_decision.destination_name,'fulfilling_branch_name',v_decision.source_name,
+   'item_display_name',v_decision.item_name,'status',v_decision.status,
+   'reason',v_decision.reason,'rejection_code',v_decision.result->>'rejection_code',
+   'rejection_reason',v_decision.result->>'rejection_reason')
+ FROM public.profiles p
+ WHERE p.is_active AND (p.role='super_admin' OR (p.role='branch_admin'
+  AND EXISTS(SELECT 1 FROM public.branches b WHERE b.id=p.branch_id AND b.is_active)
+  AND (p.branch_id=v_decision.destination_branch_id
+   OR (p.branch_id=v_decision.source_branch_id AND p.id<>v_decision.actor_id))));
+END $f$;
+REVOKE ALL ON FUNCTION public.swiftpress_emit_interbranch_transfer_notification(uuid)
+ FROM PUBLIC,anon,authenticated,service_role,postgres;
+GRANT EXECUTE ON FUNCTION public.swiftpress_emit_interbranch_transfer_notification(uuid)
+ TO swiftpress_transfer_owner;
+RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_notification_owner;
+
+DO $restore$
+DECLARE r record;
+BEGIN
+ FOR r IN SELECT * FROM pg_temp.mr04_successor_memberships LOOP
+  IF r.set_option IS NULL THEN
+   EXECUTE format('REVOKE %I FROM postgres GRANTED BY postgres',r.rolname);
+  ELSIF NOT r.set_option THEN
+   EXECUTE format('GRANT %I TO postgres WITH SET FALSE GRANTED BY postgres',r.rolname);
+  END IF;
+ END LOOP;
+END $restore$;
 COMMIT;

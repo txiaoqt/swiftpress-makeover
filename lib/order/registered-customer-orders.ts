@@ -5,6 +5,8 @@ export function isRecord(value: unknown): value is JsonRecord {
 }
 
 export type CustomerOrderSummary = {
+  bulk_eligible?: boolean
+  closed_at?: string | null
   id: string
   order_reference: string
   service_display_name: string
@@ -23,6 +25,7 @@ export function parseCustomerOrders(value: unknown): CustomerOrderSummary[] | nu
   const rows: CustomerOrderSummary[] = []
   for (const row of value) {
     if (!isRecord(row) || typeof row.id !== 'string' || typeof row.order_reference !== 'string' || typeof row.service_display_name !== 'string' || typeof row.branch_name !== 'string' || row.branch_name.trim() === '' || typeof row.status !== 'string' || typeof row.created_at !== 'string') return null
+    if (('bulk_eligible' in row && typeof row.bulk_eligible !== 'boolean') || ('closed_at' in row && !isNullableString(row.closed_at))) return null
     rows.push(row as CustomerOrderSummary)
   }
   return rows
@@ -72,6 +75,8 @@ export type CustomerOrderDetail = {
       logo_state?: string
       page_classification?: 'BLANK' | 'SCANNED' | 'MONOCHROME' | 'ACTUAL_COLOR'
       pricing_family?: 'blank' | 'scanned' | 'bw' | 'colored'
+      commercial_pricing_mode?: 'blank' | 'bw_text' | 'colored_visual'
+      commercial_pricing_family?: 'blank' | 'bw' | 'colored'
     }
   }>
   finishing_items: unknown[]
@@ -185,6 +190,16 @@ function parseOrderPageAnalysis(value: unknown): CustomerOrderDetail['page_analy
   const payload = value.analysis_payload
   const classification = payload.page_classification
   const pricingFamily = payload.pricing_family
+  const mode=payload.commercial_pricing_mode, family=payload.commercial_pricing_family
+  if (typeof payload.algorithm_version==='string' && payload.algorithm_version.startsWith('colored-printable-color-')
+    && !['colored-printable-color-v1','colored-printable-color-v2','colored-printable-color-v3','colored-printable-color-v4','colored-printable-color-v5','colored-printable-color-v6','colored-printable-color-v7','colored-printable-color-v8'].includes(payload.algorithm_version)) return null
+  if (payload.algorithm_version==='colored-printable-color-v7' || payload.algorithm_version==='colored-printable-color-v8') {
+    const coverage=payload.colored_pricing_coverage_pct ?? value.colored_pricing_coverage_pct
+    if(typeof coverage!=='number' || !Number.isFinite(coverage) || coverage<0 || coverage>100
+      || !['blank','bw_text','colored_visual'].includes(String(mode))
+      || family!==(mode==='blank'?'blank':mode==='bw_text'?'bw':'colored')
+      || (mode==='blank')!==(payload.is_blank===true) || (mode==='bw_text' && (classification!=='MONOCHROME' || coverage!==0))) return null
+  }
   if (classification !== undefined && classification !== 'BLANK' && classification !== 'SCANNED' && classification !== 'MONOCHROME' && classification !== 'ACTUAL_COLOR') return null
   if (pricingFamily !== undefined && pricingFamily !== 'blank' && pricingFamily !== 'scanned' && pricingFamily !== 'bw' && pricingFamily !== 'colored') return null
   return {
@@ -206,6 +221,8 @@ function parseOrderPageAnalysis(value: unknown): CustomerOrderDetail['page_analy
       visual_content_union_pct: typeof payload.visual_content_union_pct === 'number' ? payload.visual_content_union_pct : undefined,
       visual_only: typeof payload.visual_only === 'boolean' ? payload.visual_only : undefined,
       logo_state: typeof payload.logo_state === 'string' ? payload.logo_state : undefined,
+      commercial_pricing_mode: ['blank','bw_text','colored_visual'].includes(String(mode)) ? mode as 'blank'|'bw_text'|'colored_visual' : undefined,
+      commercial_pricing_family: ['blank','bw','colored'].includes(String(family)) ? family as 'blank'|'bw'|'colored' : undefined,
       page_classification: classification,
       pricing_family: pricingFamily,
     },

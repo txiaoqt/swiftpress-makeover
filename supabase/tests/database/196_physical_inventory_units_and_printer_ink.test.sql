@@ -1,10 +1,14 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
-SELECT plan(96);
+SELECT plan(101);
 GRANT USAGE ON SCHEMA extensions TO swiftpress_physical_stock_correction_owner,swiftpress_inventory_finishing_owner;
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'physical units coexist with MR04 transfer tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NOT NULL AND to_regclass('public.interbranch_stock_events') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relkind='r')
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relkind='r') THEN 43
+ WHEN to_regclass('public.interbranch_stock_requests') IS NULL AND to_regclass('public.interbranch_stock_events') IS NULL THEN CASE WHEN to_regclass('public.staff_notifications') IS NULL THEN 40 ELSE 41 END
+ ELSE -1 END)::bigint,'physical units coexist with MR04 transfer tables');
 SELECT ok(EXISTS(SELECT 1 FROM pg_enum WHERE enumtypid='public.inventory_unit'::regtype AND enumlabel='meter'),'meter enum exists');
 SELECT ok((SELECT base_unit='sheet' AND reporting_unit='ream' AND units_per_reporting_unit=100 FROM public.inventory_items WHERE code='lamination_unit'),'Lamination initial sheet/ream conversion');
 SELECT is((SELECT count(*) FROM public.inventory_items WHERE code IN ('folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short') AND is_active AND base_unit='piece' AND reporting_unit='piece' AND units_per_reporting_unit=1),6::bigint,'six finishing identities use piece/piece/1');
@@ -229,5 +233,15 @@ SELECT ok(NOT EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnames
 SELECT ok(NOT EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('swiftpress_service_ink_requirements','swiftpress_deduct_service_ink','configure_super_admin_printer_ink_cutover','restock_physical_inventory_unit','adjust_physical_inventory_unit','set_super_admin_inventory_package','swiftpress_normalize_document_paper_stock') AND (NOT prosecdef OR proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']::text[])),'new protected functions retain exact safe search paths');
 SELECT ok(NOT EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid WHERE r.rolname IN ('swiftpress_inventory_finishing_owner','swiftpress_physical_stock_correction_owner') AND (m.member IN ('anon'::regrole,'authenticated'::regrole,'service_role'::regrole) OR (m.member='postgres'::regrole AND (m.set_option OR m.inherit_option)))),'temporary owner SET/INHERIT and browser memberships are absent');
 SELECT ok(NOT has_schema_privilege('swiftpress_physical_stock_correction_owner','public','CREATE') AND NOT has_schema_privilege('swiftpress_inventory_finishing_owner','public','CREATE'),'temporary schema CREATE revoked');
+-- Architecture-approved physical validation coverage.
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000196013","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.adjust_physical_inventory_unit('00000000-0000-4000-8000-000000196001',(SELECT (x->>'id')::uuid FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'items') x WHERE x->>'code'='tarpaulin_hem_tape_meter'),'roll','NaN'::numeric,gen_random_uuid(),'QA invalid input','increase')$$,'22023',NULL::text,'Super Admin physical adjustment rejects NaN');
+SELECT throws_ok($$SELECT public.adjust_physical_inventory_unit('00000000-0000-4000-8000-000000196001',(SELECT (x->>'id')::uuid FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'items') x WHERE x->>'code'='tarpaulin_hem_tape_meter'),'roll','Infinity'::numeric,gen_random_uuid(),'QA invalid input','increase')$$,'22023',NULL::text,'Super Admin physical adjustment rejects Infinity');
+SELECT throws_ok($$SELECT public.adjust_physical_inventory_unit('00000000-0000-4000-8000-000000196001',(SELECT (x->>'id')::uuid FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'items') x WHERE x->>'code'='tarpaulin_hem_tape_meter'),'roll',0,gen_random_uuid(),'QA invalid input','increase')$$,'22023',NULL::text,'Super Admin physical adjustment rejects zero');
+SELECT throws_ok($$SELECT public.adjust_physical_inventory_unit('00000000-0000-4000-8000-000000196001',(SELECT (x->>'id')::uuid FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'items') x WHERE x->>'code'='tarpaulin_hem_tape_meter'),'roll',0.00001,gen_random_uuid(),'QA invalid input','increase')$$,'22023',NULL::text,'Super Admin physical adjustment rejects excess precision');
+SELECT throws_ok($$SELECT public.adjust_physical_inventory_unit('00000000-0000-4000-8000-000000196001',(SELECT (x->>'id')::uuid FROM jsonb_array_elements(public.get_super_admin_physical_inventory_configuration()->'items') x WHERE x->>'code'='tarpaulin_hem_tape_meter'),'roll',2,'00000000-0000-4000-8000-000000196904','QA counted roll','increase')$$,'23505',NULL::text,'physical adjustment operation cannot be reused with changed quantity');
+RESET ROLE;
+
 SELECT * FROM finish();
 ROLLBACK;

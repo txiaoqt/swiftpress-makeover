@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { startTransition, useCallback, useId, useMemo, useRef, useState, useEffect, useTransition } from 'react'
 import { loadCustomerNotificationRefreshAction, markNotificationReadAction } from '../../app/notifications/actions'
 import { notificationHref, type JsonValue, type NotificationRole, type NotificationSnapshot } from '../../lib/notifications/types'
-import { customerRefreshSnapshot } from '../../lib/notifications/customer-refresh'
+import { customerOrderRefreshPath, customerRefreshSnapshot } from '../../lib/notifications/customer-refresh'
 import { useSyncRefresh } from '../../lib/sync/use-sync-refresh'
 import { usePrivateBroadcastRefresh } from '../../lib/sync/use-private-broadcast-refresh'
 import { createClient } from '../../lib/supabase/client'
@@ -42,8 +42,9 @@ export function NotificationList({ snapshot, role, compact = false, onNavigate }
           {!compact && item.data.order_reference ? <p className="mt-2 text-sm">Order: {display(item.data.order_reference)}{role === 'customer' ? ` · ${item.type.replaceAll('_', ' ')}` : ` · Revision ${display(item.data.revision_version)}`}</p> : null}
           {!compact && item.type === 'tarpaulin_changes_requested' ? <p className="mt-2 whitespace-pre-wrap text-sm">Requested changes: {display(item.data.change_request)}</p> : null}
           {!compact && item.type.startsWith('inventory_') ? <p className="mt-2 text-sm">{display(item.data.branch_name)} · {display(item.data.item_display_name)} ({display(item.data.item_code)}) · Quantity {display(item.data.quantity_on_hand)} {display(item.data.base_unit)} · Threshold {display(item.data.minimum_threshold)} {display(item.data.base_unit)}</p> : null}
+          {!compact && item.type.startsWith('interbranch_transfer_') ? <p className="mt-2 text-sm">Requesting branch: {display(item.data.requesting_branch_name ?? item.data.requesting_branch_id)} | Fulfilling branch: {display(item.data.fulfilling_branch_name ?? item.data.fulfilling_branch_id)} | {display(item.data.item_display_name ?? item.data.inventory_item_id)} | {display(item.data.selected_quantity)} {display(item.data.selected_unit)} | {display(item.data.status ?? item.data.decision ?? 'requested')}{item.data.rejection_reason ? ` | ${display(item.data.rejection_reason)}` : ''}</p> : null}
           {!compact && item.changes.length > 0 ? <dl className="mt-3 space-y-2 text-sm">{item.changes.map(change => <div key={change.field}><dt className="font-semibold">{change.field_label}</dt><dd className="break-words">{display(change.old_value)} → {display(change.new_value)}{change.unit ? ` ${change.unit}` : ''}</dd></div>)}</dl> : null}
-          <div className="mt-3 flex flex-wrap gap-4 text-sm">{href ? <Link href={href} onClick={onNavigate} className="rounded font-semibold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600">{item.type.startsWith('inventory_') ? 'View inventory' : 'View order'}</Link> : null}{unread ? <button type="button" disabled={pending} onClick={() => markRead(item.id)} className="rounded font-semibold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Mark read</button> : null}</div>
+          <div className="mt-3 flex flex-wrap gap-4 text-sm">{href ? <Link href={href} onClick={onNavigate} className="rounded font-semibold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600">{item.type.startsWith('inventory_') ? 'View inventory' : item.type.startsWith('interbranch_transfer_') ? 'View stock request' : 'View order'}</Link> : null}{unread ? <button type="button" disabled={pending} onClick={() => markRead(item.id)} className="rounded font-semibold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Mark read</button> : null}</div>
         </li>
       })}
     </ul>}
@@ -51,6 +52,7 @@ export function NotificationList({ snapshot, role, compact = false, onNavigate }
   </div>
 }
 export function NotificationBell({ profileId, initial, subscribeInvalidations }: { profileId: string; initial: NotificationSnapshot; subscribeInvalidations?: (invalidate: () => void) => () => void }) {
+  const router = useRouter()
   const scope = `customer:${profileId}`
   const [open, setOpen] = useState(false)
   const [refreshed, setRefreshed] = useState<{ scope: string; initial: NotificationSnapshot; value: NotificationSnapshot } | null>(null)
@@ -63,10 +65,15 @@ export function NotificationBell({ profileId, initial, subscribeInvalidations }:
   const panelId = useId()
   const requestRefresh = useSyncRefresh(scope, async (signal) => {
     const request = { opening: opening.current, scope, initial }
+    const path = typeof window === 'undefined' ? '' : window.location.pathname
+    const query = typeof window === 'undefined' ? '' : window.location.search
     running.current = request
     const result = await loadCustomerNotificationRefreshAction()
     if (signal.aborted || !mounted.current || request.scope !== scope || request.initial !== initial) return
-    setRefreshed({ scope, initial, value: customerRefreshSnapshot(profileId, result) })
+    const value = customerRefreshSnapshot(profileId, result)
+    setRefreshed({ scope, initial, value })
+    if (value.status === 'loaded' && customerOrderRefreshPath(path)
+      && window.location.pathname === path && window.location.search === query) router.refresh()
   }, () => {
     const request = running.current
     if (!mounted.current || request?.opening !== opening.current || request.scope !== scope || request.initial !== initial) return

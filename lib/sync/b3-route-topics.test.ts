@@ -6,8 +6,8 @@ import test from 'node:test'
 import type { staffB3Topics as TopicsFactory, sameB3Route as RouteFactory } from './b3-route-topics'
 import type { authorizedPrivateTopics as AllowedFactory, PrivateBroadcastScope } from './private-broadcast'
 
-const { staffB3Topics, sameB3Route } = await import('./b3-route-topics' + '.ts') as {
-  staffB3Topics: typeof TopicsFactory; sameB3Route: typeof RouteFactory
+const { staffB3Topics, sameB3Route, superB3Topics } = await import('./b3-route-topics' + '.ts') as {
+  staffB3Topics: typeof TopicsFactory; sameB3Route: typeof RouteFactory; superB3Topics: (path: string, operationalOnly?: boolean) => string[]
 }
 const { authorizedPrivateTopics } = await import('./private-broadcast' + '.ts') as {
   authorizedPrivateTopics: typeof AllowedFactory
@@ -32,7 +32,7 @@ test('dashboard, order list and order detail use only the assigned-branch topic'
 })
 
 test('active production and queue routes join the approved configuration topic too', () => {
-  for (const path of ['/staff/standard-operations', '/staff/tarpaulin', `/staff/tarpaulin/${order}`,
+  for (const path of ['/staff/reports', '/staff/standard-operations', '/staff/tarpaulin', `/staff/tarpaulin/${order}`,
     '/staff/bw-print', '/staff/colored-print', '/staff/book-binding', '/staff/photo-print',
     '/staff/job-batches', `/staff/job-batches/${order}`]) {
     const topics = staffB3Topics(path, branch)
@@ -42,7 +42,7 @@ test('active production and queue routes join the approved configuration topic t
 })
 
 test('unrelated views, including notification bell and accepted B2 inventory, add no B3 channel', () => {
-  for (const path of ['/staff/notifications', '/staff/reports', '/staff/inventory',
+  for (const path of ['/staff/notifications', '/staff/reports/print', '/staff/inventory',
     '/staff/inventory/transfers', '/staff/account', '/staff/orders/invalid']) {
     assert.deepEqual(staffB3Topics(path, branch), [])
   }
@@ -59,4 +59,12 @@ test('B3 boundaries are mounted at authorized layouts and configuration route on
   const config = readFileSync(join(process.cwd(), 'app/super-admin/configuration/page.tsx'), 'utf8')
   assert.match(staff, /B3BroadcastRoute accountId=\{claims\.claims\.sub\} branchId=\{branchId\} role="branch_admin"/)
   assert.match(config, /B3BroadcastRoute accountId=\{claims\.claims\.sub\} role="super_admin"/)
+})
+
+test('Super Admin operational views use existing role topics without duplicating configuration or inventory channels', () => {
+  for (const path of ['/super-admin', '/super-admin/reports']) assert.deepEqual(superB3Topics(path, true), ['swiftpress:super', 'swiftpress:configuration'])
+  for (const path of ['/super-admin/configuration', '/super-admin/inventory', '/super-admin/inventory/transfers', '/super-admin/reports/print']) assert.deepEqual(superB3Topics(path, true), [])
+  assert.deepEqual(superB3Topics('/super-admin/configuration'), ['swiftpress:configuration'])
+  const layout = readFileSync(join(process.cwd(), 'app/super-admin/layout.tsx'), 'utf8')
+  assert.match(layout, /accountId=\{notifications.scope.profileId\} role="super_admin" operationalOnly/)
 })

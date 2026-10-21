@@ -2,7 +2,11 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT no_plan();
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'existing tables plus two MR04 transfer tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NOT NULL AND to_regclass('public.interbranch_stock_events') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relkind='r')
+ AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_events') AND relkind='r') THEN 43
+ WHEN to_regclass('public.interbranch_stock_requests') IS NULL AND to_regclass('public.interbranch_stock_events') IS NULL THEN 41
+ ELSE -1 END)::bigint,'existing tables plus two MR04 transfer tables');
 SELECT is((SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND column_name='layout_design_instructions'),0::bigint,'instructions add no physical column');
 SELECT ok(to_regprocedure('public.set_registered_customer_tarpaulin_config_with_instructions(uuid,uuid,uuid,boolean,integer,text,boolean,boolean,text)') IS NOT NULL,'atomic configuration RPC exists');
 SELECT is((SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('set_registered_customer_tarpaulin_configuration_with_instructio','set_registered_customer_tarpaulin_config_with_instructions')),1::bigint,'exactly one intended instructions RPC exists');

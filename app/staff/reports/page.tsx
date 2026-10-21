@@ -1,3 +1,4 @@
+import { CancelledOrders } from '../../../components/order/cancelled-orders'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
 import Form from 'next/form'
@@ -209,8 +210,8 @@ function FormalSection({ number, title, children }: { number: number; title: str
   </section>
 }
 
-function FormalTable({ children, label }: { children: React.ReactNode; label: string }) {
-  return <div className="staff-formal-table-wrap"><table aria-label={label}>{children}</table></div>
+function FormalTable({ children, label, className = '' }: { children: React.ReactNode; label: string; className?: string }) {
+  return <div className={`staff-formal-table-wrap${className ? ` ${className}` : ''}`}><table aria-label={label}>{children}</table></div>
 }
 
 function FormalPrintReport({ shopName, report, preparedBy, documentTitle, returnUrl }: { shopName: string; report: BranchAdminReport; preparedBy: string; documentTitle: string; returnUrl: string }) {
@@ -310,13 +311,14 @@ function FormalPrintReport({ shopName, report, preparedBy, documentTitle, return
 
         <section className="staff-formal-appendix"><h2>Appendix B — Service Detail</h2><FormalTable label="Service volume detail"><thead><tr><th>Service</th><th>Orders</th><th>Share</th><th>Completed</th><th>Received output</th></tr></thead><tbody>{report.servicePerformance.map((service) => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{service.ordersReceived}</td><td>{service.percentageOfOrders.toFixed(2)}%</td><td>{service.completedOrders}</td><td>{service.outputQuantity === null ? 'Not available' : `${quantity.format(service.outputQuantity)} ${service.outputUnit}`}</td></tr>)}</tbody></FormalTable><FormalTable label="Service revenue detail"><thead><tr><th>Service</th><th>Successful payments</th><th>Collected revenue</th><th>Average order value</th></tr></thead><tbody>{report.servicePerformance.map((service) => <tr key={service.serviceCode}><td>{service.serviceDisplayName}</td><td>{financialCount(report, service.successfulPayments)}</td><td>{financial(report, service.collectedRevenue)}</td><td>{financial(report, service.averageOrderValue)}</td></tr>)}</tbody></FormalTable></section>
 
-        <section className="staff-formal-appendix"><h2>Appendix C — Inventory Movements</h2>{report.resourceUtilization.length ? <><FormalTable label="Inventory movement quantities"><thead><tr><th>Item / base unit</th><th>Restocked</th><th>Adjustment</th><th>System Adjustment</th><th>Transfer Dispatch</th><th>Transfer Receipt</th><th>Transfer Return</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>{report.resourceUtilization.map((item) => <tr key={item.itemCode}><td>{item.itemDisplayName}<small>{item.baseUnit}</small></td><td>{quantity.format(item.manualRestock)}</td><td>{quantity.format(item.manualAdjustment)}</td><td>{quantity.format(item.systemAdjustment)}</td><td>{quantity.format(item.transferDispatch)}</td><td>{quantity.format(item.transferReceipt)}</td><td>{quantity.format(item.transferReturn)}</td><td>{quantity.format(item.automaticConsumption)}</td><td>{quantity.format(item.netMovement)}</td></tr>)}</tbody></FormalTable><FormalTable label="Inventory movement reporting detail"><thead><tr><th>Item</th><th>Reporting-unit consumption</th><th>Transaction count</th></tr></thead><tbody>{report.resourceUtilization.map((item) => <tr key={item.itemCode}><td>{item.itemDisplayName}</td><td>{item.consumptionInReportingUnit === null ? 'Not configured' : `${quantity.format(item.consumptionInReportingUnit)} ${item.reportingUnit}`}</td><td>{item.transactionCount}</td></tr>)}</tbody></FormalTable></> : <p>No inventory movements were recorded during the selected period.</p>}</section>
+        <section className="staff-formal-appendix"><h2>Appendix C — Inventory Movements</h2>{report.resourceUtilization.length ? <><FormalTable label="Inventory movement quantities" className="staff-inventory-movement-table"><thead><tr><th>Item / base unit</th><th>Restocked</th><th>Adjustment</th><th>System Adjustment</th><th>Transfer Dispatch</th><th>Transfer Receipt</th><th>Transfer Return</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>{report.resourceUtilization.map((item) => <tr key={item.itemCode}><td>{item.itemDisplayName}<small>{item.baseUnit}</small></td><td>{quantity.format(item.manualRestock)}</td><td>{quantity.format(item.manualAdjustment)}</td><td>{quantity.format(item.systemAdjustment)}</td><td>{quantity.format(item.transferDispatch)}</td><td>{quantity.format(item.transferReceipt)}</td><td>{quantity.format(item.transferReturn)}</td><td>{quantity.format(item.automaticConsumption)}</td><td>{quantity.format(item.netMovement)}</td></tr>)}</tbody></FormalTable><FormalTable label="Inventory movement reporting detail"><thead><tr><th>Item</th><th>Reporting-unit consumption</th><th>Transaction count</th></tr></thead><tbody>{report.resourceUtilization.map((item) => <tr key={item.itemCode}><td>{item.itemDisplayName}</td><td>{item.consumptionInReportingUnit === null ? 'Not configured' : `${quantity.format(item.consumptionInReportingUnit)} ${item.reportingUnit}`}</td><td>{item.transactionCount}</td></tr>)}</tbody></FormalTable></> : <p>No inventory movements were recorded during the selected period.</p>}</section>
 
         <section className="staff-formal-appendix"><h2>Appendix D — Inventory Status</h2><p>Current snapshot at report generation; not limited to the selected period.</p><FormalTable label="Inventory status detail"><thead><tr><th>Item</th><th>Unit</th><th>On hand</th><th>Minimum</th><th>Status</th></tr></thead><tbody>{report.inventoryStatus.map((item) => <tr key={item.itemCode}><td>{item.itemDisplayName}</td><td>{item.baseUnit}{item.reportingUnit ? ` / ${item.reportingUnit}` : ''}</td><td>{quantity.format(item.quantityOnHand)}</td><td>{quantity.format(item.minimumThreshold)}</td><td>{stockLabel(item.stockStatus)}</td></tr>)}</tbody></FormalTable></section>
 
+        <CancelledOrders history={report.cancelledOrders ?? null} printMode/>
         <footer className="staff-formal-notes"><h2>Report Notes</h2><ul>
           <li>Current Snapshot values represent branch state at report generation and are not limited to the selected reporting period.</li>
-          <li>Collected Revenue includes successful {shopName} payments based on payment date.</li>
+          <li>Collected Revenue includes successful, nonexceptional payments on noncancelled orders, using original payment dates in Asia/Manila. Average Order Value uses noncancelled operational quotations.</li>
           <li>Walk-In Customer Visits represent order/session visits, not unique physical people.</li>
           <li>Material utilization is derived from inventory records and configured consumption rules, not physical printer-sensor measurements.</li>
           <li>Business-event dates use Asia/Manila calendar dates.</li>
@@ -422,8 +424,8 @@ function SelectivePrintReport({ shopName, report, preparedBy, documentTitle, ret
         </tbody></FormalTable>
       </section>}
       {chosen.has('resources') && <section className="staff-formal-appendix"><h2>Inventory Movements</h2>
-        {report.resourceUtilization.length ? <><FormalTable label="Inventory movement quantities"><thead><tr><th>Item / base unit</th><th>Restocked</th><th>Adjustment</th><th>System Adjustment</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>
-          {report.resourceUtilization.map(item => <tr key={item.itemCode}><td>{item.itemDisplayName}<small>{item.baseUnit}</small></td><td>{quantity.format(item.manualRestock)}</td><td>{quantity.format(item.manualAdjustment)}</td><td>{quantity.format(item.systemAdjustment)}</td><td>{quantity.format(item.automaticConsumption)}</td><td>{quantity.format(item.netMovement)}</td></tr>)}
+        {report.resourceUtilization.length ? <><FormalTable label="Inventory movement quantities" className="staff-inventory-movement-table"><thead><tr><th>Item / base unit</th><th>Restocked</th><th>Adjustment</th><th>System Adjustment</th><th>Transfer Dispatch</th><th>Transfer Receipt</th><th>Transfer Return</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>
+          {report.resourceUtilization.map(item => <tr key={item.itemCode}><td>{item.itemDisplayName}<small>{item.baseUnit}</small></td><td>{quantity.format(item.manualRestock)}</td><td>{quantity.format(item.manualAdjustment)}</td><td>{quantity.format(item.systemAdjustment)}</td><td>{quantity.format(item.transferDispatch)}</td><td>{quantity.format(item.transferReceipt)}</td><td>{quantity.format(item.transferReturn)}</td><td>{quantity.format(item.automaticConsumption)}</td><td>{quantity.format(item.netMovement)}</td></tr>)}
         </tbody></FormalTable><FormalTable label="Inventory movement reporting detail"><thead><tr><th>Item</th><th>Reporting-unit consumption</th><th>Transaction count</th></tr></thead><tbody>
           {report.resourceUtilization.map(item => <tr key={item.itemCode}><td>{item.itemDisplayName}</td><td>{item.consumptionInReportingUnit === null ? 'Not configured' : `${quantity.format(item.consumptionInReportingUnit)} ${item.reportingUnit}`}</td><td>{item.transactionCount}</td></tr>)}
         </tbody></FormalTable></> : <p>No inventory movements were recorded during the selected period.</p>}
@@ -469,7 +471,7 @@ function CategoryPrintReport({ shopName, report, preparedBy, documentTitle, retu
             <tr key={row.serviceCode}><td>{row.serviceDisplayName}</td><td>{row.ordersReceived}</td><td>{row.completedOrders}</td><td>{financial(report, row.collectedRevenue)}</td></tr>)}</tbody></FormalTable> : null}
           {category.id === 'inventory-status' ? <><p>Current snapshot at report generation; not limited to the selected period.</p><FormalTable label="Inventory status"><thead><tr><th>Item</th><th>On hand</th><th>Minimum</th><th>Status</th></tr></thead><tbody>{report.inventoryStatus.map(row =>
             <tr key={row.itemCode}><td>{row.itemDisplayName}</td><td>{quantity.format(row.quantityOnHand)} {row.baseUnit}</td><td>{quantity.format(row.minimumThreshold)} {row.baseUnit}</td><td>{stockLabel(row.stockStatus)}</td></tr>)}</tbody></FormalTable></> : null}
-          {category.id === 'inventory-movement' ? <FormalTable label="Inventory movement"><thead><tr><th>Item</th><th>Restock</th><th>Adjustment</th><th>System Adjustment</th><th>Transfer Dispatch</th><th>Transfer Receipt</th><th>Transfer Return</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>{report.resourceUtilization.map(row =>
+          {category.id === 'inventory-movement' ? <FormalTable label="Inventory movement" className="staff-inventory-movement-table"><thead><tr><th>Item</th><th>Restock</th><th>Adjustment</th><th>System Adjustment</th><th>Transfer Dispatch</th><th>Transfer Receipt</th><th>Transfer Return</th><th>Consumption</th><th>Net movement</th></tr></thead><tbody>{report.resourceUtilization.map(row =>
             <tr key={row.itemCode}><td>{row.itemDisplayName} ({row.baseUnit})</td><td>{quantity.format(row.manualRestock)}</td><td>{quantity.format(row.manualAdjustment)}</td><td>{quantity.format(row.systemAdjustment)}</td><td>{quantity.format(row.transferDispatch)}</td><td>{quantity.format(row.transferReceipt)}</td><td>{quantity.format(row.transferReturn)}</td><td>{quantity.format(row.automaticConsumption)}</td><td>{quantity.format(row.netMovement)}</td></tr>)}</tbody></FormalTable> : null}
           {category.id === 'tarpaulin-production' ? <FormalTable label="Tarpaulin production"><thead><tr><th>Orders received</th><th>Completed orders</th><th>Pieces received</th><th>Square feet received</th></tr></thead><tbody><tr>
             <td>{report.tarpaulinProduction.ordersReceived}</td><td>{report.tarpaulinProduction.completedOrders}</td><td>{quantity.format(report.tarpaulinProduction.piecesReceived)}</td><td>{quantity.format(report.tarpaulinProduction.squareFeetReceived)}</td>
@@ -867,7 +869,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
         <h2 className="flex items-center gap-2 font-semibold text-[#19285f]"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[17px] shrink-0 fill-none stroke-teal-700 stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About this report</h2>
         <ul className="mt-2.5 list-disc space-y-1.5 pl-5">
           <li>Current Snapshot values represent branch state at the time this report was generated and are not limited to the selected reporting period.</li>
-          <li>Collected Revenue includes successful {shopName} payments based on payment date.</li>
+          <li>Collected Revenue includes successful, nonexceptional payments on noncancelled orders, using original payment dates in Asia/Manila. Average Order Value uses noncancelled operational quotations.</li>
           <li>Walk-In Customer Visits represent Walk-In order/session visits and do not identify unique physical individuals.</li>
           <li>Material utilization is system-derived from inventory records and configured consumption rules, not printer sensor measurements.</li>
           <li>Orders Received, Confirmed, Completed, revenue, inventory movements, and releases use their respective business-event dates in Asia/Manila.</li>
@@ -876,6 +878,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
       </div>
     </footer>
     </div>
+    <CancelledOrders history={report.cancelledOrders ?? null}/>
   </div></main>
 }
 

@@ -273,3 +273,18 @@ test('logout and account switch remove channels and ignore pending events', asyn
   assert.equal(fake.authUnsubscribed, true)
   manager.dispose()
 })
+
+test('Super Admin order hints refresh once and reject unrelated payload features', async () => {
+  const fake = fakeClient()
+  let refreshes = 0
+  const manager = subscription(fake.client, scope({ profileRole: 'super_admin', branchId: null,
+    branchActive: false, topics: ['swiftpress:super'] }), { refresh: async () => { refreshes++ } })
+  await manager.start()
+  const channel = fake.channels.get('swiftpress:super')!
+  channel.status('SUBSCRIBED')
+  channel.emit(invalidation('orders'))
+  channel.emit(invalidation('orders'))
+  channel.emit(invalidation('notifications', 'f5019132-6fae-403a-b9b2-701ff54a2b0c'))
+  assert.equal(refreshes, 1)
+  manager.dispose()
+})

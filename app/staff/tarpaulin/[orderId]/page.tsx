@@ -1,3 +1,4 @@
+import { BulkOrderBadge } from '../../../../components/order/bulk-order-badge'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -25,7 +26,7 @@ export default async function TarpaulinOrderPage({ params }: { params: Promise<{
 
   return <main className="min-h-screen min-w-0 bg-slate-50 px-4 py-8 sm:px-8"><div className="mx-auto min-w-0 max-w-6xl">
     <Link href="/staff/tarpaulin" className="inline-flex min-h-11 items-center font-bold text-blue-700 hover:underline">← Tarpaulin Queue</Link>
-    <header className="mt-3 min-w-0 rounded-2xl bg-[#123f5b] p-6 text-white sm:p-8"><div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><p className="text-sm font-bold uppercase tracking-[0.16em] text-blue-200">Tarpaulin production</p><h1 className="mt-2 break-all text-3xl font-bold">{order.order_reference}</h1><p className="mt-2 break-words text-blue-100">{order.customer_name}{order.position ? ` · Queue #${order.position}` : ''}</p></div><span className="rounded-full bg-white/10 px-3 py-1 text-sm font-bold">{readableOrderStatus(order.status)}</span></div></header>
+    <header className="mt-3 min-w-0 rounded-2xl bg-[#123f5b] p-6 text-white sm:p-8"><div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><p className="text-sm font-bold uppercase tracking-[0.16em] text-blue-200">Tarpaulin production</p><h1 className="mt-2 break-all text-3xl font-bold">{order.order_reference}</h1><BulkOrderBadge type="registered" service="tarpaulin_printing" quantity={order.artwork.configuration.quantity}/><p className="mt-2 break-words text-blue-100">{order.customer_name}{order.position ? ` · Queue #${order.position}` : ''}</p></div><span className="rounded-full bg-white/10 px-3 py-1 text-sm font-bold">{readableOrderStatus(order.status)}</span></div></header>
     <div className="mt-6 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
       <div className="min-w-0 space-y-5">
         <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold text-[#19285f]">Production instructions</h2><div className="mt-4"><TarpaulinInstructions configuration={artwork.configuration} /></div><SecureArtifactPreview fileId={artwork.file_id} fileName={artwork.original_file_name} orderId={order.id} mimeType={artwork.source_mime_type} /></section>

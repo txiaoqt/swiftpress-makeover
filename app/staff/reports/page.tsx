@@ -1,3 +1,4 @@
+import { categoryAnalysis } from '../../../lib/reporting/category-analysis'
 import { CancelledOrders } from '../../../components/order/cancelled-orders'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
@@ -458,6 +459,16 @@ function CategoryPrintReport({ shopName, report, preparedBy, documentTitle, retu
           <div><dt>Prepared by</dt><dd>{preparedBy}</dd></div></dl></header>
       {reportCategories.filter(category => category.id !== 'full' && chosen.has(category.id)).map((category, index) =>
         <FormalSection key={category.id} number={index + 1} title={category.title}>
+          {(() => {
+            const analysis = categoryAnalysis(category.id, report, amount => financial(report, amount))
+            return <>
+              <h3>EXECUTIVE SUMMARY</h3><p>{analysis.summary}</p>
+              <h3>1. INTRODUCTION AND REPORT PURPOSE</h3><p>{analysis.introduction}</p>
+              <h3>2. KEY FINDINGS AND MANAGEMENT ANALYSIS</h3>
+              <ul>{analysis.findings.map((finding, index) => <li key={index}>{finding}</li>)}</ul>
+            </>
+          })()}
+
           {category.id === 'registered-sales' || category.id === 'walk-in-sales' ? <>
             <p>Selected-period summary from validated order and successful-payment totals. No transaction detail is included.</p>
             <FormalTable label={`${category.title} summary`}><thead><tr><th>Orders received</th><th>Collected revenue</th></tr></thead><tbody><tr>

@@ -1,4 +1,4 @@
-import { inventoryQuantity as formatQuantity, inventoryUnit as readableUnit } from '../../../lib/inventory/unit-presentation'
+import { inventoryQuantity as formatQuantity, inventoryUnit as readableUnit, inventoryThresholdPresentation, inkBottlePresentation } from '../../../lib/inventory/unit-presentation'
 
 export type BranchInventoryItem = {
   inventoryItemId: string
@@ -22,6 +22,8 @@ const categoryPresentation: Record<string, { label: string; style: string }> = {
 }
 
 export function InventoryRestockCard({ item }: { item: BranchInventoryItem }) {
+  const bottles = inkBottlePresentation(item)
+  const packagedThreshold = item.reportingUnit && item.reportingUnit !== item.baseUnit
   const stockStatus = item.quantityOnHand === 0 ? 'out_of_stock' : item.quantityOnHand <= item.minimumThreshold ? 'low_stock' : 'in_stock'
   const category = categoryPresentation[item.category] ?? { label: item.category.replaceAll('_', ' '), style: 'bg-slate-100 text-slate-700' }
 
@@ -33,8 +35,8 @@ export function InventoryRestockCard({ item }: { item: BranchInventoryItem }) {
     <h2 className="mt-3 text-xl font-bold text-[#19285f]">{item.displayName}</h2>
     {['cyan_ink','magenta_ink','yellow_ink'].includes(item.code) ? <p className="mt-3 text-sm text-slate-600"><strong>Provisional Estimation.</strong> Automatic color-ink consumption is estimated from analyzed color coverage and distributed equally across Cyan, Magenta, and Yellow. This is not printer-sensor measurement.</p> : item.code === 'black_ink' ? <p className="mt-3 text-sm text-slate-600">Black ink consumption uses provisional coverage estimation, not printer-sensor measurement.</p> : ['black_toner_yield','colored_toner_yield'].includes(item.code) ? <p className="mt-3 text-sm text-slate-600">Legacy page-yield allowance; this is not measured physical ink.</p> : null}
     <dl className="mt-3 grid min-w-0 divide-y divide-slate-200 text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-      <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:first:pl-0"><dt className="text-xs font-medium text-slate-500">On Hand</dt><dd className="mt-1 text-3xl font-extrabold tabular-nums text-[#19285f]">{formatQuantity(item.quantityOnHand)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit, item.quantityOnHand)}</p></div>
-      <div className="flex flex-col justify-start py-2.5 sm:px-4"><dt className="text-xs font-medium text-slate-500">Minimum Threshold</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-[#19285f]">{formatQuantity(item.minimumThreshold)}</dd><p className="mt-0.5 text-xs text-slate-500">{readableUnit(item.baseUnit, item.minimumThreshold)}</p></div>
+      <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:first:pl-0"><dt className="text-xs font-medium text-slate-500">On Hand</dt><dd className="mt-1 text-3xl font-extrabold tabular-nums text-[#19285f]">{bottles ?? formatQuantity(item.quantityOnHand)}</dd><p className="mt-0.5 text-xs text-slate-500">{bottles === null ? readableUnit(item.baseUnit, item.quantityOnHand) : null}</p></div>
+      <div className="flex flex-col justify-start py-2.5 sm:px-4"><dt className="text-xs font-medium text-slate-500">Minimum Threshold</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-[#19285f]">{packagedThreshold ? inventoryThresholdPresentation(item) : formatQuantity(item.minimumThreshold)}</dd><p className="mt-0.5 text-xs text-slate-500">{!packagedThreshold ? readableUnit(item.baseUnit, item.minimumThreshold) : null}</p></div>
       <div className="flex flex-col justify-start py-2.5 sm:px-4 sm:last:pr-0"><dt className="text-xs font-medium text-slate-500">Reporting / Package Unit</dt><dd className="mt-1 text-xl font-semibold text-[#19285f]">{item.reportingUnit ? readableUnit(item.reportingUnit) : '—'}</dd></div>
     </dl>
   </article>

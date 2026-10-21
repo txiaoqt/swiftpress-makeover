@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useActionState, useState } from 'react'
 
 import { branchTransferAction } from '../app/staff/inventory/transfers/actions'
@@ -89,7 +90,8 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
 export function InventoryTransferWorkspace({ role, branchId, transfers, catalog, requestKey, operationKeys }: Props) {
   return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
     <div className="mx-auto max-w-6xl space-y-6">
-      <header><h1 className="text-3xl font-extrabold text-[#19285f]">Interbranch Stock Requests</h1>
+      <header><Link href={role === 'branch' ? '/staff/inventory' : '/super-admin/inventory'} className="mb-4 inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">Back to Inventory</Link>
+        <h1 className="text-3xl font-extrabold text-[#19285f]">Interbranch Stock Requests</h1>
         <p className="mt-2 text-slate-600">Track requests, atomic stock decisions, and immutable movement history.</p></header>
       {role === 'branch' && requestKey && <section aria-label="Request stock" className="max-w-2xl">
         <Form role={role} operation="request" operationKey={requestKey} catalog={catalog} branchId={branchId} />

@@ -110,6 +110,7 @@ function reportFor(branch, period) {
 const calls = []
 let authChecks = 0
 const route = load('app/super-admin/reports/print/page.tsx', name => {
+  if (name.includes('category-analysis')) return load('lib/reporting/category-analysis.ts')
   if (name.includes('reporting-classification')) return load('lib/payments/reporting-classification.ts')
   if (name === 'react/jsx-runtime') return require(name)
   if (name.includes('components/order/cancelled-orders')) return load('components/order/cancelled-orders.tsx', name => require(name))
@@ -238,6 +239,7 @@ test('each Super Admin category renders under the selected branch without changi
     assert.equal(calls[0].branch, branchId)
     assert.match(html, /Fixture Branch/)
     assert.match(html, new RegExp(category.title))
+    for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.ok(html.includes(heading))
   }
   const registered = await renderPrint({ mode: 'categories', category: 'registered-sales', period: 'day' })
   assert.match(registered, /Registered Sales/)
@@ -250,6 +252,7 @@ test('combined categories, default full report, and malformed category requests 
   assert.ok(combined.indexOf('Walk-in Sales') < combined.indexOf('Service'))
   assert.ok(combined.indexOf('Service') < combined.indexOf('Inventory Movement'))
   assert.match(combined, /All branches/)
+  for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.equal(combined.split(heading).length - 1, 3)
   assert.match(await renderPrint({ mode: 'categories', category: 'full', period: 'day' }), /Executive Summary/)
   for (const category of [undefined, 'unknown', ['service', 'service'], ['full', 'service']]) {
     calls.length = 0

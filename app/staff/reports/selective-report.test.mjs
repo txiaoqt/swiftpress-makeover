@@ -73,6 +73,7 @@ let receivedPeriod
 let resolvedPeriod
 const periods = load('lib/staff/branch-admin-reports.ts')
 const page = load('app/staff/reports/page.tsx', name => {
+  if (name.includes('category-analysis')) return load('lib/reporting/category-analysis.ts')
   if (name.includes('reporting-classification')) return load('lib/payments/reporting-classification.ts')
   if (name === 'react/jsx-runtime') return require(name)
   if (name.includes('components/order/cancelled-orders')) return load('components/order/cancelled-orders.tsx', name => require(name))
@@ -221,6 +222,7 @@ test('every Branch Admin category renders from the assigned-branch payload only'
     reads = 0
     const html = await renderCategories(category.id)
     assert.equal(reads, 1)
+    for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.ok(html.includes(heading))
     assert.match(html, /Fixture Branch/)
     assert.match(html, new RegExp(category.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
     assert.equal((html.match(/staff-formal-section/g) ?? []).length >= 1, true)
@@ -236,6 +238,7 @@ test('multiple categories stay in registry order and malformed inputs fail befor
   assert.ok(html.indexOf('Registered Sales') < html.indexOf('Service'))
   assert.ok(html.indexOf('Service') < html.indexOf('Inventory Movement'))
   assert.equal((html.match(/Selected Branch Report Categories/g) ?? []).length, 1)
+  for (const heading of ['EXECUTIVE SUMMARY', '1. INTRODUCTION AND REPORT PURPOSE', '2. KEY FINDINGS AND MANAGEMENT ANALYSIS']) assert.equal(html.split(heading).length - 1, 3)
   for (const extra of [{ category: ['service', 'service'] }, { category: 'unknown' }, { category: undefined },
     { category: 'service', section: 'revenue' }]) {
     reads = 0
@@ -265,4 +268,16 @@ test('Full Report includes cancellation history in normal and print views; selec
     }
     assert.doesNotMatch(await renderPrintParams({ period: 'day', mode: 'categories', category: 'inventory-status' }), /CANCELLED-BRANCH-FIXTURE/)
   } finally { delete report.cancelledOrders }
+})
+
+
+test('category narratives handle empty data and zero intake without inventing performance', async () => {
+  const prior = { services: report.servicePerformance, movements: report.resourceUtilization, stock: report.inventoryStatus }
+  report.servicePerformance = []; report.resourceUtilization = []; report.inventoryStatus = []
+  try {
+    assert.match(await renderCategories('service'), /No service summaries were returned/)
+    assert.match(await renderCategories('inventory-movement'), /No inventory movement summaries were returned/)
+    assert.match(await renderCategories('inventory-status'), /No inventory balances were returned/)
+    assert.match(await renderCategories('tarpaulin-production'), /zero intake alone does not indicate poor performance/)
+  } finally { report.servicePerformance = prior.services; report.resourceUtilization = prior.movements; report.inventoryStatus = prior.stock }
 })

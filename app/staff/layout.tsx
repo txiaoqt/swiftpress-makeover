@@ -7,9 +7,11 @@ import { getBranchAdminContext } from '../../lib/staff/branch-admin-workspace'
 import { branchAdminSignOutAction } from './actions'
 
 export default async function StaffLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const { shop_name: shopName } = await getPublicShopBranding()
-  const context = await getBranchAdminContext()
-  const notifications = await getStaffNotificationRefresh('branch_admin')
+  const [{ shop_name: shopName }, context, notifications] = await Promise.all([
+    getPublicShopBranding(),
+    getBranchAdminContext(),
+    getStaffNotificationRefresh('branch_admin'),
+  ])
   const { supabase, branchId } = await requireBranchAdmin()
   const { data: claims, error: claimsError } = await supabase.auth.getClaims()
   if (claimsError || !claims?.claims?.sub) throw new Error('SwiftPress could not verify Branch Admin access.')

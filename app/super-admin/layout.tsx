@@ -6,8 +6,10 @@ import { getBranchManagement } from '../../lib/super-admin/branch-management'
 import { superAdminSignOutAction } from './actions'
 
 export default async function SuperAdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const { shop_name: shopName } = await getPublicShopBranding()
-  const management = await getBranchManagement()
-  const notifications = await getStaffNotificationRefresh('super_admin')
+  const [{ shop_name: shopName }, management, notifications] = await Promise.all([
+    getPublicShopBranding(),
+    getBranchManagement(),
+    getStaffNotificationRefresh('super_admin'),
+  ])
   return <SuperAdminShell shopName={shopName} displayName={management.display_name} notifications={notifications} signOutAction={superAdminSignOutAction}><B3BroadcastRoute accountId={notifications.scope.profileId} role="super_admin" operationalOnly>{children}</B3BroadcastRoute></SuperAdminShell>
 }

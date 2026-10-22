@@ -21,6 +21,11 @@ class Settings(BaseSettings):
         validation_alias="SWIFTPRESS_VALIDATOR_SHARED_SECRET"
     )
     libreoffice_binary: str = Field(validation_alias="LIBREOFFICE_BINARY")
+    abandoned_draft_write_tracking: bool = Field(
+        default=False, validation_alias="SWIFTPRESS_DRAFT_WRITE_TRACKING_ENABLED"
+    )
+    exclusive_draft_writer_enabled: bool = Field(default=False, validation_alias="SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED")
+    draft_upload_origins: list[str] = Field(default_factory=list, validation_alias="SWIFTPRESS_DRAFT_UPLOAD_ORIGINS")
 
     @field_validator("supabase_url", "libreoffice_binary")
     @classmethod

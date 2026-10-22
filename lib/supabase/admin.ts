@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 
 import { getSupabasePublicConfig } from './config'
 
-export function createAdminClient() {
+export function createAdminClient(customFetch?: typeof fetch) {
   const { url } = getSupabasePublicConfig()
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
@@ -13,6 +13,7 @@ export function createAdminClient() {
   }
 
   return createClient(url, serviceRoleKey, {
+    ...(customFetch ? { global: { fetch: customFetch } } : {}),
     auth: {
       autoRefreshToken: false,
       persistSession: false,

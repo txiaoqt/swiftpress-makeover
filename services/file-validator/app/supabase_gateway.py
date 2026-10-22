@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import io
+import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -10,6 +12,8 @@ from supabase import Client, create_client
 
 from .models import CanonicalArtifactState, Completion, ValidationContext
 from .settings import Settings
+from .exclusive_writer import WriteAdmission, SingleRequestStorage, execute_once
+from .managed_preview import managed_preview_matches
 
 
 class GatewayUnavailable(RuntimeError):
@@ -67,10 +71,79 @@ class SupabaseGateway:
     """The sole service-role boundary for database RPCs and private Storage."""
 
     def __init__(self, settings: Settings, client: Client | None = None) -> None:
+        self._track_draft_writes = settings.abandoned_draft_write_tracking
+        self._exclusive_writer = settings.exclusive_draft_writer_enabled
+        self._writer_settings = settings
         self._client = client or create_client(
             settings.supabase_url,
             settings.supabase_service_role_key.get_secret_value(),
         )
+
+    def claim_managed_write(self, attempt_id: UUID, ticket: str) -> WriteAdmission:
+        try:
+            data = self._client.rpc("claim_managed_draft_write", {"p_attempt_id": str(attempt_id), "p_ticket": ticket}).execute().data
+            return WriteAdmission.parse(data, attempt_id)
+        except Exception as error:
+            raise GatewayUnavailable("Writer admission unavailable") from error
+
+    def start_managed_write(self, admission: WriteAdmission) -> None:
+        result = self._client.rpc("start_managed_draft_storage_write", {
+            "p_attempt_id": str(admission.attempt_id), "p_generation": str(admission.generation),
+        }).execute().data
+        if result is not True:
+            raise GatewayUnavailable("Storage writer admission unavailable")
+
+    def renew_managed_write_presence(self, admission: WriteAdmission) -> None:
+        result = self._client.rpc("renew_managed_draft_writer_presence", {
+            "p_attempt_id": str(admission.attempt_id), "p_generation": str(admission.generation),
+        }).execute().data
+        if result is not True:
+            raise GatewayUnavailable("Writer presence unavailable")
+
+    def observe_managed_write(self, admission: WriteAdmission, outcome: str, object_id: UUID | None = None) -> None:
+        result = self._client.rpc("observe_managed_draft_write", {
+            "p_attempt_id": str(admission.attempt_id), "p_generation": str(admission.generation),
+            "p_outcome": outcome, "p_storage_object_id": str(object_id) if object_id else None,
+        }).execute().data
+        if result is not True:
+            raise GatewayUnavailable("Writer observation unavailable")
+
+    def find_managed_preview(self, file_id: UUID) -> str | None:
+        try:
+            result = self._client.rpc("find_managed_draft_preview", {"p_file_id": str(file_id)}).execute().data
+            if result is not None and not managed_preview_matches(result, file_id):
+                raise GatewayUnavailable("Managed preview mapping invalid")
+            return result
+        except Exception as error:
+            raise GatewayUnavailable("Managed preview recovery unavailable") from error
+
+    def upload_managed_preview(self, file_id: UUID, content: bytes) -> str:
+        try:
+            if not self._exclusive_writer:
+                raise GatewayUnavailable("Managed preview writer disabled")
+            issued = self._client.rpc("issue_managed_draft_preview", {"p_file_id": str(file_id), "p_size_bytes": len(content)}).execute().data
+            if (not isinstance(issued, dict)
+                or set(issued) != {"protocol", "attempt_id", "ticket", "path"}
+                or type(issued["protocol"]) is not int or issued["protocol"] != 1
+                or not isinstance(issued["ticket"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", issued["ticket"])):
+                raise GatewayUnavailable("Managed preview admission invalid")
+            attempt_id = UUID(issued["attempt_id"])
+            if (str(attempt_id) != issued["attempt_id"]
+                or not managed_preview_matches(issued["path"], file_id, attempt_id=attempt_id)):
+                raise GatewayUnavailable("Managed preview identity invalid")
+            admission = self.claim_managed_write(attempt_id, issued["ticket"])
+            # A valid generic admission can still belong to another producer,
+            # logical file or declaration. Bind the preview before Storage starts.
+            if (admission.path != issued["path"] or admission.size_bytes != len(content)
+                or admission.mime_type != "application/pdf"):
+                raise GatewayUnavailable("Managed preview declaration changed")
+            settings = self._writer_settings
+            execute_once(admission, io.BytesIO(content), self,
+                         SingleRequestStorage(settings.supabase_url, settings.supabase_service_role_key.get_secret_value()))
+            return admission.path
+        except Exception as error:
+            raise GatewayUnavailable("Managed preview write unavailable") from error
 
     def _execute_actor_fallback(
         self,
@@ -132,6 +205,19 @@ class SupabaseGateway:
 
     def upload_preview(self, bucket: str, object_path: str, content: bytes) -> None:
         try:
+            if self._track_draft_writes:
+                parts = object_path.split("/")
+                if bucket != "order-files" or len(parts) != 4 or parts[:2] != ["validation-previews", "registered"] or not parts[3].endswith(".pdf"):
+                    raise GatewayUnavailable("preview admission identity is invalid")
+                file_id = UUID(parts[3][:-4])
+                admission = self._client.rpc("admit_draft_preview_write", {
+                    "p_file_id": str(file_id), "p_object_path": object_path,
+                }).execute().data
+                if not isinstance(admission, str):
+                    raise GatewayUnavailable("preview admission is unavailable")
+                UUID(admission)
+                # Even a successful upload remains uncertain in the ledger.
+                # An acknowledgement is not a reviewed byte-write exclusion.
             self._client.storage.from_(bucket).upload(
                 path=object_path,
                 file=content,

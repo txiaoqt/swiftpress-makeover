@@ -28,9 +28,11 @@ from .models import (
     ValidateTarpaulinRevisionResponse,
 )
 from .settings import Settings
+from .managed_preview import managed_preview_matches
 from .supabase_gateway import (
     GatewayUnavailable,
     PreviewState,
+    PreviewLookup,
     SupabaseGateway,
 )
 
@@ -210,6 +212,7 @@ class FileValidator:
     def __init__(self, gateway: SupabaseGateway, settings: Settings) -> None:
         self._gateway = gateway
         self._libreoffice_binary = settings.libreoffice_binary
+        self._exclusive_writer = settings.exclusive_draft_writer_enabled
 
     def validate(self, file_id: UUID) -> ValidateResponse:
         backfill_canonical_only = False
@@ -445,8 +448,23 @@ class FileValidator:
         preview_path = (
             f"validation-previews/registered/{context.submission_id}/{context.file_id}.pdf"
         )
+        managed = len(context.original_object_path.split('/')) == 5
+        if managed and not self._exclusive_writer:
+            # Rolling back enablement cannot downgrade an immutable managed
+            # identity to the legacy reusable preview writer.
+            return ContentResult(status=ValidationStatus.PENDING, message=PENDING_MESSAGE)
         try:
-            existing = self._gateway.lookup_preview(PREVIEW_BUCKET, preview_path)
+            if managed:
+                recovered = self._gateway.find_managed_preview(context.file_id)
+                if recovered is not None and not managed_preview_matches(
+                    recovered, context.file_id, context.submission_id
+                ):
+                    return ContentResult(status=ValidationStatus.PENDING, message=PENDING_MESSAGE)
+                if recovered is not None:
+                    preview_path = recovered
+                existing = self._gateway.lookup_preview(PREVIEW_BUCKET, recovered) if recovered else PreviewLookup(PreviewState.ABSENT)
+            else:
+                existing = self._gateway.lookup_preview(PREVIEW_BUCKET, preview_path)
         except GatewayUnavailable:
             return ContentResult(status=ValidationStatus.PENDING, message=PENDING_MESSAGE)
 
@@ -482,11 +500,16 @@ class FileValidator:
                     page_count=preview_result.page_count,
                 )
             try:
-                self._gateway.upload_preview(
-                    PREVIEW_BUCKET, preview_path, generated.content
-                )
+                if managed:
+                    preview_path = self._gateway.upload_managed_preview(context.file_id, generated.content)
+                else:
+                    self._gateway.upload_preview(PREVIEW_BUCKET, preview_path, generated.content)
                 canonical_content = generated.content
             except GatewayUnavailable:
+                if managed:
+                    # Never fall back to a legacy name or repeat a Storage
+                    # request after an ambiguous managed write.
+                    return ContentResult(status=ValidationStatus.PENDING, message=PENDING_MESSAGE)
                 try:
                     raced = self._gateway.lookup_preview(PREVIEW_BUCKET, preview_path)
                 except GatewayUnavailable:

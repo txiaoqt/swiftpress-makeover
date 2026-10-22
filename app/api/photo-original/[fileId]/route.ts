@@ -1,3 +1,4 @@
+import { isFileAvailable } from '../../../../lib/files/availability'
 import { createHash } from 'node:crypto'
 
 import { createAdminClient } from '../../../../lib/supabase/admin'
@@ -51,6 +52,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   if (claimsError || typeof claims?.claims?.sub !== 'string') return new Response('Not found', { status: 404 })
   const { data: authorized, error: authorizationError } = await supabase.rpc('can_access_photo_original', { p_order_id: orderId, p_file_id: fileId })
   if (authorizationError || authorized !== true) return new Response('Not found', { status: 404 })
+
+  if (!await isFileAvailable(fileId)) return new Response('File unavailable', { status: 409, headers: { 'Cache-Control': 'private, no-store' } })
 
   const admin = createAdminClient()
   const { data: resolved, error: resolverError } = await admin.rpc('get_photo_original_for_secure_download', { p_order_id: orderId, p_file_id: fileId })

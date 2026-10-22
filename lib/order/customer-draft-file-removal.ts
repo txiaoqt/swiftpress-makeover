@@ -1,4 +1,6 @@
 import 'server-only'
+import { retainDraftFileForUnresolvedWrites } from '../files/draft-write-safety'
+import { matchesDraftObject } from '../files/draft-object-identity'
 
 import { createAdminClient } from '../supabase/admin'
 
@@ -35,13 +37,13 @@ function identity(value: unknown, actor: Actor, submissionId: string, fileId: st
   const expected = actor.kind === 'registered'
     ? `registered/${actor.customerId}/${submissionId}/${sequence}`
     : `walk-in/${actor.sessionId}/${submissionId}/${sequence}`
-  if (original !== expected ||
+  if (!matchesDraftObject(original, expected) ||
       (actor.kind === 'registered' && value.storage_scope !== 'registered') ||
       (actor.kind === 'guest' && value.storage_scope !== 'walk_in_temporary')) return null
   const expectedPreview = `validation-previews/registered/${submissionId}/${fileId}.pdf`
   if ((value.preview_bucket === null && value.preview_object_path !== null) ||
       (value.preview_bucket !== null && value.preview_bucket !== 'order-files') ||
-      (value.preview_object_path !== null && value.preview_object_path !== expectedPreview)) return null
+      (value.preview_object_path !== null && !matchesDraftObject(value.preview_object_path, expectedPreview))) return null
 
   return value as Identity
 }
@@ -63,6 +65,8 @@ async function cleanupPrepared(
 ): Promise<FileRemovalStatus> {
   const target = identity(prepared, actor, submissionId, fileId)
   if (!target) return 'retryable'
+  if (await retainDraftFileForUnresolvedWrites(submissionId, fileId,
+    [target.original_object_path, target.preview_object_path])) return 'retryable'
   const admin = createAdminClient()
   const paths = [target.original_object_path]
   if (target.preview_object_path) paths.push(target.preview_object_path)

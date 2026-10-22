@@ -88,7 +88,9 @@ export async function createRegisteredCustomerDraftAction(
     data: submissionId,
     error: submissionError,
   } = await supabase.rpc(
-    'create_registered_customer_submission',
+    process.env.SWIFTPRESS_REGISTERED_DRAFT_LIFECYCLE_ENABLED === 'true'
+      ? 'create_registered_customer_ordering_session'
+      : 'create_registered_customer_submission',
     {
       p_branch_id: branch.id,
       p_service_code: serviceCode,

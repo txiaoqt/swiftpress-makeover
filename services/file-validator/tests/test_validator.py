@@ -610,6 +610,68 @@ def test_successful_docx_conversion_uploads_deterministic_private_preview(
     assert gateway.downloads == [("order-files", context.original_object_path)]
 
 
+def test_managed_preview_remains_pending_after_feature_rollback() -> None:
+    content = docx_bytes()
+    context = context_for(content, extension="docx",
+        mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document").model_copy(
+            update={"original_object_path": f"registered/{uuid4()}/{SUBMISSION_ID}/1/{uuid4()}"})
+    gateway = FakeGateway(context, content)
+    result = FileValidator(gateway, settings())._process_docx(context, content, hashlib.sha256(content).hexdigest())
+    assert result.status is ValidationStatus.PENDING
+    assert gateway.preview_lookups == [] and gateway.uploads == []
+
+
+def test_managed_preview_recovery_uses_durable_physical_mapping() -> None:
+    content = docx_bytes()
+    context = context_for(content, extension="docx",
+        mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document").model_copy(
+            update={"original_object_path": f"registered/{uuid4()}/{SUBMISSION_ID}/1/{uuid4()}"})
+    path = f"validation-previews/registered/{SUBMISSION_ID}/{FILE_ID}/{uuid4()}.pdf"
+    class ManagedGateway(FakeGateway):
+        def find_managed_preview(self, file_id): return path
+    gateway = ManagedGateway(context, content)
+    gateway.preview = PreviewLookup(PreviewState.PRESENT, pdf_bytes())
+    configured = settings().model_copy(update={"exclusive_draft_writer_enabled": True})
+    result = FileValidator(gateway, configured)._process_docx(context, content, hashlib.sha256(content).hexdigest())
+    assert result.status is ValidationStatus.VALID and result.preview_object_path == path
+    assert gateway.preview_lookups == [(PREVIEW_BUCKET, path)] and gateway.uploads == []
+
+
+@pytest.mark.parametrize('wrong_part', ['submission', 'file', 'legacy'])
+def test_managed_preview_recovery_rejects_cross_context_before_download(wrong_part) -> None:
+    content = docx_bytes()
+    context = context_for(content, extension='docx',
+        mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document').model_copy(
+            update={'original_object_path': f'registered/{uuid4()}/{SUBMISSION_ID}/1/{uuid4()}'})
+    path = (f'validation-previews/registered/{uuid4() if wrong_part == "submission" else SUBMISSION_ID}/'
+        f'{uuid4() if wrong_part == "file" else FILE_ID}/{uuid4()}.pdf')
+    if wrong_part == 'legacy':
+        path = f'validation-previews/registered/{SUBMISSION_ID}/{FILE_ID}.pdf'
+    class ManagedGateway(FakeGateway):
+        def find_managed_preview(self, file_id): return path
+    gateway = ManagedGateway(context, content)
+    configured = settings().model_copy(update={'exclusive_draft_writer_enabled': True})
+    result = FileValidator(gateway, configured)._process_docx(context, content, hashlib.sha256(content).hexdigest())
+    assert result.status is ValidationStatus.PENDING
+    assert gateway.preview_lookups == [] and gateway.uploads == []
+
+
+def test_uncertain_managed_preview_never_falls_back_to_legacy(monkeypatch: pytest.MonkeyPatch) -> None:
+    content = docx_bytes()
+    context = context_for(content, extension="docx",
+        mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document").model_copy(
+            update={"original_object_path": f"registered/{uuid4()}/{SUBMISSION_ID}/1/{uuid4()}"})
+    class ManagedGateway(FakeGateway):
+        def find_managed_preview(self, file_id): return None
+        def upload_managed_preview(self, file_id, content): raise GatewayUnavailable("Uncertain")
+    gateway = ManagedGateway(context, content)
+    monkeypatch.setattr("app.validator.generate_docx_preview", lambda *_args: GeneratedPreview(pdf_bytes()))
+    configured = settings().model_copy(update={"exclusive_draft_writer_enabled": True})
+    result = FileValidator(gateway, configured)._process_docx(context, content, hashlib.sha256(content).hexdigest())
+    assert result.status is ValidationStatus.PENDING
+    assert gateway.preview_lookups == [] and gateway.uploads == []
+
+
 def test_existing_readable_preview_is_reused_without_overwrite() -> None:
     content = docx_bytes()
     context = context_for(

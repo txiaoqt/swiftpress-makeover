@@ -762,6 +762,72 @@ def _render_without_eligible_native_text(
         isolated_document.close()
 
 
+def _isolated_pixel_partition(
+    original: fitz.Pixmap,
+    isolated: fitz.Pixmap,
+    text_regions: list[LayoutRegion],
+    exact_white_pixel_count: int,
+    visual_regions: list[LayoutRegion],
+) -> tuple[int, int]:
+    """Partition only ink visible in the canonical render, once per pixel.
+
+    Suppression can expose non-white background where blending native text
+    originally produced white. Those newly exposed pixels are not printed ink.
+    Conversely, ink shared by both renders is visual content, even beneath text.
+    Text attribution stays inside eligible selectors. MuPDF may also redraw
+    existing image/path edges during redaction; retain canonical pixels there.
+    White-membership changes outside text and source visual bounds fail closed.
+    All masks are page-local and discarded before returning scalar evidence.
+    """
+    if (
+        (original.width, original.height, original.x, original.y)
+        != (isolated.width, isolated.height, isolated.x, isolated.y)
+        or original.n != 3 or isolated.n != 3
+        or original.alpha or isolated.alpha
+    ):
+        raise ColoredPrintProcessingError("native text isolation render is inconsistent")
+    # Validate both complete RGB buffers before exposing their sample views.
+    original_white = _exact_white_pixel_count(original)
+    _exact_white_pixel_count(isolated)
+    if original_white != exact_white_pixel_count:
+        raise ColoredPrintProcessingError("rendered v4 pricing coverage is inconsistent")
+    printed = np.any(_pixmap_pixels(original) != 255, axis=2)
+    visual = np.any(_pixmap_pixels(isolated) != 255, axis=2)
+    def region_mask(regions: list[LayoutRegion]) -> NDArray[np.bool_]:
+        mask = np.zeros(printed.shape, dtype=bool)
+        for region in regions:
+            x0 = max(0, math.floor(region.x0 * RENDER_SCALE) - original.x - 1)
+            y0 = max(0, math.floor(region.y0 * RENDER_SCALE) - original.y - 1)
+            x1 = min(original.width, math.ceil(region.x1 * RENDER_SCALE) - original.x + 1)
+            y1 = min(original.height, math.ceil(region.y1 * RENDER_SCALE) - original.y + 1)
+            mask[y0:y1, x0:x1] = True
+        return mask
+
+    text_mask = region_mask(text_regions)
+    allowed = text_mask | region_mask(visual_regions)
+    if np.any((printed != visual) & ~allowed):
+        raise ColoredPrintProcessingError("rendered v4 pricing coverage is inconsistent")
+    excluded = int(np.count_nonzero(printed & ~visual & text_mask))
+    qualifying = int(np.count_nonzero(printed)) - excluded
+    if qualifying + excluded + original_white != original.width * original.height:
+        raise ColoredPrintProcessingError("rendered v4 pricing coverage is inconsistent")
+    return qualifying, excluded
+
+
+def _source_visual_regions(page: fitz.Page) -> list[LayoutRegion]:
+    """Source bounds, used only to validate redaction redraws, never coverage."""
+    rotation = page.rotation
+    try:
+        if rotation:
+            page.set_rotation(0)
+        return [region for kind, bbox in page.get_bboxlog()
+                if kind in {"fill-path", "stroke-path", "fill-image", "fill-shade"}
+                for region in [_region_from_bbox(bbox, page.rect)] if region is not None]
+    finally:
+        if rotation:
+            page.set_rotation(rotation)
+
+
 def rendered_pricing_evidence(
     page: fitz.Page,
     *,
@@ -772,8 +838,8 @@ def rendered_pricing_evidence(
     """Apply v4 pricing to actual rendered pixels over the whole page.
 
     Source color qualifies visible native text for exclusion. Its complete
-    rendered contribution is then removed by comparing against a text-only
-    suppressed render, so anti-alias shades never become independent color.
+    rendered contribution is partitioned against a text-suppressed render,
+    retaining only pixels printed in the original canonical render.
     """
     original_rotation = page.rotation
     try:
@@ -820,16 +886,19 @@ def rendered_pricing_evidence(
             raise ColoredPrintProcessingError(
                 "native text isolation render is inconsistent"
             )
-        qualifying_pixel_count = (
-            pixel_count - _exact_white_pixel_count(without_text)
+        qualifying_pixel_count, excluded_text_pixel_count = _isolated_pixel_partition(
+            pixmap, without_text, text_regions, exact_white_pixel_count,
+            _source_visual_regions(page),
         )
     else:
         qualifying_pixel_count = original_non_white_pixel_count
+        excluded_text_pixel_count = 0
 
-    excluded_text_pixel_count = (
-        original_non_white_pixel_count - qualifying_pixel_count
-    )
-    if qualifying_pixel_count < 0 or excluded_text_pixel_count < 0:
+    if (
+        qualifying_pixel_count < 0 or excluded_text_pixel_count < 0
+        or not 0 <= exact_white_pixel_count <= pixel_count
+        or qualifying_pixel_count + excluded_text_pixel_count != original_non_white_pixel_count
+    ):
         raise ColoredPrintProcessingError("rendered v4 pricing coverage is inconsistent")
 
     return PricingEvidence(

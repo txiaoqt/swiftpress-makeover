@@ -1,0 +1,38 @@
+{
+  "status": "RENAMING COMPLETE",
+  "branch": "module-post-migration-corrections",
+  "HEAD": "0a9a935c2cab36bc40d763b91162cce37cb7c882",
+  "mapping": {
+    "supabase/migrations/20261016120000_correct_universal_branch_operating_hours.sql": "supabase/migrations/20261130010000_correct_universal_branch_operating_hours.sql",
+    "supabase/migrations/20261016140000_prepare_abandoned_draft_sessions.sql": "supabase/migrations/20261130020000_prepare_abandoned_draft_sessions.sql",
+    "supabase/migrations/20261016150000_prepare_abandoned_draft_cleanup_queue.sql": "supabase/migrations/20261130030000_prepare_abandoned_draft_cleanup_queue.sql",
+    "supabase/migrations/20261016160000_prepare_exclusive_draft_writers.sql": "supabase/migrations/20261130040000_prepare_exclusive_draft_writers.sql",
+    "supabase/migrations/20261016170000_reconcile_managed_draft_object_identities.sql": "supabase/migrations/20261130050000_reconcile_managed_draft_object_identities.sql",
+    "supabase/migrations/20261016180000_prepare_exact_orphan_attempt_cleanup.sql": "supabase/migrations/20261130060000_prepare_exact_orphan_attempt_cleanup.sql",
+    "supabase/migrations/20261017190000_prepare_abandoned_draft_reconciliation.sql": "supabase/migrations/20261130070000_prepare_abandoned_draft_reconciliation.sql",
+    "supabase/migrations/20261018120000_bind_managed_storage_receipt_versions.sql": "supabase/migrations/20261130080000_bind_managed_storage_receipt_versions.sql",
+    "supabase/migrations/20261018121000_extend_reconciliation_schedule_readiness.sql": "supabase/migrations/20261130090000_extend_reconciliation_schedule_readiness.sql",
+    "supabase/migrations/20261019120000_prepare_daily_managed_catalog_scan.sql": "supabase/migrations/20261130100000_prepare_daily_managed_catalog_scan.sql",
+    "supabase/migrations/20261019130000_prepare_storage_api_eventual_cleanup.sql": "supabase/migrations/20261130110000_prepare_storage_api_eventual_cleanup.sql"
+  },
+  "sql_hashes": "11/11 MATCH",
+  "excluded_unchanged": true,
+  "excluded_sha256": "04da644e7238f773c5f25f9b76378bc5fe1e5b08b0619bbafdebdf326bf55e89",
+  "ascending_order": true,
+  "timestamp_collisions": 0,
+  "updated_reference_files": [
+    "lib/files/abandoned-draft-daily-scan.test.mjs",
+    "lib/files/abandoned-draft-reconciliation.test.mjs",
+    "lib/files/abandoned-draft-storage-eventual.test.mjs",
+    "lib/files/receipt-readiness-corrections.test.mjs",
+    "supabase/operations/cp03a-manual-cleanup-verification/release-migrations.json"
+  ],
+  "reference_edits_filename_only": true,
+  "other_existing_protected_files_unchanged": 1098,
+  "index_sha256_unchanged": "4594e2e428db8b48b61df215b4b15da9f95504d959320beb4d82aa9166b6e666",
+  "staged_paths_unchanged": [],
+  "historical_packages_and_evidence": "UNMODIFIED; historical source filenames remain historical; do not reuse old sealed execution scopes against renamed live paths",
+  "database_changes": 0,
+  "tests_executed": 0,
+  "integration_dependency": "Verify final Developer 2 MR-03?MR-07 inventory, version collisions and dependency order before integration/deployment"
+}

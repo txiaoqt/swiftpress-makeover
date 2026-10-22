@@ -60,6 +60,7 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
         </header>
         <GuestFileUpload
           context={uploadContext}
+          exclusiveUploads={process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true'}
           serviceCode={String(submission.service_code)}
           canProceedToAnalysis={analysisReady}
           photoReady={photoReady}

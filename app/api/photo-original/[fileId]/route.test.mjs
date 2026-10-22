@@ -11,7 +11,7 @@ const orderId = '00000000-0000-4000-8000-000000000076'
 const content = Buffer.from([255, 216, 255, ...Buffer.from('synthetic private photo')])
 const hash = createHash('sha256').update(content).digest('hex')
 
-function loadRoute({ claims = { data: { claims: { sub: validFileId } }, error: null }, authorized = true, storageScope = 'registered' } = {}) {
+function loadRoute({ available = true, claims = { data: { claims: { sub: validFileId } }, error: null }, authorized = true, storageScope = 'registered' } = {}) {
   let privilegedCalls = 0
   const objectPath = storageScope === 'registered'
     ? 'registered/00000000-0000-4000-8000-000000000071/00000000-0000-4000-8000-000000000072/1'
@@ -35,6 +35,7 @@ function loadRoute({ claims = { data: { claims: { sub: validFileId } }, error: n
   const transpiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const cjsModule = { exports: {} }
   new Function('exports', 'require', 'module', transpiled)(cjsModule.exports, (specifier) => {
+    if (specifier.endsWith('/lib/files/availability')) return { isFileAvailable: async () => available }
     if (specifier === 'node:crypto') return require(specifier)
     if (specifier.endsWith('/lib/supabase/server')) return { createClient: async () => requestClient }
     if (specifier.endsWith('/lib/supabase/admin')) return { createAdminClient: () => admin }
@@ -75,4 +76,12 @@ test('authorized Guest Photo download accepts only the trusted walk-in origin', 
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), content)
+})
+
+
+test('authorized unavailable Photo cannot resolve or download bytes', async () => {
+  const route = loadRoute({ available: false })
+  const response = await invoke(route.GET)
+  assert.equal(response.status, 409)
+  assert.equal(route.privilegedCalls(), 0)
 })

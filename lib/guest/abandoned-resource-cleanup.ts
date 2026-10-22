@@ -1,4 +1,6 @@
 import 'server-only'
+import { retainDraftFileForUnresolvedWrites } from '../files/draft-write-safety'
+import { matchesDraftObject } from '../files/draft-object-identity'
 
 import { createAdminClient } from '../supabase/admin'
 
@@ -41,12 +43,12 @@ function parseClaim(value: unknown): CleanupClaim | null {
   const fileSequence = Number(value.file_sequence)
   if (!Number.isInteger(fileSequence) || fileSequence < 1) return null
   if (originalBucket !== 'order-files') return null
-  if (originalPath !== `walk-in/${sessionId}/${submissionId}/${fileSequence}`) return null
+  if (!matchesDraftObject(originalPath, `walk-in/${sessionId}/${submissionId}/${fileSequence}`)) return null
   if ((previewBucket === null) !== (previewPath === null)) return null
   if (
     previewBucket !== null &&
     (previewBucket !== 'order-files' ||
-      previewPath !== `validation-previews/registered/${submissionId}/${fileId}.pdf`)
+      !matchesDraftObject(previewPath, `validation-previews/registered/${submissionId}/${fileId}.pdf`))
   ) return null
 
   return {
@@ -101,6 +103,12 @@ export async function cleanupGuestAbandonedResources(limit = 25): Promise<GuestC
       continue
     }
 
+    if (await retainDraftFileForUnresolvedWrites(claim.submission_id, claim.file_id,
+      [claim.original_object_path, claim.preview_object_path])) {
+      retryable += 1
+      await release(claim.file_id, claim.cleanup_claim_id)
+      continue
+    }
     const objects = [{ bucket: claim.original_bucket, path: claim.original_object_path }]
     if (claim.preview_bucket && claim.preview_object_path) {
       objects.push({ bucket: claim.preview_bucket, path: claim.preview_object_path })
@@ -147,6 +155,12 @@ export async function cleanupGuestAbandonedResources(limit = 25): Promise<GuestC
       continue
     }
 
+    if (await retainDraftFileForUnresolvedWrites(claim.submission_id, claim.file_id,
+      [claim.original_object_path, claim.preview_object_path])) {
+      retryable += 1
+      await releaseCustomerRemoval(claim.file_id, claim.cleanup_claim_id)
+      continue
+    }
     const objects = [{ bucket: claim.original_bucket, path: claim.original_object_path }]
     if (claim.preview_bucket && claim.preview_object_path) {
       objects.push({ bucket: claim.preview_bucket, path: claim.preview_object_path })

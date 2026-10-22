@@ -22,10 +22,10 @@ export default async function GuestSessionEndedPage() {
           </div>
 
           <h1 id="guest-session-ended-heading" className="mt-4 text-3xl font-bold tracking-tight text-[#1f306f]">
-            Guest session unavailable
+            Walk-in session unavailable
           </h1>
           <p className="mx-auto mt-3 max-w-md text-base leading-7 text-slate-600">
-            Your Guest session is no longer available, so this order cannot be continued.
+            Your Walk-in session is no longer available, so this order cannot be continued.
           </p>
           <Link
             href="/"
@@ -45,7 +45,7 @@ export default async function GuestSessionEndedPage() {
               Need to place another order?
             </h2>
             <p className="mt-1 text-sm leading-6 text-slate-600">
-              Scan the QR code again to start a new Guest session.
+              Scan the QR code again to start a new Walk-in session.
             </p>
           </div>
         </div>

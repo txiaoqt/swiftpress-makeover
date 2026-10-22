@@ -39,7 +39,7 @@ export default async function GuestServiceSelectionPage() {
       <section className="mx-auto w-full max-w-3xl" aria-labelledby="guest-service-heading">
         <h1 id="guest-service-heading" className="text-center text-3xl font-bold tracking-tight text-[#1f306f] sm:text-4xl">Choose a Service</h1>
         <p className="mt-2 text-center text-base leading-7 text-slate-700 sm:text-lg">Select a printing service to get started</p>
-        <div className="mt-6 rounded-lg border border-teal-200 bg-teal-50 p-4 text-center"><p className="text-sm font-semibold text-teal-900">Guest order at {branch.name}</p><p className="mt-1 text-sm leading-6 text-teal-950">{branch.address}. Your Guest session and order stay fixed to this branch.</p></div>
+        <div className="mt-6 rounded-lg border border-teal-200 bg-teal-50 p-4 text-center"><p className="text-sm font-semibold text-teal-900">Guest order at {branch.name}</p><p className="mt-1 text-sm leading-6 text-teal-950">{branch.address}. Your Walk-in session and order stay fixed to this branch.</p></div>
         {options.length ? <GuestServiceForm services={options} /> : <p role="status" className="mt-6 rounded-lg border border-slate-200 bg-white p-6 text-center font-semibold text-[#19285f] shadow-sm">No Guest services are currently available.</p>}
         <div className="mt-6 flex items-center gap-3 rounded-lg border border-blue-100 bg-blue-50/70 px-4 py-2.5 text-left">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5 shrink-0 text-teal-700" stroke="currentColor" strokeWidth="1.8">

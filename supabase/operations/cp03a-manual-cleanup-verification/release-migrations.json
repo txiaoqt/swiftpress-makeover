@@ -1,0 +1,137 @@
+{
+  "scope": "RELEASE_PREPARATION_ONLY_NOT_EXECUTION_AUTHORITY",
+  "hosted_baseline_accepted": {
+    "count": 214,
+    "latest": "20261014130000",
+    "reported_MD5": "43a4941e12a1bde50d62c2aac7223b47"
+  },
+  "required_migration_order": [
+    "existing 214 hosted migrations",
+    "Developer 2 final MR-03 through MR-07 inventory",
+    "these eleven CP migrations in this order"
+  ],
+  "excluded": "supabase/migrations/20261016130000_prepare_protected_file_lifecycle.sql",
+  "rename_status": "COMPLETE_NOVEMBER_30_2026_HUMAN_AUTHORIZED",
+  "rename_mapping": {
+    "supabase/migrations/20261016120000_correct_universal_branch_operating_hours.sql": "supabase/migrations/20261130010000_correct_universal_branch_operating_hours.sql",
+    "supabase/migrations/20261016140000_prepare_abandoned_draft_sessions.sql": "supabase/migrations/20261130020000_prepare_abandoned_draft_sessions.sql",
+    "supabase/migrations/20261016150000_prepare_abandoned_draft_cleanup_queue.sql": "supabase/migrations/20261130030000_prepare_abandoned_draft_cleanup_queue.sql",
+    "supabase/migrations/20261016160000_prepare_exclusive_draft_writers.sql": "supabase/migrations/20261130040000_prepare_exclusive_draft_writers.sql",
+    "supabase/migrations/20261016170000_reconcile_managed_draft_object_identities.sql": "supabase/migrations/20261130050000_reconcile_managed_draft_object_identities.sql",
+    "supabase/migrations/20261016180000_prepare_exact_orphan_attempt_cleanup.sql": "supabase/migrations/20261130060000_prepare_exact_orphan_attempt_cleanup.sql",
+    "supabase/migrations/20261017190000_prepare_abandoned_draft_reconciliation.sql": "supabase/migrations/20261130070000_prepare_abandoned_draft_reconciliation.sql",
+    "supabase/migrations/20261018120000_bind_managed_storage_receipt_versions.sql": "supabase/migrations/20261130080000_bind_managed_storage_receipt_versions.sql",
+    "supabase/migrations/20261018121000_extend_reconciliation_schedule_readiness.sql": "supabase/migrations/20261130090000_extend_reconciliation_schedule_readiness.sql",
+    "supabase/migrations/20261019120000_prepare_daily_managed_catalog_scan.sql": "supabase/migrations/20261130100000_prepare_daily_managed_catalog_scan.sql",
+    "supabase/migrations/20261019130000_prepare_storage_api_eventual_cleanup.sql": "supabase/migrations/20261130110000_prepare_storage_api_eventual_cleanup.sql"
+  },
+  "developer2_inspected_ref": "origin/dev2-mr03-mr07-integration",
+  "developer2_cached_commit": "a779ac971563a834112348cc1743f1f81baf84bb",
+  "developer2_not_fresh_remote_verification": true,
+  "known_version_collisions": [
+    {
+      "version": "20261009120000",
+      "MR": "mr03_inventory_units_and_permissions",
+      "hosted_baseline": "colored_v6_printed_pixel_coverage"
+    },
+    {
+      "version": "20261010120000",
+      "MR": "mr03_legacy_restock_item_lock",
+      "hosted_baseline": "mr02_standardized_pricing_groups"
+    }
+  ],
+  "pending_cp_migrations": [
+    {
+      "ordinal": 1,
+      "package": "CP-02",
+      "current_path": "supabase/migrations/20261130010000_correct_universal_branch_operating_hours.sql",
+      "sha256": "7e4cc26faca649691c1fc44850bc6de3b0cea4789703a0bb33ade2d5e201686a",
+      "renamed_path": "supabase/migrations/20261130010000_correct_universal_branch_operating_hours.sql",
+      "original_path": "supabase/migrations/20261016120000_correct_universal_branch_operating_hours.sql"
+    },
+    {
+      "ordinal": 2,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130020000_prepare_abandoned_draft_sessions.sql",
+      "sha256": "713aff90afcbbf9af5a432a3473b00d61b84d90a76d0ad6f77cc232b5582608b",
+      "renamed_path": "supabase/migrations/20261130020000_prepare_abandoned_draft_sessions.sql",
+      "original_path": "supabase/migrations/20261016140000_prepare_abandoned_draft_sessions.sql"
+    },
+    {
+      "ordinal": 3,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130030000_prepare_abandoned_draft_cleanup_queue.sql",
+      "sha256": "5ba5456c7ecb2d4e9b807a0aea4900003033633fd916f1c954080ec31ee01643",
+      "renamed_path": "supabase/migrations/20261130030000_prepare_abandoned_draft_cleanup_queue.sql",
+      "original_path": "supabase/migrations/20261016150000_prepare_abandoned_draft_cleanup_queue.sql"
+    },
+    {
+      "ordinal": 4,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130040000_prepare_exclusive_draft_writers.sql",
+      "sha256": "1e0e29c8ac4cb2c046fc007a290741e1eb13e073c1821de8603a5430e7f0c30b",
+      "renamed_path": "supabase/migrations/20261130040000_prepare_exclusive_draft_writers.sql",
+      "original_path": "supabase/migrations/20261016160000_prepare_exclusive_draft_writers.sql"
+    },
+    {
+      "ordinal": 5,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130050000_reconcile_managed_draft_object_identities.sql",
+      "sha256": "11648d85eefb3fa3876a35948af8221aef538dcf0c125870a8f9199359c31bf6",
+      "renamed_path": "supabase/migrations/20261130050000_reconcile_managed_draft_object_identities.sql",
+      "original_path": "supabase/migrations/20261016170000_reconcile_managed_draft_object_identities.sql"
+    },
+    {
+      "ordinal": 6,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130060000_prepare_exact_orphan_attempt_cleanup.sql",
+      "sha256": "f0e8475052b4d5a653c103ffdb80592a54e6cfa422a94dacea8cff9a7292c0b4",
+      "renamed_path": "supabase/migrations/20261130060000_prepare_exact_orphan_attempt_cleanup.sql",
+      "original_path": "supabase/migrations/20261016180000_prepare_exact_orphan_attempt_cleanup.sql"
+    },
+    {
+      "ordinal": 7,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130070000_prepare_abandoned_draft_reconciliation.sql",
+      "sha256": "de839ef71d69cd70b2de4a18ce54e2ae99149c66d575b5283f98a1b2efa44e70",
+      "renamed_path": "supabase/migrations/20261130070000_prepare_abandoned_draft_reconciliation.sql",
+      "original_path": "supabase/migrations/20261017190000_prepare_abandoned_draft_reconciliation.sql"
+    },
+    {
+      "ordinal": 8,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130080000_bind_managed_storage_receipt_versions.sql",
+      "sha256": "ffb1e8d260610c14e0084bfeb2d11bb0e7212951f5c1d0f21a8f000936541903",
+      "renamed_path": "supabase/migrations/20261130080000_bind_managed_storage_receipt_versions.sql",
+      "original_path": "supabase/migrations/20261018120000_bind_managed_storage_receipt_versions.sql"
+    },
+    {
+      "ordinal": 9,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130090000_extend_reconciliation_schedule_readiness.sql",
+      "sha256": "8ee1eeb0c9cde5b01901331af6150b70b38704b51368651a0198527609e27f75",
+      "renamed_path": "supabase/migrations/20261130090000_extend_reconciliation_schedule_readiness.sql",
+      "original_path": "supabase/migrations/20261018121000_extend_reconciliation_schedule_readiness.sql"
+    },
+    {
+      "ordinal": 10,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130100000_prepare_daily_managed_catalog_scan.sql",
+      "sha256": "3cd12867a582d97c03c695d376115883d2e48de24a5866dcd1234aca0d1d774d",
+      "renamed_path": "supabase/migrations/20261130100000_prepare_daily_managed_catalog_scan.sql",
+      "original_path": "supabase/migrations/20261019120000_prepare_daily_managed_catalog_scan.sql"
+    },
+    {
+      "ordinal": 11,
+      "package": "CP-03A",
+      "current_path": "supabase/migrations/20261130110000_prepare_storage_api_eventual_cleanup.sql",
+      "sha256": "36afb5cac729260edf27c961557bffc327e805bbc2514c3dad11b6c3b3153992",
+      "renamed_path": "supabase/migrations/20261130110000_prepare_storage_api_eventual_cleanup.sql",
+      "original_path": "supabase/migrations/20261019130000_prepare_storage_api_eventual_cleanup.sql"
+    }
+  ],
+  "permanent_installation_authorized": false,
+  "db_push_authorized": false,
+  "timestamp_authority": "Explicit Human Technical Lead instruction: 20261130010000 through 20261130110000; no Developer 2 inventory prerequisite for local rename",
+  "integration_order_check_pending": "Verify final Developer 2 MR-03?MR-07 inventory, version collisions and dependency order before integration/deployment"
+}

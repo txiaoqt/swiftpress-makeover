@@ -73,11 +73,12 @@ class ColoredPrintV8Processor:
                             without = v5._render_without_eligible_native_text(page, regions)
                             if (without.width, without.height) != (pixmap.width, pixmap.height):
                                 raise v5.ColoredPrintProcessingError("commercial text isolation dimensions are inconsistent")
-                            q = n - v5._exact_white_pixel_count(without)
+                            q, x = v5._isolated_pixel_partition(
+                                pixmap, without, regions, white, v5._source_visual_regions(page))
                             del without
                         else:
                             q = n - white
-                        x = n - white - q
+                            x = 0
                         del pixmap
                         if x < 0 or q < 0:
                             raise v5.ColoredPrintProcessingError("commercial pixel partition is inconsistent")

@@ -6,8 +6,8 @@ SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT * FROM no_plan();
 
 INSERT INTO public.branches(id,name,address,is_active,standard_processing_capacity)
-VALUES('e7c10000-0000-4000-8000-202610069001','Hours Test Branch','Local only',true,2),
-      ('e7c10000-0000-4000-8000-202610069002','Inactive Hours Branch','Local only',false,2);
+VALUES('e7c10000-0000-4000-8000-202610069001','Hours Test Branch','Local only',true,10),
+      ('e7c10000-0000-4000-8000-202610069002','Inactive Hours Branch','Local only',false,10);
 SELECT ok((SELECT public.swiftpress_valid_branch_operating_hours(operating_hours)
   FROM public.branches WHERE id='e7c10000-0000-4000-8000-202610069001'),
   'a new branch receives a validated seven-day schedule');
@@ -20,20 +20,20 @@ SELECT ok(has_function_privilege('swiftpress_function_owner',
 SELECT is((SELECT count(*) FROM pg_catalog.generate_series(1,6) day
   WHERE (SELECT operating_hours->day::text FROM public.branches
     WHERE id='e7c10000-0000-4000-8000-202610069001')
-    ='{"open":"08:00","close":"18:00"}'::jsonb),6::bigint,
-  'Monday through Saturday are 08:00-18:00');
+    ='{"open":"06:00","close":"19:00"}'::jsonb),6::bigint,
+  'Monday through Saturday are 06:00-19:00');
 SELECT ok((SELECT pg_catalog.jsonb_typeof(operating_hours->'7')='null'
   FROM public.branches WHERE id='e7c10000-0000-4000-8000-202610069001'),
   'Sunday is closed');
 
-SELECT ok(NOT public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069001','2026-10-06 23:59:00+00'),
-  '07:59 Manila is closed');
-SELECT ok(public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069001','2026-10-07 00:00:00+00'),
-  '08:00 Manila is open');
-SELECT ok(public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069001','2026-10-07 09:59:59+00'),
-  'before 18:00 Manila is open');
-SELECT ok(NOT public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069001','2026-10-07 10:00:00+00'),
-  '18:00 Manila is closed');
+SELECT ok(NOT public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069001','2026-10-06 21:59:59+00'),
+  '05:59:59 Manila is closed');
+SELECT ok(public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069001','2026-10-06 22:00:00+00'),
+  '06:00 Manila is open');
+SELECT ok(public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069001','2026-10-07 10:59:59+00'),
+  'before 19:00 Manila is open');
+SELECT ok(NOT public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069001','2026-10-07 11:00:00+00'),
+  '19:00 Manila is closed');
 SELECT ok(NOT public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069001','2026-10-10 22:00:00+00'),
   'Sunday Manila is closed');
 SELECT ok(NOT public.swiftpress_branch_is_open('e7c10000-0000-4000-8000-202610069002','2026-10-07 02:00:00+00'),
@@ -54,17 +54,17 @@ SELECT ok((SELECT queue_paused AND NOT is_active FROM public.branches
   WHERE id='e7c10000-0000-4000-8000-202610069002'),
   'queue pause preserves the inactive branch state');
 SELECT is(public.swiftpress_branch_next_opening('e7c10000-0000-4000-8000-202610069001','2026-10-10 12:00:00+00'),
-  '2026-10-12 00:00:00+00'::timestamptz,'Saturday after close skips Sunday');
+  '2026-10-11 22:00:00+00'::timestamptz,'Saturday after close skips Sunday');
 SELECT is(public.swiftpress_branch_advance_productive_seconds('e7c10000-0000-4000-8000-202610069001','2026-10-07 02:00:00+00',600),
   '2026-10-07 02:10:00+00'::timestamptz,'weekday open job keeps normal duration');
 SELECT is(public.swiftpress_branch_advance_productive_seconds('e7c10000-0000-4000-8000-202610069001','2026-10-06 20:00:00+00',600),
-  '2026-10-07 00:10:00+00'::timestamptz,'before opening waits until 08:00 Manila');
-SELECT is(public.swiftpress_branch_advance_productive_seconds('e7c10000-0000-4000-8000-202610069001','2026-10-07 09:50:00+00',1800),
-  '2026-10-08 00:20:00+00'::timestamptz,'weekday 17:50 plus 30 productive minutes ends next day 08:20');
-SELECT is(public.swiftpress_branch_advance_productive_seconds('e7c10000-0000-4000-8000-202610069001','2026-10-10 09:50:00+00',1800),
-  '2026-10-12 00:20:00+00'::timestamptz,'Saturday 17:50 plus 30 productive minutes ends Monday 08:20');
-SELECT is(public.swiftpress_branch_advance_productive_seconds('e7c10000-0000-4000-8000-202610069001','2026-10-10 10:00:00+00',600),
-  '2026-10-12 00:10:00+00'::timestamptz,'exact Saturday closing starts Monday');
+  '2026-10-06 22:10:00+00'::timestamptz,'before opening waits until 06:00 Manila');
+SELECT is(public.swiftpress_branch_advance_productive_seconds('e7c10000-0000-4000-8000-202610069001','2026-10-07 10:50:00+00',1800),
+  '2026-10-07 22:20:00+00'::timestamptz,'weekday 18:50 plus 30 productive minutes ends next day 06:20');
+SELECT is(public.swiftpress_branch_advance_productive_seconds('e7c10000-0000-4000-8000-202610069001','2026-10-10 10:50:00+00',1800),
+  '2026-10-11 22:20:00+00'::timestamptz,'Saturday 18:50 plus 30 productive minutes ends Monday 06:20');
+SELECT is(public.swiftpress_branch_advance_productive_seconds('e7c10000-0000-4000-8000-202610069001','2026-10-10 11:00:00+00',600),
+  '2026-10-11 22:10:00+00'::timestamptz,'exact Saturday closing starts Monday');
 
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.guest_sessions'::regclass
   AND tgname='guard_guest_session_operating_hours' AND tgenabled='O'),
@@ -86,46 +86,51 @@ SELECT ('e7c10000-0000-4000-8000-2026100691'||LPAD(n::text,2,'0'))::uuid,
   'photo_print','registered','converted',1,1,1,now(),
   pg_catalog.jsonb_build_object('service_code','photo_print','photo_configuration',
     pg_catalog.jsonb_build_object('etc_seconds',seconds))
-FROM (VALUES(1,1800),(2,1200),(3,600),(4,600)) AS jobs(n,seconds);
-INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,total_amount,service_display_name_snapshot,pricing_snapshot,confirmed_at,processing_started_at)
+-- Fill the production-mandated ten slots; only slot two finishes earlier.
+FROM (VALUES(1,1800),(2,1200),(3,600),(4,600),
+ (21,1800),(22,1800),(23,1800),(24,1800),(25,1800),(26,1800),(27,1800),(28,1800)) AS jobs(n,seconds);
+INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,total_amount,service_display_name_snapshot,pricing_snapshot,created_at,confirmed_at,processing_started_at)
 SELECT ('e7c10000-0000-4000-8000-2026100692'||LPAD(n::text,2,'0'))::uuid,
   'HOURS-206-'||n,('e7c10000-0000-4000-8000-2026100691'||LPAD(n::text,2,'0'))::uuid,
   'e7c10000-0000-4000-8000-202610069001','e7c10000-0000-4000-8000-202610069011',
   'photo_print','registered',
-  CASE WHEN n<=2 THEN 'processing' ELSE 'confirmed' END::public.order_status,
+  CASE WHEN n NOT IN (3,4) THEN 'processing' ELSE 'confirmed' END::public.order_status,
   'standard',1,1,'Photo Print',
   pg_catalog.jsonb_build_object('service_code','photo_print','photo_configuration',
     pg_catalog.jsonb_build_object('etc_seconds',seconds)),
-  '2026-10-10 09:40:00+00'::timestamptz,
-  CASE WHEN n<=2 THEN '2026-10-10 09:50:00+00'::timestamptz END
-FROM (VALUES(1,1800),(2,1200),(3,600),(4,600)) AS jobs(n,seconds);
+  '2026-10-10 10:40:00+00'::timestamptz,
+  '2026-10-10 10:40:00+00'::timestamptz,
+  CASE WHEN n NOT IN (3,4) THEN '2026-10-10 10:50:00+00'::timestamptz END
+-- Fill the production-mandated ten slots; only slot two finishes earlier.
+FROM (VALUES(1,1800),(2,1200),(3,600),(4,600),
+ (21,1800),(22,1800),(23,1800),(24,1800),(25,1800),(26,1800),(27,1800),(28,1800)) AS jobs(n,seconds);
 INSERT INTO public.queue_entries(order_id,branch_id,queue_lane,position,enqueued_at)
 SELECT ('e7c10000-0000-4000-8000-2026100692'||LPAD(n::text,2,'0'))::uuid,
   'e7c10000-0000-4000-8000-202610069001','standard',n-2,
-  '2026-10-10 09:50:00+00'::timestamptz
+  '2026-10-10 10:50:00+00'::timestamptz
 FROM pg_catalog.generate_series(3,4) n;
 GRANT swiftpress_registered_order_owner TO postgres WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
 SELECT set_config('request.jwt.claims',pg_catalog.jsonb_build_object('role','service_role')::text,true);
 SET LOCAL ROLE swiftpress_registered_order_owner;
 SELECT public.swiftpress_recalculate_standard_estimates_at(
-  'e7c10000-0000-4000-8000-202610069001','2026-10-10 09:50:00+00');
+  'e7c10000-0000-4000-8000-202610069001','2026-10-10 10:50:00+00');
 RESET ROLE;
 REVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres;
 SELECT is((SELECT earliest_ready_at FROM public.order_estimates
   WHERE order_id='e7c10000-0000-4000-8000-202610069201'),
-  '2026-10-12 00:20:00+00'::timestamptz,'processing slot one carries 20 minutes to Monday');
+  '2026-10-11 22:20:00+00'::timestamptz,'processing slot one carries 20 minutes to Monday');
 SELECT is((SELECT earliest_ready_at FROM public.order_estimates
   WHERE order_id='e7c10000-0000-4000-8000-202610069202'),
-  '2026-10-12 00:10:00+00'::timestamptz,'processing slot two carries 10 minutes to Monday');
+  '2026-10-11 22:10:00+00'::timestamptz,'processing slot two carries 10 minutes to Monday');
 SELECT is((SELECT earliest_ready_at FROM public.order_estimates
   WHERE order_id='e7c10000-0000-4000-8000-202610069203'),
-  '2026-10-12 00:20:00+00'::timestamptz,'queued Photo uses first available overnight slot');
+  '2026-10-11 22:20:00+00'::timestamptz,'queued Photo uses first available overnight slot');
 SELECT is((SELECT earliest_ready_at FROM public.order_estimates
   WHERE order_id='e7c10000-0000-4000-8000-202610069204'),
-  '2026-10-12 00:30:00+00'::timestamptz,'second queued Photo respects both occupied slots');
+  '2026-10-11 22:30:00+00'::timestamptz,'second queued Photo respects ten occupied slots');
 SELECT is((SELECT queue_wait_seconds FROM public.order_estimates
-  WHERE order_id='e7c10000-0000-4000-8000-202610069203'),138000,
-  'queue wait includes elapsed closed time until Monday 08:10');
+  WHERE order_id='e7c10000-0000-4000-8000-202610069203'),127200,
+  'queue wait includes elapsed closed time until Monday 06:10');
 SELECT is((SELECT calculation_snapshot->>'virtual_slot' FROM public.order_estimates
   WHERE order_id='e7c10000-0000-4000-8000-202610069203'),'2',
   'virtual slot allocation remains capacity aware');
@@ -139,32 +144,32 @@ GRANT swiftpress_registered_order_owner TO postgres WITH ADMIN FALSE, INHERIT FA
 SELECT set_config('request.jwt.claims',pg_catalog.jsonb_build_object('role','service_role')::text,true);
 SET LOCAL ROLE swiftpress_registered_order_owner;
 SELECT public.swiftpress_recalculate_standard_estimates_at(
-  'e7c10000-0000-4000-8000-202610069001','2026-10-12 00:00:00+00');
+  'e7c10000-0000-4000-8000-202610069001','2026-10-11 22:00:00+00');
 RESET ROLE;
 REVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres;
 SELECT is((SELECT earliest_ready_at FROM public.order_estimates
   WHERE order_id='e7c10000-0000-4000-8000-202610069201'),
-  '2026-10-12 00:20:00+00'::timestamptz,
+  '2026-10-11 22:20:00+00'::timestamptz,
   'Monday recalculation preserves Processing work consumed Saturday');
 
 INSERT INTO public.branches(id,name,address,is_active,standard_processing_capacity)
-VALUES('e7c10000-0000-4000-8000-202610069003','Finishing Hours Branch','Local only',true,1);
+VALUES('e7c10000-0000-4000-8000-202610069003','Finishing Hours Branch','Local only',true,10);
 INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order_type,status,paper_size,quantity,total_pages,subtotal_amount,total_amount,configuration_locked_at,calculation_snapshot)
 VALUES('e7c10000-0000-4000-8000-202610069105','e7c10000-0000-4000-8000-202610069003',
   'e7c10000-0000-4000-8000-202610069011','bw_print','registered','converted','a4',1,1,1,1,now(),
   '{"version":4,"service_code":"bw_print","algorithm_version":"bw-printable-visual-v8","total_pages_per_copy":1,"copies":1,"files":[{"file_id":"e7c10000-0000-4000-8000-202610069305"}],"page_analyses":[{"file_id":"e7c10000-0000-4000-8000-202610069305","page_number":1,"black_coverage_pct":10,"tier_code":"bw_minimum","analysis_payload":{"algorithm_version":"bw-printable-visual-v8","is_blank":false}}],"finishing_items":[{"finishing_code":"lamination","target_file_id":"e7c10000-0000-4000-8000-202610069305","target_page_number":1,"quantity":1}],"locked_at":"2026-10-10T09:57:00Z","locked_total_amount":"1.00"}'::jsonb);
-INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,paper_size,total_pages,total_amount,service_display_name_snapshot,pricing_snapshot,confirmed_at)
+INSERT INTO public.orders(id,order_reference,submission_id,branch_id,customer_id,service_code,order_type,status,queue_lane,quantity,paper_size,total_pages,total_amount,service_display_name_snapshot,pricing_snapshot,created_at,confirmed_at)
 SELECT 'e7c10000-0000-4000-8000-202610069205','HOURS-206-FINISH',id,branch_id,customer_id,service_code,
   'registered','confirmed','standard',quantity,paper_size,total_pages,total_amount,'B&W Print',
-  calculation_snapshot,'2026-10-10 09:58:00+00'::timestamptz
+  calculation_snapshot,'2026-10-10 10:58:00+00'::timestamptz,'2026-10-10 10:58:00+00'::timestamptz
 FROM public.order_submissions WHERE id='e7c10000-0000-4000-8000-202610069105';
 INSERT INTO public.queue_entries(order_id,branch_id,queue_lane,position,enqueued_at)
 VALUES('e7c10000-0000-4000-8000-202610069205','e7c10000-0000-4000-8000-202610069003',
-  'standard',1,'2026-10-10 09:58:00+00');
+  'standard',1,'2026-10-10 10:58:00+00');
 GRANT swiftpress_registered_order_owner TO postgres WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
 SET LOCAL ROLE swiftpress_registered_order_owner;
 SELECT public.swiftpress_recalculate_standard_estimates_at(
-  'e7c10000-0000-4000-8000-202610069003','2026-10-10 09:58:00+00');
+  'e7c10000-0000-4000-8000-202610069003','2026-10-10 10:58:00+00');
 RESET ROLE;
 REVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres;
 SELECT is((SELECT job_duration_seconds FROM public.order_estimates
@@ -172,8 +177,8 @@ SELECT is((SELECT job_duration_seconds FROM public.order_estimates
   'B&W finishing duration remains 60 setup + 6 page + 180 lamination');
 SELECT is((SELECT earliest_ready_at FROM public.order_estimates
   WHERE order_id='e7c10000-0000-4000-8000-202610069205'),
-  '2026-10-12 00:02:06+00'::timestamptz,
-  'finishing work crossing Saturday close completes Monday 08:02:06');
+  '2026-10-11 22:02:06+00'::timestamptz,
+  'finishing work crossing Saturday close completes Monday 06:02:06');
 
 -- Exercise the real authorization paths without depending on the test runner's
 -- current weekday or time. The branch schedule changes roll back with this test.
@@ -300,8 +305,8 @@ SELECT throws_ok($$SELECT public.swiftpress_branch_advance_productive_seconds(
   'e7c10000-0000-4000-8000-202610069003','2026-10-07 02:00:00+00',-1)$$,
   '22023',NULL::text,'negative productive duration fails');
 SELECT is(public.swiftpress_branch_advance_productive_seconds(
-  'e7c10000-0000-4000-8000-202610069003','2026-10-10 09:59:59.5+00',1),
-  '2026-10-12 00:00:00.5+00'::timestamptz,
+  'e7c10000-0000-4000-8000-202610069003','2026-10-10 10:59:59.5+00',1),
+  '2026-10-11 22:00:00.5+00'::timestamptz,
   'subsecond closing boundary consumes exactly the requested productive seconds');
 
 SELECT ok((SELECT proowner='swiftpress_registered_order_owner'::regrole AND prosecdef

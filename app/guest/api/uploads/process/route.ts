@@ -4,7 +4,7 @@ import { processGuestFile } from '../../../../../lib/guest/file-processing'
 
 export async function POST(request: Request) {
   const credentials = await readGuestCredentials()
-  if (!credentials) return NextResponse.json({ message: 'Guest session unavailable.' }, { status: 401 })
+  if (!credentials) return NextResponse.json({ message: 'Walk-in session unavailable.' }, { status: 401 })
   let body: unknown
   try { body = await request.json() } catch { return NextResponse.json({ message: 'Invalid request.' }, { status: 400 }) }
   const value = body && typeof body === 'object' ? body as Record<string, unknown> : {}

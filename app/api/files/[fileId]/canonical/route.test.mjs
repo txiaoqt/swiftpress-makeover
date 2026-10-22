@@ -17,6 +17,7 @@ const validClaims = {
 }
 
 function loadRoute({
+  available = true,
   authorization = async () => ({ data: true, error: null }),
   claims = async () => validClaims,
 } = {}) {
@@ -84,6 +85,7 @@ function loadRoute({
   new Function('exports', 'require', 'module', 'console', transpiled)(
     cjsModule.exports,
     (specifier) => {
+      if (specifier.endsWith('/lib/files/availability')) return { isFileAvailable: async () => available }
       if (specifier === 'node:crypto') return require(specifier)
       if (specifier.endsWith('/lib/supabase/server')) return { createClient }
       if (specifier.endsWith('/lib/supabase/admin')) {
@@ -231,4 +233,14 @@ test('concurrent canonical requests each resolve claims before authorization', a
   }
   assert.equal(route.resolverCalls(), requestCount)
   assert.equal(route.storageCalls(), requestCount)
+})
+
+
+test('authorized unavailable file cannot resolve or download canonical bytes', async () => {
+  const route = loadRoute({ available: false })
+  const response = await route.GET(new Request('http://localhost.invalid'), { params: Promise.resolve({ fileId }) })
+  assert.equal(response.status, 409)
+  assert.equal(route.resolverCalls(), 0)
+  assert.equal(route.storageCalls(), 0)
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
 })

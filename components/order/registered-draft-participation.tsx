@@ -1,0 +1,64 @@
+'use client'
+
+import { createContext, useContext, useEffect, type ReactNode } from 'react'
+
+const LifecycleEnabled = createContext(false)
+const WriteTrackingEnabled = createContext(false)
+const ExclusiveWritesEnabled = createContext(false)
+export function useRegisteredDraftLifecycle() { return useContext(LifecycleEnabled) }
+export function useRegisteredDraftWriteTracking() { return useContext(WriteTrackingEnabled) }
+export function useRegisteredDraftExclusiveWrites() { return useContext(ExclusiveWritesEnabled) }
+
+/** Each mounted document gets a fresh participant, including cloned tabs.
+ * Close is only a hint; the database owns the 15-minute grace. Neither hidden
+ * visibility nor React cleanup means that an ordering session was abandoned.
+ */
+export function RegisteredDraftParticipation({ submissionId, children, trackWrites = false, exclusiveWrites = false }: {
+  submissionId: string; children: ReactNode; trackWrites?: boolean; exclusiveWrites?: boolean
+}) {
+  useEffect(() => {
+    const participantId = crypto.randomUUID()
+    let generation: string | null = null
+    let stopped = false
+    let pending = false
+    async function notify(action: 'join' | 'renew' | 'close', keepalive = false) {
+      if (stopped || pending || (action !== 'join' && generation === null)) return
+      pending = true
+      try {
+        const response = await fetch('/api/order/draft-participation', {
+          method: 'POST', credentials: 'same-origin', keepalive,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ submissionId, participantId, generation, action }),
+          signal: AbortSignal.timeout(5_000),
+        })
+        if (response.ok) {
+          const value: unknown = await response.json()
+          if (!stopped && value && typeof value === 'object' && 'generation' in value &&
+              typeof value.generation === 'string') generation = value.generation
+        }
+      } catch { /* A lost close/join/renew never supplies deletion authority. */ }
+      finally { pending = false }
+    }
+    void notify('join')
+    // Participation renewal is distinct from cleanup scheduling. Hidden tabs
+    // remain participants; no visibilitychange/beforeunload cancellation exists.
+    const timer = window.setInterval(() => void notify(generation ? 'renew' : 'join'), 4 * 60_000)
+    const onPageHide = (event: PageTransitionEvent) => {
+      if (!event.persisted) void notify('close', true)
+    }
+    const onPageShow = () => void notify(generation ? 'renew' : 'join')
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [submissionId])
+  return <LifecycleEnabled.Provider value={true}>
+    <WriteTrackingEnabled.Provider value={trackWrites}>
+      <ExclusiveWritesEnabled.Provider value={exclusiveWrites}>{children}</ExclusiveWritesEnabled.Provider>
+    </WriteTrackingEnabled.Provider>
+  </LifecycleEnabled.Provider>
+}

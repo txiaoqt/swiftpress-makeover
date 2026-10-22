@@ -347,6 +347,38 @@ def test_gateway_has_no_application_table_api() -> None:
     assert client.rpc_calls == []
 
 
+def test_tracked_preview_admits_before_storage_and_does_not_assert_finality() -> None:
+    client = Client(context_data())
+    subject = SupabaseGateway(settings().model_copy(update={"abandoned_draft_write_tracking": True}), client)
+    path = f"validation-previews/registered/00000000-0000-0000-0000-000000000402/{FILE_ID}.pdf"
+    subject.upload_preview("order-files", path, b"synthetic preview")
+    assert client.rpc_calls == [("admit_draft_preview_write", {
+        "p_file_id": str(FILE_ID), "p_object_path": path,
+    })]
+    assert client.bucket.uploaded[0]["path"] == path
+    # There is deliberately no RPC marking a signed capability or physical
+    # Storage writer excluded merely because upload() returned successfully.
+
+
+def test_denied_preview_admission_never_reaches_storage() -> None:
+    client = Client(context_data())
+    client.rpc_errors["admit_draft_preview_write"] = RuntimeError("admission closed")
+    subject = SupabaseGateway(settings().model_copy(update={"abandoned_draft_write_tracking": True}), client)
+    path = f"validation-previews/registered/00000000-0000-0000-0000-000000000402/{FILE_ID}.pdf"
+    with pytest.raises(GatewayUnavailable):
+        subject.upload_preview("order-files", path, b"synthetic preview")
+    assert client.bucket.uploaded == []
+
+
+def test_tracked_preview_rejects_unknown_namespace() -> None:
+    client = Client(context_data())
+    subject = SupabaseGateway(settings().model_copy(update={"abandoned_draft_write_tracking": True}), client)
+    with pytest.raises(GatewayUnavailable):
+        subject.upload_preview("order-files", "unrelated/customer/file.pdf", b"synthetic preview")
+    assert client.rpc_calls == []
+    assert client.bucket.uploaded == []
+
+
 @pytest.mark.parametrize("value", [404, "404", "NoSuchKey", "not_found"])
 def test_explicit_not_found_codes_are_recognized(value: object) -> None:
     error = RuntimeError("safe")

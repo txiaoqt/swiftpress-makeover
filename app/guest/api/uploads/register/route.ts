@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   const credentials = await readGuestCredentials()
   if (!credentials) {
     return NextResponse.json(
-      { message: 'Guest session unavailable.' },
+      { message: 'Walk-in session unavailable.' },
       { status: 401 },
     )
   }
@@ -62,6 +62,41 @@ export async function POST(request: Request) {
     typeof body === 'object' && body !== null
       ? body as Record<string, unknown>
       : {}
+  if ('cancelAttemptId' in value) {
+    if (process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED !== 'true' || typeof value.cancelAttemptId !== 'string' ||
+      !new RegExp(`^${uuidPattern}$`, 'i').test(value.cancelAttemptId)) return NextResponse.json({ message: 'Invalid cancellation.' }, { status: 400 })
+    const result = await createAdminClient().rpc('cancel_managed_guest_upload', {
+      p_session_id: credentials.sessionId, p_access_token: credentials.token, p_attempt_id: value.cancelAttemptId,
+    }).abortSignal(AbortSignal.timeout(5_000))
+    return NextResponse.json({ canceled: !result.error && result.data === true }, {
+      status: result.error ? 503 : 200, headers: { 'Cache-Control': 'no-store' },
+    })
+  }
+  if ('attemptId' in value || value.recover === true) {
+    if (process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED !== 'true' ||
+      (value.recover === true
+        ? typeof value.submissionId !== 'string' || !new RegExp(`^${uuidPattern}$`, 'i').test(value.submissionId)
+        : typeof value.attemptId !== 'string' || !new RegExp(`^${uuidPattern}$`, 'i').test(value.attemptId))) {
+      return NextResponse.json({ message: 'Managed registration unavailable.' }, { status: 409 })
+    }
+    const admin = createAdminClient()
+    const registered = await admin.rpc(value.recover === true ? 'recover_managed_guest_draft_upload' : 'register_managed_guest_draft_file', {
+      p_session_id: credentials.sessionId, p_access_token: credentials.token,
+      ...(value.recover === true ? { p_submission_id: value.submissionId } : { p_attempt_id: value.attemptId }),
+    }).abortSignal(AbortSignal.timeout(5_000))
+    const data = registered.data as { file_id?: unknown; submission_id?: unknown } | null
+    if (!registered.error && value.recover === true && data?.file_id === null) return NextResponse.json({ recovered: false }, { headers: { 'Cache-Control': 'no-store' } })
+    if (registered.error || !data || typeof data.file_id !== 'string' || typeof data.submission_id !== 'string') {
+      return NextResponse.json({ message: 'File status could not be confirmed. Refresh before trying again.' }, { status: 503 })
+    }
+    try {
+      const processing = await processGuestFile(credentials, data.submission_id, data.file_id)
+      return NextResponse.json({ fileId: data.file_id, ...processing }, { headers: { 'Cache-Control': 'no-store' } })
+    } catch {
+      return NextResponse.json({ fileId: data.file_id, status: 'unavailable', retryable: true,
+        message: 'File added. Refresh or retry file checking while your Walk-in session is active.' })
+    }
+  }
   if (
     typeof value.path !== 'string' ||
     typeof value.originalFileName !== 'string'
@@ -101,7 +136,7 @@ export async function POST(request: Request) {
   )
   if (precheck.error?.code === '28000') {
     return NextResponse.json(
-      { message: 'Guest session expired.' },
+      { message: 'Walk-in session expired.' },
       { status: 401 },
     )
   }
@@ -128,7 +163,7 @@ export async function POST(request: Request) {
   })
   if (error?.code === '28000') {
     return NextResponse.json(
-      { message: 'Guest session expired.' },
+      { message: 'Walk-in session expired.' },
       { status: 401 },
     )
   }
@@ -139,7 +174,7 @@ export async function POST(request: Request) {
     if (cleanup === 'registered') {
       return NextResponse.json({
         status: 'unavailable', retryable: true,
-        message: 'File added. Refresh or retry file checking while your Guest session is active.',
+        message: 'File added. Refresh or retry file checking while your Walk-in session is active.',
       })
     }
     return NextResponse.json(
@@ -167,7 +202,7 @@ export async function POST(request: Request) {
       status: 'unavailable',
       retryable: true,
       message:
-        'File added. Refresh or retry file checking while your Guest session is active.',
+        'File added. Refresh or retry file checking while your Walk-in session is active.',
     })
   }
 }

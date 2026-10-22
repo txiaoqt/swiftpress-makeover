@@ -1,3 +1,4 @@
+import { isFileAvailable } from '../../../../../lib/files/availability'
 import { createHash } from 'node:crypto'
 import { createAdminClient } from '../../../../../lib/supabase/admin'
 import { createClient } from '../../../../../lib/supabase/server'
@@ -12,6 +13,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
   const access = await supabase.rpc('get_tarpaulin_order_artwork', { p_order_id: orderId })
   const artwork = access.error ? null : parseTarpaulinArtwork(access.data)
   if (!artwork || artwork.version !== version || artwork.revision_sha256_hex !== sha) return new Response('Not found', { status: 404 })
+  if (!await isFileAvailable(artwork.file_id)) return new Response('File unavailable', { status: 409, headers: { 'Cache-Control': 'private, no-store' } })
+
   const admin = createAdminClient()
   const resolved = await admin.rpc('get_tarpaulin_revision_for_secure_viewer', { p_order_id: orderId, p_expected_version: version, p_expected_sha256_hex: sha })
   if (resolved.error || typeof resolved.data !== 'object' || !resolved.data) return new Response('Not found', { status: 404 })

@@ -70,11 +70,11 @@ export default async function GuestBranchEntryPage({ params }: { params: Promise
             <path d="M12 10.5v5M12 7.5h.01" strokeLinecap="round" />
           </svg>
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-slate-700">Guest session</h2>
-            <p className="mt-1 text-sm leading-6 text-slate-600">Your Guest session is valid for 30 minutes and stays connected to this location.</p>
+            <h2 className="text-sm font-semibold text-slate-700">Walk-in session</h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600">Your Walk-in session is valid for 30 minutes and stays connected to this location.</p>
           </div>
         </div>
-        {session ? <p role="alert" className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">Your current Guest session belongs to another branch. Finish or let that session expire before scanning a different branch QR code.</p> : <StartGuestForm branchId={branchId} />}
+        {session ? <p role="alert" className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">Your current Walk-in session belongs to another branch. Finish or let that session expire before scanning a different branch QR code.</p> : <StartGuestForm branchId={branchId} />}
       </section>
     </main>
   )

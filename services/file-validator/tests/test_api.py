@@ -61,7 +61,17 @@ class ApiGateway:
 
 
 def client(gateway: ApiGateway | None = None) -> TestClient:
-    application = create_app(Settings(), gateway or ApiGateway())  # type: ignore[arg-type]
+    # Other test modules also import app.main and establish synthetic defaults.
+    # Bind this fixture explicitly instead of depending on collection order.
+    configured = Settings.model_validate({
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_SERVICE_ROLE_KEY": "server-only-test-key",
+        "SWIFTPRESS_VALIDATOR_SHARED_SECRET": "internal-test-secret",
+        "LIBREOFFICE_BINARY": "/usr/bin/libreoffice",
+        "SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED": False,
+        "SWIFTPRESS_DRAFT_WRITE_TRACKING_ENABLED": False,
+    })
+    application = create_app(configured, gateway or ApiGateway())  # type: ignore[arg-type]
     return TestClient(application)
 
 

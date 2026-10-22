@@ -32,7 +32,15 @@ export function ActiveOrderExit({
     startTransition(async () => {
       try {
         const result = await cancelRegisteredCustomerActiveOrderAction(submissionId)
+        if (result.status === 'protected') {
+          setMessage('This order can no longer be canceled here. Stay on this page to continue or review its current status.')
+          return
+        }
         if (result.status === 'unavailable') {
+          setMessage('SwiftPress could not safely cancel this order. Please try again.')
+          return
+        }
+        if (result.status !== 'accepted' && result.status !== 'already_canceled') {
           setMessage('SwiftPress could not safely cancel this order. Please try again.')
           return
         }

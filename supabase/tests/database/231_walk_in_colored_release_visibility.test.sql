@@ -9,7 +9,7 @@ CREATE TEMP TABLE evidence_231 AS SELECT
  (SELECT jsonb_agg(to_jsonb(m) ORDER BY roleid,member,grantor) FROM pg_auth_members m) memberships,
  (SELECT nspacl FROM pg_namespace WHERE oid='public'::regnamespace) schema_acl,
  (SELECT jsonb_agg(to_jsonb(p)-'polqual'-'polwithcheck'||jsonb_build_object('qual',pg_get_expr(polqual,polrelid),'check',pg_get_expr(polwithcheck,polrelid)) ORDER BY oid) FROM pg_policy p) policies;
-SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41::bigint,'41 application tables');
+SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),43::bigint,'43 application tables including MR04');
 SELECT ok((SELECT proowner='swiftpress_registered_order_owner'::regrole AND prosecdef AND provolatile='s'
  AND prorettype='boolean'::regtype AND proconfig=ARRAY['search_path=pg_catalog']::text[]
  FROM pg_proc WHERE oid='public.swiftpress_colored_walkin_release_analysis_eligible(uuid,uuid,uuid,uuid)'::regprocedure),'helper has exact protected metadata');

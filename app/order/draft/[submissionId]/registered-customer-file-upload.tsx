@@ -12,6 +12,8 @@ import {
 import { useRouter } from 'next/navigation'
 
 import { createClient } from '../../../../lib/supabase/client'
+import { useRegisteredDraftLifecycle, useRegisteredDraftWriteTracking, useRegisteredDraftExclusiveWrites } from '../../../../components/order/registered-draft-participation'
+import { parseManagedUpload, uploadManagedFile } from '../../../../lib/files/managed-upload'
 import { DOCX_CANONICAL_WARNING } from '../../../../lib/order/canonical-artifact'
 import {
   armRegisteredCustomerAnalysisCycle,
@@ -107,6 +109,11 @@ export function RegisteredCustomerFileUpload({
   cancelAction,
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
+  const lifecycleEnabled = useRegisteredDraftLifecycle()
+  const writeTrackingEnabled = useRegisteredDraftWriteTracking()
+  const exclusiveWritesEnabled = useRegisteredDraftExclusiveWrites()
+  const recoverySeen = useRef<string | null>(null)
+  const managedAttempt = useRef<string | null>(null)
 
   const inputRef =
     useRef<HTMLInputElement>(null)
@@ -306,6 +313,10 @@ export function RegisteredCustomerFileUpload({
       }
     }
 
+    // A missing registration cannot prove an admitted Storage write stopped.
+    // Keep the capability's immutable identity reserved for review.
+    if (lifecycleEnabled) return 'unresolved'
+
     const supabase = createClient()
 
     const { error: removalError } =
@@ -389,6 +400,57 @@ export function RegisteredCustomerFileUpload({
     const supabase = createClient()
 
     setOperationState('uploading')
+
+    if (exclusiveWritesEnabled) {
+      try {
+        managedAttempt.current = null
+        const response = await fetch('/api/order/draft-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ submissionId: context.submission_id, originalFileName: file.name, mimeType: preflight.mimeType, sizeBytes: file.size }) })
+        const admission = response.ok ? parseManagedUpload(await response.json(), context.submission_id) : null
+        if (!admission) throw new Error('Secure upload admission unavailable')
+        managedAttempt.current = admission.attempt_id
+        if (cancelUploadRequestedRef.current) {
+          const canceled = await supabase.rpc('cancel_managed_registered_upload', { p_attempt_id: admission.attempt_id })
+            .abortSignal(AbortSignal.timeout(5_000))
+          if (canceled.error || canceled.data !== true) throw new Error('Cancellation pending')
+          setOperationState('idle'); operationInFlightRef.current = false
+          return
+        }
+        await uploadManagedFile(admission, file)
+        if (cancelUploadRequestedRef.current) {
+          const canceled = await supabase.rpc('cancel_managed_registered_upload', { p_attempt_id: admission.attempt_id })
+          if (canceled.error || canceled.data !== true) throw new Error('Cancellation pending')
+          setOperationState('idle'); operationInFlightRef.current = false; router.refresh()
+          return
+        }
+        const registered = await supabase.rpc('register_managed_registered_draft_file', { p_attempt_id: admission.attempt_id })
+        if (registered.error || typeof registered.data !== 'string') throw new Error('File registration unavailable')
+        if (cancelUploadRequestedRef.current) {
+          const removed = await removeRegisteredCustomerDraftFile(context.submission_id, registered.data)
+          if (!['removed', 'already_removed'].includes(removed.status)) throw new Error('Removal pending')
+          setOperationState('idle'); operationInFlightRef.current = false; router.refresh()
+          return
+        }
+        await validateRegisteredFile(registered.data)
+      } catch {
+        setOperationState('halted'); operationInFlightRef.current = false
+        showError('Upload status could not be confirmed. Refresh before trying again.')
+      }
+      return
+    }
+    if (writeTrackingEnabled) {
+      // Persist capability before bytes. No untracked fallback or identity reuse.
+      const { data: attemptId, error: admissionError } = await supabase.rpc(
+        'admit_registered_draft_write', {
+          p_submission_id: context.submission_id, p_object_path: objectName,
+        },
+      ).abortSignal(AbortSignal.timeout(5_000))
+      if (admissionError || typeof attemptId !== 'string') {
+        setOperationState('halted')
+        showError('Secure upload admission is unavailable. Refresh before trying again.')
+        return
+      }
+    }
 
     const { error: uploadError } =
       await supabase.storage
@@ -733,6 +795,22 @@ export function RegisteredCustomerFileUpload({
   }
 
   useEffect(() => {
+    const key = `${context.submission_id}:${context.next_file_sequence}`
+    if (!exclusiveWritesEnabled || !context.can_upload_more || context.files.some((file) => file.validation_status === 'pending') ||
+      operationInFlightRef.current || recoverySeen.current === key) return
+    recoverySeen.current = key
+    operationInFlightRef.current = true
+    void (async () => {
+      try {
+        const result = await createClient().rpc('recover_managed_registered_draft_upload', { p_submission_id: context.submission_id })
+          .abortSignal(AbortSignal.timeout(5_000))
+        if (!result.error && typeof result.data === 'string') router.refresh()
+      } catch { /* Keep unacknowledged attempts; recovery never deletes. */ }
+      finally { operationInFlightRef.current = false }
+    })()
+  }, [context.submission_id, context.next_file_sequence, context.can_upload_more, context.files, exclusiveWritesEnabled, router])
+
+  useEffect(() => {
     if (operationInFlightRef.current) {
       return
     }
@@ -1046,6 +1124,12 @@ export function RegisteredCustomerFileUpload({
           {(operationState === 'uploading' || operationState === 'registering') ? (
             <button type="button" onClick={() => {
               cancelUploadRequestedRef.current = true
+              if (managedAttempt.current) {
+                const attemptId = managedAttempt.current
+                void (async () => { try {
+                  await createClient().rpc('cancel_managed_registered_upload', { p_attempt_id: attemptId }).abortSignal(AbortSignal.timeout(5_000))
+                } catch { /* Recheck cancellation after the in-flight request. */ } })()
+              }
               setCancelUploadRequested(true)
               setStatusMessage('Canceling upload…')
             }} disabled={cancelUploadRequested}

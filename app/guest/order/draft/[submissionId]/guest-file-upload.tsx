@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 
 import { createClient } from '../../../../../lib/supabase/client'
+import { parseManagedUpload, uploadManagedFile } from '../../../../../lib/files/managed-upload'
 import {
   createGuestAnalysisObserver,
   type GuestAnalysisObservationState,
@@ -34,12 +35,14 @@ export function GuestFileUpload({
   canProceedToAnalysis,
   photoReady,
   cancelAction,
+  exclusiveUploads = false,
 }: {
   context: UploadContext
   serviceCode: string
   canProceedToAnalysis: boolean
   photoReady: boolean
   cancelAction: ReactNode
+  exclusiveUploads?: boolean
 }) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
@@ -58,6 +61,33 @@ export function GuestFileUpload({
   const observeAsActive = useRef(false)
   const attempts = useRef(new Map<string, number>())
   const processing = useRef(false)
+  const recoverySeen = useRef<string | null>(null)
+  const managedAttempt = useRef<string | null>(null)
+  async function cancelManagedAttempt(attemptId: string) {
+    try {
+      const response = await fetch('/guest/api/uploads/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cancelAttemptId: attemptId }), signal: AbortSignal.timeout(5_000) })
+      const result = await readGuestJson(response)
+      return response.ok && result.canceled === true
+    } catch { return false }
+  }
+
+  useEffect(() => {
+    const key = `${context.submission_id}:${context.files.length}`
+    if (!exclusiveUploads || !context.can_upload_more || context.files.some((file) => file.validation_status === 'pending') ||
+      processing.current || recoverySeen.current === key) return
+    recoverySeen.current = key
+    processing.current = true
+    void (async () => {
+      try {
+        const response = await fetch('/guest/api/uploads/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recover: true, submissionId: context.submission_id }), signal: AbortSignal.timeout(5_000) })
+        const result = await readGuestJson(response)
+        if (response.ok && typeof result.fileId === 'string') router.refresh()
+      } catch { /* Missing/uncertain receipt stays retained, never retried as bytes. */ }
+      finally { processing.current = false }
+    })()
+  }, [context.submission_id, context.files, context.can_upload_more, exclusiveUploads, router])
   const pendingIds = context.files.filter((file) => file.validation_status === 'pending').map((file) => file.id).join(',')
   useEffect(() => {
     if (!pendingIds || busy) return
@@ -229,6 +259,7 @@ export function GuestFileUpload({
   async function choose(file: File | undefined) {
     if (!file || busy || processing.current || analysisBusy || removalInFlight.current || context.pending_removals.length > 0 || !context.can_upload_more) return
     cancelUploadRequested.current = false
+    managedAttempt.current = null
     const extension = file.name.includes('.') ? file.name.split('.').pop()?.toLowerCase() ?? '' : ''
     if (!context.allowed_extensions.includes(extension) || !context.allowed_mime_types.includes(file.type) || file.size <= 0 || file.size > context.maximum_file_size_bytes) {
       setMessage('Choose a supported file within this service’s size limit.'); setMessageTone('error'); if (input.current) input.current.value = ''; return
@@ -236,15 +267,31 @@ export function GuestFileUpload({
     setBusy(true); setMessage('Preparing a secure upload…'); setMessageTone('info')
     setUploadPhase('authorizing')
     try {
-      const authorization = await fetch('/guest/api/uploads/authorize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submissionId: context.submission_id }) })
+      const authorization = await fetch('/guest/api/uploads/authorize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submissionId: context.submission_id, originalFileName: file.name, mimeType: file.type, sizeBytes: file.size }) })
       const authorized = await readGuestJson(authorization)
-      if (!authorization.ok || typeof authorized.path !== 'string' || typeof authorized.token !== 'string') throw new Error(safeGuestMessage(authorized.message, 'Secure upload is unavailable. Please refresh and retry.'))
-      if (cancelUploadRequested.current) { setMessage('Upload canceled.'); return }
+      const managed = parseManagedUpload(authorized, context.submission_id)
+      managedAttempt.current = managed?.attempt_id ?? null
+      const legacyPath = typeof authorized.path === 'string' ? authorized.path : ''
+      const legacyToken = typeof authorized.token === 'string' ? authorized.token : ''
+      if (!authorization.ok || (!managed && (typeof authorized.path !== 'string' || typeof authorized.token !== 'string'))) throw new Error(safeGuestMessage(authorized.message, 'Secure upload is unavailable. Please refresh and retry.'))
+      if (cancelUploadRequested.current) {
+        if (managed && !await cancelManagedAttempt(managed.attempt_id)) {
+          setMessage('Cancellation is pending. Refresh to check your files.'); router.refresh(); return
+        }
+        setMessage('Upload canceled. Refresh to check your files.'); return
+      }
       setUploadPhase('uploading')
       setMessage('Uploading your file securely…'); setMessageTone('info')
-      const { error: uploadError } = await createClient().storage.from('order-files').uploadToSignedUrl(authorized.path, authorized.token, file, { contentType: file.type })
+      const uploadError = managed ? await uploadManagedFile(managed, file).then(() => null, () => new Error('Upload unavailable'))
+        : (await createClient().storage.from('order-files').uploadToSignedUrl(legacyPath, legacyToken, file, { contentType: file.type })).error
       if (cancelUploadRequested.current) {
-        const status = await removeRequest({ path: authorized.path })
+        if (managed) {
+          const canceled = await cancelManagedAttempt(managed.attempt_id)
+          setMessage(canceled ? 'Upload canceled.' : 'Cancellation is pending. Refresh to check your files.')
+          router.refresh()
+          return
+        }
+        const status = managed ? 'retryable' : await removeRequest({ path: legacyPath })
         setMessage(status === 'removed' || status === 'already_removed'
           ? 'File removed. You can upload another file.'
           : 'Removal could not be completed yet. Retry removal before uploading a replacement.')
@@ -255,12 +302,13 @@ export function GuestFileUpload({
       if (uploadError) throw new Error('The upload did not complete. Please try again.')
       setUploadPhase('registering')
       setMessage('Adding the file to your Guest order…'); setMessageTone('info')
-      const registration = await fetch('/guest/api/uploads/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: authorized.path, originalFileName: file.name }) })
+      const registration = await fetch('/guest/api/uploads/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(managed
+        ? { attemptId: managed.attempt_id } : { path: authorized.path, originalFileName: file.name }) })
       const registered = await readGuestJson(registration)
       if (cancelUploadRequested.current) {
         const status = registration.ok && typeof registered.fileId === 'string'
           ? await removeRequest({ fileId: registered.fileId })
-          : await removeRequest({ path: authorized.path })
+          : managed ? 'retryable' : await removeRequest({ path: legacyPath })
         setMessage(status === 'removed' || status === 'already_removed'
           ? 'File removed. You can upload another file.'
           : 'Removal could not be completed yet. Retry removal before uploading a replacement.')
@@ -285,7 +333,7 @@ export function GuestFileUpload({
       <label className="mt-4 inline-block cursor-pointer rounded-lg bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc]"><input ref={input} type="file" accept={accept} disabled={busy} onChange={event => void choose(event.target.files?.[0])} className="sr-only" />Choose file</label>
     </div> : null}
     {(uploadPhase === 'uploading' || uploadPhase === 'registering') ? <button type="button"
-      onClick={() => { cancelUploadRequested.current = true; setMessage('Canceling upload…') }}
+      onClick={() => { cancelUploadRequested.current = true; if (managedAttempt.current) void cancelManagedAttempt(managedAttempt.current); setMessage('Canceling upload…') }}
       className="mt-4 min-h-12 rounded-lg border border-slate-300 px-4 font-semibold text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-600">
       Cancel upload
     </button> : null}

@@ -1,3 +1,4 @@
+import { isFileAvailable } from '../../../../../lib/files/availability'
 import { createHash } from 'node:crypto'
 
 import { createAdminClient } from '../../../../../lib/supabase/admin'
@@ -70,6 +71,8 @@ export async function GET(
     logCanonicalRouteFailure('authorization_false')
     return new Response('Not found', { status: 404 })
   }
+
+  if (!await isFileAvailable(fileId)) return new Response('File unavailable', { status: 409, headers: { 'Cache-Control': 'private, no-store' } })
 
   const admin = createAdminClient()
   const { data, error } = await admin.rpc(

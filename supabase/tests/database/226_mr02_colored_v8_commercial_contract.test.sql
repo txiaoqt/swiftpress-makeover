@@ -100,7 +100,7 @@ SELECT is(public.get_guest_colored_print_analysis_results(session_id,access_toke
 RESET ROLE;
 SELECT ok(has_function_privilege('service_role','public.get_file_analyzer_colored_commercial_policy()','EXECUTE') AND NOT has_function_privilege('authenticated','public.get_file_analyzer_colored_commercial_policy()','EXECUTE'),'capability is service-role-only');
 SELECT ok(NOT has_function_privilege('authenticated','public.swiftpress_colored_v8_evidence_valid(jsonb,numeric,text)','EXECUTE'),'commercial evidence helper is internal');
-SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),41::bigint,'table contract remains 41');
+SELECT is((SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'),43::bigint,'table contract includes two MR04 tables (43)');
 -- A real blank companion page contributes zero while preserving printable text.
 INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,sha256_hex,canonical_sha256_hex,original_bucket,original_object_path,page_count,validation_status)
 VALUES('00000000-0000-4000-8000-000000226299',(SELECT submission_id FROM v8_registered WHERE kind='text'),2,'registered','blank.pdf','application/pdf','pdf',1024,repeat('c',64),repeat('c',64),'order-files','test/226/blank.pdf',1,'valid');

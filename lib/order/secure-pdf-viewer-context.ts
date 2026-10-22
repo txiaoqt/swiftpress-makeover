@@ -1,3 +1,4 @@
+import { isFileAvailable } from '../files/availability'
 import 'server-only'
 
 import { cache } from 'react'
@@ -36,6 +37,8 @@ export const getSecurePdfViewerContext = cache(async (
     supabase.rpc('can_view_canonical_artifact', { p_file_id: fileId }),
   ])
   if (roleError || authorizationError || authorized !== true) return null
+
+  if (!await isFileAvailable(fileId)) return null
 
   const admin = createAdminClient()
   const { data: artifactData, error: artifactError } = await admin.rpc(

@@ -1,5 +1,8 @@
 import 'server-only'
 
+import { getSupabasePublicConfig } from '../supabase/config'
+import { executeHistoricalCleanup } from './abandoned-draft-historical-cleanup'
+import { versionedStorageRemoval } from './abandoned-draft-versioned-storage'
 import { createAdminClient } from '../supabase/admin'
 import { parseReconciliationObservation } from './abandoned-draft-reconciliation'
 import { discoverStorageBucket } from './abandoned-draft-storage-discovery'
@@ -84,38 +87,62 @@ export async function runAbandonedDraftCoordinator() {
         return { status: 'unavailable', files: 0, objects: 0 } as const
       }
     }
+    // Historical QA is separately authorized; it never enters managed claims.
+    // One generation per invocation, with a durable one-shot dispatch in SQL.
+    if (deletionEnabled && process.env.SWIFTPRESS_HISTORICAL_QA_CLEANUP_ENABLED === 'true'
+      && process.env.SWIFTPRESS_ABANDONED_DRAFT_MAINTENANCE_ENABLED === 'true') {
+      const removal = versionedStorageRemoval(getSupabasePublicConfig().url, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
+        (input, init) => fetch(input, { ...init, signal: AbortSignal.any([budget, AbortSignal.timeout(5_000)]), redirect: 'error' }))
+      const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(5_000) }))
+      return await executeHistoricalCleanup({
+        available: removal.available,
+        async claim() {
+          const result = await rpc('claim_historical_qa_cleanup', {})
+          if (result.error) throw new Error('Historical QA claim unavailable')
+          return result.data
+        },
+        info: path => admin.storage.from('order-files').info(path),
+        async dispatch(claim) {
+          const result = await rpc('dispatch_historical_qa_cleanup', { p_authorization: claim.authorization_id, p_claim: claim.claim_id })
+          return !result.error && result.data === true
+        },
+        remove: removal.remove, absent: removal.absent,
+        async record(claim, outcome, evidence) {
+          const result = await recorder.rpc('record_historical_qa_cleanup', {
+            p_authorization: claim.authorization_id, p_claim: claim.claim_id, p_outcome: outcome, p_evidence: evidence,
+          })
+          return !result.error && result.data?.recorded === true && (!evidence.absent || result.data.accepted_absence === true)
+        },
+      }, budget)
+    }
     // Explicitly opt-in operational policy. It cannot call the legacy finalizer
     // and still needs database eligibility/deletion authority. Disabled by default.
     if (deletionEnabled && process.env.SWIFTPRESS_ABANDONED_DRAFT_EVENTUAL_CLEANUP_ENABLED === 'true') {
       const bucket = admin.storage.from('order-files')
+      const removal = versionedStorageRemoval(getSupabasePublicConfig().url, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
+        (input, init) => fetch(input, { ...init, signal: AbortSignal.any([budget, AbortSignal.timeout(5_000)]), redirect: 'error' }))
       // Independent bounded client for recording a result after caller timeout.
       // It has no remove capability here; it cannot retry the provider request.
       const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(5_000) }))
       return await executeEventualCleanup({
+        available: removal.available,
         async claim() {
-          const result = await rpc('claim_abandoned_eventual_cleanup', {})
+          const result = await rpc('claim_abandoned_operational_cleanup', {})
           if (result.error) throw new Error('Operational claim unavailable')
           return result.data
         },
         info: path => bucket.info(path),
         async recheck(claim) {
-          const result = await rpc('recheck_abandoned_eventual_cleanup', { p_execution: claim.execution_id, p_claim: claim.claim_id })
+          const result = await rpc('recheck_abandoned_operational_cleanup', { p_execution: claim.execution_id, p_claim: claim.claim_id })
           return !result.error && result.data === true
         },
-        async remove(path) {
-          budget.throwIfAborted()
-          const result = await bucket.remove([path])
-          if (!result.error) return 'acknowledged'
-          // Auth rejection has a terminal response before provider deletion;
-          // other error responses may conceal partial/ambiguous backend work.
-          const status = 'statusCode' in result.error ? String(result.error.statusCode) : ''
-          return status === '401' || status === '403' ? 'rejected' : 'uncertain'
-        },
-        async observe(claim, outcome) {
-          const result = await recorder.rpc('observe_abandoned_eventual_cleanup', {
-            p_execution: claim.execution_id, p_claim: claim.claim_id, p_outcome: outcome,
+        remove: removal.remove,
+        absent: removal.absent,
+        async observe(claim, outcome, evidence) {
+          const result = await recorder.rpc('finish_abandoned_operational_cleanup', {
+            p_execution: claim.execution_id, p_claim: claim.claim_id, p_outcome: outcome, p_evidence: evidence,
           })
-          return !result.error && result.data === true
+          return !result.error && result.data?.recorded === true && (!evidence.absent || result.data.completed === true)
         },
       }, budget)
     }

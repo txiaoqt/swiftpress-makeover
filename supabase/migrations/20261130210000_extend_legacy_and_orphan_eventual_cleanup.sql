@@ -62,7 +62,8 @@ BEGIN
    v_sub:=split_part(p_path,'/',3)::uuid;
    v_seq:=split_part(p_path,'/',4)::integer;
  END IF;
- SELECT * INTO s FROM public.order_submissions WHERE id=v_sub;
+ SELECT id,customer_id,guest_session_id,order_type,status,configuration_locked_at
+ INTO s FROM public.order_submissions WHERE id=v_sub;
  IF NOT FOUND OR s.configuration_locked_at IS NOT NULL
   OR EXISTS(SELECT 1 FROM public.orders WHERE submission_id=v_sub)
   OR EXISTS(SELECT 1 FROM public.payments WHERE submission_id=v_sub)
@@ -87,7 +88,9 @@ BEGIN
  IF v_due IS NULL OR v_due>statement_timestamp() THEN RETURN NULL; END IF;
  -- Linked files obey their own stricter retention deadline, identity and
  -- protection predicate. Deleted-but-unremoved files retain the same safeguards.
- SELECT * INTO f FROM public.order_files WHERE submission_id=v_sub AND
+ SELECT id,submission_id,order_id,cleanup_claimed_at,deleted_at,deletion_reason,
+  retention_delete_at,file_sequence,original_bucket,original_object_path,preview_bucket,preview_object_path
+ INTO f FROM public.order_files WHERE submission_id=v_sub AND
   ((original_bucket='order-files' AND original_object_path=p_path)
     OR (preview_bucket='order-files' AND preview_object_path=p_path))
  ORDER BY id LIMIT 1;

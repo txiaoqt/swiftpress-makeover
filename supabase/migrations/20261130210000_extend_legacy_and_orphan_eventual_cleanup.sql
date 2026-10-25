@@ -19,6 +19,20 @@ DO $guard$ BEGIN
 END $guard$;
 GRANT swiftpress_function_owner TO postgres WITH ADMIN FALSE,INHERIT FALSE,SET TRUE GRANTED BY postgres;
 GRANT CREATE ON SCHEMA public TO swiftpress_function_owner;
+CREATE POLICY cp03a_legacy_catalog_identity ON storage.objects FOR SELECT TO swiftpress_function_owner
+USING (bucket_id='order-files' AND public.swiftpress_is_service_role_request() AND
+ (EXISTS(SELECT 1 FROM public.order_files f WHERE
+    (f.original_bucket=objects.bucket_id AND f.original_object_path=objects.name) OR
+    (f.preview_bucket=objects.bucket_id AND f.preview_object_path=objects.name))
+  OR EXISTS(SELECT 1 FROM swiftpress_abandoned_drafts.cleanup_queue q WHERE q.eventual_policy
+     AND q.manifest->>'source_type'='legacy' AND q.manifest->>'path'=objects.name)
+  OR EXISTS(SELECT 1 FROM public.order_submissions s WHERE
+    (s.order_type='registered' AND s.customer_id IS NOT NULL AND
+     objects.name LIKE 'registered/'||s.customer_id::text||'/'||s.id::text||'/%')
+    OR (s.order_type='walk_in' AND s.guest_session_id IS NOT NULL AND
+     objects.name LIKE 'walk-in/'||s.guest_session_id::text||'/'||s.id::text||'/%')
+    OR objects.name LIKE 'validation-previews/registered/'||s.id::text||'/%')));
+
 SET LOCAL ROLE swiftpress_function_owner;
 
 -- The Storage row is never an entitlement by itself. Require a canonical
@@ -105,19 +119,7 @@ BEGIN
 END $f$;
 
 -- Protect owner-visible catalog queries by exact, service-scoped paths.
-CREATE POLICY cp03a_legacy_catalog_identity ON storage.objects FOR SELECT TO swiftpress_function_owner
-USING (bucket_id='order-files' AND public.swiftpress_is_service_role_request() AND
- (EXISTS(SELECT 1 FROM public.order_files f WHERE
-    (f.original_bucket=objects.bucket_id AND f.original_object_path=objects.name) OR
-    (f.preview_bucket=objects.bucket_id AND f.preview_object_path=objects.name))
-  OR EXISTS(SELECT 1 FROM swiftpress_abandoned_drafts.cleanup_queue q WHERE q.eventual_policy
-     AND q.manifest->>'source_type'='legacy' AND q.manifest->>'path'=objects.name)
-  OR EXISTS(SELECT 1 FROM public.order_submissions s WHERE
-    (s.order_type='registered' AND s.customer_id IS NOT NULL AND
-     objects.name LIKE 'registered/'||s.customer_id::text||'/'||s.id::text||'/%')
-    OR (s.order_type='walk_in' AND s.guest_session_id IS NOT NULL AND
-     objects.name LIKE 'walk-in/'||s.guest_session_id::text||'/'||s.id::text||'/%')
-    OR objects.name LIKE 'validation-previews/registered/'||s.id::text||'/%')));
+
 
 -- Give a legacy path a stable queue identity for arbitrarily many immutable
 -- generations. No existing queue manifest, outcome or receipt is overwritten.

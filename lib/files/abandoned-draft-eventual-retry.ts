@@ -30,7 +30,40 @@ export async function executeEventualRetry(port: EventualRetryPort, signal: Abor
   const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
   const original = new RegExp(`^registered/${uuid}/${uuid}/[1-9][0-9]*/${uuid}$`)
   const preview = new RegExp(`^validation-previews/registered/${uuid}/${uuid}/${uuid}\\.pdf$`)
-  if (!original.test(claim.path) && !preview.test(claim.path)) throw new Error('Unsupported retry cohort')
+  const guest = new RegExp(`^walk-in/${uuid}/${uuid}/[1-9][0-9]*/${uuid}import { catalogIdentity } from './abandoned-draft-storage-discovery'
+import { parseEventualClaim, type EventualClaim, type RemovalResult } from './abandoned-draft-eventual-cleanup'
+
+type RetryClaim = EventualClaim & { protocol: 3; dispatch_before: string; probe_only: boolean }
+type Outcome = 'absent' | 'acknowledged' | 'rejected' | 'uncertain' | 'identity_mismatch' | 'protected'
+export type RetryEvidence = { protocol: 3; physical_erasure: false; response: unknown; absent: boolean; absence_response: unknown }
+export interface EventualRetryPort {
+  available(): Promise<boolean>
+  claim(): Promise<unknown>
+  info(path: string): Promise<{ data: unknown; error: unknown }>
+  dispatch(claim: RetryClaim, deleting: boolean): Promise<boolean>
+  remove(claim: RetryClaim): Promise<RemovalResult>
+  absent(claim: RetryClaim): Promise<{ http_status: number; status: number; code: string } | null>
+  observe(claim: RetryClaim, outcome: Outcome, evidence: RetryEvidence): Promise<boolean>
+}
+/** One bounded generation per invocation. A later invocation always observes
+ * Storage again and acquires fresh authority; it never replays an old permit. */
+export async function executeEventualRetry(port: EventualRetryPort, signal: AbortSignal) {
+  signal.throwIfAborted()
+  if (!await port.available()) return { status: 'unavailable', objects: 0 }
+  signal.throwIfAborted()
+  const raw = await port.claim()
+  if (raw === null) return { status: 'idle', objects: 0 }
+  const value = raw as Partial<RetryClaim>
+  if (value.protocol !== 3 || typeof value.probe_only !== 'boolean' || typeof value.dispatch_before !== 'string'
+    || !Number.isFinite(Date.parse(value.dispatch_before)) || !parseEventualClaim({ ...value, protocol: 2 })) {
+    throw new Error('Invalid eventual retry authorization')
+  }
+  const claim = raw as RetryClaim
+  const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+  const original = new RegExp(`^registered/${uuid}/${uuid}/[1-9][0-9]*/${uuid}$`)
+  const preview = new RegExp(`^validation-previews/registered/${uuid}/${uuid}/${uuid}\\.pdf$`)
+)
+  if (!original.test(claim.path) && !guest.test(claim.path) && !preview.test(claim.path)) throw new Error('Unsupported retry cohort')
   const evidence: RetryEvidence = { protocol: 3, physical_erasure: false, response: null, absent: false, absence_response: null }
   let outcome: Outcome = 'uncertain', deleted = 0
   const assertLive = () => {

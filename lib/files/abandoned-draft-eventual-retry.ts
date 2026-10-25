@@ -22,7 +22,7 @@ export async function executeEventualRetry(port: EventualRetryPort, signal: Abor
   const raw = await port.claim()
   if (raw === null) return { status: 'idle', objects: 0 }
   const value = raw as Partial<RetryClaim>
-  const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+  const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
   const identity = new RegExp('^' + uuid + '$')
   const original = new RegExp('^registered/' + uuid + '/' + uuid + '/[1-9][0-9]*/' + uuid + '$')
   const guest = new RegExp('^walk-in/' + uuid + '/' + uuid + '/[1-9][0-9]*/' + uuid + '$')

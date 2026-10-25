@@ -6,7 +6,7 @@ import { versionedStorageRemoval } from './abandoned-draft-versioned-storage'
 import { createAdminClient } from '../supabase/admin'
 import { parseReconciliationObservation } from './abandoned-draft-reconciliation'
 import { discoverStorageBucket } from './abandoned-draft-storage-discovery'
-import { executeEventualCleanup } from './abandoned-draft-eventual-cleanup'
+import { executeEventualRetry } from './abandoned-draft-eventual-retry'
 import { executeAbandonedDraftCleanup, type AbandonedDraftCleanupPort } from './abandoned-draft-executor'
 import { ABANDONED_DRAFT_LIMITS, parseAbandonedDraftBatch, parseAbandonedDraftCoordination,
   readAbandonedDraftLimits } from './abandoned-draft-contract'
@@ -124,22 +124,22 @@ export async function runAbandonedDraftCoordinator() {
       // Independent bounded client for recording a result after caller timeout.
       // It has no remove capability here; it cannot retry the provider request.
       const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(5_000) }))
-      return await executeEventualCleanup({
+      return await executeEventualRetry({
         available: removal.available,
         async claim() {
-          const result = await rpc('claim_abandoned_operational_cleanup', {})
+          const result = await rpc('claim_abandoned_operational_retry', {})
           if (result.error) throw new Error('Operational claim unavailable')
           return result.data
         },
         info: path => bucket.info(path),
-        async recheck(claim) {
-          const result = await rpc('recheck_abandoned_operational_cleanup', { p_execution: claim.execution_id, p_claim: claim.claim_id })
+        async dispatch(claim, deleting) {
+          const result = await rpc('dispatch_abandoned_operational_retry', { p_execution: claim.execution_id, p_claim: claim.claim_id, p_deleting: deleting })
           return !result.error && result.data === true
         },
         remove: removal.remove,
         absent: removal.absent,
         async observe(claim, outcome, evidence) {
-          const result = await recorder.rpc('finish_abandoned_operational_cleanup', {
+          const result = await recorder.rpc('finish_abandoned_operational_retry', {
             p_execution: claim.execution_id, p_claim: claim.claim_id, p_outcome: outcome, p_evidence: evidence,
           })
           return !result.error && result.data?.recorded === true && (!evidence.absent || result.data.completed === true)

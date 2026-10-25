@@ -97,6 +97,13 @@ export async function POST(request: Request) {
         message: 'File added. Refresh or retry file checking while your Walk-in session is active.' })
     }
   }
+  // A legacy signed capability may still dispatch Storage bytes. Reject its
+  // adoption here; the database independently fences older deployments/RPCs.
+  if (process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true') {
+    return NextResponse.json({ message: 'Managed upload registration required.' }, {
+      status: 409, headers: { 'Cache-Control': 'no-store' },
+    })
+  }
   if (
     typeof value.path !== 'string' ||
     typeof value.originalFileName !== 'string'

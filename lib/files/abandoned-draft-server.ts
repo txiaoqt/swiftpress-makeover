@@ -22,6 +22,7 @@ export async function runAbandonedDraftCoordinator() {
   }
   const limits = readAbandonedDraftLimits(process.env)
   if (!limits) return { status: 'unavailable', files: 0, objects: 0 } as const
+  const startedAt = Date.now()
   const budget = AbortSignal.timeout(limits.durationMs)
   const admin = createAdminClient((input, init) => fetch(input, {
     ...init,
@@ -149,6 +150,8 @@ export async function runAbandonedDraftCoordinator() {
       let attemptedObjects = 0
       const outcomes: string[] = []
       for (let i = 0; i < Math.min(limits.files, 5) && !budget.aborted; i++) {
+        // Preserve enough of the absolute budget to claim, dispatch and record.
+        if (i > 0 && Date.now() - startedAt >= limits.durationMs - 9_000) break
         const result = await executeEventualRetry(port, budget)
         outcomes.push(result.status)
         attemptedObjects += result.objects

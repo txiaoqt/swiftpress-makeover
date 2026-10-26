@@ -23,7 +23,7 @@ DECLARE f record; s record; due timestamptz;
 BEGIN
  PERFORM swiftpress_abandoned_drafts.require_service();
  SELECT id,submission_id,order_id,deleted_at,cleanup_claimed_at,storage_scope,file_sequence,
-  original_bucket,original_object_path,preview_object_path,size_bytes,retention_delete_at
+  original_bucket,original_object_path,preview_object_path,size_bytes,retention_delete_at,created_at
  INTO f FROM public.order_files WHERE id=p_file AND original_bucket='order-files'
  AND original_object_path=p_path;
  IF NOT FOUND OR f.order_id IS NOT NULL OR f.deleted_at IS NOT NULL
@@ -60,13 +60,13 @@ BEGIN
  THEN
   due:=swiftpress_abandoned_drafts.guest_due(f.id);
  ELSE RETURN NULL; END IF;
- IF due IS NULL OR due>statement_timestamp()
+ IF due IS NULL OR due>statement_timestamp() OR f.created_at>due
    OR (f.retention_delete_at IS NOT NULL AND f.retention_delete_at>statement_timestamp())
    OR NOT EXISTS(
     SELECT 1 FROM storage.objects o
     JOIN swiftpress_abandoned_draft_discovery.discovered_objects d ON d.path=o.name
     JOIN swiftpress_abandoned_draft_discovery.daily_scan scan ON scan.singleton
-    WHERE o.bucket_id='order-files' AND o.name=p_path AND o.created_at<=due
+    WHERE o.bucket_id='order-files' AND o.name=p_path
      AND o.id=d.object_id AND o.version IS NOT NULL AND o.version=d.storage_version
      AND d.last_present AND d.last_run=scan.run_id AND d.last_seen_at>=due+interval '15 minutes'
      AND d.bytes=f.size_bytes AND o.metadata->>'size'=f.size_bytes::text)

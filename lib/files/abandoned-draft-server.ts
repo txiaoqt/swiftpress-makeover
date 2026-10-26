@@ -210,7 +210,8 @@ export async function runAbandonedDraftCoordinator() {
       },
     }
     return await executeAbandonedDraftCleanup(port, limits)
-  } catch {
+  } catch (error) {
+    console.error('CP03A coordinator failed:', error instanceof Error ? error.message : 'unknown failure')
     return { status: 'unavailable', files: 0, objects: 0 } as const
   }
 }

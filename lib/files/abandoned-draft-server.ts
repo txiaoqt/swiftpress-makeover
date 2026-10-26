@@ -211,7 +211,13 @@ export async function runAbandonedDraftCoordinator() {
     }
     return await executeAbandonedDraftCleanup(port, limits)
   } catch (error) {
-    console.error('CP03A coordinator failed:', error instanceof Error ? error.message : 'unknown failure')
-    return { status: 'unavailable', files: 0, objects: 0 } as const
+    const message = error instanceof Error ? error.message : 'unknown failure'
+    console.error('CP03A coordinator failed:', message)
+    const failureCode = message === 'Invalid eventual retry authorization' ? 'invalid_retry_claim'
+      : message === 'Cleanup observation pending lease recovery' ? 'retry_observation_unconfirmed'
+      : message === 'Operational claim unavailable' ? 'retry_claim_unavailable'
+      : message === 'Cleanup dispatch authorization expired' ? 'dispatch_expired'
+      : 'unexpected_coordinator_error'
+    return { status: 'unavailable', files: 0, objects: 0, failure_code: failureCode } as const
   }
 }

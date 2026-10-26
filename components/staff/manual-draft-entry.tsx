@@ -67,12 +67,12 @@ export function ManualDraftEntry({ available, drafts, nextCursor, branchId }: Ma
       <div className="mt-5 flex flex-wrap items-end gap-3">
         <label className="text-sm font-semibold text-slate-700">Service
           <select value={service} onChange={event => { setService(event.target.value as ManualService); setMessage('') }}
-            className="mt-1 block min-h-11 rounded-lg border border-slate-300 px-3 focus-visible:ring-2 focus-visible:ring-blue-700">
+            className="mt-1 block min-h-11 appearance-none rounded-lg border border-slate-300 pl-3 pr-8 focus-visible:ring-2 focus-visible:ring-blue-700" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364758b' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E\")", backgroundPosition: 'right 0.75rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1rem' }}>
             {choices.map(choice => <option key={choice.code} value={choice.code}>{choice.label}</option>)}
           </select>
         </label>
         <button type="button" onClick={submit} disabled={pending} className="min-h-11 rounded-lg bg-[#315fdc] px-4 py-2 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50">
-          {pending ? 'Creating…' : 'Create or recover draft'}
+          {pending ? 'Creating…' : 'Create Manual Order'}
         </button>
       </div>
     </>}

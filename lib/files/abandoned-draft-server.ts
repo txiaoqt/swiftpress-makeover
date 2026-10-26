@@ -6,7 +6,7 @@ import { versionedStorageRemoval } from './abandoned-draft-versioned-storage'
 import { createAdminClient } from '../supabase/admin'
 import { parseReconciliationObservation } from './abandoned-draft-reconciliation'
 import { discoverStorageBucket } from './abandoned-draft-storage-discovery'
-import { executeEventualRetry } from './abandoned-draft-eventual-retry'
+import { executeEventualRetry, type EventualRetryPort } from './abandoned-draft-eventual-retry'
 import { executeAbandonedDraftCleanup, type AbandonedDraftCleanupPort } from './abandoned-draft-executor'
 import { ABANDONED_DRAFT_LIMITS, parseAbandonedDraftBatch, parseAbandonedDraftCoordination,
   readAbandonedDraftLimits } from './abandoned-draft-contract'
@@ -124,7 +124,7 @@ export async function runAbandonedDraftCoordinator() {
       // Independent bounded client for recording a result after caller timeout.
       // It has no remove capability here; it cannot retry the provider request.
       const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(5_000) }))
-      return await executeEventualRetry({
+      const port: EventualRetryPort = {
         available: removal.available,
         async claim() {
           const result = await rpc('claim_abandoned_operational_retry', {})
@@ -144,7 +144,23 @@ export async function runAbandonedDraftCoordinator() {
           })
           return !result.error && result.data?.recorded === true && (!evidence.absent || result.data.completed === true)
         },
-      }, budget)
+      }
+      // Bounded passes; every deletion attempt has its own fresh, exact-generation authorization.
+      let attemptedObjects = 0
+      const outcomes: string[] = []
+      for (let i = 0; i < Math.min(limits.files, 5) && !budget.aborted; i++) {
+        const result = await executeEventualRetry(port, budget)
+        outcomes.push(result.status)
+        attemptedObjects += result.objects
+        if (result.status === 'idle' || result.status === 'unavailable') break
+      }
+      const processed = outcomes.filter(status => status !== 'idle' && status !== 'unavailable').length
+      return {
+        status: outcomes.includes('unavailable') ? 'unavailable'
+          : processed === 0 ? 'idle'
+          : outcomes.includes('operationally_absent') ? 'operationally_absent' : 'retryable',
+        objects: attemptedObjects, processed,
+      }
     }
     if (!state.ready || !deletionEnabled) {
       return { status: 'idle', files: 0, objects: 0, ...(reconciliation ? { reconciliation } : {}), ...(daily ? { daily } : {}) } as const

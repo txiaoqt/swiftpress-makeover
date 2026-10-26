@@ -135,7 +135,18 @@ BEGIN
   ORDER BY d.last_seen_at,d.path LIMIT 10
  LOOP
   IF swiftpress_abandoned_draft_discovery.queue_legacy_path(v.path,v.id,v.version,v.bytes)
-  THEN admitted:=admitted+1; END IF;
+  THEN
+   -- A new entry must be claimable in this SAME scheduler invocation.
+   -- Never shorten the backoff for a previously executed retry generation.
+   UPDATE swiftpress_abandoned_drafts.cleanup_queue q
+     SET next_attempt_at=statement_timestamp()-interval '1 second'
+     WHERE q.eventual_policy AND q.state='review'
+      AND q.blocked_reason='eventual_retry_pending'
+      AND q.manifest->>'path'=v.path
+      AND NOT EXISTS (SELECT 1 FROM swiftpress_abandoned_draft_discovery.retry_attempts a
+          WHERE a.attempt_id=q.file_id);
+   admitted:=admitted+1;
+  END IF;
  END LOOP;
  RETURN admitted;
 END $f$;

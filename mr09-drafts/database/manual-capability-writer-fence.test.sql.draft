@@ -1,0 +1,290 @@
+-- UNNUMBERED / UNEXECUTED. Disposable, exclusively owned database only.
+-- Prerequisites: pinned CP11, unchanged MR09 foundation, then MR09 021000,
+-- 030000, 040000, 041000, 042000. Official Auth + pgTAP installed. The independent
+-- verifier must first qualify/enable the CP exclusive writer boundary in that
+-- disposable database. No Storage bytes, physical deletion or receipts here.
+-- Runner: SET swiftpress.verification_exclusive='mr09_capability_fence';
+BEGIN;
+SET LOCAL search_path=extensions,public,pg_catalog;
+SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout='90s';
+CREATE TEMP TABLE mr09_fence_test_members ON COMMIT DROP AS
+ SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_catalog.pg_auth_members;
+DO $guard$ BEGIN
+ IF current_user<>'postgres' OR current_setting('swiftpress.verification_exclusive',true) IS DISTINCT FROM 'mr09_capability_fence'
+  OR NOT EXISTS(SELECT 1 FROM swiftpress_abandoned_drafts.coordinator
+   WHERE singleton AND writer_boundary_enabled AND identity_mapping_ready)
+  OR to_regclass('swiftpress_manual.portal_writer_starts') IS NULL
+  OR to_regprocedure('public.manual_upload_link_envelope(uuid,uuid,boolean,uuid,text,text)') IS NULL
+  OR EXISTS(SELECT 1 FROM mr09_fence_test_members WHERE roleid='swiftpress_function_owner'::regrole
+   AND member='postgres'::regrole AND grantor='postgres'::regrole) THEN
+  RAISE EXCEPTION 'Exclusive, qualified MR09 writer-fence verification target required' USING ERRCODE='55000';
+ END IF;
+END $guard$;
+-- Existing local administrator's ADMIN authority only; no table/schema grants.
+-- This SET-only membership is explicitly restored before finish and rolled back.
+GRANT swiftpress_function_owner TO postgres WITH ADMIN FALSE,INHERIT FALSE,SET TRUE GRANTED BY postgres;
+SELECT no_plan();
+SELECT ok(EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='public.order_submissions'::regclass
+ AND polname='mr09_owner_manual_writer_lock' AND polcmd='w' AND polpermissive
+ AND polroles=ARRAY['swiftpress_function_owner'::regrole::oid]
+ AND pg_get_expr(polwithcheck,polrelid)='false'),
+ 'Manual service row-lock policy cannot itself admit a stored row');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='public.order_submissions'::regclass
+ AND polname='mr09_owner_manual_service_no_mutation' AND polcmd='w' AND NOT polpermissive
+ AND polroles=ARRAY['swiftpress_function_owner'::regrole::oid]),
+ 'restrictive Manual service mutation denial cannot be ORed away');
+SELECT is(to_regprocedure('public.revoke_manual_upload_link(uuid)'),NULL::regprocedure,'no staff credential-management RPC exists');
+SELECT ok((SELECT proowner='swiftpress_function_owner'::regrole AND prosecdef
+ AND proconfig=ARRAY['search_path=pg_catalog','lock_timeout=2s']::text[]
+ FROM pg_proc WHERE oid='public.claim_managed_draft_write(uuid,text)'::regprocedure),
+ 'claim retains protected owner, definer and fixed settings');
+SELECT ok((SELECT proowner='swiftpress_function_owner'::regrole AND prosecdef
+ AND proconfig=ARRAY['search_path=pg_catalog','lock_timeout=2s']::text[]
+ FROM pg_proc WHERE oid='public.start_managed_draft_storage_write(uuid,uuid)'::regprocedure),
+ 'start retains protected owner, definer and fixed settings');
+SELECT ok((SELECT proowner='swiftpress_function_owner'::regrole AND prosecdef
+ AND proconfig=ARRAY['search_path=pg_catalog','lock_timeout=2s']::text[]
+ FROM pg_proc WHERE oid='swiftpress_abandoned_drafts.register_upload(uuid)'::regprocedure),
+ 'registration retains protected owner, definer and fixed settings');
+SELECT ok(NOT has_table_privilege('authenticated','swiftpress_manual.portal_writer_starts','SELECT')
+ AND NOT has_table_privilege('service_role','swiftpress_manual.portal_writer_starts','INSERT')
+ AND NOT has_function_privilege('authenticated','swiftpress_manual.record_portal_writer_start(uuid)','EXECUTE'),
+ 'browser and service clients cannot fabricate start evidence');
+SELECT ok(has_function_privilege('service_role','public.claim_managed_draft_write(uuid,text)','EXECUTE')
+ AND has_function_privilege('service_role','public.start_managed_draft_storage_write(uuid,uuid)','EXECUTE')
+ AND NOT has_function_privilege('authenticated','public.claim_managed_draft_write(uuid,text)','EXECUTE')
+ AND NOT has_function_privilege('authenticated','public.start_managed_draft_storage_write(uuid,uuid)','EXECUTE'),
+ 'existing service-only Validator RPC grants remain effective');
+SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class
+ WHERE oid='swiftpress_manual.portal_writer_starts'::regclass),
+ 'immutable start evidence forces RLS');
+SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgrelid='swiftpress_manual.portal_writer_starts'::regclass
+ AND tgname='immutable_portal_writer_start' AND NOT tgisinternal),
+ 'start evidence is immutable');
+SELECT is((SELECT md5(replace(replace(prosrc,E'\r\n',E'\n'),
+ ' PERFORM swiftpress_manual.assert_portal_writer_admission(p_attempt_id);'||E'\n',''))
+ FROM pg_proc WHERE oid='public.claim_managed_draft_write(uuid,text)'::regprocedure),
+ 'b6662031555206822cdcada606580a7e','claim differs from pinned CP only by Manual admission fence');
+SELECT is((SELECT md5(replace(replace(replace(prosrc,E'\r\n',E'\n'),
+ ' PERFORM swiftpress_manual.assert_portal_writer_admission(p_attempt_id);'||E'\n',''),
+ ' PERFORM swiftpress_manual.record_portal_writer_start(p_attempt_id);'||E'\n',''))
+ FROM pg_proc WHERE oid='public.start_managed_draft_storage_write(uuid,uuid)'::regprocedure),
+ '69f87879cfdcd4d26943f2b55cd07298','start preserves Registered and Guest CP body');
+SELECT is((SELECT md5(replace(replace(prosrc,E'\r\n',E'\n'),
+ ' PERFORM swiftpress_manual.assert_portal_registration(p_attempt_id);'||E'\n',''))
+ FROM pg_proc WHERE oid='swiftpress_abandoned_drafts.register_upload(uuid)'::regprocedure),
+ '3bf6854ae1ca4ce23b406549329ff39d','registration preserves Registered and Guest CP body');
+
+-- Synthetic active branch and current Branch Admin. No real customer or file.
+SELECT set_config('swiftpress_test.fence_branch',gen_random_uuid()::text,true);
+SELECT set_config('swiftpress_test.fence_admin',gen_random_uuid()::text,true);
+INSERT INTO public.branches(id,name,address,is_active,operating_hours)
+VALUES(current_setting('swiftpress_test.fence_branch')::uuid,'MR09 fence disposable','Fixture',true,
+ (SELECT jsonb_object_agg(d::text,'{"open":"00:00","close":"24:00"}'::jsonb) FROM generate_series(1,7) d));
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+VALUES(current_setting('swiftpress_test.fence_admin')::uuid,'authenticated','authenticated',
+ 'mr09-fence-'||current_setting('swiftpress_test.fence_admin')||'@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO public.profiles(id,full_name,role,branch_id,is_active)
+VALUES(current_setting('swiftpress_test.fence_admin')::uuid,'MR09 fence admin','branch_admin',
+ current_setting('swiftpress_test.fence_branch')::uuid,true);
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.fence_admin'),'role','authenticated')::text,true);
+SET LOCAL ROLE authenticated;
+SELECT set_config('swiftpress_test.fence_submission_'||k,
+ public.create_manual_order_submission('book_binding',gen_random_uuid())::text,true)
+ FROM (VALUES('valid'),('revoked'),('expired'),('replaced'),('replaced_unclaimed'),('direct'),('terminal')) cases(k);
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+-- Format-only envelope for SQL writer admission tests, not a crypto test.
+SELECT set_config('swiftpress_test.fence_cap_'||k,(public.manual_upload_link_envelope(current_setting('swiftpress_test.fence_submission_'||k)::uuid,current_setting('swiftpress_test.fence_admin')::uuid,true,gen_random_uuid(),encode(sha256(convert_to(repeat('1',64),'UTF8')),'hex'),'v1.'||repeat('a',24)||'.'||repeat('b',128)||'.'||repeat('c',32))||jsonb_build_object('token',repeat('1',64)))::text,true)
+ FROM (VALUES('valid'),('revoked'),('replaced'),('replaced_unclaimed'),('direct'),('terminal')) cases(k);
+RESET ROLE;
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.fence_admin'),'role','authenticated')::text,true);
+SET LOCAL ROLE authenticated;
+SELECT set_config('swiftpress_test.fence_direct',public.issue_manual_draft_upload(
+ current_setting('swiftpress_test.fence_submission_direct')::uuid,'direct.pdf','application/pdf',16)::text,true);
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+SELECT set_config('swiftpress_test.fence_attempt_'||k,public.issue_manual_link_draft_upload(
+ (current_setting('swiftpress_test.fence_cap_'||k)::jsonb->>'capability_id')::uuid,
+ current_setting('swiftpress_test.fence_cap_'||k)::jsonb->>'token',
+ 'portal.pdf','application/pdf',16)::text,true)
+ FROM (VALUES('valid'),('revoked'),('replaced'),('replaced_unclaimed'),('terminal')) cases(k);
+SELECT set_config('swiftpress_test.fence_claim_valid',public.claim_managed_draft_write(
+ (current_setting('swiftpress_test.fence_attempt_valid')::jsonb->>'attempt_id')::uuid,
+ current_setting('swiftpress_test.fence_attempt_valid')::jsonb->>'ticket')::text,true);
+SELECT set_config('swiftpress_test.fence_claim_replaced',public.claim_managed_draft_write(
+ (current_setting('swiftpress_test.fence_attempt_replaced')::jsonb->>'attempt_id')::uuid,
+ current_setting('swiftpress_test.fence_attempt_replaced')::jsonb->>'ticket')::text,true);
+SELECT is(public.start_managed_draft_storage_write(
+ (current_setting('swiftpress_test.fence_attempt_valid')::jsonb->>'attempt_id')::uuid,
+ (current_setting('swiftpress_test.fence_claim_valid')::jsonb->>'generation')::uuid),true,
+ 'valid portal attempt crosses the protected Storage-start boundary');
+RESET ROLE;
+SELECT ok(EXISTS(SELECT 1 FROM swiftpress_manual.portal_writer_starts e
+ JOIN swiftpress_manual.intakes i USING(attempt_id)
+ WHERE e.attempt_id=(current_setting('swiftpress_test.fence_attempt_valid')::jsonb->>'attempt_id')::uuid
+ AND e.capability_id=i.capability_id),'valid portal start has immutable issuing-capability evidence');
+-- Test administrator simulates protected lifecycle invalidation only. This is
+-- deliberately not a staff RPC or a customer credential-management capability.
+-- Exercise denial even with an active Branch Admin subject: the existing
+-- permissive staff WITH CHECK is true, but the restrictive service check wins.
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.fence_admin'),'role','service_role')::text,true);
+SET LOCAL ROLE swiftpress_function_owner;
+SELECT ok(public.is_branch_admin_for(current_setting('swiftpress_test.fence_branch')::uuid) IS TRUE,
+ 'service test deliberately also matches the permissive staff policy');
+SELECT is((SELECT count(*) FROM (SELECT id FROM public.order_submissions
+ WHERE id=current_setting('swiftpress_test.fence_submission_direct')::uuid FOR UPDATE) locked),1::bigint,
+ 'eligible Manual row remains lockable without storing a new row');
+SELECT ok(has_column_privilege(current_user,'public.order_submissions','status','SELECT')
+ AND has_column_privilege(current_user,'public.order_submissions','status','UPDATE'),
+ 'mutation denial exercises RLS with existing status-column privileges');
+SELECT throws_ok($q$UPDATE public.order_submissions SET status=status
+ WHERE id=current_setting('swiftpress_test.fence_submission_direct')::uuid$q$,
+ '42501',NULL,'service context cannot mutate Manual even when permissive staff policy matches');
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE swiftpress_function_owner;
+SELECT throws_ok($q$UPDATE public.order_submissions SET status=status
+ WHERE id=current_setting('swiftpress_test.fence_submission_direct')::uuid$q$,
+ '42501',NULL,'subject-free service context also cannot mutate a Manual submission');
+UPDATE swiftpress_manual.capabilities SET revoked_at=clock_timestamp()
+ WHERE id IN (SELECT (current_setting('swiftpress_test.fence_cap_'||k)::jsonb->>'capability_id')::uuid
+ FROM (VALUES('valid'),('revoked'),('direct')) cases(k));
+SELECT ok((SELECT revoked_at IS NOT NULL FROM swiftpress_manual.capabilities
+ WHERE id=(current_setting('swiftpress_test.fence_cap_valid')::jsonb->>'capability_id')::uuid),
+ 'internal invalidation after start does not claim the writer stopped');
+-- Simulate canonical logical-slot closure, not manual credential replacement.
+UPDATE swiftpress_abandoned_drafts.slots SET generation=gen_random_uuid()
+ WHERE submission_id IN (SELECT current_setting('swiftpress_test.fence_submission_'||k)::uuid
+ FROM (VALUES('replaced'),('replaced_unclaimed')) cases(k));
+RESET ROLE;
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.fence_admin'),'role','authenticated')::text,true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($q$SELECT public.issue_manual_upload_link(
+ current_setting('swiftpress_test.fence_submission_replaced')::uuid,clock_timestamp()+interval '10 minutes')$q$,
+ '55000',NULL,'legacy browser issuer cannot replace live upload capability');
+SELECT lives_ok($q$SELECT public.close_unpaid_manual_submission(
+ current_setting('swiftpress_test.fence_submission_terminal')::uuid,gen_random_uuid())$q$,
+ 'terminal closure invalidates outstanding portal ticket');
+-- Administrator-only fixture: a genuine fifteen-minute capability whose creation
+-- was fifteen minutes minus five seconds ago. Do not change the production TTL,
+-- update immutable evidence, disable triggers, or wait fifteen minutes in a test.
+RESET ROLE;
+SET LOCAL ROLE swiftpress_function_owner;
+DO $expiry_fixture$ DECLARE s uuid:=current_setting('swiftpress_test.fence_submission_expired')::uuid;
+ b uuid;g uuid;t text:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
+ c jsonb;r swiftpress_manual.capabilities%ROWTYPE;n timestamptz:=clock_timestamp();
+BEGIN
+ c:=swiftpress_manual.upload_context(s);b:=(c->>'branch_id')::uuid;
+ INSERT INTO swiftpress_abandoned_drafts.slots(submission_id,file_sequence)
+  VALUES(s,(c->>'next_file_sequence')::integer) ON CONFLICT DO NOTHING;
+ SELECT generation INTO g FROM swiftpress_abandoned_drafts.slots WHERE submission_id=s AND file_sequence=(c->>'next_file_sequence')::integer;
+ INSERT INTO swiftpress_manual.capabilities(submission_id,branch_id,file_sequence,generation,token_digest,encrypted_token,created_by,created_at,expires_at)
+ VALUES(s,b,(c->>'next_file_sequence')::integer,g,sha256(convert_to(t,'UTF8')),'v1.'||repeat('a',24)||'.'||repeat('b',128)||'.'||repeat('c',32),
+  public.current_profile_id(),n-interval '15 minutes'+interval '5 seconds',n+interval '5 seconds') RETURNING * INTO r;
+ PERFORM set_config('swiftpress_test.fence_cap_expired',jsonb_build_object('capability_id',r.id,'token',t)::text,true);
+END $expiry_fixture$;
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+SELECT throws_ok($q$SELECT public.claim_managed_draft_write(
+ (current_setting('swiftpress_test.fence_attempt_revoked')::jsonb->>'attempt_id')::uuid,
+ current_setting('swiftpress_test.fence_attempt_revoked')::jsonb->>'ticket')$q$,
+ 'PT409',NULL,'old bearer ticket cannot claim after revocation');
+SELECT throws_ok($q$SELECT public.recover_managed_manual_link_upload(
+ (current_setting('swiftpress_test.fence_cap_valid')::jsonb->>'capability_id')::uuid,
+ current_setting('swiftpress_test.fence_cap_valid')::jsonb->>'token')$q$,
+ '42501',NULL,'revoked portal cannot authorize fresh recovery');
+SELECT throws_ok($q$SELECT public.register_managed_manual_link_file(
+ (current_setting('swiftpress_test.fence_cap_valid')::jsonb->>'capability_id')::uuid,
+ current_setting('swiftpress_test.fence_cap_valid')::jsonb->>'token',
+ (current_setting('swiftpress_test.fence_attempt_valid')::jsonb->>'attempt_id')::uuid)$q$,
+ '42501',NULL,'revoked portal cannot authorize fresh registration');
+SELECT throws_ok($q$SELECT public.claim_managed_draft_write(
+ (current_setting('swiftpress_test.fence_attempt_replaced_unclaimed')::jsonb->>'attempt_id')::uuid,
+ current_setting('swiftpress_test.fence_attempt_replaced_unclaimed')::jsonb->>'ticket')$q$,
+ 'PT409',NULL,'old bearer ticket cannot claim after replacement');
+SELECT throws_ok($q$SELECT public.start_managed_draft_storage_write(
+ (current_setting('swiftpress_test.fence_attempt_replaced')::jsonb->>'attempt_id')::uuid,
+ (current_setting('swiftpress_test.fence_claim_replaced')::jsonb->>'generation')::uuid)$q$,
+ 'PT409',NULL,'replacement after claim still blocks Storage initiation');
+SELECT throws_ok($q$SELECT public.claim_managed_draft_write(
+ (current_setting('swiftpress_test.fence_attempt_terminal')::jsonb->>'attempt_id')::uuid,
+ current_setting('swiftpress_test.fence_attempt_terminal')::jsonb->>'ticket')$q$,
+ '55000',NULL,'terminal Manual draft denies upload');
+SELECT set_config('swiftpress_test.fence_attempt_expired',public.issue_manual_link_draft_upload(
+ (current_setting('swiftpress_test.fence_cap_expired')::jsonb->>'capability_id')::uuid,
+ current_setting('swiftpress_test.fence_cap_expired')::jsonb->>'token',
+ 'expired.pdf','application/pdf',16)::text,true);
+SELECT set_config('swiftpress_test.fence_claim_expired',public.claim_managed_draft_write(
+ (current_setting('swiftpress_test.fence_attempt_expired')::jsonb->>'attempt_id')::uuid,
+ current_setting('swiftpress_test.fence_attempt_expired')::jsonb->>'ticket')::text,true);
+SELECT pg_sleep(5.1);
+RESET ROLE;
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.fence_admin'),'role','authenticated')::text,true);
+SET LOCAL ROLE service_role;
+DO $service$ BEGIN PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);END $service$;
+SELECT is(public.manual_upload_link_envelope(current_setting('swiftpress_test.fence_submission_expired')::uuid,current_setting('swiftpress_test.fence_admin')::uuid,false,NULL,NULL,NULL),NULL::jsonb,
+ 'expired credential is not redisplayed as valid');
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+SELECT throws_ok($q$SELECT public.start_managed_draft_storage_write(
+ (current_setting('swiftpress_test.fence_attempt_expired')::jsonb->>'attempt_id')::uuid,
+ (current_setting('swiftpress_test.fence_claim_expired')::jsonb->>'generation')::uuid)$q$,
+ 'PT409',NULL,'expiry between claim and start blocks physical initiation');
+SELECT set_config('swiftpress_test.fence_claim_direct',public.claim_managed_draft_write(
+ (current_setting('swiftpress_test.fence_direct')::jsonb->>'attempt_id')::uuid,
+ current_setting('swiftpress_test.fence_direct')::jsonb->>'ticket')::text,true);
+SELECT is(public.start_managed_draft_storage_write(
+ (current_setting('swiftpress_test.fence_direct')::jsonb->>'attempt_id')::uuid,
+ (current_setting('swiftpress_test.fence_claim_direct')::jsonb->>'generation')::uuid),true,
+ 'Staff Direct Upload remains independent of portal capability state');
+SELECT is(public.observe_managed_draft_write(
+ (current_setting('swiftpress_test.fence_attempt_valid')::jsonb->>'attempt_id')::uuid,
+ (current_setting('swiftpress_test.fence_claim_valid')::jsonb->>'generation')::uuid,
+ 'uncertain',NULL),true,'revoked in-flight writer retains uncertain outcome');
+RESET ROLE;
+SELECT ok(NOT EXISTS(SELECT 1 FROM swiftpress_manual.portal_writer_starts
+ WHERE attempt_id=(current_setting('swiftpress_test.fence_direct')::jsonb->>'attempt_id')::uuid),
+ 'staff attempt cannot masquerade as portal provenance');
+SELECT ok((SELECT writer_phase='uncertain' AND storage_object_id IS NULL
+ AND finality_verified_at IS NULL FROM swiftpress_abandoned_drafts.writes
+ WHERE attempt_id=(current_setting('swiftpress_test.fence_attempt_valid')::jsonb->>'attempt_id')::uuid),
+ 'revocation does not falsely settle or delete an uncertain started write');
+SELECT is((SELECT count(*)::integer FROM public.order_files
+ WHERE submission_id=current_setting('swiftpress_test.fence_submission_valid')::uuid),0,
+ 'a start without exact Storage receipt cannot be registered');
+REVOKE swiftpress_function_owner FROM postgres GRANTED BY postgres;
+SELECT ok(NOT EXISTS(
+ (SELECT * FROM mr09_fence_test_members EXCEPT
+  SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_catalog.pg_auth_members)
+ UNION ALL
+ (SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_catalog.pg_auth_members
+  EXCEPT SELECT * FROM mr09_fence_test_members)),
+ 'administrator fixture restores every original membership and option');
+SELECT * FROM finish();
+ROLLBACK;
+
+-- Mandatory independent two-session additions, using this fixture on an
+-- exclusively disposable target with transaction boundaries controlled by LUNA:
+-- FIRST: use genuine PostgREST authenticator connections and the real Validator
+-- to prove claim/start without the postgres-only historical operator policy.
+-- These transaction-scoped administrator tests cannot establish that evidence.
+-- Include invalid service context, ticket/generation, cross-submission/branch,
+-- terminal/locked drafts and no-op UPDATE denial; preserve Registered/Guest.
+-- 1. Session A holds the submission lock during internal lifecycle invalidation; B claims/starts the
+--    old ticket and must wait, then fail PT409 after A commits. Reverse order:
+--    B starts and commits before internal invalidation; start evidence persists and the write
+--    remains unresolved until an actual CP receipt/settlement is verified.
+-- 2. During a qualified CP Validator PUT, exercise internal closure after storage_started.
+--    Assert no new start is possible, but do not assert bytes stopped/deleted.
+--    Exercise accepted and uncertain observations with exact object identity;
+--    staff recovery may register only valid pre-revocation starts with a real
+--    accepted receipt. Portal recovery must reject revoked credentials.
+-- 3. Genuine Registered and Guest managed writer claim/start/registration
+--    regression fixtures must pass unchanged CP semantics. No Guest Session is
+--    fabricated for Manual. Terminal Manual draft claims/starts fail closed.

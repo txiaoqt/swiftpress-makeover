@@ -1,0 +1,150 @@
+{
+  "canonical_commit": "66acb9100e2d1805c8ce87877590301953c44a6b",
+  "mr09_branch": "module-mr09-manual-order",
+  "mr09_base_commit": "0a9a935c2cab36bc40d763b91162cce37cb7c882",
+  "application_files": [
+    {
+      "path": "app/staff/orders/page.tsx",
+      "sha256": "f13dd32c6f0c564aa46f2a69c1d1e692b25c684f65f117560fe4b49ca0e72d70",
+      "integration": "PATCH_CANONICAL"
+    },
+    {
+      "path": "app/manual-intake/[capabilityId]/exchange/route.ts",
+      "sha256": "02649cb7803c90b90c5ed8b878f1419af40712f29ad3c5788eacbbaedf5abc93",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "app/manual-intake/[capabilityId]/operations/route.ts",
+      "sha256": "974a6dac0ffafa7b85d0c5e15158f3f5d4eb5e484e3d7588e662bee111dbb89e",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "app/manual-intake/[capabilityId]/page.tsx",
+      "sha256": "a1d1c474c65c0170c3b702401e6e3ce3fbb35bd72fd901505051f9d288b67265",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "app/staff/orders/create-manual/[submissionId]/page.tsx",
+      "sha256": "db5c5c3c149f74482b162d819befde812c01d9146c82b949173674772c483061",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "app/staff/orders/create-manual/actions.ts",
+      "sha256": "f066bdbc019c49527b648ae7f97766d3142e0ee8d9a3bdf87694cd0e609beae1",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "app/staff/orders/create-manual/operational-actions.ts",
+      "sha256": "e20cf00fabcdf2f5854f92d61365748023ab8be48936295a7e9667c9ab696816",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "app/staff/orders/create-manual/page.tsx",
+      "sha256": "a10953a1c436a8cabfa87b6f5cdb4f0fee5e11c860c1628f6190a089a77814bd",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "components/staff/manual-configuration-form.tsx",
+      "sha256": "5466369ed8597287cec310b01a07588429f40c3ee42e8fae94ef5f486ebc3fe2",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "components/staff/manual-configuration-review.tsx",
+      "sha256": "be6bdb3b6bde172104a323d0414a41435f8e871b5833516d8f9171d564bf92ac",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "components/staff/manual-draft-entry.tsx",
+      "sha256": "c50926e12f31576da9ecfed20dede6bed18fa59225e5ea0a52e069465b6ddc1e",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "components/staff/manual-file-intake.tsx",
+      "sha256": "e4f16f04b70f0ed5693dde2cf17afa5bf1e2311f4aa89f7504aa880107d0577f",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "components/staff/manual-operational-workspace.tsx",
+      "sha256": "ffac36bb3cdc890d692a6e813870ccd56e3c4cfb7e1e3cb85541cdcc5869020d",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "components/staff/manual-order-preview.tsx",
+      "sha256": "d4ae02ec5c7528e4c779554eb0545d5333a9014fb736dfba520b6f26d7553dc6",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "components/staff/manual-payment-confirmation.tsx",
+      "sha256": "d67f1af00ab7ddd882ee905d621859e830556f02319c907577621eb382f5ea1b",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "components/staff/manual-upload-portal.tsx",
+      "sha256": "1a8840988f169f42231e301b627041745638c190bd9f2ea0b90d8387938c9de4",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "lib/reporting/manual-origin.ts",
+      "sha256": "e0019fd5b6fb0d5449661b35e40762a087e24587db13f5c1c4fa38172c21fa87",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "lib/staff/manual-contract.ts",
+      "sha256": "7fad54e309d67e2183a238fa6e6b66254d4a16000d46951076cecfa43bc1c064",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "lib/staff/manual-drafts.ts",
+      "sha256": "d9db4f4d23651c1595d3af6ab61084f2a77ffe778896e49738f31f695cae2423",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "lib/staff/manual-link-crypto.ts",
+      "sha256": "0dcf599f22a48b696e050f23cd48b68a468d14375eb59e7e62ef149564b9f6ee",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "lib/staff/manual-link-server.ts",
+      "sha256": "bcd0dc4e930a20fcf2288bd49be011c32315419d3352417a2e170c6e5557c085",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "lib/staff/manual-operations.ts",
+      "sha256": "569af9321d3c1d1bc7423cb244dab92a02e91e92943840f2939f7b447a63bfbf",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "lib/staff/manual-portal.ts",
+      "sha256": "e8dc97fde837e9e6b46f4d7b9c51c52a5116a3852601b895df75e3b5e75c1dbf",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "lib/staff/manual-upload-link.ts",
+      "sha256": "02f4d5a1fcfd265970ac81aca67ce4cea568915d87a550d308885285db77bee5",
+      "integration": "ADD_NEW"
+    },
+    {
+      "path": "lib/sync/b3-route-topics.ts",
+      "sha256": "185efc885ee55653b784fd89637301626074c2ab859a7900c22a7d9431d3c0be",
+      "integration": "PATCH_CANONICAL"
+    }
+  ],
+  "overlaps": [
+    {
+      "path": "app/staff/orders/page.tsx",
+      "canonical_blob_sha1": "c80d2029d647c1b0df5a6b190d4c72aac4f43996",
+      "local_sha256": "f13dd32c6f0c564aa46f2a69c1d1e692b25c684f65f117560fe4b49ca0e72d70",
+      "patch_hunks": 1
+    },
+    {
+      "path": "lib/sync/b3-route-topics.ts",
+      "canonical_blob_sha1": "b0ee66418add19460066333b5947e67adf29641b",
+      "local_sha256": "185efc885ee55653b784fd89637301626074c2ab859a7900c22a7d9431d3c0be",
+      "patch_hunks": 1
+    }
+  ],
+  "foundation": {
+    "sql": "9aca7e48da2c4b1cb0484ff11a751487d98bcff094016ea597a916c33bd4b6fc",
+    "test": "a7bff124e842b43013808851ff697bc829f2a9b93317e603092c3aa6d40d5be5"
+  }
+}

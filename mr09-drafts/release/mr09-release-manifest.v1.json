@@ -1,0 +1,1996 @@
+{
+  "schema_version": 1,
+  "artifact_status": "SEALED_PROPOSAL_NOT_DEPLOYMENT_AUTHORIZATION",
+  "repository": "OVnicole/swiftpress",
+  "canonical_ref": "database-architecture",
+  "canonical_commit": "66acb9100e2d1805c8ce87877590301953c44a6b",
+  "canonical_count": 256,
+  "mr09_branch": "module-mr09-manual-order",
+  "mr09_base_commit": "0a9a935c2cab36bc40d763b91162cce37cb7c882",
+  "source_identity_method": "Retained source bytes verified against exact current commit Git blob SHA-1; SHA-256 calculated over matching raw bytes. Verification-copy EOF LF is removed only if the resulting Git blob identity matches.",
+  "canonical_order_provenance": {
+    "file": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\mr09-final-gate-20261026-clean-1\\canonical.sql",
+    "sha256": "2fd191d4c166557a3391164aa79e7a9af9e315ff90647a88eeca1932122a83c5",
+    "status": "PREVIOUS_CLEAN_INSTALLATION_EVIDENCE_REUSED_NO_REPLAY"
+  },
+  "release_status": "BLOCKED_UNVERIFIED_ALIASES_AND_RELEASE_RUNNER_APPROVAL",
+  "hosted_mutations_authorized": false,
+  "hosted_queries_executed_for_this_artifact": false,
+  "canonical_dependency_order": [
+    {
+      "order": 1,
+      "path": "supabase/migrations/20260724124422_extensions.sql",
+      "github_version": "20260724124422",
+      "git_blob_sha1": "7f823b1768c4a068f2a58506402a3415c3990c6e",
+      "source_sha256": "dcaa54ca37b08edb27ee09fb8749ce45c2366fbc338287ea087c2d4929096898"
+    },
+    {
+      "order": 2,
+      "path": "supabase/migrations/20260727103139_create_enum_types.sql",
+      "github_version": "20260727103139",
+      "git_blob_sha1": "165273515cf86259f8dbc9bdb4e0485c2a244a92",
+      "source_sha256": "c00b70d3efdd17cfb5d37e97365d4bb60e1fe54b30a30c3dd60b533410c8eb0e"
+    },
+    {
+      "order": 3,
+      "path": "supabase/migrations/20260727184706_add_tarpaulin_enum_support.sql",
+      "github_version": "20260727184706",
+      "git_blob_sha1": "b4ce7e55cafb2255802500e0f955886f52e77291",
+      "source_sha256": "79ebb0a81816f6e4a574b3929fba6a341442bc1aff85b068de4ede56d22f26c3"
+    },
+    {
+      "order": 4,
+      "path": "supabase/migrations/20260728190402_create_foundational_identity_tables.sql",
+      "github_version": "20260728190402",
+      "git_blob_sha1": "25ee6977be61d288496227672d7ddc68e1647384",
+      "source_sha256": "b3230f81c69db906a54903d5d9c75d90effc76fe902b63813a28945e25c9ab1b"
+    },
+    {
+      "order": 5,
+      "path": "supabase/migrations/20260728214641_create_services_and_standard_pricing.sql",
+      "github_version": "20260728214641",
+      "git_blob_sha1": "21bc64011ab08a0eccd23cdc71fe18fe60f81a8b",
+      "source_sha256": "8645e6536201b10d685a35fcdd83f25a42c910b3c01f04c67716c349100b0e40"
+    },
+    {
+      "order": 6,
+      "path": "supabase/migrations/20260729120001_create_tarpaulin_configuration.sql",
+      "github_version": "20260729120001",
+      "git_blob_sha1": "4de9586d873fc00acea58bb25aafe88ae4faac20",
+      "source_sha256": "e421d02630226f457d4a586538f11ffc17f563432a254156610e4e0eea4c9478"
+    },
+    {
+      "order": 7,
+      "path": "supabase/migrations/20260729165453_create_sessions_and_submissions.sql",
+      "github_version": "20260729165453",
+      "git_blob_sha1": "681d33e9e6d40b3f824f3e840e3bb1acc4a1ea07",
+      "source_sha256": "93012cbeed4d881b7e0ef022235a0ab5e66d986b3004fb5f3f5fa97189dfcc17"
+    },
+    {
+      "order": 8,
+      "path": "supabase/migrations/20260729210435_create_orders.sql",
+      "github_version": "20260729210435",
+      "git_blob_sha1": "8527a547032e9b9431be525ae4b33bd776d2bfec",
+      "source_sha256": "8f9d32f14108a24680a39d9621db6b8cabd2ce1a7f910fa259f1a9b8c94dcd05"
+    },
+    {
+      "order": 9,
+      "path": "supabase/migrations/20260730092146_create_order_files.sql",
+      "github_version": "20260730092146",
+      "git_blob_sha1": "83bf82443328ac04cc466d22b53e1029b5808ab3",
+      "source_sha256": "a8c38ee4e3f5556a646c80b0a3d238642845d24421f1df75462f1c29211998e4"
+    },
+    {
+      "order": 10,
+      "path": "supabase/migrations/20260730151919_create_submission_finishing_items.sql",
+      "github_version": "20260730151919",
+      "git_blob_sha1": "e4ad9fc18978285d2941ec6761e6575077c47e5a",
+      "source_sha256": "90b968969d383a538a198fe36f4ae56a684d00708d0d61b44955667c9aa2ff01"
+    },
+    {
+      "order": 11,
+      "path": "supabase/migrations/20260730174215_create_submission_tarpaulin_details.sql",
+      "github_version": "20260730174215",
+      "git_blob_sha1": "75465ac1bc1cf7e8d709f9e997c26e311f4867fa",
+      "source_sha256": "1e9ba38a52ed4c19550f07c0b100124753bc93a34e0606b121e73dfe2fd772b8"
+    },
+    {
+      "order": 12,
+      "path": "supabase/migrations/20260731131408_create_submission_tarpaulin_addons.sql",
+      "github_version": "20260731131408",
+      "git_blob_sha1": "05ef8a431390d07894791554920c1874df449ae8",
+      "source_sha256": "cde6afd04341923920490a573863ac79cdb1dea46ec55104e87108ebb6f6eb95"
+    },
+    {
+      "order": 13,
+      "path": "supabase/migrations/20260731170934_create_file_analyses.sql",
+      "github_version": "20260731170934",
+      "git_blob_sha1": "486704177f824fce10369efd312dd24f713ec616",
+      "source_sha256": "4da271a25870f4dfb76bf463a7bb03c15a2af7bd1e945f0bf229bf76b6113966"
+    },
+    {
+      "order": 14,
+      "path": "supabase/migrations/20260731194609_create_file_page_analyses.sql",
+      "github_version": "20260731194609",
+      "git_blob_sha1": "0195daa9f70691f38f531fe198cc139c60374c70",
+      "source_sha256": "e354f216499a565d1a424a64b5504285008023ef911b602eaa840c3577f94216"
+    },
+    {
+      "order": 15,
+      "path": "supabase/migrations/20260731221510_create_submission_cost_items.sql",
+      "github_version": "20260731221510",
+      "git_blob_sha1": "ee364dc9649e0bef47b5b7d11b736621d461e527",
+      "source_sha256": "acfbec9fa3290059dbdc66e12b09a04aaee228b4694dc8be76cd0d1fa91a3ee2"
+    },
+    {
+      "order": 16,
+      "path": "supabase/migrations/20260731231801_create_payments.sql",
+      "github_version": "20260731231801",
+      "git_blob_sha1": "41b3eaeca826b6008ff1cd2db5df9796904acdb0",
+      "source_sha256": "d97030f25a4f2dcf0d51d6db61b4dc77e3c42f91ccdb2d0b7cd6c4f2b323b716"
+    },
+    {
+      "order": 17,
+      "path": "supabase/migrations/20260801192556_create_queue_entries.sql",
+      "github_version": "20260801192556",
+      "git_blob_sha1": "b6a723236a3bd0fe6a2a5061c188bfe2acbfef44",
+      "source_sha256": "75d9a5019c9f6c0242e579ae7e84e360089f9d907145b58a746702df84a5aba1"
+    },
+    {
+      "order": 18,
+      "path": "supabase/migrations/20260802132445_create_order_estimates.sql",
+      "github_version": "20260802132445",
+      "git_blob_sha1": "074b99690de47d5b76fca686d6bcb2cb904c9b8e",
+      "source_sha256": "b39bfd55f5c95eb9649e15abc9afe71930034dafa00c415cf711e449fe10f505"
+    },
+    {
+      "order": 19,
+      "path": "supabase/migrations/20260802150543_create_order_status_history.sql",
+      "github_version": "20260802150543",
+      "git_blob_sha1": "f8225917e46bddf740050d4dbb4e10ff293ddd17",
+      "source_sha256": "9c239f05c7e91372355ef1a70dccef63f53150af802b979a6bf7cb84ff135b05"
+    },
+    {
+      "order": 20,
+      "path": "supabase/migrations/20260803064151_create_claim_tokens.sql",
+      "github_version": "20260803064151",
+      "git_blob_sha1": "ba72070304641abff113b0e1eb939bf651423de1",
+      "source_sha256": "d7ffbaa6b0b3403f3e440d69f6405c262dde5d192759eca6bbc42ec24fd0127c"
+    },
+    {
+      "order": 21,
+      "path": "supabase/migrations/20260803155000_create_release_records.sql",
+      "github_version": "20260803155000",
+      "git_blob_sha1": "0530d1a80bd985bba92eadbbe9c68e817377863d",
+      "source_sha256": "69586e9cdd5872dbda17ee99690afd6daee440bbfd3507ee1cc620b2d42dfdd1"
+    },
+    {
+      "order": 22,
+      "path": "supabase/migrations/20260803183000_create_notifications.sql",
+      "github_version": "20260803183000",
+      "git_blob_sha1": "6c4dcb171ef0aa7157eb58c22be6d00bea504b2a",
+      "source_sha256": "221ca8ef7af8190a03fdf6303ccb496fdf86e2d0079809918901e958031e9d5f"
+    },
+    {
+      "order": 23,
+      "path": "supabase/migrations/20260803193800_create_push_subscriptions.sql",
+      "github_version": "20260803193800",
+      "git_blob_sha1": "51a949aa49dbdb465c1bb4b9ddaddcc4164992a9",
+      "source_sha256": "4515d2fac6466f90697704f38f6e4e54f68febe041298f14239196e100b740db"
+    },
+    {
+      "order": 24,
+      "path": "supabase/migrations/20260803215500_create_branch_inventory.sql",
+      "github_version": "20260803215500",
+      "git_blob_sha1": "54336f7181358d08314c6fbade87d2aeb309d1aa",
+      "source_sha256": "8d3fbc5acfe199470bb8a741b35eb68ef1731c2035514b1582f81e44243957da"
+    },
+    {
+      "order": 25,
+      "path": "supabase/migrations/20260804071500_create_inventory_usage_rules.sql",
+      "github_version": "20260804071500",
+      "git_blob_sha1": "d71c70d4619f83a279499ba65b32607b0109821f",
+      "source_sha256": "09bfeeca036dd5686454acef6bfab9688997ca35f26bcdcd842ef6aa395e8d23"
+    },
+    {
+      "order": 26,
+      "path": "supabase/migrations/20260804153220_create_inventory_transactions.sql",
+      "github_version": "20260804153220",
+      "git_blob_sha1": "17902c19d44eef237278fec53d1b04bb21b0609b",
+      "source_sha256": "70875089f3444c1e896f5a38b025d0e5aa606a240851015e50f3711cd2268d01"
+    },
+    {
+      "order": 27,
+      "path": "supabase/migrations/20260804231414_create_protected_function_security_foundation.sql",
+      "github_version": "20260804231414",
+      "git_blob_sha1": "911c6e5974141ebaba96411a90306e02eef95b8c",
+      "source_sha256": "fc05e6394ecf352c51f88662db39ff5585d3f8bef9d69ef7c5f6b010928496c8"
+    },
+    {
+      "order": 28,
+      "path": "supabase/migrations/20260805105331_create_initialize_branch_inventory.sql",
+      "github_version": "20260805105331",
+      "git_blob_sha1": "988bb27bb0c5d14a886ebb0a111a5d3f3140b9f3",
+      "source_sha256": "79d0ec4c47df5df01827a3b2a10e32efa775af450e7f3df91378c7a314652afa"
+    },
+    {
+      "order": 29,
+      "path": "supabase/migrations/20260805141604_create_initialize_new_inventory_item_for_branches.sql",
+      "github_version": "20260805141604",
+      "git_blob_sha1": "c425bb0de6b6916b674a61fc4505d67c6010b5c7",
+      "source_sha256": "ecfef7c28dcedafb796f7e5d90c11880b81eafd128a6941c34b1be277b0a910d"
+    },
+    {
+      "order": 30,
+      "path": "supabase/migrations/20260805181432_create_append_only_audit_integrity.sql",
+      "github_version": "20260805181432",
+      "git_blob_sha1": "afbc4bdf491eb6539a21d0cd3c7855ae4dc636b6",
+      "source_sha256": "1c3e2d9645572c935dc8bfb69ce7bec1191a88473cd3a42668bd895baf9710ee"
+    },
+    {
+      "order": 31,
+      "path": "supabase/migrations/20260805194452_create_authorization_helpers.sql",
+      "github_version": "20260805194452",
+      "git_blob_sha1": "34ebcbd4ff7fbbc21d7735d1be312a5e021f8023",
+      "source_sha256": "72a9d8fb17f46e8b590986ae5fd2e39f15f1bcb3690b855022065db7bcc02afc"
+    },
+    {
+      "order": 32,
+      "path": "supabase/migrations/20260805214754_create_branch_lifecycle_functions.sql",
+      "github_version": "20260805214754",
+      "git_blob_sha1": "f5e9edff2b51800ea8598ff43b19dfd00186964b",
+      "source_sha256": "21fa304654ff18448d1d9d5a559b38c413ba217f788c7312d44f2eff9f3306d5"
+    },
+    {
+      "order": 33,
+      "path": "supabase/migrations/20260806065542_create_pricing_configuration_cross_reference_validation.sql",
+      "github_version": "20260806065542",
+      "git_blob_sha1": "89545622e8a9e838a32786b97419fb9f85c2f161",
+      "source_sha256": "ca09433669b0691f5be3fd68ea383105ba589575dad3b28728804fa017db8571"
+    },
+    {
+      "order": 34,
+      "path": "supabase/migrations/20260806085544_create_service_contract_and_tarpaulin_size_validation.sql",
+      "github_version": "20260806085544",
+      "git_blob_sha1": "07b3f3325787892eb7f70a55fa35062bf509f15d",
+      "source_sha256": "38f31a05ba6be2b45e27ff140aa1ce52b0662095b45aaa273bcd50c49036e153"
+    },
+    {
+      "order": 35,
+      "path": "supabase/migrations/20260806095658_create_inventory_usage_rule_selector_validation.sql",
+      "github_version": "20260806095658",
+      "git_blob_sha1": "bba41841fa00aa2301d16c51341cf0c18f2f3e12",
+      "source_sha256": "4d5c3cfdc3588c8ffd10d1870327a1615f8390c9ce8da19bf398325be40b1386"
+    },
+    {
+      "order": 36,
+      "path": "supabase/migrations/20260806180857_create_registered_customer_profile_provisioning.sql",
+      "github_version": "20260806180857",
+      "git_blob_sha1": "13eb918f8a20535020face4bfab7c05c504e37bc",
+      "source_sha256": "0f41e88df1aba995deef1f006cad15bd48807ec4ca655d8b56d81007ec7da7c6"
+    },
+    {
+      "order": 37,
+      "path": "supabase/migrations/20260807102530_lock_down_application_base_table_access.sql",
+      "github_version": "20260807102530",
+      "git_blob_sha1": "3c96439bd3f3c2da5bc400abf65f1a5afeffabc0",
+      "source_sha256": "2500751e7b4f069b02739300d4b498ae464f93ade2c832b21c85b968c7cfa38b"
+    },
+    {
+      "order": 38,
+      "path": "supabase/migrations/20260808074832_correct_authorization_helper_jwt_claims_context.sql",
+      "github_version": "20260808074832",
+      "git_blob_sha1": "9c3abb521c3298f670a8c924f72faf06b373d22d",
+      "source_sha256": "723aa72312862d608eeeb03f2615487ce2b6bccb8a1477cbaaa9e10c79d8aa95"
+    },
+    {
+      "order": 39,
+      "path": "supabase/migrations/20260808151202_create_public_active_branches_view.sql",
+      "github_version": "20260808151202",
+      "git_blob_sha1": "a1efbeedd79895fba673cbb2976f52fec6e259ec",
+      "source_sha256": "2c0ed316b4e76bbce0a7949ab8ee050c3d5e64ed2a0d75a59b8db1ca1ee527be"
+    },
+    {
+      "order": 40,
+      "path": "supabase/migrations/20260808202747_create_public_service_catalog_view.sql",
+      "github_version": "20260808202747",
+      "git_blob_sha1": "6a145c87fc88b8d479b6dc17946ca742059f0802",
+      "source_sha256": "8c25f1069d6cb6b55d7332530d53c6dc32a5bbbd65edabf30a7122bf72d09b4b"
+    },
+    {
+      "order": 41,
+      "path": "supabase/migrations/20260810120000_create_registered_customer_draft_submission_security.sql",
+      "github_version": "20260810120000",
+      "git_blob_sha1": "f45135ffd28dd08b5a5670453aa56bf0b2f14d29",
+      "source_sha256": "ffccf287a93a5b266d0b53cc8b9339d6fa94c9bb35729c8c7152ea9347c65941"
+    },
+    {
+      "order": 42,
+      "path": "supabase/migrations/20260811120000_create_registered_customer_pre_upload_branch_reassignment.sql",
+      "github_version": "20260811120000",
+      "git_blob_sha1": "e6a694bd545b34fd390e7f4c8500eb9ea2f15c3a",
+      "source_sha256": "e91a99a211b4706881f02f791112ea77f343bbd3f454711181cf2835d9c62d19"
+    },
+    {
+      "order": 43,
+      "path": "supabase/migrations/20260811130000_create_registered_customer_storage_staging_admission.sql",
+      "github_version": "20260811130000",
+      "git_blob_sha1": "3acba175c7b50a01608e91699b1318b7ac506c83",
+      "source_sha256": "8b8699214a84be151ee832ea5e69adef6b2dc05f1818a4d08fa2e908765dc979"
+    },
+    {
+      "order": 44,
+      "path": "supabase/migrations/20260811140000_create_registered_customer_active_file_registration.sql",
+      "github_version": "20260811140000",
+      "git_blob_sha1": "c61a77db7d25b182ede974fe1547377917b78c67",
+      "source_sha256": "69e9cf5b97f24b017c05b0f2ecb8b7c6a72e090da80b588c6d60268a03813b51"
+    },
+    {
+      "order": 45,
+      "path": "supabase/migrations/20260811150000_create_registered_customer_upload_context_read.sql",
+      "github_version": "20260811150000",
+      "git_blob_sha1": "1e781e3d54a2736cd08a89e57df5f9df81892895",
+      "source_sha256": "e32e878cc9d80c1cf207510bee20d52fe361ed4b6ff2b2e569fdc42f58be4e14"
+    },
+    {
+      "order": 46,
+      "path": "supabase/migrations/20260812100000_create_registered_customer_staging_recovery_security.sql",
+      "github_version": "20260812100000",
+      "git_blob_sha1": "f0af47aafc0de7fa1dcf6fdc7095767576ab52e1",
+      "source_sha256": "926125213c294cf40c4584c625b50f1f3dfd0eeba5e35d1a0174170cf603d4a1"
+    },
+    {
+      "order": 47,
+      "path": "supabase/migrations/20260812100001_create_registered_customer_file_validation_boundary.sql",
+      "github_version": "20260812100001",
+      "git_blob_sha1": "4734156fc33b77747b74cc9c021d8a3e5f6a139b",
+      "source_sha256": "fb37d2c10cb2833a7eeb731bbc10ad60bc951dc8838c57aadea506a26b1fb33b"
+    },
+    {
+      "order": 48,
+      "path": "supabase/migrations/20260814033000_create_registered_customer_file_analysis_boundary.sql",
+      "github_version": "20260814033000",
+      "git_blob_sha1": "38ba57c4289cc9e98bd94c23a99909ff5eed91e6",
+      "source_sha256": "37637c049e3533ced01aed52cf8a6a8a433cbae2608f7fa0bec35e369091532b"
+    },
+    {
+      "order": 49,
+      "path": "supabase/migrations/20260814153000_seed_core_service_catalog.sql",
+      "github_version": "20260814153000",
+      "git_blob_sha1": "d9f279c77a2532c27c6cc0bce312acca32368c6d",
+      "source_sha256": "2bbc298cd76a887e3c8a52cc5a46bbaf7b6821b847483b624057c4fd9c257327"
+    },
+    {
+      "order": 50,
+      "path": "supabase/migrations/20260814162000_create_registered_customer_file_analysis_state_read.sql",
+      "github_version": "20260814162000",
+      "git_blob_sha1": "27acd265ea313be9df7a8fd8108fec9b2dea5abc",
+      "source_sha256": "833ceccda9fae4fa0a66e91b9f51c39720db748a10393b0de6cf22fd72bf244a"
+    },
+    {
+      "order": 51,
+      "path": "supabase/migrations/20260814200000_create_registered_customer_file_analysis_result_read.sql",
+      "github_version": "20260814200000",
+      "git_blob_sha1": "7c74884c7dc4d9039b4addbb532c9ac716f97198",
+      "source_sha256": "67e4305556207a6b762d95111104bbca281207e5005732a0aab016a65c2eaa81"
+    },
+    {
+      "order": 52,
+      "path": "supabase/migrations/20260815120000_create_registered_customer_book_binding_configuration.sql",
+      "github_version": "20260815120000",
+      "git_blob_sha1": "82346d5a8aa00b3374bc20cb7701283151cc1a75",
+      "source_sha256": "eb1d977f64c5af576488ba7455c9e3a7d1ccca37e536e0f7981ba59006f346a5"
+    },
+    {
+      "order": 53,
+      "path": "supabase/migrations/20260815194334_registered_customer_book_binding_vertical.sql",
+      "github_version": "20260815194334",
+      "git_blob_sha1": "72a6f08e8e1d8de9aa0f8c062f5cccfbd8eb4605",
+      "source_sha256": "56b312eefca40e0d01f11653491c512a8ca6c31eb3059fdde98ab398d683ca8a"
+    },
+    {
+      "order": 54,
+      "path": "supabase/migrations/20260815194729_registered_customer_paymongo_finalization.sql",
+      "github_version": "20260815194729",
+      "git_blob_sha1": "504c4d033b6557501a14d38ee1186eed51935de7",
+      "source_sha256": "8d5e2c3707bbf5da4a753f911eed0e49221ad87f6e34dbac32e3d09c4a4e3ec6"
+    },
+    {
+      "order": 55,
+      "path": "supabase/migrations/20260815195505_book_binding_operations_claim_release_inventory.sql",
+      "github_version": "20260815195505",
+      "git_blob_sha1": "981d7921fc1912310a70f51d5e6dfbad4961cce6",
+      "source_sha256": "c786147e9fbc246878d61a84ed4ae438bb76732fc972cdeae5ae4384fb2b7831"
+    },
+    {
+      "order": 56,
+      "path": "supabase/migrations/20260815201823_isolate_registered_order_function_owner.sql",
+      "github_version": "20260815201823",
+      "git_blob_sha1": "3224a8f3e84a8a3b1a4436a058f03289c2b69b53",
+      "source_sha256": "31aec0edef6611a987428c6eec6beac147d413f7c4432717fcfc5286557cc757"
+    },
+    {
+      "order": 57,
+      "path": "supabase/migrations/20260815202348_restore_legacy_owner_narrow_grants.sql",
+      "github_version": "20260815202348",
+      "git_blob_sha1": "735b08102151f488af431c0e9cc70d2f0bd44a52",
+      "source_sha256": "2cb7975cfa2a64f2868a73b57c3be841dd0cb8ba37a0c86a19dcc6154c8cb564"
+    },
+    {
+      "order": 58,
+      "path": "supabase/migrations/20260815202510_grant_registered_order_owner_helper_execution.sql",
+      "github_version": "20260815202510",
+      "git_blob_sha1": "dab90cba86312ce147579484391a0e5ffa3d19ec",
+      "source_sha256": "f175b5a55df2b607d981028f0e30ea026a0f8122ad3ce8c0a137bf4645993a0b"
+    },
+    {
+      "order": 59,
+      "path": "supabase/migrations/20260815202623_registered_order_owner_customer_source_policies.sql",
+      "github_version": "20260815202623",
+      "git_blob_sha1": "fcea20efc016c056ef309ab3104dd6b2d085a6a3",
+      "source_sha256": "24cace775f7259fea4c45b3231b662cf0a9f60ac46987c9409f7c3a8bd9f7571"
+    },
+    {
+      "order": 60,
+      "path": "supabase/migrations/20260815203132_registered_order_owner_protected_helper_dependencies.sql",
+      "github_version": "20260815203132",
+      "git_blob_sha1": "e4737b1f216104bae1e89bac05201ca81bee7eb1",
+      "source_sha256": "4ae7f0c6faa11c6374ca310026927afe8b32c1d83d1b8a6ebf2637ae3e68dd36"
+    },
+    {
+      "order": 61,
+      "path": "supabase/migrations/20260815203408_order_files_operations_owner_select_policy.sql",
+      "github_version": "20260815203408",
+      "git_blob_sha1": "7489c9ba433e509e143fd3deb16dbe54e99f2f6e",
+      "source_sha256": "e7c1b39b54846b1e2cb42de4f27be35b0121056c0e59789649987f5f13642dfd"
+    },
+    {
+      "order": 62,
+      "path": "supabase/migrations/20260815203552_isolate_registered_order_policy_roles.sql",
+      "github_version": "20260815203552",
+      "git_blob_sha1": "2ae154d7b23dff929deedc8e6f34e7635a99e47f",
+      "source_sha256": "3d885f5dd24ea3460d04ff8e905f6b4adc928c2aa940206303c36b7cebf5e7b0"
+    },
+    {
+      "order": 63,
+      "path": "supabase/migrations/20260822120000_registered_customer_bw_print_vertical.sql",
+      "github_version": "20260822120000",
+      "git_blob_sha1": "2150be06f1b9e4bf789c4f58010bd07862674815",
+      "source_sha256": "a2c9b49dfd8d71d1fbad054b76877264a64201d43735575cf1a7362816b57ad7"
+    },
+    {
+      "order": 64,
+      "path": "supabase/migrations/20260824130000_add_blank_content_coverage_trigger.sql",
+      "github_version": "20260824130000",
+      "git_blob_sha1": "10ebe22f95e0bdbf5572a3d912d07a00cf4a2258",
+      "source_sha256": "8fad73444b6dbf78216cad670fee292e5afe526d70ac25ff774d2a4e253e0aa5"
+    },
+    {
+      "order": 65,
+      "path": "supabase/migrations/20260824130100_create_bw_blank_page_pricing.sql",
+      "github_version": "20260824130100",
+      "git_blob_sha1": "5646ec5f7c859815cb6297826e5e3ed888bb8826",
+      "source_sha256": "d35c3101bc09cbba101e7d086bcebb26d97054917dd433d97aa4a5ba99dd2b93"
+    },
+    {
+      "order": 66,
+      "path": "supabase/migrations/20260825120000_add_customer_order_history_branch_visibility.sql",
+      "github_version": "20260825120000",
+      "git_blob_sha1": "be14e508510e1ab7d8c1e3ce4dda78fa48b30a6e",
+      "source_sha256": "1d1e1351354cea09d533230ef8952ad073955382b674993c94faa265be9710b7"
+    },
+    {
+      "order": 67,
+      "path": "supabase/migrations/20260825130000_correct_bw_blank_production_behavior.sql",
+      "github_version": "20260825130000",
+      "git_blob_sha1": "ffdedb86b3029c2e59e179e472a4e582e1026cd9",
+      "source_sha256": "d63047c5bf8b1164d4c0de6c28b03f8e7768ad5726a4ae7d11cbfe7892db6334"
+    },
+    {
+      "order": 68,
+      "path": "supabase/migrations/20260825140000_create_canonical_production_artifact_contract.sql",
+      "github_version": "20260825140000",
+      "git_blob_sha1": "dc0905485c5502a8ebe14185742bc6cc1f64a686",
+      "source_sha256": "dec41db154e5aa9a194082b5d9834b78effcdcf1b657cc80d852ac1becc1e8f2"
+    },
+    {
+      "order": 69,
+      "path": "supabase/migrations/20260826090000_create_canonical_secure_viewer_resolver.sql",
+      "github_version": "20260826090000",
+      "git_blob_sha1": "3e101e69faaba39ffdcd6359905a0582edff3048",
+      "source_sha256": "53750dbe4c6b9bd0911a0d3f2c5f30aec5c7f7d765e2dd9b9e3720415dba26cb"
+    },
+    {
+      "order": 70,
+      "path": "supabase/migrations/20260826100000_allow_canonical_secure_viewer_owner_resolution.sql",
+      "github_version": "20260826100000",
+      "git_blob_sha1": "75f6f40d533c2b48d9652a98a1a133bfcc9a82a8",
+      "source_sha256": "ab06923c1d427394c1a4997dfc094b53ac6c32306842d8e59fc9d23fee0b0201"
+    },
+    {
+      "order": 71,
+      "path": "supabase/migrations/20260826110000_complete_canonical_analysis_owner_privileges.sql",
+      "github_version": "20260826110000",
+      "git_blob_sha1": "09e7085c9bae032047b9bbc33cd721cb7d09649a",
+      "source_sha256": "d687f63a3d570f69e32b7a44bebe68339c2ecd05943a933be7dcf23526c1d8cf"
+    },
+    {
+      "order": 72,
+      "path": "supabase/migrations/20260826140000_registered_customer_colored_print_vertical.sql",
+      "github_version": "20260826140000",
+      "git_blob_sha1": "bc71f435351888ae3961f3a7ea9e3d9c57e1ad48",
+      "source_sha256": "5228aad41fa8adf747a87a9e405fbf9d95036bbefb4e23e904045d69bfa97918"
+    },
+    {
+      "order": 73,
+      "path": "supabase/migrations/20260827120000_add_colored_a5_paper_size.sql",
+      "github_version": "20260827120000",
+      "git_blob_sha1": "c06e1739aa98543cbf3ead64c29b86cbe30aca7a",
+      "source_sha256": "fd884958f18cdf844c95774a25e906ab895f5259f487d3ba370028ed8d0239fa"
+    },
+    {
+      "order": 74,
+      "path": "supabase/migrations/20260827120100_correct_colored_coverage_and_paper_stocks.sql",
+      "github_version": "20260827120100",
+      "git_blob_sha1": "306a1ab22885f90bd3c09c737ca09395bddb9bf4",
+      "source_sha256": "e5d9fd05cadcb4ad3815e62deaa8e4ebfb8aedbf7cda466af27ce7f237b248b3"
+    },
+    {
+      "order": 75,
+      "path": "supabase/migrations/20260827120200_correct_colored_reanalysis_execute_acl.sql",
+      "github_version": "20260827120200",
+      "git_blob_sha1": "58860af101a270e4ee3625d3ac84e0eba2d409d4",
+      "source_sha256": "20118a6abf740f203829fff771b858ab39db1a12092238601208a14fa51207a1"
+    },
+    {
+      "order": 76,
+      "path": "supabase/migrations/20260827120300_grant_colored_reanalysis_authorization_helpers.sql",
+      "github_version": "20260827120300",
+      "git_blob_sha1": "2ea22692a2c6efc3e68a044a66bb04ad2d1fefa5",
+      "source_sha256": "3a8bc6c00b896bb23e93fd44c6742be85b60a558c2e85ae5396070ee144bd8f1"
+    },
+    {
+      "order": 77,
+      "path": "supabase/migrations/20260827120400_recalibrate_colored_print_tiers.sql",
+      "github_version": "20260827120400",
+      "git_blob_sha1": "79a62cb46b1d8cd1f4881bf6cf92a2a78e2af23e",
+      "source_sha256": "5ef600ecb3db5b79aa373142d7983995c3589c141d6dac9f89f108f4aa22f53c"
+    },
+    {
+      "order": 78,
+      "path": "supabase/migrations/20260827120500_correct_colored_medium_whole_boundary.sql",
+      "github_version": "20260827120500",
+      "git_blob_sha1": "7830d54a9ec84f1b74d0f31327f3b674a036e980",
+      "source_sha256": "493c5ab9cf38a73ef7223d9071128826e82d849ffbbb0675b19b8e21f2ce26b8"
+    },
+    {
+      "order": 79,
+      "path": "supabase/migrations/20260827120600_grant_colored_stale_reanalysis_lock.sql",
+      "github_version": "20260827120600",
+      "git_blob_sha1": "72c703c9db1e26ab5da8f7d46d0999cb07939a4c",
+      "source_sha256": "3514aee0fc691d51ba931d57a75d95c5a121a6c0262a5d291a9d3f49470d6c35"
+    },
+    {
+      "order": 80,
+      "path": "supabase/migrations/20260827120700_separate_colored_v3_pricing_coverage.sql",
+      "github_version": "20260827120700",
+      "git_blob_sha1": "bb484eaa1148c9b95e2905b609707ede608af1b8",
+      "source_sha256": "d1fef83e593ced53d570ced296a828328d29241009c877bb00b294d981eda50c"
+    },
+    {
+      "order": 81,
+      "path": "supabase/migrations/20260827120800_recalibrate_colored_v3_pricing_tiers.sql",
+      "github_version": "20260827120800",
+      "git_blob_sha1": "c5118a1832088fec6a3b78c8d93515b5a90ce20d",
+      "source_sha256": "080eaab99a08260cf9c10df532c323da8dc3123cfec579acd8457a204d2c9a09"
+    },
+    {
+      "order": 82,
+      "path": "supabase/migrations/20260827120900_activate_colored_v4_scanned_pricing.sql",
+      "github_version": "20260827120900",
+      "git_blob_sha1": "039688c919b0aaae1ecc892db97b63b4bda0d948",
+      "source_sha256": "635f25e3e4aa2d65126860fcf7154e491ab41bb058a654f279a54825a5155351"
+    },
+    {
+      "order": 83,
+      "path": "supabase/migrations/20260829120000_activate_colored_v5_standard_pricing.sql",
+      "github_version": "20260829120000",
+      "git_blob_sha1": "550e794dee4ed794a2e20781f1987204906004df",
+      "source_sha256": "536b587db4ed02fccff2fe0bc59e1029492be022af8a8f9bf371923ba636947f"
+    },
+    {
+      "order": 84,
+      "path": "supabase/migrations/20260829130000_add_active_order_cancellation_lifecycle.sql",
+      "github_version": "20260829130000",
+      "git_blob_sha1": "52bcf9f1fc4094c3e9104830b1c102a7b65b5992",
+      "source_sha256": "a94fbf30860ac130e7cb184acc4b888955a67c796b0c5cba5530b88fd76b3fe0"
+    },
+    {
+      "order": 85,
+      "path": "supabase/migrations/20260829130100_fix_active_order_cancellation_rpc_acl.sql",
+      "github_version": "20260829130100",
+      "git_blob_sha1": "0aea83f7ab69ba313dc7392f8389ff46be5c1666",
+      "source_sha256": "0916fc7c2919f3709ddfdb83017fcd0371616f864a0c222bee2b3b1629a00558"
+    },
+    {
+      "order": 86,
+      "path": "supabase/migrations/20260829140000_create_durable_analyzer_worker_queue.sql",
+      "github_version": "20260829140000",
+      "git_blob_sha1": "8774a40bf6424250968ef8e171621e1dd4ab1316",
+      "source_sha256": "3b1df08f8dce1a17e1dca7f52504d93f3ed00e849dcbded1856fe45c6b3225f7"
+    },
+    {
+      "order": 87,
+      "path": "supabase/migrations/20260829140100_fix_durable_analyzer_worker_queue_contract.sql",
+      "github_version": "20260829140100",
+      "git_blob_sha1": "1ebba20c08fed20973de58d1484cba8ce757ae72",
+      "source_sha256": "019ee4f9898175af1d0fb0a6296719ea75d0921c5f88f961ae239286e9dad470"
+    },
+    {
+      "order": 88,
+      "path": "supabase/migrations/20260829140200_fix_durable_analyzer_max_attempt_recovery.sql",
+      "github_version": "20260829140200",
+      "git_blob_sha1": "e143d7bef1928ba869c729b418a76c1a296ec501",
+      "source_sha256": "5703034a1b98079fde650fda71c630e0f805f93d5620bbd401a5c7fb8cdb5f97"
+    },
+    {
+      "order": 89,
+      "path": "supabase/migrations/20260830120000_fix_registered_customer_colored_result_read_owner.sql",
+      "github_version": "20260830120000",
+      "git_blob_sha1": "7824d3b02c64a79ffacff6f33aa326558bc67371",
+      "source_sha256": "b91d662c243f59d031c717e1a1f103140d3c5136c8b3d0f46bde9bdcfffc86ff"
+    },
+    {
+      "order": 90,
+      "path": "supabase/migrations/20260830130000_add_analyzer_workload_lanes.sql",
+      "github_version": "20260830130000",
+      "git_blob_sha1": "8cfb22fd80a2af9042a21b7caf2e8a06ec29344e",
+      "source_sha256": "43444f33dcb605ddba64f2055ea17123ed35eaf491fe0550336617ce3d723d6c"
+    },
+    {
+      "order": 91,
+      "path": "supabase/migrations/20260831100000_fix_colored_payment_printable_guard.sql",
+      "github_version": "20260831100000",
+      "git_blob_sha1": "e6063434b7e576bffc5990a4457cf3a10fc1f6e0",
+      "source_sha256": "e5a86549f9f2ff43517ca75b117ffbc42fe3358d2d413431636f829efcf6820e"
+    },
+    {
+      "order": 92,
+      "path": "supabase/migrations/20260831120000_add_authorized_branch_inventory_restock.sql",
+      "github_version": "20260831120000",
+      "git_blob_sha1": "a82f0869d152946a9472f0e564bb2401df82f031",
+      "source_sha256": "26f344ecceb39571b57190fe5b759eec485c718a0562644c6b1efbd84dd62318"
+    },
+    {
+      "order": 93,
+      "path": "supabase/migrations/20260831130000_fix_staff_colored_queue_load_reliability.sql",
+      "github_version": "20260831130000",
+      "git_blob_sha1": "e013266f0de4a7cea4dc0a909710413101b6b31e",
+      "source_sha256": "6825dcd4655b7f04e2cb7fe8b807397856e16192c1e9d8ef41fc583606c45081"
+    },
+    {
+      "order": 94,
+      "path": "supabase/migrations/20260901120000_fix_colored_release_timeout.sql",
+      "github_version": "20260901120000",
+      "git_blob_sha1": "c1c571d35f5c1eb73b18cdcf7ce3a0047b9a702d",
+      "source_sha256": "395e8e7896a494c72382a25e7cf8fad32a06f550b7f15b5ede3fa98a06784113"
+    },
+    {
+      "order": 95,
+      "path": "supabase/migrations/20260901130000_separate_bw_v8_base_visual_pricing.sql",
+      "github_version": "20260901130000",
+      "git_blob_sha1": "b0c140257f6fbbb39a9c1226cea99fbdb44a0e95",
+      "source_sha256": "018dc8701fd0894c4ce594702d0965025c7b180baffe34e1db4907a01f16ef16"
+    },
+    {
+      "order": 96,
+      "path": "supabase/migrations/20260902140000_bound_registered_print_rpc_statement_timeouts.sql",
+      "github_version": "20260902140000",
+      "git_blob_sha1": "5c1155db98e16545d7bff04186eb7245417eea07",
+      "source_sha256": "3f97eb17adc770580673992021752f0d518ced47dd285bd052fc03eae2ed80c2"
+    },
+    {
+      "order": 97,
+      "path": "supabase/migrations/20260903140000_fix_bw_paymongo_finalization_source_visibility.sql",
+      "github_version": "20260903140000",
+      "git_blob_sha1": "191a5ff5068b909927e139540ba59f3b389de3c4",
+      "source_sha256": "166337126cd518dc7ced7c0c0d7018eac41d79d85ce3199c0d71890209552760"
+    },
+    {
+      "order": 98,
+      "path": "supabase/migrations/20260903150000_optimize_colored_cost_rpc.sql",
+      "github_version": "20260903150000",
+      "git_blob_sha1": "a61485606d932bb93eab835155b7d901680263f7",
+      "source_sha256": "11ac406084e212c11dbb4ec9cc1b6784b9a02ca51cbc6505723e1fd9052ff059"
+    },
+    {
+      "order": 99,
+      "path": "supabase/migrations/20260903160000_optimize_colored_proceed_rpc.sql",
+      "github_version": "20260903160000",
+      "git_blob_sha1": "6cabd4a5834b8d64da58080e7c596ff8b9e9beb9",
+      "source_sha256": "ac255e831455bcd96da7da397b2fa5452850536cf5ca2fdc901d9c0d5ba1f923"
+    },
+    {
+      "order": 100,
+      "path": "supabase/migrations/20260903170000_close_registered_print_hot_paths.sql",
+      "github_version": "20260903170000",
+      "git_blob_sha1": "57ac7637c3aecbc484d5971a7631ff0f97ef890d",
+      "source_sha256": "55bcd66037a8eeae0b76f32d78922e0fafe8e8fea2df6eedf39afd2c08a5b18f"
+    },
+    {
+      "order": 101,
+      "path": "supabase/migrations/20260903180000_close_bw_post_cost_lifecycle.sql",
+      "github_version": "20260903180000",
+      "git_blob_sha1": "0671fede10e7785d6e5068964281ebb30c9eb0a0",
+      "source_sha256": "392113fd334d7880d3fc893935aa843f84437b8ca4fd91a972b06429eb0c60bf"
+    },
+    {
+      "order": 102,
+      "path": "supabase/migrations/20260903201251_complete_registered_customer_photo_print.sql",
+      "github_version": "20260903201251",
+      "git_blob_sha1": "a4c1e5db7d7eb01e7c5ab84d61842df44682648f",
+      "source_sha256": "be228ebe5d6c58d349e1f05fc92c75a82f359cb835b42a64df3c92fe4d0b82c0"
+    },
+    {
+      "order": 103,
+      "path": "supabase/migrations/20260906160442_complete_registered_customer_tarpaulin_print.sql",
+      "github_version": "20260906160442",
+      "git_blob_sha1": "eb67b5c2165b05459fb2cf1b930ebf0016210b62",
+      "source_sha256": "4b54d98c4a7a1170fcd98ca7850cb172f00ceca73a8969e9f9cd9371e386ce2e"
+    },
+    {
+      "order": 104,
+      "path": "supabase/migrations/20260915000000_branch_admin_workspace_reads.sql",
+      "github_version": "20260915000000",
+      "git_blob_sha1": "90c1c1d1d541a1a16a3daa1db263b7f0e70d8d07",
+      "source_sha256": "90c98eb531f70be505deb5f364d7cc0580166490c7319ecf8245ad86ef96c3f5"
+    },
+    {
+      "order": 105,
+      "path": "supabase/migrations/20260915001000_branch_admin_walkin_payment_confirmation.sql",
+      "github_version": "20260915001000",
+      "git_blob_sha1": "13df7f757d4f8ef6d597ebce7fabfdce0758b805",
+      "source_sha256": "275b84017b82ec5f773f0d91f477dc4931d22908aa0a2ef38f561ce03d7a4f3a"
+    },
+    {
+      "order": 106,
+      "path": "supabase/migrations/20260915002000_branch_admin_walkin_payment_transition_integrity.sql",
+      "github_version": "20260915002000",
+      "git_blob_sha1": "52ad1409fc9dae9475c2bef68e99cc6178f32c65",
+      "source_sha256": "51333c0757a24947e333cf6423343b3495d7c9d967e59ff312ea640c86975b9a"
+    },
+    {
+      "order": 107,
+      "path": "supabase/migrations/20260915003000_branch_admin_standard_lane_fairness_integrity.sql",
+      "github_version": "20260915003000",
+      "git_blob_sha1": "6ad7b22190f9e881cb56f3d6df5d020d2539250a",
+      "source_sha256": "60b5f67fa33ef7f45887dbf81281dfc21ebdab99fa4000cfeecaa2b7a1d8962f"
+    },
+    {
+      "order": 108,
+      "path": "supabase/migrations/20260915004000_branch_admin_standard_operations_walkin_ready_compatibility.sql",
+      "github_version": "20260915004000",
+      "git_blob_sha1": "70f2784323e82d146b7f123b614c0241fa539b5a",
+      "source_sha256": "aa4eca0efb956be771c7b8e615bb2a5c479d3e5fc2f3743c6fcbdd22595a9196"
+    },
+    {
+      "order": 109,
+      "path": "supabase/migrations/20260915005000_branch_admin_claim_release_records.sql",
+      "github_version": "20260915005000",
+      "git_blob_sha1": "fe0892a0774a51a06a1e7fa6dc734df66cf7c7e6",
+      "source_sha256": "e572c8367b05d9fe283f3d31cba0a28574166d53b2f176c7784ef6d494ee0063"
+    },
+    {
+      "order": 110,
+      "path": "supabase/migrations/20260915006000_branch_admin_colored_walkin_release_visibility.sql",
+      "github_version": "20260915006000",
+      "git_blob_sha1": "24bc925f45511dbeccc9241f4cd299f25a64cc6e",
+      "source_sha256": "95ec004852183689a5616ccc0294209583713cf190d693a6df6b26f0b15ba1b1"
+    },
+    {
+      "order": 111,
+      "path": "supabase/migrations/20260915007000_branch_admin_afa_service_role_mutation_closure.sql",
+      "github_version": "20260915007000",
+      "git_blob_sha1": "45b1e8db8cd9f48b378a2cdb472c8a736a89f4bc",
+      "source_sha256": "9747b11e72f8a9d9e5d5e9e677bd150a06f8e83f2feab2cf34961e1fb078095f"
+    },
+    {
+      "order": 112,
+      "path": "supabase/migrations/20260915008000_branch_admin_afa_service_role_table_acl_closure.sql",
+      "github_version": "20260915008000",
+      "git_blob_sha1": "bab2bd394a7088487830b1453ed510e3f85f7449",
+      "source_sha256": "e6fc115aa65687dfa0a36380245e3f17149fb676372069ac335ab3dca870d0f5"
+    },
+    {
+      "order": 113,
+      "path": "supabase/migrations/20260915009000_branch_admin_inventory_transactions.sql",
+      "github_version": "20260915009000",
+      "git_blob_sha1": "66b4f1c08fe3952b0eddf3d31e21a0dc4f178bc0",
+      "source_sha256": "26d011f419951c29a80d0cc6bd07e8d3b8e81fbee937fea3a8f74a15e7a37c86"
+    },
+    {
+      "order": 114,
+      "path": "supabase/migrations/20260915010000_branch_admin_reports.sql",
+      "github_version": "20260915010000",
+      "git_blob_sha1": "65da1e7e1894b247c7ff04c5f54c8ce615467f1e",
+      "source_sha256": "bdf1f05d0a177017402bb841fd8301bad31b1d2444301344a35e767431ede72e"
+    },
+    {
+      "order": 115,
+      "path": "supabase/migrations/20260915010500_branch_admin_claim_throttle_replay_bridge.sql",
+      "github_version": "20260915010500",
+      "git_blob_sha1": "44e8d08c54d222c95200ef7479a8c42c3ce9fdd3",
+      "source_sha256": "ad5d6e3716413b5a4567f76bdda1470acddcf3a7b5bfb5ba3830ae6112142e4d"
+    },
+    {
+      "order": 116,
+      "path": "supabase/migrations/20260915011000_branch_admin_human_qa_remediation.sql",
+      "github_version": "20260915011000",
+      "git_blob_sha1": "513e8d7cb568aaf74b29c09b860612c86a9c5505",
+      "source_sha256": "5aef5ab95d8a03ab9d144eeb7f6c3f27538b6d9cb30f1b5b6bf5ffce973dc085"
+    },
+    {
+      "order": 117,
+      "path": "supabase/migrations/20260915011500_branch_admin_claim_throttle_replay_cleanup.sql",
+      "github_version": "20260915011500",
+      "git_blob_sha1": "50b5e585508cc185d17da7018979c610911613c3",
+      "source_sha256": "418329be3a07e1040d1a6e8e1e24e4c0accb9c7a77d687c8026039c1064b2029"
+    },
+    {
+      "order": 118,
+      "path": "supabase/migrations/20260915012000_branch_admin_capacity_report_followup.sql",
+      "github_version": "20260915012000",
+      "git_blob_sha1": "7c604c6f9ac48449eedef58a2dedf9a7a68855ad",
+      "source_sha256": "a2f0712390e1d718c51a40875882beea678c9a0e61668095ecc126dba998704b"
+    },
+    {
+      "order": 119,
+      "path": "supabase/migrations/20260915013000_branch_admin_capacity_owner_fix.sql",
+      "github_version": "20260915013000",
+      "git_blob_sha1": "8c0f3787096f74cd9314f28b655646f809221690",
+      "source_sha256": "88e7898e35153c3643f193393c4934baeec74523b235177b59f2b9308a5e04c1"
+    },
+    {
+      "order": 120,
+      "path": "supabase/migrations/20260915014000_branch_admin_capacity_greatest_fix.sql",
+      "github_version": "20260915014000",
+      "git_blob_sha1": "ec265e20efb7d9b4dfac0b8e17c324e2abcc74ae",
+      "source_sha256": "1c610fd99c24836a47c6797e5b201c98976d810c0a0c8b22057574ee8b261b6b"
+    },
+    {
+      "order": 121,
+      "path": "supabase/migrations/20260915015000_branch_admin_capacity_branch_read_fix.sql",
+      "github_version": "20260915015000",
+      "git_blob_sha1": "45fba8ae2b0ca69504094f842b003291852e1184",
+      "source_sha256": "9e5559eb76bdb80cadb8c3ced8891c4d31162ec6704dab145fe77fb3a33f37b1"
+    },
+    {
+      "order": 122,
+      "path": "supabase/migrations/20260915016000_branch_admin_capacity_estimate_status_fix.sql",
+      "github_version": "20260915016000",
+      "git_blob_sha1": "a4f343f79fdb8b0f640b695d8714eaa86fe43a60",
+      "source_sha256": "3f12b448eabd4d192dae72d671e9631839b94bb66b041ceab8430b35f1ea48cf"
+    },
+    {
+      "order": 123,
+      "path": "supabase/migrations/20260915017000_branch_admin_standard_pause_refresh.sql",
+      "github_version": "20260915017000",
+      "git_blob_sha1": "993c6cf111834b93b198a6bd7ea927fe1a8d02cd",
+      "source_sha256": "1d28fbcd901509e595b8a83f8c5c741a416d1ec6186e9c741450d7d20a432b15"
+    },
+    {
+      "order": 124,
+      "path": "supabase/migrations/20260915018000_branch_admin_standard_pause_acl_fix.sql",
+      "github_version": "20260915018000",
+      "git_blob_sha1": "c6f87c88a42964a66227e5e9e19be9a05ef6c867",
+      "source_sha256": "141c87fcdd9569e34fcede24cbaa11d06a319f4ba00d6521fee50ce473b3171c"
+    },
+    {
+      "order": 125,
+      "path": "supabase/migrations/20260915019000_branch_admin_order_lane_projection_fix.sql",
+      "github_version": "20260915019000",
+      "git_blob_sha1": "2e61a153a5f28a54f0df7cf2d2d697c12d3c0d41",
+      "source_sha256": "e7ea9e6c297589482f0d52371f19d8f0b027e7f95d74026fbe6696f3d853a15b"
+    },
+    {
+      "order": 126,
+      "path": "supabase/migrations/20260915020000_branch_admin_dashboard_lane_projection_fix.sql",
+      "github_version": "20260915020000",
+      "git_blob_sha1": "040a81a3ad3a430c55d6faf94ed83e93e431db0b",
+      "source_sha256": "b72b81dfd2bf9161f19a3515fa3e99171146a2c0b38b3145052ba7984d2f2f95"
+    },
+    {
+      "order": 127,
+      "path": "supabase/migrations/20260915020500_bridge_guest_function_acl_replay.sql",
+      "github_version": "20260915020500",
+      "git_blob_sha1": "322434b20c4b37c256ea04652f8a8855645c6b71",
+      "source_sha256": "414a4200bf9387ea0e8d96e7158ce0d9052b73a1a61ba8c09161c04691864c41"
+    },
+    {
+      "order": 128,
+      "path": "supabase/migrations/20260916130000_integrate_guest_session_upload_validation.sql",
+      "github_version": "20260916130000",
+      "git_blob_sha1": "733f07376365f8f6f33fe10c9f1b3a36f8559c65",
+      "source_sha256": "681d4e6d5d9c3c9eb475388cf77d76e624c203a7b97ee6a613fda48e589b99db"
+    },
+    {
+      "order": 129,
+      "path": "supabase/migrations/20260916130500_rotate_guest_acl_replay_bridge.sql",
+      "github_version": "20260916130500",
+      "git_blob_sha1": "117f252c742187f0a601c1c646e8d828a07b8987",
+      "source_sha256": "497d9c0bbf1be91f39c432249a9764d9ba3af4cfa8bbee3aaec8649177a6e6be"
+    },
+    {
+      "order": 130,
+      "path": "supabase/migrations/20260916131000_integrate_guest_analysis_configuration.sql",
+      "github_version": "20260916131000",
+      "git_blob_sha1": "c43714e705d2c8756f9c04af0fc8e827571bff53",
+      "source_sha256": "9d34b737020a40d3e13e269e397ad5b42dcba6aab07330bbd806ac000402a46f"
+    },
+    {
+      "order": 131,
+      "path": "supabase/migrations/20260916131500_cleanup_guest_acl_replay_bridge.sql",
+      "github_version": "20260916131500",
+      "git_blob_sha1": "574bd3248db20edf0487f93d56eda04a12c4e24f",
+      "source_sha256": "7c2822249780bf291eda25197442b6230192edbf0d001e9f4061cb10ea7f32c1"
+    },
+    {
+      "order": 132,
+      "path": "supabase/migrations/20260916132000_restore_registered_colored_v4_paymongo_compatibility.sql",
+      "github_version": "20260916132000",
+      "git_blob_sha1": "3474ae840be0448ce95a4c5e66d1b33a53a0e35c",
+      "source_sha256": "b79124b98557359243e2d0029947abc6cf653d5e8684891141e2f2a3d6eb1dd2"
+    },
+    {
+      "order": 133,
+      "path": "supabase/migrations/20260916133000_restore_colored_etc_snapshot_compatibility.sql",
+      "github_version": "20260916133000",
+      "git_blob_sha1": "c0d09d0523613f4957ae5d420ee4d4fb0e660692",
+      "source_sha256": "4c6d3b7e4875456cb50498bd79da9e9b7a9d6dccc66ceaec50b16dc49e156a22"
+    },
+    {
+      "order": 134,
+      "path": "supabase/migrations/20260919020000_integrate_guest_payment_order_handoff.sql",
+      "github_version": "20260919020000",
+      "git_blob_sha1": "b83f8ea2984a3aa536053c4272827d514ffc0798",
+      "source_sha256": "5e76dcd2306a632eb2083367578c2e09c196f0edc55d816cf08926e57ec19391"
+    },
+    {
+      "order": 135,
+      "path": "supabase/migrations/20260919021000_integrate_guest_order_tracking.sql",
+      "github_version": "20260919021000",
+      "git_blob_sha1": "94e57733d81f6fde37108926877dba03b53adfe4",
+      "source_sha256": "8abb1ee90e770cf2f2c0fe9f1c9e615a72b6fab808aa9cd23ff3a6e23a9784af"
+    },
+    {
+      "order": 136,
+      "path": "supabase/migrations/20260919022000_integrate_guest_claim_release_completion.sql",
+      "github_version": "20260919022000",
+      "git_blob_sha1": "137bcb76910efcde81008d46d3c357b23be1a869",
+      "source_sha256": "14940e6bf168bec4efe3cac098eea5599b3d91c69c36db2e4734502dcd0455fe"
+    },
+    {
+      "order": 137,
+      "path": "supabase/migrations/20260919023000_integrate_guest_abandoned_cleanup.sql",
+      "github_version": "20260919023000",
+      "git_blob_sha1": "a3933fb7b53173538bc438a079c892d767c7ee01",
+      "source_sha256": "0555e81cb1a538f22c7f0d4bfbd9efbdf2f6bc77761b096cf4b03895afab2857"
+    },
+    {
+      "order": 138,
+      "path": "supabase/migrations/20260920033000_isolate_bw_cost_engine_execution.sql",
+      "github_version": "20260920033000",
+      "git_blob_sha1": "68668be9cebab35c3263afaf80005cbe4df42a33",
+      "source_sha256": "5ac6a3f556380b17ca407815962cb044df009c1f5da9c7440071b598cc0445ad"
+    },
+    {
+      "order": 139,
+      "path": "supabase/migrations/20260920210000_isolate_colored_cost_engine_execution.sql",
+      "github_version": "20260920210000",
+      "git_blob_sha1": "6d1ae0a44e9920883d2f9a5dcddf834d8ae90a60",
+      "source_sha256": "92bcef9ae7ce9b670183f92d68245be9cefab38ca87e600c360446cd80dbc666"
+    },
+    {
+      "order": 140,
+      "path": "supabase/migrations/20260921110000_bridge_production_file_acl_replay.sql",
+      "github_version": "20260921110000",
+      "git_blob_sha1": "c0e23478eefd31386c17959eaff27de9ecfa0a6d",
+      "source_sha256": "30804258f7040acd4296abe304ae1ec3bd2641d9713bcde1be898e7c05dcb7ce"
+    },
+    {
+      "order": 141,
+      "path": "supabase/migrations/20260921120000_guest_branch_admin_production_file_access.sql",
+      "github_version": "20260921120000",
+      "git_blob_sha1": "442d9f0f92d3b5241f452f5131f827a3ad65c3d3",
+      "source_sha256": "2b2f90287ac1537cf555588cb7781d0d12cb95cc880c479520f4f159a7346fde"
+    },
+    {
+      "order": 142,
+      "path": "supabase/migrations/20260921120500_cleanup_production_file_acl_replay.sql",
+      "github_version": "20260921120500",
+      "git_blob_sha1": "7483a62fab20a6750f6369df96fa55d19734f040",
+      "source_sha256": "00af1ac66ff77b3cefb0a63f3935ad21ef5680d0db03b1aa3f76ea2d1308a7ce"
+    },
+    {
+      "order": 143,
+      "path": "supabase/migrations/20260924120000_optimize_guest_colored_analysis_result_read.sql",
+      "github_version": "20260924120000",
+      "git_blob_sha1": "8a8110b9206de8ebd1f0945b97bfadcdc0cb6e91",
+      "source_sha256": "a336b1733b983dbbb360a76a5255d5a979107ece09c76f375532c3fb5f4c398b"
+    },
+    {
+      "order": 144,
+      "path": "supabase/migrations/20260924130000_isolate_registered_colored_cost_execution.sql",
+      "github_version": "20260924130000",
+      "git_blob_sha1": "db7b61ea9b4b0846c7a25ae664e12aca07b7337b",
+      "source_sha256": "1a7f88c18ac3806e7c204c8b2bf317ef11dcb254761c9270cef7d1795d407f4c"
+    },
+    {
+      "order": 145,
+      "path": "supabase/migrations/20260924140000_isolate_guest_book_binding_configuration_execution.sql",
+      "github_version": "20260924140000",
+      "git_blob_sha1": "32ba4f99d3b2faa9fe5a77129ad98838466c3f35",
+      "source_sha256": "4d2c73d777c51743fccd6fda1866a529f7b76887e09c32330c6ba8b1bc40eb6a"
+    },
+    {
+      "order": 146,
+      "path": "supabase/migrations/20260925010000_isolate_book_binding_commercial_execution.sql",
+      "github_version": "20260925010000",
+      "git_blob_sha1": "768216f563c1c2f3b34279ff7275d232be01c2c1",
+      "source_sha256": "a3d9c97a3cc9bc94658fdb579dacb7f0a80a4ccc644bc2b40020df32c2cd7ac2"
+    },
+    {
+      "order": 147,
+      "path": "supabase/migrations/20260925020000_isolate_registered_bw_commercial_execution.sql",
+      "github_version": "20260925020000",
+      "git_blob_sha1": "10f042a79f1642db5482bd99408e3dc9e89e472c",
+      "source_sha256": "cdba078522e177452bf4ebfd77f9173fcaf9f97dde50550e6f5d59d7b18c8893"
+    },
+    {
+      "order": 148,
+      "path": "supabase/migrations/20260925030000_isolate_photo_commercial_execution.sql",
+      "github_version": "20260925030000",
+      "git_blob_sha1": "46fa90ce4db01ecf0de6bdd5b44ceed1af64a8e7",
+      "source_sha256": "ece1ca69ecfaf8fa4407220998386f08ebc670e94adfe281065d61ce6cab3f54"
+    },
+    {
+      "order": 149,
+      "path": "supabase/migrations/20260925040000_restore_claim_token_encryption_compatibility.sql",
+      "github_version": "20260925040000",
+      "git_blob_sha1": "7cfad4d65055d082deb5118c9a31facfd0b3712a",
+      "source_sha256": "b6016bb45ca38c6a9281bc42d3e4f7d3f1a5aa5591fe13f83dbd55b47900f317"
+    },
+    {
+      "order": 150,
+      "path": "supabase/migrations/20260926010000_extend_registered_non_afa_active_order_cancellation.sql",
+      "github_version": "20260926010000",
+      "git_blob_sha1": "4e18a7c821f890df5560a9f34afd74c40e6d419d",
+      "source_sha256": "571d11f607e7590681eadeedb06bd0f14166d0ba6fb3fc32d0e8063aa449b0e1"
+    },
+    {
+      "order": 151,
+      "path": "supabase/migrations/20260928064538_super_admin_branch_management.sql",
+      "github_version": "20260928064538",
+      "git_blob_sha1": "a5c759c9c09fd6c6cb2aedd535eacf6b81be5f35",
+      "source_sha256": "bf7cbbb4132d54e4f72ffbbdc31f5445d54cb4b1bbf5036c2c8cf19eb96ef452"
+    },
+    {
+      "order": 152,
+      "path": "supabase/migrations/20260928112459_super_admin_staff_management.sql",
+      "github_version": "20260928112459",
+      "git_blob_sha1": "3efbdfdfc13b69dc27447f83a52f992e32107851",
+      "source_sha256": "6c189b38b5587f4c719b7cecbc359463bc3bcd9cc6332380bed2cfd6c7245c70"
+    },
+    {
+      "order": 153,
+      "path": "supabase/migrations/20260928130000_super_admin_global_configuration_management.sql",
+      "github_version": "20260928130000",
+      "git_blob_sha1": "0ad1ccce4ccf69da042dcfe2f3a846d25fd8c34d",
+      "source_sha256": "8e1fa12b255d857c98eee47019cbdf37fa6644f09ebd3dc2955fa08d0ab7b2b8"
+    },
+    {
+      "order": 154,
+      "path": "supabase/migrations/20260929010000_super_admin_inventory_administration.sql",
+      "github_version": "20260929010000",
+      "git_blob_sha1": "a8887e162a79a02904821c4faf302f434f6d9700",
+      "source_sha256": "8da0e264e51b2b9bb10fde576e2766a507abcd0d13a5a4614211d5f387e1b8fb"
+    },
+    {
+      "order": 155,
+      "path": "supabase/migrations/20260929020000_super_admin_reporting_and_export.sql",
+      "github_version": "20260929020000",
+      "git_blob_sha1": "cf3493fd50b04f58e9a8ab54453afa0704c71dbd",
+      "source_sha256": "ab26b39681107246b4fe602275990bf3a45b1c2c4b61ba80820a52845135fb22"
+    },
+    {
+      "order": 156,
+      "path": "supabase/migrations/20260929021000_super_admin_reporting_acl_correction.sql",
+      "github_version": "20260929021000",
+      "git_blob_sha1": "ea74621417bee02f4f7038d5ddb56f4ea32ccc59",
+      "source_sha256": "ff31e7b4f5fba96dba97bbe73d375aad0bbbddfba9fab54eb99f0bc2b9efa1e8"
+    },
+    {
+      "order": 157,
+      "path": "supabase/migrations/20260929022000_super_admin_reporting_view_access_correction.sql",
+      "github_version": "20260929022000",
+      "git_blob_sha1": "19adac9d0fb05a2e6f9b9928ecdd5bca82585dea",
+      "source_sha256": "9ef398d1eb190c985dbaedd7dbb47e83f13740b9e54673689efc513fec54b5b6"
+    },
+    {
+      "order": 158,
+      "path": "supabase/migrations/20260929023000_super_admin_reporting_rls_dependency_correction.sql",
+      "github_version": "20260929023000",
+      "git_blob_sha1": "7a84fd0a2d7558f53ff651c55b239f4f08d42b59",
+      "source_sha256": "0e1953f343b843b53214bcf757eb4a578f7a816e8b77609c0e83b614367bf7d1"
+    },
+    {
+      "order": 159,
+      "path": "supabase/migrations/20260929230000_branch_admin_effective_standard_queue_projection.sql",
+      "github_version": "20260929230000",
+      "git_blob_sha1": "caa3fb17b40d24569cb4f140184cba65c12fb9df",
+      "source_sha256": "09baf5c9530a352c7ea941fb6aa4c47ce5fd361f8e265351da0e1fd9df50736a"
+    },
+    {
+      "order": 160,
+      "path": "supabase/migrations/20260930073000_branch_admin_standard_queue_production_qa_correction.sql",
+      "github_version": "20260930073000",
+      "git_blob_sha1": "7e99825ff90db58687087de400b3729aa1c435e0",
+      "source_sha256": "d3fe7ccb44dad8186d4f1dd910155e50d281b1943a0a4d64df89833061703ccb"
+    },
+    {
+      "order": 161,
+      "path": "supabase/migrations/20260930080000_branch_admin_order_detail_queue_projection_correction.sql",
+      "github_version": "20260930080000",
+      "git_blob_sha1": "7d183a112a3a35b3d2bb865979a9ea38e0ec8e6b",
+      "source_sha256": "badc8dfd84c2addf938c59361783cc6e8139c4e5c2baba2c3faf0f06a1c52fa2"
+    },
+    {
+      "order": 162,
+      "path": "supabase/migrations/20260930090000_branch_admin_standard_start_rls_visibility_correction.sql",
+      "github_version": "20260930090000",
+      "git_blob_sha1": "7870e3a757af5bd098d7c319ba2aab28413ec6ba",
+      "source_sha256": "81714d2608cd237aa95fd9a5365fb0efb0bd2a412e2c99085fff64ebfa64a6e3"
+    },
+    {
+      "order": 163,
+      "path": "supabase/migrations/20260930100000_guest_canonical_order_recovery.sql",
+      "github_version": "20260930100000",
+      "git_blob_sha1": "8afa158ffc3d28683e49568ac8869bc5e603a1f8",
+      "source_sha256": "9b48c4b8f6cc4841412305a01a505868b095fa18fde7e685e48b665930a9d227"
+    },
+    {
+      "order": 164,
+      "path": "supabase/migrations/20260930152333_customer_draft_file_removal.sql",
+      "github_version": "20260930152333",
+      "git_blob_sha1": "a26de5f4006cec82e40042ad109317fd699dfc44",
+      "source_sha256": "8208c694b2c1c9fad9f240f205e66213caaebb9c8dbd30c7bb944f0d1cac9154"
+    },
+    {
+      "order": 165,
+      "path": "supabase/migrations/20261001120000_normalize_services_service_role_acl.sql",
+      "github_version": "20261001120000",
+      "git_blob_sha1": "dc3ebdcc6d2d40dfe9370e4b155dd324d6d55e89",
+      "source_sha256": "edd6c6c1fe71f96631812bc11eca90b4149c2f81d7fdede2d7837ba04314a636"
+    },
+    {
+      "order": 166,
+      "path": "supabase/migrations/20261001121000_correct_lamination_integration.sql",
+      "github_version": "20261001121000",
+      "git_blob_sha1": "ff99ae3a03163b9a7715f7ce66c94319dafa8670",
+      "source_sha256": "e9275c94c02fd6dec40761eb15b31e959832bd23b4cda9e746edd3536c511d48"
+    },
+    {
+      "order": 167,
+      "path": "supabase/migrations/20261001122000_correct_tarpaulin_integration.sql",
+      "github_version": "20261001122000",
+      "git_blob_sha1": "654990a4e60e37fa9d6c3c30cbf38dffd9d2c391",
+      "source_sha256": "54f5cc0d2ecd6a35a0da4b11e1a1a5db3ed346d97a6cbc3b8d2c21c8dc53dae4"
+    },
+    {
+      "order": 168,
+      "path": "supabase/migrations/20261002120000_extend_inventory_finishing_enum_contract.sql",
+      "github_version": "20261002120000",
+      "git_blob_sha1": "4c89b20e18a27df7b683cd92bd89715974435e4f",
+      "source_sha256": "4115749f5a701b202c06ffa6568c94b18ae5f9b9a828fc23822fdf61f2cb2a1d"
+    },
+    {
+      "order": 169,
+      "path": "supabase/migrations/20261002121000_correct_inventory_finishing_semantics.sql",
+      "github_version": "20261002121000",
+      "git_blob_sha1": "65c722b55e95d64c6f9521e19c71c6cd1d35f40f",
+      "source_sha256": "49ce8a16783dfb930eefcd61d5c7ca2ce487a07a16b3adcaad3afee7e43b6f4f"
+    },
+    {
+      "order": 170,
+      "path": "supabase/migrations/20261003120000_extend_inventory_meter_unit.sql",
+      "github_version": "20261003120000",
+      "git_blob_sha1": "467c6cc69b12247cbc50ca6ddb0622e941260f11",
+      "source_sha256": "bbeb5b4e600739dc573300236e80ee8d5cbc58c3f8ec43d1575cdc9d2139c487"
+    },
+    {
+      "order": 171,
+      "path": "supabase/migrations/20261003121000_correct_physical_inventory_units.sql",
+      "github_version": "20261003121000",
+      "git_blob_sha1": "cf3bc9c874c50dd83f60263ef72b7ad95ee62a92",
+      "source_sha256": "4f5890d5919269a21acbab47fc73671efeeca57d944f6497fb414bdd3ac789c3"
+    },
+    {
+      "order": 172,
+      "path": "supabase/migrations/20261004120000_v5_physical_ink_etc_defaults_correction.sql",
+      "github_version": "20261004120000",
+      "git_blob_sha1": "25ec7ae081800621fb19a30a8192ee60eb6d58ce",
+      "source_sha256": "f5817990808525a98e948d8262b5e13b9f8a383c5c4df0630cec3f3245d2094f"
+    },
+    {
+      "order": 173,
+      "path": "supabase/migrations/20261005120000_create_public_shop_branding_view.sql",
+      "github_version": "20261005120000",
+      "git_blob_sha1": "3560e3654e7856f5af801fddf23d39ae254e02a6",
+      "source_sha256": "6692acee063afe160e25590d55124666f469267007b7d08fde50e2574c84e209"
+    },
+    {
+      "order": 174,
+      "path": "supabase/migrations/20261005180000_tarpaulin_layout_design_instructions.sql",
+      "github_version": "20261005180000",
+      "git_blob_sha1": "a0ce2e28e8af14039c2419fc1c4df86661c41af9",
+      "source_sha256": "412c623937cdf723548ff03c48b8a23c6249280d5f49027e6a5201a6418ff12c"
+    },
+    {
+      "order": 175,
+      "path": "supabase/migrations/20261005181000_correct_tarpaulin_instruction_rpc_name.sql",
+      "github_version": "20261005181000",
+      "git_blob_sha1": "e1bceb126d2ac21cfa38536996281ba799068ac4",
+      "source_sha256": "218f8d531b3437d95fa0c2809ebd2ea275b6b4b6846ca87610fab7c5d38b4aee"
+    },
+    {
+      "order": 176,
+      "path": "supabase/migrations/20261005190000_eliminate_application_40001_retry_hazards.sql",
+      "github_version": "20261005190000",
+      "git_blob_sha1": "fac0f68f130b23483898b4e4608232dede8826a5",
+      "source_sha256": "5f0d253d1e9971de29bad023b459add1148120dc600078941e308c106c53fc70"
+    },
+    {
+      "order": 177,
+      "path": "supabase/migrations/20261005200000_notification_read_contracts_and_staff_notifications.sql",
+      "github_version": "20261005200000",
+      "git_blob_sha1": "a21aa1cea149880df68347578981be5302a0da9f",
+      "source_sha256": "721d40ad5617fbd9199d49ecc580c5816ae93edb9554af720cc59b934aa0186a"
+    },
+    {
+      "order": 178,
+      "path": "supabase/migrations/20261005201000_notification_event_generation.sql",
+      "github_version": "20261005201000",
+      "git_blob_sha1": "597985d543beaafbd9ea2410506484c24163b9ee",
+      "source_sha256": "07890fbf6d0d431fdf11abd57453b8885598ec46e251a235d51921d01894aff3"
+    },
+    {
+      "order": 179,
+      "path": "supabase/migrations/20261006190000_defense_guest_print_read_reliability.sql",
+      "github_version": "20261006190000",
+      "git_blob_sha1": "ead53632f49231c11705afa8f95f44394e1db029",
+      "source_sha256": "81ebcc73d5356b6292fd7a229ee3ff982071ac0fc022a04e8191c9f9170fad7f"
+    },
+    {
+      "order": 180,
+      "path": "supabase/migrations/20261006191000_defense_standard_workspace_read_reliability.sql",
+      "github_version": "20261006191000",
+      "git_blob_sha1": "cb2ee88ec7adfdd3b9d6e8e3ddd41dc84f7d2206",
+      "source_sha256": "b936f06735237d19e0d8e4ba934e9f181efe2e9b3f792418ffc5307187ff882d"
+    },
+    {
+      "order": 181,
+      "path": "supabase/migrations/20261007060000_defense_guest_analysis_observation_reliability.sql",
+      "github_version": "20261007060000",
+      "git_blob_sha1": "ce13e1c95e362f6bf0af129870a6f146e53c1b5c",
+      "source_sha256": "a1f085ae4aa6ac1f2eeff96ed37b11b392329aa10a8219a2a5b7c17cadb9a796"
+    },
+    {
+      "order": 182,
+      "path": "supabase/migrations/20261007080000_integrate_branch_operating_hours_standard_etc.sql",
+      "github_version": "20261007080000",
+      "git_blob_sha1": "a811f75aadf129dad1672b7c3706d8d70803872b",
+      "source_sha256": "e133ad8c9e8c9f0148dd392e1bf10a0af690ed30324235ace38350c309bf3998"
+    },
+    {
+      "order": 183,
+      "path": "supabase/migrations/20261008205709_mr01_bw_v9_coverage_contract.sql",
+      "github_version": "20261008205709",
+      "git_blob_sha1": "835c542b5a84a15c86a0e6b2b8904b049d72ddea",
+      "source_sha256": "c412c6a936f7a9a68aaecad5bc0f1595ec12b3347c1ce7553073fc1ec10a038e"
+    },
+    {
+      "order": 184,
+      "path": "supabase/migrations/20261009082657_mr01_commercial_policy_and_page_cost_identity.sql",
+      "github_version": "20261009082657",
+      "git_blob_sha1": "9ff1eb2e141b3dac350d7f843621f51c7d7c4cd9",
+      "source_sha256": "95c3cbedad1c2180034db3e440a903eb642f291bc315734647ee2e51882fc780"
+    },
+    {
+      "order": 185,
+      "path": "supabase/migrations/20261009120000_colored_v6_printed_pixel_coverage.sql",
+      "github_version": "20261009120000",
+      "git_blob_sha1": "4fd50ec2e5da4b176349ad37286ce7151c56c790",
+      "source_sha256": "12c6bd422e163f1003c374b5598f7c486f0ec492a6e661c24cbfb4607fd35abb"
+    },
+    {
+      "order": 186,
+      "path": "supabase/migrations/20261010120000_mr02_standardized_pricing_groups.sql",
+      "github_version": "20261010120000",
+      "git_blob_sha1": "c7512fa43093eb089bdecbd7ab49bae18e0ad49b",
+      "source_sha256": "de3ef477c546237018604cae51cadd1464b661eeefa552a143d868ce487d9b1b"
+    },
+    {
+      "order": 187,
+      "path": "supabase/migrations/20261010121000_mr02_colored_v7_commercial_policy.sql",
+      "github_version": "20261010121000",
+      "git_blob_sha1": "8617c335a81ba4bca6dd7a701b45de3a5f492f90",
+      "source_sha256": "20321a000edffd2a584c699bba897fb5f2b7fcf8edd8bbfbdc7440e46632dbc5"
+    },
+    {
+      "order": 188,
+      "path": "supabase/migrations/20261010122000_mr02_consistent_document_pricing_reads.sql",
+      "github_version": "20261010122000",
+      "git_blob_sha1": "0272f6a0393684ba4ae99810f700193e18c93f7e",
+      "source_sha256": "2a8e7172a04e515c5e4a65b3887bbcef5aa18a2e13f0231ec6af8e3e12bdcc19"
+    },
+    {
+      "order": 189,
+      "path": "supabase/migrations/20261010123000_mr02_correct_registered_analysis_release.sql",
+      "github_version": "20261010123000",
+      "git_blob_sha1": "80c60322dcdf274681de0a6738d3c6f703087717",
+      "source_sha256": "e25d8a6ed82ff60818aaa2f776e34f792c8acc00ab3ac53e53cb20e7312db5fb"
+    },
+    {
+      "order": 190,
+      "path": "supabase/migrations/20261010124000_mr02_reject_null_paymongo_required_inputs.sql",
+      "github_version": "20261010124000",
+      "git_blob_sha1": "426674f5d98477c96af1f3c744ac703f1cc97657",
+      "source_sha256": "5309a46691ab2194e092aa2b84ceac3eb521e2ffdfb56ccf80b797aea586a0d1"
+    },
+    {
+      "order": 191,
+      "path": "supabase/migrations/20261012115000_mr08_preserve_mr02_protected_execution.sql",
+      "github_version": "20261012115000",
+      "git_blob_sha1": "a220fcd50722b178055112ce2479e640391f4c9f",
+      "source_sha256": "584e630a43a4f825e1afd24f1302644bf22a89a72fac4553ecc1483f9360c6d6"
+    },
+    {
+      "order": 192,
+      "path": "supabase/migrations/20261012120000_mr08_fixed_standard_capacity.sql",
+      "github_version": "20261012120000",
+      "git_blob_sha1": "c2060a49b45a487e1f39a45619d74adb942e83cb",
+      "source_sha256": "ba6e2f9e918d1aa737ecd2c3229fbfe7d2ee3803c7c8a55be1bf8fcea89956ae"
+    },
+    {
+      "order": 193,
+      "path": "supabase/migrations/20261012121000_mr08_installment_authority.sql",
+      "github_version": "20261012121000",
+      "git_blob_sha1": "c6cee427a1608d20269eb635dd081a202d9cbe32",
+      "source_sha256": "1de86baa0a77855073fbc7db4d26d2b52e763b44e45c3e19a2c92b1be686d64e"
+    },
+    {
+      "order": 194,
+      "path": "supabase/migrations/20261012122000_mr08_payment_and_claim_contracts.sql",
+      "github_version": "20261012122000",
+      "git_blob_sha1": "266707cdd7038ee32c85d2f243703e5845bb7ff9",
+      "source_sha256": "3cebb6f3fde15cbe62a62c2a5e1b5be7c0a10a125f515d51d1e1149625a8172f"
+    },
+    {
+      "order": 195,
+      "path": "supabase/migrations/20261012122500_mr08_claim_closure_reason.sql",
+      "github_version": "20261012122500",
+      "git_blob_sha1": "de138500984eb3b347544ae1905bcee6b9e30662",
+      "source_sha256": "5b648e1f5a723baf87003ba47e3c855a19281c3141673b250dc4c901cc99382f"
+    },
+    {
+      "order": 196,
+      "path": "supabase/migrations/20261012123000_mr08_permanent_order_closure.sql",
+      "github_version": "20261012123000",
+      "git_blob_sha1": "e7e9af8204d4b9b4395bcb5e721da03db4364f7c",
+      "source_sha256": "d2ff7d09af08de187571020c154d4d9c1c700a07bd60a2fe73dbed459c0d3edc"
+    },
+    {
+      "order": 197,
+      "path": "supabase/migrations/20261012124000_mr08_tarpaulin_closure_and_receipt_routing.sql",
+      "github_version": "20261012124000",
+      "git_blob_sha1": "b72a2bc21ea9d44f4fe5132cb5eebe4458204cd8",
+      "source_sha256": "bfbcc33bc365cf24ed96fefc0f64da438d3c16dc5a9b6f5800398a31a493e0c7"
+    },
+    {
+      "order": 198,
+      "path": "supabase/migrations/20261012125000_mr08_gross_receipt_report_semantics.sql",
+      "github_version": "20261012125000",
+      "git_blob_sha1": "956f7fd0a9765e2af3aeec2ead99b6084fa92ef1",
+      "source_sha256": "4c2caa2819728fe70eba076aefb02bf851ede1cf89edd08732108d8ba909046b"
+    },
+    {
+      "order": 199,
+      "path": "supabase/migrations/20261012125100_mr08_bulk_and_closed_order_projections.sql",
+      "github_version": "20261012125100",
+      "git_blob_sha1": "5574d4a70579c743a173d8fbc17e2182f6634151",
+      "source_sha256": "1e0f6bdb3166d78903fdbff18662135adbc9b123a95399f95712b3ce4d2a0630"
+    },
+    {
+      "order": 200,
+      "path": "supabase/migrations/20261012125200_mr08_committed_arrangement_compatibility.sql",
+      "github_version": "20261012125200",
+      "git_blob_sha1": "088a39a31370d1694465a0f572bc1b69292283f7",
+      "source_sha256": "82ad6d310f686757ecffe483faa7e828765499b24e62395f542f8647b314c1cb"
+    },
+    {
+      "order": 201,
+      "path": "supabase/migrations/20261012125300_mr08_activate_complete_financial_contract.sql",
+      "github_version": "20261012125300",
+      "git_blob_sha1": "b9570abec393405da3472078e5c5ddae01acc4df",
+      "source_sha256": "df814937f8f28f2d869dfc4d8dc0599017154129ca1ffbc93de6c676a52fb86c"
+    },
+    {
+      "order": 202,
+      "path": "supabase/migrations/20261012130000_mr08_super_admin_reporting_closed_at_privilege.sql",
+      "github_version": "20261012130000",
+      "git_blob_sha1": "0fc9cacd658a12034aed862e96fe692e188c6bb8",
+      "source_sha256": "db3c66bd8f93adaaee9cea152e5797306bfdf5ab89f3e0db333f7adf758d568e"
+    },
+    {
+      "order": 203,
+      "path": "supabase/migrations/20261012131000_mr08_super_admin_reporting_total_amount_privilege.sql",
+      "github_version": "20261012131000",
+      "git_blob_sha1": "5d3aa60dd1a4212247ec2a2c9f22da1fb6c7f5bd",
+      "source_sha256": "760ae06ee07aed15b7145b17706fde655fdf323d39595d661933bc5d46e14672"
+    },
+    {
+      "order": 204,
+      "path": "supabase/migrations/20261012140000_bound_protected_file_select_planning.sql",
+      "github_version": "20261012140000",
+      "git_blob_sha1": "b067d522574f517cc276e1f491d693b75e4735a1",
+      "source_sha256": "58741e22d852077f70b2187ffb0b6f2a6f5e5741fb4a1728ee510c6184c0ab60"
+    },
+    {
+      "order": 205,
+      "path": "supabase/migrations/20261012141000_preserve_protected_select_statement_snapshots.sql",
+      "github_version": "20261012141000",
+      "git_blob_sha1": "5468ee3d47a98789088c4c85c856e34d8dfd6c84",
+      "source_sha256": "6baa8998fb420b8a490ef06dd412019096e1eada56615257f57359225b4bec24"
+    },
+    {
+      "order": 206,
+      "path": "supabase/migrations/20261013120000_mr08_independent_closure_reason.sql",
+      "github_version": "20261013120000",
+      "git_blob_sha1": "664df505e0539039ba3188bd53a56d0af3549bd0",
+      "source_sha256": "6279fb2ad0c4810a8547b435ac4b6299dccbae73ea02e1c768cec1b682f17fad"
+    },
+    {
+      "order": 207,
+      "path": "supabase/migrations/20261013121000_mr08_ready_only_balance_authority.sql",
+      "github_version": "20261013121000",
+      "git_blob_sha1": "8d2826f864b3ec038e3e46c506537a5a19400475",
+      "source_sha256": "6874a8e6bd2f7eaaa736cacad70d1859542586e0d05e9b61368a69def83fc66b"
+    },
+    {
+      "order": 208,
+      "path": "supabase/migrations/20261013122000_mr08_retire_legacy_closure_admission.sql",
+      "github_version": "20261013122000",
+      "git_blob_sha1": "a8359d5260a9b96c13c4998924478d51a1401fb2",
+      "source_sha256": "8f4df723bf9c7ab53b62a9fe622772d5a7ae4d95078146f417b7715e9449fc16"
+    },
+    {
+      "order": 209,
+      "path": "supabase/migrations/20261013123000_mr02_colored_v8_accepting_contract.sql",
+      "github_version": "20261013123000",
+      "git_blob_sha1": "8e7c51bd52738b5cdbaddb57a4aa19730b10f3ee",
+      "source_sha256": "8440d5c95d121f85b33f7b0d6f4782112fb41ca1f23faf06ee6c830d743145dd"
+    },
+    {
+      "order": 210,
+      "path": "supabase/migrations/20261013124000_activate_colored_v8_commercial_policy.sql",
+      "github_version": "20261013124000",
+      "git_blob_sha1": "52208382551371396898138c07bd6ba42bb6de76",
+      "source_sha256": "7cb67753fede4b64ab2711f325b1f82e3d428715e7437a7d0093e1c39d2ee380"
+    },
+    {
+      "order": 211,
+      "path": "supabase/migrations/20261013125000_mr08_provider_proven_successful_attempt_finality.sql",
+      "github_version": "20261013125000",
+      "git_blob_sha1": "f8382f2ce7bdf771c0082f8c5cbe36f514226bc6",
+      "source_sha256": "fdc43c32ec00390ca534da204c3b9d65ca8c39b5d1e38513bfc341dbdd91249f"
+    },
+    {
+      "order": 212,
+      "path": "supabase/migrations/20261013130000_mr08_simplify_counter_balance_after_pending_checkout.sql",
+      "github_version": "20261013130000",
+      "git_blob_sha1": "7b483107ea96ed2589833abe794f70f9dcaa1978",
+      "source_sha256": "f42b3ca84298b837655fd6c0d9484b4f416ac6bde85449a37368a0387c40e6f0"
+    },
+    {
+      "order": 213,
+      "path": "supabase/migrations/20261014120000_mr08_admin_cancellation_reporting_queue_correction.sql",
+      "github_version": "20261014120000",
+      "git_blob_sha1": "fb2a615b79ab9ee8ceadd8da24c65bae73cfebfd",
+      "source_sha256": "1f1ab76bad71be3bb1d2b2fcc090efc8cb575bdd99cfd9ed510a9773f54a5d0d"
+    },
+    {
+      "order": 214,
+      "path": "supabase/migrations/20261014130000_admin_cancelled_orders_reporting_read.sql",
+      "github_version": "20261014130000",
+      "git_blob_sha1": "93d9f63aad3ce17e8d76293c320334b23c2aa37f",
+      "source_sha256": "cbf6d90c5ca484dce2543b6bf1ddb835d87803fa6ff7f9eb6fed0fd6794ff7db"
+    },
+    {
+      "order": 215,
+      "path": "supabase/migrations/20261018220000_fix_walk_in_colored_release_visibility.sql",
+      "github_version": "20261018220000",
+      "git_blob_sha1": "541e938028564bba4aa7fd19666b767cf639582a",
+      "source_sha256": "9de872de0799da5d736c6573808de4dc7c519bb0d38cd7a3f27c83ae527dc18f"
+    },
+    {
+      "order": 216,
+      "path": "supabase/migrations/20261020232100_mr03_units_and_permissions.sql",
+      "github_version": "20261020232100",
+      "git_blob_sha1": "8c6558aa2087cf21237012b43895debafea31010",
+      "source_sha256": "69140c6994c881ecb42a898f0eedbc0d7b71da27b5acb4b7f127d40c292bd846"
+    },
+    {
+      "order": 217,
+      "path": "supabase/migrations/20261020232101_mr03_legacy_restock_item_lock.sql",
+      "github_version": "20261020232101",
+      "git_blob_sha1": "8a70f8630660368e3488f4a3151b350d849ee580",
+      "source_sha256": "d31449d570d770842779a7ebb17aed897857daf0e29ec435b8b954078020c6fb"
+    },
+    {
+      "order": 218,
+      "path": "supabase/migrations/20261020232102_mr03_threshold_selected_unit.sql",
+      "github_version": "20261020232102",
+      "git_blob_sha1": "69d4e8587c0dbbfdbc1d529604cf53b75d91bfc0",
+      "source_sha256": "6aa278be07725751a25161f699886b0a12438289d4072f98d2ef4e5e6ef3a215"
+    },
+    {
+      "order": 219,
+      "path": "supabase/migrations/20261020232103_mr04_interbranch_transfer_contract.sql",
+      "github_version": "20261020232103",
+      "git_blob_sha1": "a1441dc9a8bfe3469df84e40782d283df40313f8",
+      "source_sha256": "ea67e9ae6c59c4cfe8c04b50a68b945855d8a1c4739cc0bb939099a1ad913bf1"
+    },
+    {
+      "order": 220,
+      "path": "supabase/migrations/20261020232104_mr04_interbranch_requests_and_settlement_corrected.sql",
+      "github_version": "20261020232104",
+      "git_blob_sha1": "3d98076734f06ba77733f72814c6eaada6adc1a6",
+      "source_sha256": "b0846f405ee59b85a9e1fc8578c7b4123e68660fc6e40c816b6383745d9ba69a"
+    },
+    {
+      "order": 221,
+      "path": "supabase/migrations/20261020232105_mr04_transfer_security_and_item_lock_correction.sql",
+      "github_version": "20261020232105",
+      "git_blob_sha1": "07e21669c9da5816e27bec3e19bcba70c8801b5a",
+      "source_sha256": "cf06c8b1eb750a4d45a11d3bdbade75a6ada796554d60895270f26bafa324ffa"
+    },
+    {
+      "order": 222,
+      "path": "supabase/migrations/20261020232106_mr04_transfer_notification_contract.sql",
+      "github_version": "20261020232106",
+      "git_blob_sha1": "79dd54b84d83edbcfd21dca1b585adea5117f58a",
+      "source_sha256": "53ab4245b5c934838a739bdc1adb852bc764e76191d5326666613cbb3faf1621"
+    },
+    {
+      "order": 223,
+      "path": "supabase/migrations/20261020232107_mr04_atomic_fulfiller_decision.sql",
+      "github_version": "20261020232107",
+      "git_blob_sha1": "3e0855635454cf9f4d673095cfbf5caa90e61e5d",
+      "source_sha256": "f9cd62532ccc8b275f1ca26898b28096b5c860c774445053efd950d1cc6deb7d"
+    },
+    {
+      "order": 224,
+      "path": "supabase/migrations/20261020232108_mr04_full_approval_only_atomic_decision.sql",
+      "github_version": "20261020232108",
+      "git_blob_sha1": "b9154926b4ebaa49b14298a963cca82345db9bea",
+      "source_sha256": "cf5325def5e416d46957cfe98f727bca5609ccc741900e29d1a029c9e803d5d9"
+    },
+    {
+      "order": 225,
+      "path": "supabase/migrations/20261020232109_mr04_request_created_notifications.sql",
+      "github_version": "20261020232109",
+      "git_blob_sha1": "c8d5843c9e18c9ecc93e0ca05d6ca54f8f9bb2be",
+      "source_sha256": "0cb8ebe15e4849ebcf9b1028b6438a8ccd05d7886e0ae29b7efea0a97575cbb7"
+    },
+    {
+      "order": 226,
+      "path": "supabase/migrations/20261020232110_mr04_request_remarks_and_decision_notifications.sql",
+      "github_version": "20261020232110",
+      "git_blob_sha1": "a5547bb60b8f78fcec07887ad2574028ad8534c0",
+      "source_sha256": "fdba784fdfc057d9eddcfd2ce234e04ed537455e3799602033299c2a0f27a23e"
+    },
+    {
+      "order": 227,
+      "path": "supabase/migrations/20261020232111_mr05_private_broadcast_invalidations.sql",
+      "github_version": "20261020232111",
+      "git_blob_sha1": "abe25108119257b96a5aef13c272dd4f1837f4ee",
+      "source_sha256": "64b8bc068a09ed1fb3418db6e8ca3c105fcc1d0e8e88ac0e935f99c9b364ae6d"
+    },
+    {
+      "order": 228,
+      "path": "supabase/migrations/20261020232112_mr05_broadcast_emitter_insert_authority.sql",
+      "github_version": "20261020232112",
+      "git_blob_sha1": "6757aee05aad3d1de1789249834adeefb4c4bb78",
+      "source_sha256": "5b1ce97e2d05b13d225130031302a34530862c94c84fa2bc44bf3c91cc58deb5"
+    },
+    {
+      "order": 229,
+      "path": "supabase/migrations/20261020232113_mr05_notification_broadcast.sql",
+      "github_version": "20261020232113",
+      "git_blob_sha1": "979f6b5562dabccf1bde3bba308f6369952583cf",
+      "source_sha256": "f80d37ac5ba11fe832abb00828f25dba80feeb37b5f2fe692e364624bff6d62c"
+    },
+    {
+      "order": 230,
+      "path": "supabase/migrations/20261020232114_mr05_guest_public_acl_precondition.sql",
+      "github_version": "20261020232114",
+      "git_blob_sha1": "45535d5ee0816a7754a53ece8898a607e8ce0c88",
+      "source_sha256": "48f7d62ffe932315d341050ff5736269c6ece48098970abc1f735c5a381627b9"
+    },
+    {
+      "order": 231,
+      "path": "supabase/migrations/20261020232115_mr05_guest_order_broadcast.sql",
+      "github_version": "20261020232115",
+      "git_blob_sha1": "0a7ee3445534f258f59d8cf71385975ac8fd4be1",
+      "source_sha256": "a727b385f253d2fcb68f7b199e210e1f03273154a3d0883a111bf3aa2e709ee0"
+    },
+    {
+      "order": 232,
+      "path": "supabase/migrations/20261130010000_correct_universal_branch_operating_hours.sql",
+      "github_version": "20261130010000",
+      "git_blob_sha1": "1754e5babd8ada549c10b1b4ecc74097643fc9af",
+      "source_sha256": "7e4cc26faca649691c1fc44850bc6de3b0cea4789703a0bb33ade2d5e201686a"
+    },
+    {
+      "order": 233,
+      "path": "supabase/migrations/20261130020000_prepare_abandoned_draft_sessions.sql",
+      "github_version": "20261130020000",
+      "git_blob_sha1": "437b95ced23fd684ce881ed5e965f8dccd860067",
+      "source_sha256": "713aff90afcbbf9af5a432a3473b00d61b84d90a76d0ad6f77cc232b5582608b"
+    },
+    {
+      "order": 234,
+      "path": "supabase/migrations/20261130030000_prepare_abandoned_draft_cleanup_queue.sql",
+      "github_version": "20261130030000",
+      "git_blob_sha1": "8517ec51bfcb34108f5a6344dda097e2181e03b5",
+      "source_sha256": "5ba5456c7ecb2d4e9b807a0aea4900003033633fd916f1c954080ec31ee01643"
+    },
+    {
+      "order": 235,
+      "path": "supabase/migrations/20261130040000_prepare_exclusive_draft_writers.sql",
+      "github_version": "20261130040000",
+      "git_blob_sha1": "29c976bdabe3849c9015377962bad159e5d0da2f",
+      "source_sha256": "1e0e29c8ac4cb2c046fc007a290741e1eb13e073c1821de8603a5430e7f0c30b"
+    },
+    {
+      "order": 236,
+      "path": "supabase/migrations/20261130050000_reconcile_managed_draft_object_identities.sql",
+      "github_version": "20261130050000",
+      "git_blob_sha1": "c11621a52754741f04813aec112386070feab86a",
+      "source_sha256": "11648d85eefb3fa3876a35948af8221aef538dcf0c125870a8f9199359c31bf6"
+    },
+    {
+      "order": 237,
+      "path": "supabase/migrations/20261130060000_prepare_exact_orphan_attempt_cleanup.sql",
+      "github_version": "20261130060000",
+      "git_blob_sha1": "2ec9fc02ff28c7f10bf0ddd526e593a161ccd02e",
+      "source_sha256": "f0e8475052b4d5a653c103ffdb80592a54e6cfa422a94dacea8cff9a7292c0b4"
+    },
+    {
+      "order": 238,
+      "path": "supabase/migrations/20261130070000_prepare_abandoned_draft_reconciliation.sql",
+      "github_version": "20261130070000",
+      "git_blob_sha1": "31825b479b3a53b7e5cda5a214dce7b0d169464e",
+      "source_sha256": "de839ef71d69cd70b2de4a18ce54e2ae99149c66d575b5283f98a1b2efa44e70"
+    },
+    {
+      "order": 239,
+      "path": "supabase/migrations/20261130080000_bind_managed_storage_receipt_versions.sql",
+      "github_version": "20261130080000",
+      "git_blob_sha1": "ea77edb417a7d52798d96095db6a3def417e0105",
+      "source_sha256": "ffb1e8d260610c14e0084bfeb2d11bb0e7212951f5c1d0f21a8f000936541903"
+    },
+    {
+      "order": 240,
+      "path": "supabase/migrations/20261130090000_extend_reconciliation_schedule_readiness.sql",
+      "github_version": "20261130090000",
+      "git_blob_sha1": "9ef39ec1c17e7cb820d199cf6785eef24eba02d2",
+      "source_sha256": "8ee1eeb0c9cde5b01901331af6150b70b38704b51368651a0198527609e27f75"
+    },
+    {
+      "order": 241,
+      "path": "supabase/migrations/20261130100000_prepare_daily_managed_catalog_scan.sql",
+      "github_version": "20261130100000",
+      "git_blob_sha1": "d8af8eb057851e153bdb984f4345c64d042d3795",
+      "source_sha256": "3cd12867a582d97c03c695d376115883d2e48de24a5866dcd1234aca0d1d774d"
+    },
+    {
+      "order": 242,
+      "path": "supabase/migrations/20261130110000_prepare_storage_api_eventual_cleanup.sql",
+      "github_version": "20261130110000",
+      "git_blob_sha1": "16b1a3b6525f0d0ff4f0875bdf020d41253bcd41",
+      "source_sha256": "36afb5cac729260edf27c961557bffc327e805bbc2514c3dad11b6c3b3153992"
+    },
+    {
+      "order": 243,
+      "path": "supabase/migrations/20261130120000_complete_operational_storage_cleanup.sql",
+      "github_version": "20261130120000",
+      "git_blob_sha1": "d9ac27040a98fe41b2b77a0aa63e74358a97d591",
+      "source_sha256": "e79ec574b257ea9277bb422a149553c87fb40d68a472dc632714ea515438428b"
+    },
+    {
+      "order": 244,
+      "path": "supabase/migrations/20261130130000_add_bounded_historical_qa_cleanup.sql",
+      "github_version": "20261130130000",
+      "git_blob_sha1": "8a1a8f69e3219e17a5e1cd0fed36b6148c851249",
+      "source_sha256": "1a7317a613ce9ad685ca75cb1ab98a39535fda502d071fb0f623204b5d02c257"
+    },
+    {
+      "order": 245,
+      "path": "supabase/migrations/20261130140000_cp03a_protected_guest_schedule_readiness.sql",
+      "github_version": "20261130140000",
+      "git_blob_sha1": "8f994054451c5c5b1bae7b81570d5dccee8ce016",
+      "source_sha256": "15e0a771c9662ed4c628139dbadea808cd5081c737f63724e2acda71bf9c881a"
+    },
+    {
+      "order": 246,
+      "path": "supabase/migrations/20261130150000_cp03a_resolved_write_schedule_readiness.sql",
+      "github_version": "20261130150000",
+      "git_blob_sha1": "c642a6d05bb0f00d4717bf39e40479825f5ebe5f",
+      "source_sha256": "ca558e70f83d9944a624a9e0c5cba20605d60a5445d6dccc1eb6ac41e041bc91"
+    },
+    {
+      "order": 247,
+      "path": "supabase/migrations/20261130160000_cp03a_final_scheduler_readiness.sql",
+      "github_version": "20261130160000",
+      "git_blob_sha1": "0f12a7308005200644ed4b567dd0538a951e4776",
+      "source_sha256": "59f7f93f8f4c48e515565b0486c801405c0e9b90ac1fea9f9472d833aeed6317"
+    },
+    {
+      "order": 248,
+      "path": "supabase/migrations/20261130170000_cp03a_exclusive_legacy_writer_boundary.sql",
+      "github_version": "20261130170000",
+      "git_blob_sha1": "00201fd0bd782b8662e88d03105f22b5432383e4",
+      "source_sha256": "7057406060a46571d49daeda2e9d878e1a6680aacd57d658eb06873ab2af7350"
+    },
+    {
+      "order": 249,
+      "path": "supabase/migrations/20261130190000_eventual_abandoned_cleanup_retry.sql",
+      "github_version": "20261130190000",
+      "git_blob_sha1": "87bc61074db974184d4fc7a63d0cdcd34b9a0d06",
+      "source_sha256": "66121aed1926915f0707f3ddcd08b3f242d639b5afb5c15a78deb0549a7d5e10"
+    },
+    {
+      "order": 250,
+      "path": "supabase/migrations/20261130200000_extend_managed_guest_eventual_retry.sql",
+      "github_version": "20261130200000",
+      "git_blob_sha1": "8e2c974c88d4974840bb6a25787a568658188142",
+      "source_sha256": "044abe672de9bfba69dca1a5779a1174059bcc0975d2cac61b4a1d9b19516870"
+    },
+    {
+      "order": 251,
+      "path": "supabase/migrations/20261130210000_extend_legacy_and_orphan_eventual_cleanup.sql",
+      "github_version": "20261130210000",
+      "git_blob_sha1": "ed2ddb61a03b557b63318cd69b6fc595be6065d7",
+      "source_sha256": "e18b4d52eba3f859a3a3042e80d078177a4a09df75ddd61e6933fd5e091c606e"
+    },
+    {
+      "order": 252,
+      "path": "supabase/migrations/20261026110000_cp03a_unified_queue_handoff.sql",
+      "github_version": "20261026110000",
+      "git_blob_sha1": "e690726325de76d838c933304bb1c3a7a2c8d8c3",
+      "source_sha256": "8f1cdbde21c1b80d9b6c4b674ec100d1ecb576cfec0d4300092c2e8fda7fbe5a"
+    },
+    {
+      "order": 253,
+      "path": "supabase/migrations/20261026113000_cp03a_bridge_restricted_columns.sql",
+      "github_version": "20261026113000",
+      "git_blob_sha1": "7e6dd31181622579000dcf95e329ce4d100ad87b",
+      "source_sha256": "53d3c1c81730400eb1b6bce133f41db61b95ead8a268f0842f0b917d790253a4"
+    },
+    {
+      "order": 254,
+      "path": "supabase/migrations/20261026123000_cp03a_integrated_legacy_admission.sql",
+      "github_version": "20261026123000",
+      "git_blob_sha1": "a8b7cdb3c6f67bf6cf59f4d2b3dfc25c925841c4",
+      "source_sha256": "90e187d000b609b8e1cc5d0e17812e34154da23e875295c39db25799e0bbfb80"
+    },
+    {
+      "order": 255,
+      "path": "supabase/migrations/20261026130000_cp03a_record_verified_physical_absence.sql",
+      "github_version": "20261026130000",
+      "git_blob_sha1": "7517a179a1c24a907233ac820876c8dbc164db74",
+      "source_sha256": "398d8ecd2b3672b7283f6158bed947839eb2620d6aed0687087c4a6972cf4e24"
+    },
+    {
+      "order": 256,
+      "path": "supabase/migrations/20261026133000_cp03a_avoid_repeated_legacy_catalog_scans.sql",
+      "github_version": "20261026133000",
+      "git_blob_sha1": "7ed546bf0eae80657c20b405ecfd417c64263278",
+      "source_sha256": "bc4471bdc909797294364d748f55c5c2ec3eb06c97361b66ffd5cf1d55fc6a1b"
+    }
+  ],
+  "hosted_version_aliases": [
+    {
+      "github_path": "supabase/migrations/20261130200000_extend_managed_guest_eventual_retry.sql",
+      "github_version": "20261130200000",
+      "source_sha256": "044abe672de9bfba69dca1a5779a1174059bcc0975d2cac61b4a1d9b19516870",
+      "hosted_version": "20261026014455",
+      "source_body_equivalence": "VERIFIED_RETAINED_EVIDENCE",
+      "equivalence_method": "Exact GitHub UTF-8 body equals authenticated applied statements array joined with LF; no SQL normalization.",
+      "evidence_file": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\mr09-encryption-verify-6b27e10a\\hosted-equivalence.json",
+      "evidence_sha256": "74d94dd9c3a80703c61c63c5798ee5a2a9420d6dddb51ab53813400953c28748",
+      "current_hosted_ledger_recheck": "NOT_EXECUTED"
+    },
+    {
+      "github_path": "supabase/migrations/20261130210000_extend_legacy_and_orphan_eventual_cleanup.sql",
+      "github_version": "20261130210000",
+      "source_sha256": "e18b4d52eba3f859a3a3042e80d078177a4a09df75ddd61e6933fd5e091c606e",
+      "hosted_version": "20261026014505",
+      "source_body_equivalence": "VERIFIED_RETAINED_EVIDENCE",
+      "equivalence_method": "Exact GitHub UTF-8 body equals authenticated applied statements array joined with LF; no SQL normalization.",
+      "evidence_file": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\mr09-encryption-verify-6b27e10a\\hosted-equivalence.json",
+      "evidence_sha256": "74d94dd9c3a80703c61c63c5798ee5a2a9420d6dddb51ab53813400953c28748",
+      "current_hosted_ledger_recheck": "NOT_EXECUTED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026110000_cp03a_unified_queue_handoff.sql",
+      "github_version": "20261026110000",
+      "source_sha256": "8f1cdbde21c1b80d9b6c4b674ec100d1ecb576cfec0d4300092c2e8fda7fbe5a",
+      "hosted_version": "20261026022757",
+      "source_body_equivalence": "VERIFIED_RETAINED_EVIDENCE",
+      "equivalence_method": "Exact GitHub UTF-8 body equals authenticated applied statements array joined with LF; no SQL normalization.",
+      "evidence_file": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\mr09-encryption-verify-6b27e10a\\hosted-equivalence.json",
+      "evidence_sha256": "74d94dd9c3a80703c61c63c5798ee5a2a9420d6dddb51ab53813400953c28748",
+      "current_hosted_ledger_recheck": "NOT_EXECUTED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026113000_cp03a_bridge_restricted_columns.sql",
+      "github_version": "20261026113000",
+      "source_sha256": "53d3c1c81730400eb1b6bce133f41db61b95ead8a268f0842f0b917d790253a4",
+      "hosted_version": "20261026023518",
+      "source_body_equivalence": "VERIFIED_RETAINED_EVIDENCE",
+      "equivalence_method": "Exact GitHub UTF-8 body equals authenticated applied statements array joined with LF; no SQL normalization.",
+      "evidence_file": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\mr09-encryption-verify-6b27e10a\\hosted-equivalence.json",
+      "evidence_sha256": "74d94dd9c3a80703c61c63c5798ee5a2a9420d6dddb51ab53813400953c28748",
+      "current_hosted_ledger_recheck": "NOT_EXECUTED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026123000_cp03a_integrated_legacy_admission.sql",
+      "github_version": "20261026123000",
+      "source_sha256": "90e187d000b609b8e1cc5d0e17812e34154da23e875295c39db25799e0bbfb80",
+      "hosted_version": "20261026035700",
+      "source_body_equivalence": "UNVERIFIED",
+      "hosted_identity_status": "PREVIOUSLY_OBSERVED_NOT_REAUTHENTICATED",
+      "required_evidence": "Authenticated read-only applied migration identity and complete ordered SQL body; independently compare exact bytes or explicitly approved statements-join serialization.",
+      "release_action": "STOP_UNTIL_AUTHENTICATED_AND_VERIFIED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026130000_cp03a_record_verified_physical_absence.sql",
+      "github_version": "20261026130000",
+      "source_sha256": "398d8ecd2b3672b7283f6158bed947839eb2620d6aed0687087c4a6972cf4e24",
+      "hosted_version": "20261026041524",
+      "source_body_equivalence": "UNVERIFIED",
+      "hosted_identity_status": "PREVIOUSLY_OBSERVED_NOT_REAUTHENTICATED",
+      "required_evidence": "Authenticated read-only applied migration identity and complete ordered SQL body; independently compare exact bytes or explicitly approved statements-join serialization.",
+      "release_action": "STOP_UNTIL_AUTHENTICATED_AND_VERIFIED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026133000_cp03a_avoid_repeated_legacy_catalog_scans.sql",
+      "github_version": "20261026133000",
+      "source_sha256": "bc4471bdc909797294364d748f55c5c2ec3eb06c97361b66ffd5cf1d55fc6a1b",
+      "hosted_version": null,
+      "source_body_equivalence": "UNVERIFIED",
+      "hosted_identity_status": "UNKNOWN",
+      "required_evidence": "Authenticated read-only applied migration identity and complete ordered SQL body; independently compare exact bytes or explicitly approved statements-join serialization.",
+      "release_action": "STOP_UNTIL_AUTHENTICATED_AND_VERIFIED"
+    }
+  ],
+  "mr09_forward_order": [
+    {
+      "order": 1,
+      "path": "mr09-drafts/database/manual-origin-and-draft-creation.sql.draft",
+      "provisional_version": "20261201010000",
+      "source_sha256": "9aca7e48da2c4b1cb0484ff11a751487d98bcff094016ea597a916c33bd4b6fc",
+      "requires": "all_256_canonical_logical_migrations",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 2,
+      "path": "mr09-drafts/database/manual-active-draft-continuity.sql.draft",
+      "provisional_version": "20261201020000",
+      "source_sha256": "29d1b1dbd7a89b721785a73ea3abab8e7e568583dd6f833fef7785dd778555af",
+      "requires": "20261201010000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 3,
+      "path": "mr09-drafts/database/20261201021000_manual_terminal_authority.sql.draft",
+      "provisional_version": "20261201021000",
+      "source_sha256": "bd859905c4e43507bd468d2b264405ac011ea55d970126a3df74f223abf666a6",
+      "requires": "20261201020000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 4,
+      "path": "mr09-drafts/database/20261201030000_manual_managed_writer.sql.draft",
+      "provisional_version": "20261201030000",
+      "source_sha256": "308f3d9ecf257d19f830791ab5257033ed2ea078518b19f06ba4c989cb53ae3e",
+      "requires": "20261201021000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 5,
+      "path": "mr09-drafts/database/20261201040000_manual_upload_capabilities.sql.draft",
+      "provisional_version": "20261201040000",
+      "source_sha256": "2a2e4ae28ba53e8a96a0db7a49793173e9efaae4228ed990a0febe630553fa6f",
+      "requires": "20261201030000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 6,
+      "path": "mr09-drafts/database/20261201041000_manual_capability_writer_fence.sql.draft",
+      "provisional_version": "20261201041000",
+      "source_sha256": "04897e0c48a0fc61763e9ca604741809f8dab0fe002eca255e9c98e33031ee1b",
+      "requires": "20261201040000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 7,
+      "path": "mr09-drafts/database/20261201042000_manual_upload_link_redisplay.sql.draft",
+      "provisional_version": "20261201042000",
+      "source_sha256": "46db4dbd95f12f6a8f3b944d4e82cbf242f4d7d949d1e87875394969772c49b8",
+      "requires": "20261201041000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 8,
+      "path": "mr09-drafts/database/20261201050000_manual_service_adapters.sql.draft",
+      "provisional_version": "20261201050000",
+      "source_sha256": "525966bbac407fd0c77772c492e60a6278515d46f93fca2dff0862bc627ebd2f",
+      "requires": "20261201042000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 9,
+      "path": "mr09-drafts/database/20261201060000_manual_counter_confirmation.sql.draft",
+      "provisional_version": "20261201060000",
+      "source_sha256": "27890d266aa97531afe68b1372855ac48fed98356bfaa7a590ffcf81febfe1b9",
+      "requires": "20261201050000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 10,
+      "path": "mr09-drafts/database/20261201070000_manual_production_and_retention.sql.draft",
+      "provisional_version": "20261201070000",
+      "source_sha256": "c296900087501725df538975acb204ec949206cbacdd0dc3c833990535fd6390",
+      "requires": "20261201060000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 11,
+      "path": "mr09-drafts/database/20261201080000_manual_origin_reporting.sql.draft",
+      "provisional_version": "20261201080000",
+      "source_sha256": "3f76ca293b14359f4c6436e3070f2037ceea645a651af2421439afbbedc94ad4",
+      "requires": "20261201070000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    },
+    {
+      "order": 12,
+      "path": "mr09-drafts/database/20261201090000_manual_draft_invalidation.sql.draft",
+      "provisional_version": "20261201090000",
+      "source_sha256": "be27c15d4ab2ab28d9b38d3e9aeaaaca33516599d6eacf1761781a2919268624",
+      "requires": "20261201080000",
+      "activation": "DRAFT_ONLY_NOT_AUTHORIZED_FOR_EXECUTION"
+    }
+  ],
+  "mandatory_preflight_decisions": [
+    "STOP on unknown, duplicate or conflicting ledger identity; never infer equivalence from names or catalog effects.",
+    "All seven aliases must have independently authenticated source-body equivalence before release.",
+    "Existing-host target: verified aliases are recognized as already applied; never execute equivalent SQL under a second version.",
+    "Fresh-install target: use the exact approved dependency order; filename sorting and ordinary db push are not approved.",
+    "No automatic history repair. Any ledger representation or dependency-aware runner requires separate Architecture/Human authorization.",
+    "All MR-09 prerequisites must be satisfied; all MR-09 versions and equivalent bodies must be absent before this first package installation.",
+    "After any source change, generate a new manifest revision and approval; do not edit this sealed artifact."
+  ]
+}

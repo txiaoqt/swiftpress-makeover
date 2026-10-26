@@ -1,0 +1,68 @@
+'use server'
+
+import { unstable_rethrow } from 'next/navigation'
+import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
+import { isManualDraftId } from '../../../../lib/staff/manual-drafts'
+import { manualRecord, type ManualActionResult, type ManualDocumentPage } from '../../../../lib/staff/manual-contract'
+import { manualRpc, manualFileContractsForStaff, readManualFiles, validateManualFile, readManualConfiguration, manualCost, manualPaymentReview, requireManualOutcome } from '../../../../lib/staff/manual-operations'
+import { manualLinkForStaff } from '../../../../lib/staff/manual-link-server'
+
+async function staff<T>(operation:()=>Promise<T>):Promise<ManualActionResult<T>> {
+  await requireBranchAdmin()
+  try { return {ok:true,value:await operation()} } catch(error) { unstable_rethrow(error); return {ok:false,message:error instanceof Error?error.message:'Manual operation unavailable.'} }
+}
+export async function readManualFilesAction(id:string) { return staff(()=>readManualFiles(id)) }
+export async function issueManualFileAction(id:string,name:string,mime:string,size:number) {
+  return staff(async()=>{const r=await (await manualFileContractsForStaff(id)).issueDirect(name,mime,size);if(r.status!=='available')throw new Error('Shared Manual upload admission is not installed.');return r.value})
+}
+export async function registerManualFileAction(id:string,attemptId:string) {
+  return staff(async()=>{const r=await (await manualFileContractsForStaff(id)).register(attemptId);if(r.status!=='available')throw new Error('Protected registration is not installed.');return r.value})
+}
+export async function recoverManualFilesAction(id:string) {
+  return staff(async()=>{const r=await (await manualFileContractsForStaff(id)).recover();if(r.status!=='available')throw new Error('Protected upload recovery is not installed.');return r.value})
+}
+export async function cancelManualUploadAction(id:string,attemptId:string) {
+  return staff(async()=>{const r=await (await manualFileContractsForStaff(id)).cancel(attemptId);if(r.status!=='available')throw new Error('Protected upload cancellation is not installed.');return r.value})
+}
+export async function validateManualFileAction(id:string,fileId:string) { return staff(()=>validateManualFile(id,fileId)) }
+export async function readManualLinkAction(id:string) { return staff(()=>manualLinkForStaff(id,false)) }
+export async function issueManualLinkAction(id:string) {
+  return staff(async()=>{
+    const link=await manualLinkForStaff(id,true)
+    if(!link)throw new Error('Temporary upload access unavailable.')
+    return link
+  })
+}
+export async function requestManualAnalysisAction(id:string) { return staff(()=>manualRpc('request_manual_file_analysis',{p_submission_id:id})) }
+export async function readManualConfigurationAction(id:string) { return staff(async()=>{
+  const configuration=await readManualConfiguration(id)
+  const pages=await manualRpc('get_manual_document_pages',{p_submission_id:id})
+  if(!Array.isArray(pages)||pages.some(p=>!manualRecord(p)||!isManualDraftId(p.file_id)||!Number.isSafeInteger(p.page_number)||Number(p.page_number)<1||typeof p.is_blank!=='boolean'))throw new Error('Invalid trusted document page contract.')
+  return {configuration,pages:pages as ManualDocumentPage[]}
+}) }
+export async function saveManualConfigurationAction(id:string,configuration:Record<string,unknown>) {
+  return staff(async()=>{
+    if(!isManualDraftId(id)||!manualRecord(configuration)||JSON.stringify(configuration).length>128_000)throw new Error('Invalid service configuration.')
+    const keys=['paper_size','paper_stock','quantity','finishing_code','folder_quantity','lamination_targets','book_title_line_count','book_name_count','mode','option_code','material','add_ons','name_to_display']
+    const c:Record<string,unknown>={}
+    for(const key of keys)if(Object.hasOwn(configuration,key))c[key]=configuration[key]
+    await manualRpc('set_manual_service_configuration',{p_submission_id:id,p_configuration:c})
+    return manualCost(id,'calculate')
+  })
+}
+export async function readManualCostAction(id:string) { return staff(()=>manualCost(id,'preview')) }
+export async function lockManualQuoteAction(id:string) { return staff(()=>manualCost(id,'lock')) }
+export async function readManualPaymentAction(id:string) { return staff(()=>manualPaymentReview(id)) }
+export async function confirmManualPaymentAction(id:string,requestId:string,method:'cash'|'gcash_counter',verified:boolean,fingerprint:string) {
+  return staff(async()=>requireManualOutcome(await manualRpc('confirm_manual_counter_order',{
+    p_submission_id:id,p_request_id:requestId,p_method:method,p_verified:verified,p_quote_fingerprint:fingerprint,
+  })))
+}
+export async function closeManualDraftAction(id:string,requestId:string) {
+  return staff(async()=>{
+    if(!isManualDraftId(id)||!isManualDraftId(requestId))throw new Error('Invalid explicit closure request.')
+    const r=await manualRpc('close_unpaid_manual_submission',{p_submission_id:id,p_request_id:requestId})
+    if(!manualRecord(r)||r.submission_id!==id||r.status!=='expired'||r.reason!=='abandoned'||typeof r.closed_at!=='string'||!Number.isFinite(Date.parse(r.closed_at)))throw new Error('Terminal outcome is uncertain. Refresh this draft before retrying.')
+    return {closedAt:r.closed_at}
+  })
+}

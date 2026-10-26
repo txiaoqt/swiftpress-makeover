@@ -2,9 +2,12 @@ const detail = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const orderDetail = new RegExp(`^/staff/orders/${detail}$`)
 const tarpaulinDetail = new RegExp(`^/staff/tarpaulin/${detail}$`)
 const batchDetail = new RegExp(`^/staff/job-batches/${detail}$`)
+const manualDetail = new RegExp(`^/staff/orders/create-manual/${detail}$`)
 
 export function staffB3Topics(path: string, branchId: string): string[] {
   const branch = `swiftpress:branch:${branchId}`
+  if (path === '/staff/orders/create-manual') return [branch]
+  if (manualDetail.test(path)) return [branch, 'swiftpress:configuration']
   if (path === '/staff' || path === '/staff/orders' || orderDetail.test(path)) return [branch]
   if (path === '/staff/reports' || path === '/staff/standard-operations' || path === '/staff/tarpaulin'
     || tarpaulinDetail.test(path)

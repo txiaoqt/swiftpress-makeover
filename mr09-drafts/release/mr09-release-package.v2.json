@@ -1,0 +1,226 @@
+{
+  "schema_version": 2,
+  "status": "LOCAL_PREPARATION_ONLY_NOT_EXECUTED",
+  "option": "B_CURRENT_STATE_PREFLIGHT",
+  "canonical_commit": "66acb9100e2d1805c8ce87877590301953c44a6b",
+  "canonical_count": 256,
+  "previous_manifest_sha256": "5714efc883bff78cf64e5b9af1d2405d72ea12173c0527bdc6f317a6b5852b18",
+  "historical_aliases": [
+    {
+      "github_path": "supabase/migrations/20261130200000_extend_managed_guest_eventual_retry.sql",
+      "github_version": "20261130200000",
+      "source_sha256": "044abe672de9bfba69dca1a5779a1174059bcc0975d2cac61b4a1d9b19516870",
+      "hosted_version": "20261026014455",
+      "source_body_equivalence": "VERIFIED_RETAINED_EVIDENCE",
+      "equivalence_method": "Exact GitHub UTF-8 body equals authenticated applied statements array joined with LF; no SQL normalization.",
+      "evidence_file": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\mr09-encryption-verify-6b27e10a\\hosted-equivalence.json",
+      "evidence_sha256": "74d94dd9c3a80703c61c63c5798ee5a2a9420d6dddb51ab53813400953c28748",
+      "current_hosted_ledger_recheck": "NOT_EXECUTED"
+    },
+    {
+      "github_path": "supabase/migrations/20261130210000_extend_legacy_and_orphan_eventual_cleanup.sql",
+      "github_version": "20261130210000",
+      "source_sha256": "e18b4d52eba3f859a3a3042e80d078177a4a09df75ddd61e6933fd5e091c606e",
+      "hosted_version": "20261026014505",
+      "source_body_equivalence": "VERIFIED_RETAINED_EVIDENCE",
+      "equivalence_method": "Exact GitHub UTF-8 body equals authenticated applied statements array joined with LF; no SQL normalization.",
+      "evidence_file": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\mr09-encryption-verify-6b27e10a\\hosted-equivalence.json",
+      "evidence_sha256": "74d94dd9c3a80703c61c63c5798ee5a2a9420d6dddb51ab53813400953c28748",
+      "current_hosted_ledger_recheck": "NOT_EXECUTED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026110000_cp03a_unified_queue_handoff.sql",
+      "github_version": "20261026110000",
+      "source_sha256": "8f1cdbde21c1b80d9b6c4b674ec100d1ecb576cfec0d4300092c2e8fda7fbe5a",
+      "hosted_version": "20261026022757",
+      "source_body_equivalence": "VERIFIED_RETAINED_EVIDENCE",
+      "equivalence_method": "Exact GitHub UTF-8 body equals authenticated applied statements array joined with LF; no SQL normalization.",
+      "evidence_file": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\mr09-encryption-verify-6b27e10a\\hosted-equivalence.json",
+      "evidence_sha256": "74d94dd9c3a80703c61c63c5798ee5a2a9420d6dddb51ab53813400953c28748",
+      "current_hosted_ledger_recheck": "NOT_EXECUTED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026113000_cp03a_bridge_restricted_columns.sql",
+      "github_version": "20261026113000",
+      "source_sha256": "53d3c1c81730400eb1b6bce133f41db61b95ead8a268f0842f0b917d790253a4",
+      "hosted_version": "20261026023518",
+      "source_body_equivalence": "VERIFIED_RETAINED_EVIDENCE",
+      "equivalence_method": "Exact GitHub UTF-8 body equals authenticated applied statements array joined with LF; no SQL normalization.",
+      "evidence_file": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\mr09-encryption-verify-6b27e10a\\hosted-equivalence.json",
+      "evidence_sha256": "74d94dd9c3a80703c61c63c5798ee5a2a9420d6dddb51ab53813400953c28748",
+      "current_hosted_ledger_recheck": "NOT_EXECUTED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026123000_cp03a_integrated_legacy_admission.sql",
+      "github_version": "20261026123000",
+      "source_sha256": "90e187d000b609b8e1cc5d0e17812e34154da23e875295c39db25799e0bbfb80",
+      "hosted_version": "20261026035700",
+      "source_body_equivalence": "UNVERIFIED",
+      "hosted_identity_status": "PREVIOUSLY_OBSERVED_NOT_REAUTHENTICATED",
+      "required_evidence": "Authenticated read-only applied migration identity and complete ordered SQL body; independently compare exact bytes or explicitly approved statements-join serialization.",
+      "release_action": "STOP_UNTIL_AUTHENTICATED_AND_VERIFIED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026130000_cp03a_record_verified_physical_absence.sql",
+      "github_version": "20261026130000",
+      "source_sha256": "398d8ecd2b3672b7283f6158bed947839eb2620d6aed0687087c4a6972cf4e24",
+      "hosted_version": "20261026041524",
+      "source_body_equivalence": "UNVERIFIED",
+      "hosted_identity_status": "PREVIOUSLY_OBSERVED_NOT_REAUTHENTICATED",
+      "required_evidence": "Authenticated read-only applied migration identity and complete ordered SQL body; independently compare exact bytes or explicitly approved statements-join serialization.",
+      "release_action": "STOP_UNTIL_AUTHENTICATED_AND_VERIFIED"
+    },
+    {
+      "github_path": "supabase/migrations/20261026133000_cp03a_avoid_repeated_legacy_catalog_scans.sql",
+      "github_version": "20261026133000",
+      "source_sha256": "bc4471bdc909797294364d748f55c5c2ec3eb06c97361b66ffd5cf1d55fc6a1b",
+      "hosted_version": null,
+      "source_body_equivalence": "UNVERIFIED",
+      "hosted_identity_status": "UNKNOWN",
+      "required_evidence": "Authenticated read-only applied migration identity and complete ordered SQL body; independently compare exact bytes or explicitly approved statements-join serialization.",
+      "release_action": "STOP_UNTIL_AUTHENTICATED_AND_VERIFIED"
+    }
+  ],
+  "mr09_forward_order": [
+    {
+      "order": 1,
+      "version": "20261201010000",
+      "source": "mr09-drafts/database/manual-origin-and-draft-creation.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201010000_manual_origin_and_draft_creation.sql",
+      "sha256": "9aca7e48da2c4b1cb0484ff11a751487d98bcff094016ea597a916c33bd4b6fc",
+      "requires": "all_256_canonical_logical_migrations",
+      "bytes": 20055
+    },
+    {
+      "order": 2,
+      "version": "20261201020000",
+      "source": "mr09-drafts/database/manual-active-draft-continuity.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201020000_manual_active_draft_continuity.sql",
+      "sha256": "29d1b1dbd7a89b721785a73ea3abab8e7e568583dd6f833fef7785dd778555af",
+      "requires": "20261201010000",
+      "bytes": 8456
+    },
+    {
+      "order": 3,
+      "version": "20261201021000",
+      "source": "mr09-drafts/database/20261201021000_manual_terminal_authority.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201021000_manual_terminal_authority.sql",
+      "sha256": "bd859905c4e43507bd468d2b264405ac011ea55d970126a3df74f223abf666a6",
+      "requires": "20261201020000",
+      "bytes": 13248
+    },
+    {
+      "order": 4,
+      "version": "20261201030000",
+      "source": "mr09-drafts/database/20261201030000_manual_managed_writer.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201030000_manual_managed_writer.sql",
+      "sha256": "308f3d9ecf257d19f830791ab5257033ed2ea078518b19f06ba4c989cb53ae3e",
+      "requires": "20261201021000",
+      "bytes": 22417
+    },
+    {
+      "order": 5,
+      "version": "20261201040000",
+      "source": "mr09-drafts/database/20261201040000_manual_upload_capabilities.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201040000_manual_upload_capabilities.sql",
+      "sha256": "2a2e4ae28ba53e8a96a0db7a49793173e9efaae4228ed990a0febe630553fa6f",
+      "requires": "20261201030000",
+      "bytes": 12690
+    },
+    {
+      "order": 6,
+      "version": "20261201041000",
+      "source": "mr09-drafts/database/20261201041000_manual_capability_writer_fence.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201041000_manual_capability_writer_fence.sql",
+      "sha256": "04897e0c48a0fc61763e9ca604741809f8dab0fe002eca255e9c98e33031ee1b",
+      "requires": "20261201040000",
+      "bytes": 12320
+    },
+    {
+      "order": 7,
+      "version": "20261201042000",
+      "source": "mr09-drafts/database/20261201042000_manual_upload_link_redisplay.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201042000_manual_upload_link_redisplay.sql",
+      "sha256": "46db4dbd95f12f6a8f3b944d4e82cbf242f4d7d949d1e87875394969772c49b8",
+      "requires": "20261201041000",
+      "bytes": 13161
+    },
+    {
+      "order": 8,
+      "version": "20261201050000",
+      "source": "mr09-drafts/database/20261201050000_manual_service_adapters.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201050000_manual_service_adapters.sql",
+      "sha256": "525966bbac407fd0c77772c492e60a6278515d46f93fca2dff0862bc627ebd2f",
+      "requires": "20261201042000",
+      "bytes": 68174
+    },
+    {
+      "order": 9,
+      "version": "20261201060000",
+      "source": "mr09-drafts/database/20261201060000_manual_counter_confirmation.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201060000_manual_counter_confirmation.sql",
+      "sha256": "27890d266aa97531afe68b1372855ac48fed98356bfaa7a590ffcf81febfe1b9",
+      "requires": "20261201050000",
+      "bytes": 12844
+    },
+    {
+      "order": 10,
+      "version": "20261201070000",
+      "source": "mr09-drafts/database/20261201070000_manual_production_and_retention.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201070000_manual_production_and_retention.sql",
+      "sha256": "c296900087501725df538975acb204ec949206cbacdd0dc3c833990535fd6390",
+      "requires": "20261201060000",
+      "bytes": 26453
+    },
+    {
+      "order": 11,
+      "version": "20261201080000",
+      "source": "mr09-drafts/database/20261201080000_manual_origin_reporting.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201080000_manual_origin_reporting.sql",
+      "sha256": "3f76ca293b14359f4c6436e3070f2037ceea645a651af2421439afbbedc94ad4",
+      "requires": "20261201070000",
+      "bytes": 5739
+    },
+    {
+      "order": 12,
+      "version": "20261201090000",
+      "source": "mr09-drafts/database/20261201090000_manual_draft_invalidation.sql.draft",
+      "artifact": "mr09-drafts/release/migrations/20261201090000_manual_draft_invalidation.sql",
+      "sha256": "be27c15d4ab2ab28d9b38d3e9aeaaaca33516599d6eacf1761781a2919268624",
+      "requires": "20261201080000",
+      "bytes": 5406
+    }
+  ],
+  "integration_preview_sha256": "831f451bdd3c9637c0f854f2a7a1d63e54a951e2870f24f971586bd103b44111",
+  "preflight_result": "NOT_EXECUTED",
+  "hosted_read_or_write_this_package": false,
+  "release_documents": [
+    {
+      "path": "INTEGRATION-PREVIEW.md",
+      "sha256": "5cc3a0c058ac0607627c8307fbdba86b1510ed438f2de02a7dad2ce11fe67e97"
+    },
+    {
+      "path": "OPTION-B-PREFLIGHT.md",
+      "sha256": "2cff3fbece282b41fe046a7abaa25d131a7f2c86c26c5a5f0d4ed7c44e699068"
+    },
+    {
+      "path": "OPTION-B-READONLY-PROBE.sql",
+      "sha256": "19a120ca7ea06050b2492b53d23141d533b58f7db0e39711bf8485b8b6000715"
+    },
+    {
+      "path": "CONTROLLED-ROLLOUT.md",
+      "sha256": "6c62e319ba3c830b6e241d8faf42a8867cda9e6a61a3e8023eeef0f7884ee3c7"
+    }
+  ],
+  "application_inventory_sha256": "85a1d9ad74d745504730fb9c090e4efdf9241ff21819ad732e90f7cddf85a6e0",
+  "canonical_reference_blobs": [
+    {
+      "path": "reference/canonical-orders-page.tsx.txt",
+      "git_blob_sha1": "c80d2029d647c1b0df5a6b190d4c72aac4f43996"
+    },
+    {
+      "path": "reference/canonical-b3-route-topics.ts.txt",
+      "git_blob_sha1": "b0ee66418add19460066333b5947e67adf29641b"
+    }
+  ]
+}

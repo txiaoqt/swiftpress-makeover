@@ -1,0 +1,127 @@
+-- UNNUMBERED / UNEXECUTED. Current canonical 252 (order reconciliation required) + MR09 through 042000.
+-- SQL verifies atomic evidence storage/security, NOT cryptographic validity.
+-- Format-only synthetic ciphertext below is test-only; Node tests exercise AES-GCM.
+BEGIN;
+SET LOCAL lock_timeout='3s';SET LOCAL statement_timeout='60s';
+SET LOCAL search_path=extensions,public,pg_catalog;
+DO $guard$ BEGIN
+ IF current_user<>'postgres' OR current_setting('swiftpress.verification_exclusive',true) IS DISTINCT FROM 'mr09_operational'
+  OR to_regprocedure('public.manual_upload_link_envelope(uuid,uuid,boolean,uuid,text,text)') IS NULL THEN
+  RAISE EXCEPTION 'Exclusive disposable redisplay target required' USING ERRCODE='55000'; END IF;
+END $guard$;
+SELECT no_plan();
+CREATE TEMP TABLE mr09_redisplay_test_members ON COMMIT DROP AS
+ SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_auth_members;
+CREATE TEMP TABLE mr09_redisplay_test_functions ON COMMIT DROP AS SELECT oid,to_jsonb(p) state FROM pg_proc p WHERE oid IN (
+ 'public.claim_managed_draft_write(uuid,text)'::regprocedure,
+ 'public.start_managed_draft_storage_write(uuid,uuid)'::regprocedure,
+ 'swiftpress_abandoned_drafts.register_upload(uuid)'::regprocedure,
+ 'public.swiftpress_mr08_guard_submission()'::regprocedure,'public.swiftpress_mr08_guard_payment()'::regprocedure);
+SELECT ok((SELECT proowner='swiftpress_function_owner'::regrole AND prosecdef
+ AND proconfig=ARRAY['search_path=pg_catalog','lock_timeout=3s']::text[] FROM pg_proc
+ WHERE oid='public.manual_upload_link_envelope(uuid,uuid,boolean,uuid,text,text)'::regprocedure),'protected server envelope owner/settings');
+SELECT is(to_regrole('swiftpress_manual_secret_owner'),NULL::regrole,'no new secret role');
+SELECT is(to_regprocedure('swiftpress_manual.crypt_upload_token(text,boolean)'),NULL::regprocedure,'no database cryptography helper');
+SELECT ok(NOT has_schema_privilege('swiftpress_function_owner','public','CREATE'),'temporary CREATE restored');
+SELECT ok(NOT has_function_privilege('authenticated','public.manual_upload_link_envelope(uuid,uuid,boolean,uuid,text,text)','EXECUTE')
+ AND NOT has_function_privilege('anon','public.manual_upload_link_envelope(uuid,uuid,boolean,uuid,text,text)','EXECUTE')
+ AND has_function_privilege('service_role','public.manual_upload_link_envelope(uuid,uuid,boolean,uuid,text,text)','EXECUTE'),'only trusted service can submit/retrieve evidence');
+SELECT ok(NOT has_any_column_privilege('authenticated','swiftpress_manual.capabilities','SELECT')
+ AND NOT has_any_column_privilege('service_role','swiftpress_manual.capabilities','SELECT'),'no direct ciphertext/digest read');
+DO $fixtures$ DECLARE label text;
+BEGIN
+ FOREACH label IN ARRAY ARRAY['branch','other_branch','admin','other_admin','request','terminal_request'] LOOP
+  PERFORM set_config('swiftpress_test.redisplay_'||label,gen_random_uuid()::text,true);
+ END LOOP;
+ PERFORM set_config('request.jwt.claim.sub','',true);PERFORM set_config('request.jwt.claims','{}',true);
+END $fixtures$;
+INSERT INTO public.branches(id,name,address,is_active,operating_hours)
+SELECT current_setting('swiftpress_test.redisplay_'||label)::uuid,'MR09 redisplay '||label,'Disposable fixture',true,
+ (SELECT jsonb_object_agg(d::text,'{"open":"00:00","close":"24:00"}'::jsonb) FROM generate_series(1,7) d)
+FROM (VALUES('branch'),('other_branch')) v(label);
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+SELECT current_setting('swiftpress_test.redisplay_'||label)::uuid,'authenticated','authenticated',
+ 'mr09-redisplay-'||current_setting('swiftpress_test.redisplay_'||label)||'@example.invalid','',now(),'{}','{}',now(),now()
+FROM (VALUES('admin'),('other_admin')) v(label);
+INSERT INTO public.profiles(id,full_name,role,branch_id,is_active)
+SELECT current_setting('swiftpress_test.redisplay_'||label)::uuid,'MR09 redisplay '||label,'branch_admin',
+ current_setting('swiftpress_test.redisplay_'||CASE WHEN label='admin' THEN 'branch' ELSE 'other_branch' END)::uuid,true
+FROM (VALUES('admin'),('other_admin')) v(label);
+DO $claims$ BEGIN PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.redisplay_admin'),'role','authenticated')::text,true);END $claims$;
+SET LOCAL ROLE authenticated;
+DO $create$ BEGIN PERFORM set_config('swiftpress_test.redisplay_submission',public.create_manual_order_submission('book_binding',current_setting('swiftpress_test.redisplay_request')::uuid)::text,true);END $create$;
+
+SELECT throws_ok($q$SELECT public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,false,NULL,NULL,NULL)$q$,'42501',NULL,'authenticated cannot call service envelope');
+SELECT throws_ok($q$SELECT public.issue_manual_upload_link(current_setting('swiftpress_test.redisplay_submission')::uuid,clock_timestamp()+interval '10 minutes')$q$,'55000',NULL,'legacy issuer cannot commit digest-only credential');
+RESET ROLE;
+DO $service$ BEGIN PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);END $service$;
+SET LOCAL ROLE service_role;
+SELECT is(public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,false,NULL,NULL,NULL),NULL::jsonb,'read does not create');
+SELECT throws_ok($q$SELECT public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,true,NULL,NULL,NULL)$q$,'22023',NULL,'missing recovery evidence rejected');
+DO $issue$ BEGIN PERFORM set_config('swiftpress_test.redisplay_issued',public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,true,gen_random_uuid(),repeat('d',64),'v1.'||repeat('a',24)||'.'||repeat('b',128)||'.'||repeat('c',32))::text,true);END $issue$;
+DO $reads$ BEGIN
+ PERFORM set_config('swiftpress_test.redisplay_first',public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,false,NULL,NULL,NULL)::text,true);
+ PERFORM set_config('swiftpress_test.redisplay_second',public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,false,NULL,NULL,NULL)::text,true);
+END $reads$;
+SELECT ok((current_setting('swiftpress_test.redisplay_issued')::jsonb-'database_now')=(current_setting('swiftpress_test.redisplay_first')::jsonb-'database_now')
+ AND (current_setting('swiftpress_test.redisplay_first')::jsonb-'database_now')=(current_setting('swiftpress_test.redisplay_second')::jsonb-'database_now'),'two redisplays preserve original recovery evidence/expiry');
+SELECT ok((public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,true,gen_random_uuid(),repeat('d',64),'v1.'||repeat('a',24)||'.'||repeat('b',128)||'.'||repeat('c',32))-'database_now')=(current_setting('swiftpress_test.redisplay_issued')::jsonb-'database_now'),'lost-response retry returns original, discards candidate');
+SELECT throws_ok($q$SELECT public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_other_admin')::uuid,false,NULL,NULL,NULL)$q$,'42501',NULL,'cross-branch denied');
+SELECT ok(current_setting('request.jwt.claims')::jsonb='{"role":"service_role"}'::jsonb,'delegated request context restored on success and rejection');
+RESET ROLE;
+SELECT ok((SELECT count(*)=1 AND bool_and(expires_at=created_at+interval '15 minutes') AND bool_and(encrypted_token IS NOT NULL)
+ FROM swiftpress_manual.capabilities WHERE submission_id=current_setting('swiftpress_test.redisplay_submission')::uuid),'one active row with atomic evidence and exact database deadline');
+UPDATE public.profiles SET is_active=false WHERE id=current_setting('swiftpress_test.redisplay_admin')::uuid;
+SET LOCAL ROLE service_role;
+SELECT throws_ok($q$SELECT public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,false,NULL,NULL,NULL)$q$,'42501',NULL,'inactive staff denied');
+RESET ROLE;
+UPDATE public.profiles SET is_active=true WHERE id=current_setting('swiftpress_test.redisplay_admin')::uuid;
+-- Reassignment must remove access even though the original creator is immutable.
+UPDATE public.profiles SET is_active=false WHERE id=current_setting('swiftpress_test.redisplay_other_admin')::uuid;
+UPDATE public.profiles SET branch_id=current_setting('swiftpress_test.redisplay_other_branch')::uuid
+ WHERE id=current_setting('swiftpress_test.redisplay_admin')::uuid;
+SET LOCAL ROLE service_role;
+SELECT throws_ok($q$SELECT public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,false,NULL,NULL,NULL)$q$,'42501',NULL,'reassigned staff cannot retrieve previous branch credential');
+RESET ROLE;
+UPDATE public.profiles SET branch_id=current_setting('swiftpress_test.redisplay_branch')::uuid
+ WHERE id=current_setting('swiftpress_test.redisplay_admin')::uuid;
+UPDATE public.profiles SET is_active=true WHERE id=current_setting('swiftpress_test.redisplay_other_admin')::uuid;
+DO $own$ BEGIN PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.redisplay_admin'),'role','authenticated')::text,true);END $own$;
+SET LOCAL ROLE authenticated;
+DO $new$ BEGIN PERFORM set_config('swiftpress_test.redisplay_rollback_submission',public.create_manual_order_submission('book_binding',gen_random_uuid())::text,true);END $new$;
+RESET ROLE;
+DO $service$ BEGIN PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);END $service$;
+SET LOCAL ROLE service_role;
+DO $rollback$ BEGIN
+ BEGIN
+  PERFORM public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_rollback_submission')::uuid,
+   current_setting('swiftpress_test.redisplay_admin')::uuid,true,gen_random_uuid(),repeat('d',64),
+   'v1.'||repeat('a',24)||'.'||repeat('b',128)||'.'||repeat('c',32));
+  RAISE EXCEPTION 'synthetic rollback' USING ERRCODE='P0001';
+ EXCEPTION WHEN SQLSTATE 'P0001' THEN NULL; END;
+END $rollback$;
+RESET ROLE;
+SELECT ok(NOT EXISTS(SELECT 1 FROM swiftpress_manual.capabilities
+ WHERE submission_id=current_setting('swiftpress_test.redisplay_rollback_submission')::uuid),'failed transaction retains no active credential or recovery evidence');
+DO $own$ BEGIN PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.redisplay_admin'),'role','authenticated')::text,true);END $own$;
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($q$SELECT public.close_unpaid_manual_submission(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_terminal_request')::uuid)$q$,'Leave closes unpaid draft');
+RESET ROLE;
+DO $service$ BEGIN PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);END $service$;
+SET LOCAL ROLE service_role;
+SELECT is(public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,false,NULL,NULL,NULL),NULL::jsonb,'Leave prevents redisplay');
+SELECT is(public.manual_upload_link_envelope(current_setting('swiftpress_test.redisplay_submission')::uuid,current_setting('swiftpress_test.redisplay_admin')::uuid,true,gen_random_uuid(),repeat('d',64),'v1.'||repeat('a',24)||'.'||repeat('b',128)||'.'||repeat('c',32)),NULL::jsonb,'Leave prevents new activation');
+RESET ROLE;
+SELECT ok(NOT EXISTS(SELECT 1 FROM mr09_redisplay_test_functions b JOIN pg_proc p USING(oid) WHERE b.state IS DISTINCT FROM to_jsonb(p)),'writer/financial definitions unchanged');
+SELECT ok(NOT EXISTS((SELECT * FROM mr09_redisplay_test_members EXCEPT SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_auth_members)
+ UNION ALL(SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_auth_members EXCEPT SELECT * FROM mr09_redisplay_test_members)),'membership baseline unchanged');
+SELECT * FROM finish();ROLLBACK;
+-- REQUIRED independent sessions: two service issuers with different candidate
+-- envelopes, same submission: submission lock makes both return first winner;
+-- exactly one row, original created_at/expiry. Repeat after committed lost response.
+-- Repeat issuer vs Leave / quote lock / staff reassignment; check each serialization.
+-- Roll back a NEW issuance in session A, then issue in B: no partial active row.
+-- Legacy live digest-only row must block installation. Expired legacy row remains
+-- history, never reconstructed. No direct table mutation to fake cryptographic success.
+-- Near-expiry synthetic row: read before/after deadline; claim/start fence tests
+-- still apply. Physical Storage-start boundary remains separately unverified.

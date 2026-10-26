@@ -1,0 +1,138 @@
+-- UNNUMBERED / UNEXECUTED. Focused successor tests, not a repeat of the verified
+-- foundation suite. Requires pinned CP11 + unchanged foundation + continuity
+-- + provisional MR09 021000..080000. Disposable database ONLY. No Storage I/O.
+-- Runner must explicitly SET swiftpress.verification_exclusive='mr09_operational'.
+BEGIN;
+SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='60s';
+SET LOCAL search_path=extensions,public,pg_catalog;
+DO $guard$ BEGIN
+ IF current_user<>'postgres' OR current_setting('swiftpress.verification_exclusive',true) IS DISTINCT FROM 'mr09_operational'
+  OR to_regprocedure('public.get_branch_admin_order_origin_report(date,date)') IS NULL THEN
+  RAISE EXCEPTION 'Exclusive disposable operational verification target required' USING ERRCODE='55000'; END IF;
+END $guard$;
+SELECT no_plan();
+SELECT is(to_regprocedure('public.get_manual_counter_qr_configuration(uuid)'),NULL::regprocedure,'no unapproved QR configuration reader');
+SELECT is(to_regprocedure('public.configure_manual_counter_qr(uuid,text,text,uuid)'),NULL::regprocedure,'no unapproved QR configuration writer');
+SELECT is(to_regprocedure('public.revoke_manual_upload_link(uuid)'),NULL::regprocedure,'no staff credential revocation RPC');
+CREATE TEMP TABLE mr09_ops_members ON COMMIT DROP AS SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_auth_members;
+CREATE TEMP TABLE mr09_ops_schema ON COMMIT DROP AS SELECT nspname,nspacl FROM pg_namespace WHERE nspname IN ('public','swiftpress_manual');
+CREATE TEMP TABLE mr09_ops_protected ON COMMIT DROP AS SELECT oid,to_jsonb(p) state FROM pg_proc p WHERE oid IN (
+ 'public.swiftpress_mr08_guard_payment()'::regprocedure,'public.swiftpress_mr08_guard_submission()'::regprocedure,
+ 'public.swiftpress_mr08_guard_order()'::regprocedure,'public.swiftpress_mr08_receipt_reconciliation(uuid,date,date)'::regprocedure);
+
+SELECT ok(NOT has_schema_privilege('authenticated','swiftpress_manual','USAGE'),'browser has no private Manual schema access');
+SELECT ok(NOT has_schema_privilege('service_role','swiftpress_manual','USAGE'),'service client has no private schema direct access');
+SELECT ok(NOT EXISTS(SELECT 1 FROM pg_class WHERE relnamespace='swiftpress_manual'::regnamespace AND relkind='r' AND (NOT relrowsecurity OR NOT relforcerowsecurity)),'all private Manual tables force RLS');
+SELECT ok(NOT EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='swiftpress_manual'::regnamespace AND has_function_privilege('authenticated',oid,'EXECUTE')),'private helpers have no browser EXECUTE');
+SELECT ok(NOT has_function_privilege('authenticated','public.resolve_manual_upload_link(uuid,text)','EXECUTE'),'staff/browser cannot invoke service-only capability facade');
+SELECT ok(NOT has_function_privilege('service_role','public.confirm_manual_counter_order(uuid,uuid,public.payment_method,boolean,text)','EXECUTE'),'service role cannot confirm staff-attested receipts');
+SELECT ok(NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname LIKE 'swiftpress_%owner' AND (rolcanlogin OR rolbypassrls OR rolsuper)),'no protected owner gains login or bypass');
+SELECT ok(NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('swiftpress_function_owner','swiftpress_registered_order_owner','swiftpress_file_analysis_owner','swiftpress_customer_configuration_owner','swiftpress_super_admin_reporting_owner') AND has_schema_privilege(oid,'public','CREATE')),'temporary public CREATE is restored');
+SELECT ok(NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid IN (
+ 'public.swiftpress_manual_actor_for(uuid,uuid)'::regprocedure,'public.swiftpress_manual_processing_for(uuid)'::regprocedure,
+ 'public.swiftpress_manual_order_identity(uuid)'::regprocedure) AND
+ (proowner<>'swiftpress_function_owner'::regrole OR NOT prosecdef OR proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
+  OR has_function_privilege('authenticated',oid,'EXECUTE') OR has_function_privilege('anon',oid,'EXECUTE')
+  OR has_function_privilege('service_role',oid,'EXECUTE'))),'internal authorization helpers retain protected owner, mode, search path and ACL');
+SELECT ok((SELECT proowner='swiftpress_registered_order_owner'::regrole AND prosecdef AND 'search_path=pg_catalog'=ANY(proconfig)
+ FROM pg_proc WHERE oid='public.confirm_manual_counter_order(uuid,uuid,public.payment_method,boolean,text)'::regprocedure),'atomic confirmation has reviewed protected authority');
+SELECT ok(NOT has_table_privilege('authenticated','swiftpress_manual.receipts','SELECT')
+ AND NOT has_table_privilege('authenticated','swiftpress_manual.receipts','INSERT')
+ AND NOT has_table_privilege('service_role','swiftpress_manual.receipts','INSERT'),'no browser/service direct receipt-table authority');
+SELECT is((SELECT count(*)::integer FROM pg_trigger WHERE NOT tgisinternal AND
+ (tgrelid,tgname) IN (('public.orders'::regclass,'mr09_completed_file_deadlines'),('public.order_files'::regclass,'mr09_completed_file_deadline'))),2,'Manual completion and legacy deadline normalization triggers both exist');
+SELECT ok(NOT has_function_privilege('authenticated','public.swiftpress_mr09_completed_file_deadline()','EXECUTE')
+ AND NOT EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+  WHERE p.oid='public.swiftpress_mr09_completed_file_deadline()'::regprocedure AND a.grantee='postgres'::regrole AND a.privilege_type='EXECUTE')
+ AND NOT has_function_privilege('service_role','public.swiftpress_mr09_set_completed_file_deadlines()','EXECUTE'),'deadline trigger helpers expose no direct application or temporary executor grants');
+
+SELECT set_config('swiftpress_test.ops_'||label,gen_random_uuid()::text,true)
+FROM (VALUES('branch'),('other_branch'),('admin'),('other_admin'),('inactive_admin'),('customer'),('request'),('terminal_request')) v(label);
+SELECT set_config('request.jwt.claim.sub','',true),set_config('request.jwt.claims','{}',true);
+INSERT INTO public.branches(id,name,address,is_active,operating_hours)
+SELECT current_setting('swiftpress_test.ops_'||label)::uuid,'MR09 operational '||label,'Disposable fixture',true,
+ (SELECT jsonb_object_agg(d::text,'{"open":"00:00","close":"24:00"}'::jsonb) FROM generate_series(1,7) d)
+FROM (VALUES('branch'),('other_branch')) v(label);
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+SELECT current_setting('swiftpress_test.ops_'||label)::uuid,'authenticated','authenticated',
+ 'mr09-ops-'||current_setting('swiftpress_test.ops_'||label)||'@example.invalid','',now(),'{}','{}',now(),now()
+FROM (VALUES('admin'),('other_admin'),('inactive_admin'),('customer')) v(label);
+INSERT INTO public.profiles(id,full_name,role,branch_id,is_active)
+SELECT current_setting('swiftpress_test.ops_'||label)::uuid,'MR09 ops '||label,
+ CASE WHEN label='customer' THEN 'customer' ELSE 'branch_admin' END::public.user_role,
+ CASE WHEN label='customer' THEN NULL WHEN label='other_admin' THEN current_setting('swiftpress_test.ops_other_branch')::uuid ELSE current_setting('swiftpress_test.ops_branch')::uuid END,label<>'inactive_admin'
+FROM (VALUES('admin'),('other_admin'),('inactive_admin'),('customer')) v(label);
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.ops_admin'),'role','authenticated')::text,true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($q$SELECT set_config('swiftpress_test.ops_submission',public.create_manual_order_submission('book_binding',current_setting('swiftpress_test.ops_request')::uuid)::text,true)$q$,'authorized creation supplies successor test fixture');
+SELECT is(public.get_manual_order_submission(current_setting('swiftpress_test.ops_submission')::uuid)->>'id',current_setting('swiftpress_test.ops_submission'),'exact active draft read');
+SELECT ok(EXISTS(SELECT 1 FROM jsonb_array_elements(public.list_active_manual_order_submissions()->'items') r WHERE r->>'id'=current_setting('swiftpress_test.ops_submission')),'active draft appears in bounded workspace');
+SELECT throws_ok($q$SELECT public.list_active_manual_order_submissions(now(),NULL)$q$,'22023',NULL,'partial pagination cursor fails closed');
+SELECT throws_ok($q$SELECT public.get_manual_cost_summary(current_setting('swiftpress_test.ops_submission')::uuid,'lock')$q$,NULL::text,NULL,'quotation cannot lock without canonical files and configuration');
+SELECT throws_ok($q$SELECT public.confirm_manual_counter_order(current_setting('swiftpress_test.ops_submission')::uuid,gen_random_uuid(),'cash',true,repeat('a',64))$q$,'PT409',NULL,'unlocked draft cannot create receipt/order/queue');
+SELECT throws_ok($q$SELECT public.confirm_manual_counter_order(current_setting('swiftpress_test.ops_submission')::uuid,gen_random_uuid(),'cash',NULL,repeat('a',64))$q$,'22023',NULL,'unknown payment attestation fails closed');
+SELECT throws_ok($q$SELECT public.confirm_manual_counter_order(current_setting('swiftpress_test.ops_submission')::uuid,gen_random_uuid(),'gcash_online',true,repeat('a',64))$q$,'22023',NULL,'Manual online/PayMongo path denied');
+SELECT throws_ok($q$SELECT public.issue_manual_upload_link(current_setting('swiftpress_test.ops_submission')::uuid,clock_timestamp()+interval '16 minutes')$q$,'55000',NULL,'legacy browser issuer disabled');
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+-- Format-only SQL fixture; real AES-GCM is exercised by server unit/runtime tests.
+SELECT lives_ok($q$DO $fixture$ BEGIN PERFORM set_config('swiftpress_test.ops_cap',(public.manual_upload_link_envelope(current_setting('swiftpress_test.ops_submission')::uuid,current_setting('swiftpress_test.ops_admin')::uuid,true,gen_random_uuid(),encode(sha256(convert_to(repeat('1',64),'UTF8')),'hex'),'v1.'||repeat('a',24)||'.'||repeat('b',128)||'.'||repeat('c',32))||jsonb_build_object('token',repeat('1',64)))::text,true); END $fixture$;$q$,'trusted server evidence activates scoped capability');
+SELECT ok(((public.manual_upload_link_envelope(current_setting('swiftpress_test.ops_submission')::uuid,current_setting('swiftpress_test.ops_admin')::uuid,true,gen_random_uuid(),encode(sha256(convert_to(repeat('1',64),'UTF8')),'hex'),'v1.'||repeat('a',24)||'.'||repeat('b',128)||'.'||repeat('c',32))||jsonb_build_object('token',repeat('1',64)))->>'capability_id')=(current_setting('swiftpress_test.ops_cap')::jsonb->>'capability_id'),'retry cannot replace live credential');
+RESET ROLE;
+SELECT ok(NOT EXISTS(SELECT 1 FROM swiftpress_manual.capabilities WHERE encode(token_digest,'hex')=(current_setting('swiftpress_test.ops_cap')::jsonb->>'token')),'capability stores digest, not bearer plaintext');
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+SELECT is(public.resolve_manual_upload_link((current_setting('swiftpress_test.ops_cap')::jsonb->>'capability_id')::uuid,current_setting('swiftpress_test.ops_cap')::jsonb->>'token')->>'submission_id',current_setting('swiftpress_test.ops_submission'),'service facade resolves exact capability scope');
+SELECT throws_ok($q$SELECT public.resolve_manual_upload_link((current_setting('swiftpress_test.ops_cap')::jsonb->>'capability_id')::uuid,repeat('0',64))$q$,'42501',NULL,'incorrect capability secret rejected');
+RESET ROLE;
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.ops_other_admin'),'role','authenticated')::text,true);
+SET LOCAL ROLE authenticated;
+SELECT is(public.get_manual_order_submission(current_setting('swiftpress_test.ops_submission')::uuid),NULL::jsonb,'cross-branch exact reader exposes no draft');
+SELECT throws_ok($q$SELECT public.get_manual_processing_state(current_setting('swiftpress_test.ops_submission')::uuid)$q$,'42501',NULL,'cross-branch files denied');
+SELECT throws_ok($q$SELECT public.close_unpaid_manual_submission(current_setting('swiftpress_test.ops_submission')::uuid,gen_random_uuid())$q$,'42501',NULL,'cross-branch terminal transition denied');
+RESET ROLE;
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.ops_customer'),'role','authenticated')::text,true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($q$SELECT public.get_manual_processing_state(current_setting('swiftpress_test.ops_submission')::uuid)$q$,'42501',NULL,'customer has no staff file authority');
+RESET ROLE;
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.ops_inactive_admin'),'role','authenticated')::text,true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($q$SELECT public.get_manual_processing_state(current_setting('swiftpress_test.ops_submission')::uuid)$q$,'42501',NULL,'inactive staff authority fails closed');
+RESET ROLE;
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('swiftpress_test.ops_admin'),'role','authenticated')::text,true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($q$SELECT public.close_unpaid_manual_submission(current_setting('swiftpress_test.ops_submission')::uuid,current_setting('swiftpress_test.ops_terminal_request')::uuid)$q$,'explicit unpaid abandonment succeeds');
+SELECT lives_ok($q$SELECT public.close_unpaid_manual_submission(current_setting('swiftpress_test.ops_submission')::uuid,current_setting('swiftpress_test.ops_terminal_request')::uuid)$q$,'terminal request is idempotent');
+SELECT throws_ok($q$SELECT public.close_unpaid_manual_submission(current_setting('swiftpress_test.ops_submission')::uuid,gen_random_uuid())$q$,'PT409',NULL,'terminal request identity cannot change');
+SELECT ok(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.list_active_manual_order_submissions()->'items') r WHERE r->>'id'=current_setting('swiftpress_test.ops_submission')),'terminal draft disappears from active workspace');
+SELECT throws_ok($q$SELECT public.issue_manual_upload_link(current_setting('swiftpress_test.ops_submission')::uuid,clock_timestamp()+interval '5 minutes')$q$,'55000',NULL,'terminal draft cannot reopen upload admission');
+SELECT throws_ok($q$SELECT public.get_manual_service_configuration(current_setting('swiftpress_test.ops_submission')::uuid)$q$,'55000',NULL,'terminal draft cannot resume configuration');
+SELECT is(public.get_branch_admin_order_origin_report(current_date,current_date)->>'financial_contract_version','2','V3 preserves financial V2 authority');
+RESET ROLE;
+SELECT is((SELECT count(*)::integer FROM public.orders WHERE submission_id=current_setting('swiftpress_test.ops_submission')::uuid),0,'rejected payment leaves no order');
+SELECT is((SELECT count(*)::integer FROM public.payments WHERE submission_id=current_setting('swiftpress_test.ops_submission')::uuid),0,'rejected payment leaves no financial evidence');
+SELECT ok((SELECT revoked_at IS NOT NULL FROM swiftpress_manual.capabilities WHERE id=(current_setting('swiftpress_test.ops_cap')::jsonb->>'capability_id')::uuid),'abandonment revokes capability');
+SELECT ok(NOT EXISTS(SELECT 1 FROM mr09_ops_protected b JOIN pg_proc p USING(oid) WHERE b.state IS DISTINCT FROM to_jsonb(p)),'behavioral calls preserve MR08 function definitions/ACL');
+SELECT ok(NOT EXISTS((SELECT * FROM mr09_ops_members EXCEPT SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_auth_members)
+ UNION ALL(SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_auth_members EXCEPT SELECT * FROM mr09_ops_members)),'behavioral calls leak no role membership');
+SELECT ok(NOT EXISTS(SELECT * FROM mr09_ops_schema EXCEPT SELECT nspname,nspacl FROM pg_namespace WHERE nspname IN ('public','swiftpress_manual')),'behavioral calls change no schema ACL');
+SELECT * FROM finish();
+ROLLBACK;
+
+-- Remaining independent integration gate: real overlapping sessions for cash
+-- confirmation vs confirmation, unpaid Leave vs confirmation, terminal vs
+-- managed writer acceptance/registration, and capability replacement vs staff
+-- intake. Use valid shared-writer receipts and authoritative service snapshots.
+-- No fabricated Storage acceptance, disabled triggers or forced payment states.
+-- Execute full four-service happy paths (canonical Registered/Guest regression
+-- included) in an explicitly authorized disposable combined CP+MR09 target.
+-- Verify release writes exactly orders.completed_at+1h for all four Manual
+-- services, including normalization of the three legacy 30-day updates; run
+-- the corresponding Registered/Guest releases to prove their deadlines remain
+-- unchanged. Paid cancellation must not acquire the completion-only deadline.
+-- These scenarios are NOT established by this draft or by static inspection.
+
+-- Independent operational verification must also exercise LEAVE on a real
+-- locked unpaid four-service quote: only status changes, immutable quotation
+-- and cost evidence remain, and any payment attempt/final order blocks Leave.

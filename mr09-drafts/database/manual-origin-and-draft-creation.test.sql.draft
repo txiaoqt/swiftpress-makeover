@@ -1,0 +1,492 @@
+-- MR-09 ISOLATED DATABASE TEST DRAFT — NOT A PERMANENT TEST / TEST ID.
+-- Run only after Architecture accepts and orders the companion schema draft
+-- in an explicitly authorized disposable database. This draft includes
+-- executable structural and rollback-scoped behavioral regressions. Authoring
+-- these tests is not execution evidence. No storage/provider/network call is
+-- made: validation, pricing and gateway evidence below are synthetic fixtures.
+-- All production guards remain enabled; no owner memberships/grants are changed.
+
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path = extensions, public, pg_catalog;
+SELECT no_plan();
+
+SELECT ok(pg_catalog.to_regtype('public.manual_order_origin') IS NULL,
+  'origin uses constrained text and introduces no PostgreSQL enum');
+SELECT has_column('public', 'order_submissions', 'origin', 'submission stores origin');
+SELECT ok(EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = 'public.order_submissions'::regclass AND conname = 'order_submissions_origin_allowed_check' AND contype = 'c'), 'submission origin is constrained text');
+SELECT has_column('public', 'order_submissions', 'initiating_branch_admin_id', 'submission stores immutable initiating staff');
+SELECT has_column('public', 'order_submissions', 'creation_request_id', 'submission stores creation idempotency identity');
+SELECT has_column('public', 'order_submissions', 'branch_locked_at', 'Manual uses canonical branch lock state');
+SELECT has_column('public', 'orders', 'origin', 'canonical order stores origin');
+SELECT ok(EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = 'public.orders'::regclass AND conname = 'orders_origin_allowed_check' AND contype = 'c'), 'order origin is constrained text');
+SELECT ok((SELECT pg_catalog.pg_get_constraintdef(oid) LIKE '%customer_initiated%'
+                   AND pg_catalog.pg_get_constraintdef(oid) LIKE '%staff_initiated%'
+             FROM pg_catalog.pg_constraint
+             WHERE conrelid = 'public.order_submissions'::regclass
+               AND conname = 'order_submissions_origin_allowed_check')
+  AND (SELECT pg_catalog.pg_get_constraintdef(oid) LIKE '%customer_initiated%'
+                   AND pg_catalog.pg_get_constraintdef(oid) LIKE '%staff_initiated%'
+             FROM pg_catalog.pg_constraint
+             WHERE conrelid = 'public.orders'::regclass
+               AND conname = 'orders_origin_allowed_check'),
+  'both origin checks admit exactly the two approved values');
+SELECT has_column('public', 'orders', 'initiating_branch_admin_id', 'canonical order preserves initiating staff');
+SELECT ok(EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = 'public.order_submissions'::regclass AND conname = 'order_submissions_ownership_check' AND contype = 'c'), 'submission ownership check allows only the three approved forms');
+SELECT ok(EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = 'public.orders'::regclass AND conname = 'orders_ownership_check' AND contype = 'c'), 'order ownership check allows only the three approved forms');
+SELECT has_index('public', 'order_submissions', 'order_submissions_manual_creation_request_uidx', 'Manual creation request is unique within its branch');
+SELECT has_trigger('public', 'order_submissions', 'mr09_submission_identity_guard', 'submission origin and creator are protected');
+SELECT has_trigger('public', 'orders', 'mr09_order_origin_guard', 'canonical order origin is copied from the submission and protected');
+SELECT ok((
+  SELECT p.prosecdef
+    AND p.proconfig @> ARRAY['search_path=pg_catalog']
+    AND pg_catalog.pg_get_userbyid(p.proowner) = 'swiftpress_registered_order_owner'
+  FROM pg_catalog.pg_proc p
+  WHERE p.oid = 'public.create_manual_order_submission(text,uuid)'::regprocedure
+), 'creation RPC is fixed-path SECURITY DEFINER under the reviewed owner');
+SELECT ok(pg_catalog.pg_get_functiondef('public.create_manual_order_submission(text,uuid)'::regprocedure)
+    LIKE '%branch_locked_at%' AND pg_catalog.pg_get_functiondef('public.create_manual_order_submission(text,uuid)'::regprocedure)
+    LIKE '%v_created_at%', 'creation RPC sets the canonical branch lock in the same insert');
+SELECT ok(pg_catalog.has_function_privilege('authenticated', 'public.create_manual_order_submission(text,uuid)', 'EXECUTE'), 'authenticated callers can reach the protected, self-authorizing RPC');
+SELECT ok(NOT pg_catalog.has_function_privilege('anon', 'public.create_manual_order_submission(text,uuid)', 'EXECUTE'), 'anonymous callers cannot create Manual drafts');
+SELECT ok(NOT pg_catalog.has_function_privilege('service_role', 'public.create_manual_order_submission(text,uuid)', 'EXECUTE'), 'service role is not an alternate Manual creation caller');
+SELECT ok(pg_catalog.has_column_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'id', 'SELECT')
+  AND pg_catalog.has_column_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'service_code', 'SELECT')
+  AND pg_catalog.has_column_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'origin', 'SELECT')
+  AND pg_catalog.has_table_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'SELECT')
+  AND pg_catalog.has_table_privilege('swiftpress_registered_order_owner', 'public.branches', 'SELECT')
+  AND pg_catalog.has_table_privilege('swiftpress_registered_order_owner', 'public.services', 'SELECT')
+  AND pg_catalog.has_function_privilege('swiftpress_registered_order_owner', 'public.current_profile_id()', 'EXECUTE')
+  AND pg_catalog.has_function_privilege('swiftpress_registered_order_owner', 'public.current_branch_id()', 'EXECUTE')
+  AND pg_catalog.has_function_privilege('swiftpress_registered_order_owner', 'public.current_user_role()', 'EXECUTE')
+  AND pg_catalog.has_function_privilege('swiftpress_registered_order_owner', 'public.is_branch_admin_for(uuid)', 'EXECUTE')
+  AND pg_catalog.has_function_privilege('swiftpress_registered_order_owner', 'public.swiftpress_branch_is_open(uuid,timestamptz)', 'EXECUTE'),
+  'protected owner has the exact effective reads and helper execution needed by creation');
+SELECT ok(pg_catalog.has_column_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'branch_locked_at', 'INSERT')
+  AND pg_catalog.has_column_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'origin', 'INSERT')
+  AND pg_catalog.has_column_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'initiating_branch_admin_id', 'INSERT')
+  AND pg_catalog.has_column_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'creation_request_id', 'INSERT')
+  AND NOT pg_catalog.has_table_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'INSERT'),
+  'protected owner can insert only through the reviewed narrow added-column grant');
+SELECT ok(pg_catalog.has_table_privilege('swiftpress_registered_order_owner', 'public.order_submissions', 'SELECT')
+  AND pg_catalog.has_table_privilege('swiftpress_registered_order_owner', 'public.branches', 'SELECT')
+  AND pg_catalog.has_table_privilege('swiftpress_registered_order_owner', 'public.services', 'SELECT'),
+  'existing Registered/Guest protected-owner table reads remain available');
+SELECT ok(pg_catalog.has_function_privilege('swiftpress_registered_order_owner', 'public.swiftpress_branch_is_open(uuid,timestamptz)', 'EXECUTE'),
+  'branch-hours execute is granted only to the protected owner');
+SELECT ok((SELECT relrowsecurity
+  FROM pg_catalog.pg_class WHERE oid = 'public.order_submissions'::regclass),
+  'submission RLS remains enabled');
+SELECT ok(NOT pg_catalog.has_table_privilege('authenticated', 'public.order_submissions', 'SELECT')
+  AND NOT pg_catalog.has_table_privilege('authenticated', 'public.order_submissions', 'INSERT')
+  AND NOT pg_catalog.has_table_privilege('anon', 'public.order_submissions', 'SELECT')
+  AND NOT pg_catalog.has_table_privilege('anon', 'public.order_submissions', 'INSERT'),
+  'authenticated and anonymous roles do not gain direct submission access');
+SELECT ok((
+  SELECT p.prosecdef
+    AND p.proconfig @> ARRAY['search_path=pg_catalog']
+    AND pg_catalog.pg_get_userbyid(p.proowner) = 'swiftpress_registered_order_owner'
+  FROM pg_catalog.pg_proc p
+  WHERE p.oid = 'public.swiftpress_mr09_sync_order_origin()'::regprocedure
+), 'origin synchronization trigger uses the reviewed narrow owner and fixed path');
+SELECT ok(NOT EXISTS (
+  SELECT 1 FROM pg_catalog.pg_auth_members m
+  WHERE m.roleid = 'swiftpress_registered_order_owner'::regrole
+    AND m.member = 'postgres'::regrole
+    AND (m.grantor = 'postgres'::regrole OR m.inherit_option OR m.set_option)
+), 'temporary migration authority leaves no postgres SET/INHERIT or migration-grantor membership');
+SELECT ok(NOT pg_catalog.has_schema_privilege('swiftpress_registered_order_owner', 'public', 'CREATE')
+  AND (SELECT rolcanlogin = false AND rolinherit = false AND rolsuper = false
+      AND rolcreatedb = false AND rolcreaterole = false AND rolreplication = false AND rolbypassrls = false
+    FROM pg_catalog.pg_roles WHERE rolname = 'swiftpress_registered_order_owner'),
+  'protected owner retains NOLOGIN/NOINHERIT/NOBYPASSRLS posture with no schema CREATE');
+
+-- Executable regressions. Run as the canonical disposable test database's
+-- administrative login. RPC tests SET ROLE authenticated/service_role, retaining
+-- real grants and RLS. Direct fixture UPDATE tests run as the test administrator
+-- to reach the integrity trigger independently of browser table ACL denial.
+-- UUIDs are generated per transaction; no permanent test number is allocated.
+CREATE TEMP TABLE mr09_security_before ON COMMIT DROP AS
+  SELECT c.oid, c.relowner, c.relacl, c.relrowsecurity, c.relforcerowsecurity
+  FROM pg_catalog.pg_class c
+  WHERE c.oid IN ('public.order_submissions'::regclass, 'public.orders'::regclass);
+CREATE TEMP TABLE mr09_memberships_before ON COMMIT DROP AS
+  SELECT roleid, member, grantor, admin_option, inherit_option, set_option FROM pg_catalog.pg_auth_members;
+CREATE TEMP TABLE mr09_policies_before ON COMMIT DROP AS
+  SELECT pg_catalog.to_jsonb(p) AS state FROM pg_catalog.pg_policy p
+  WHERE polrelid IN ('public.order_submissions'::regclass, 'public.orders'::regclass);
+CREATE TEMP TABLE mr09_canonical_functions_before ON COMMIT DROP AS
+  SELECT p.oid, pg_catalog.to_jsonb(p) AS state FROM pg_catalog.pg_proc p
+  WHERE p.oid IN (
+    'public.change_registered_customer_submission_branch(uuid,uuid)'::regprocedure,
+    'public.create_guest_submission(uuid,text,text)'::regprocedure,
+    'public.get_guest_submission(uuid,text,uuid)'::regprocedure,
+    'public.select_guest_payment(uuid,text,uuid,public.payment_method)'::regprocedure,
+    'public.confirm_registered_customer_paymongo_payment(uuid,text,text,bigint,timestamptz,text,boolean)'::regprocedure,
+    'public.swiftpress_mr08_guard_submission()'::regprocedure);
+
+SELECT pg_catalog.set_config('swiftpress_test.mr09_' || label, pg_catalog.gen_random_uuid()::text, true)
+FROM (VALUES ('branch_a'), ('branch_b'), ('branch_inactive'), ('admin_a'), ('admin_b'),
+  ('inactive_admin'), ('inactive_branch_admin'), ('customer'), ('request')) AS fixture(label);
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '', true);
+SELECT pg_catalog.set_config('request.jwt.claims', '{}', true);
+
+INSERT INTO public.branches(id, name, address, is_active, operating_hours)
+SELECT pg_catalog.current_setting('swiftpress_test.mr09_' || label)::uuid,
+  'MR-09 isolated ' || label, 'Synthetic disposable fixture', label <> 'branch_inactive',
+  (SELECT pg_catalog.jsonb_object_agg(day::text, '{"open":"00:00","close":"24:00"}'::jsonb)
+   FROM pg_catalog.generate_series(1, 7) day)
+FROM (VALUES ('branch_a'), ('branch_b'), ('branch_inactive')) fixture(label);
+
+INSERT INTO auth.users(id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+SELECT pg_catalog.current_setting('swiftpress_test.mr09_' || label)::uuid,
+  'authenticated', 'authenticated',
+  'mr09-' || pg_catalog.current_setting('swiftpress_test.mr09_' || label) || '@example.invalid',
+  '', pg_catalog.now(), '{}', '{}', pg_catalog.now(), pg_catalog.now()
+FROM (VALUES ('admin_a'), ('admin_b'), ('inactive_admin'), ('inactive_branch_admin'), ('customer')) fixture(label);
+INSERT INTO public.profiles(id, full_name, role, branch_id, is_active)
+SELECT pg_catalog.current_setting('swiftpress_test.mr09_' || label)::uuid, 'MR-09 ' || label,
+  CASE WHEN label = 'customer' THEN 'customer' ELSE 'branch_admin' END::public.user_role,
+  CASE WHEN label = 'customer' THEN NULL
+       WHEN label = 'admin_b' THEN pg_catalog.current_setting('swiftpress_test.mr09_branch_b')::uuid
+       WHEN label = 'inactive_branch_admin' THEN pg_catalog.current_setting('swiftpress_test.mr09_branch_inactive')::uuid
+       ELSE pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid END,
+  label <> 'inactive_admin'
+FROM (VALUES ('admin_a'), ('admin_b'), ('inactive_admin'), ('inactive_branch_admin'), ('customer')) fixture(label);
+
+-- Registered RPC regression: the exact existing operation must survive MR-09.
+SELECT pg_catalog.set_config('request.jwt.claims', pg_catalog.jsonb_build_object(
+  'sub', pg_catalog.current_setting('swiftpress_test.mr09_customer'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($sql$SELECT pg_catalog.set_config('swiftpress_test.mr09_registered',
+  public.create_registered_customer_submission(pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid,
+    'book_binding')::text, true)$sql$, 'Registered draft creation remains authorized');
+SELECT lives_ok($sql$SELECT pg_catalog.set_config('swiftpress_test.mr09_registered_locked',
+  public.create_registered_customer_submission(pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid,
+    'book_binding')::text, true)$sql$, 'second Registered draft supplies the lock regression fixture');
+RESET ROLE;
+CREATE TEMP TABLE mr09_registered_before ON COMMIT DROP AS
+  SELECT pg_catalog.to_jsonb(s) - 'branch_id' - 'updated_at' AS state FROM public.order_submissions s
+  WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_registered', true)::uuid;
+SET LOCAL ROLE authenticated;
+SELECT is(public.change_registered_customer_submission_branch(
+    pg_catalog.current_setting('swiftpress_test.mr09_registered', true)::uuid,
+    pg_catalog.current_setting('swiftpress_test.mr09_branch_b')::uuid),
+  pg_catalog.current_setting('swiftpress_test.mr09_registered', true)::uuid,
+  'existing Registered pre-upload reassignment succeeds and preserves its submission ID');
+RESET ROLE;
+SELECT is((SELECT branch_id FROM public.order_submissions
+    WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_registered', true)::uuid),
+  pg_catalog.current_setting('swiftpress_test.mr09_branch_b')::uuid, 'Registered draft moved to the requested active branch');
+SELECT is((SELECT pg_catalog.to_jsonb(s) - 'branch_id' - 'updated_at' FROM public.order_submissions s
+    WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_registered', true)::uuid),
+  (SELECT state FROM mr09_registered_before), 'reassignment changes no other identity, origin or quote field');
+UPDATE public.order_submissions SET branch_locked_at = pg_catalog.clock_timestamp()
+WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_registered_locked', true)::uuid;
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($sql$SELECT public.change_registered_customer_submission_branch(
+    pg_catalog.current_setting('swiftpress_test.mr09_registered_locked', true)::uuid,
+    pg_catalog.current_setting('swiftpress_test.mr09_branch_b')::uuid)$sql$,
+  '55000', 'SwiftPress submission branch is already locked', 'Registered reassignment remains rejected after branch locking');
+RESET ROLE;
+
+-- Genuine Guest RPCs continue under their existing trusted-server boundary.
+SELECT pg_catalog.set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SET LOCAL ROLE service_role;
+SELECT lives_ok($sql$SELECT pg_catalog.set_config('swiftpress_test.mr09_guest_session', session_id::text, true),
+    pg_catalog.set_config('swiftpress_test.mr09_guest_token', access_token, true)
+  FROM public.create_guest_session(pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid)$sql$,
+  'genuine Guest session creation remains authorized');
+SELECT lives_ok($sql$SELECT pg_catalog.set_config('swiftpress_test.mr09_guest',
+  public.create_guest_submission(pg_catalog.current_setting('swiftpress_test.mr09_guest_session', true)::uuid,
+    pg_catalog.current_setting('swiftpress_test.mr09_guest_token', true), 'book_binding')::text, true)$sql$,
+  'genuine Guest submission creation remains authorized');
+SELECT is(public.get_guest_submission(pg_catalog.current_setting('swiftpress_test.mr09_guest_session', true)::uuid,
+    pg_catalog.current_setting('swiftpress_test.mr09_guest_token', true),
+    pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid)->>'id',
+  pg_catalog.current_setting('swiftpress_test.mr09_guest', true), 'genuine Guest protected read remains authorized');
+SELECT throws_ok($sql$SELECT public.get_guest_submission(
+    pg_catalog.current_setting('swiftpress_test.mr09_guest_session', true)::uuid,
+    CASE WHEN left(pg_catalog.current_setting('swiftpress_test.mr09_guest_token', true), 1) = '0'
+      THEN '1' ELSE '0' END || substr(pg_catalog.current_setting('swiftpress_test.mr09_guest_token', true), 2),
+    pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid)$sql$,
+  '28000', NULL, 'invalid Guest credential remains rejected');
+RESET ROLE;
+SELECT ok((SELECT origin = 'customer_initiated' AND initiating_branch_admin_id IS NULL
+    AND creation_request_id IS NULL AND customer_id IS NULL
+    AND guest_session_id = pg_catalog.current_setting('swiftpress_test.mr09_guest_session', true)::uuid
+  FROM public.order_submissions WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid),
+  'genuine Guest ownership and default customer origin are preserved');
+
+-- Manual creation uses real authenticated authority, then trigger-only negative
+-- UPDATEs deliberately use the fixture administrator without disabling guards.
+SELECT pg_catalog.set_config('request.jwt.claims', pg_catalog.jsonb_build_object(
+  'sub', pg_catalog.current_setting('swiftpress_test.mr09_admin_a'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($sql$SELECT pg_catalog.set_config('swiftpress_test.mr09_manual',
+  public.create_manual_order_submission('book_binding',
+    pg_catalog.current_setting('swiftpress_test.mr09_request')::uuid)::text, true)$sql$,
+  'active assigned Branch Admin can create a Manual submission');
+SELECT is(public.create_manual_order_submission('book_binding',
+    pg_catalog.current_setting('swiftpress_test.mr09_request')::uuid),
+  pg_catalog.current_setting('swiftpress_test.mr09_manual', true)::uuid,
+  'same creation request returns the original submission ID');
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('bw_print',
+    pg_catalog.current_setting('swiftpress_test.mr09_request')::uuid)$sql$,
+  'PT409', 'Creation request identity was reused with different meaning', 'conflicting request reuse is rejected');
+SELECT is(public.is_branch_admin_for(pg_catalog.current_setting('swiftpress_test.mr09_branch_b')::uuid),
+  false, 'Branch Admin A has no Branch Admin authority in branch B');
+SELECT throws_ok($sql$INSERT INTO public.order_submissions(branch_id, service_code, order_type,
+    origin, initiating_branch_admin_id, creation_request_id, branch_locked_at)
+  VALUES(pg_catalog.current_setting('swiftpress_test.mr09_branch_b')::uuid, 'book_binding', 'walk_in',
+    'staff_initiated', pg_catalog.current_setting('swiftpress_test.mr09_admin_a')::uuid,
+    pg_catalog.gen_random_uuid(), pg_catalog.clock_timestamp())$sql$,
+  '42501', NULL, 'direct cross-branch creation cannot bypass RPC and table privileges');
+RESET ROLE;
+SELECT ok((SELECT order_type = 'walk_in' AND customer_id IS NULL AND guest_session_id IS NULL
+    AND origin = 'staff_initiated' AND branch_id = pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid
+    AND initiating_branch_admin_id = pg_catalog.current_setting('swiftpress_test.mr09_admin_a')::uuid
+    AND creation_request_id = pg_catalog.current_setting('swiftpress_test.mr09_request')::uuid
+    AND branch_locked_at IS NOT NULL AND branch_locked_at >= created_at
+    AND branch_locked_at <= pg_catalog.clock_timestamp()
+  FROM public.order_submissions WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_manual', true)::uuid),
+  'Manual creation records immutable staff ownership and locks its branch immediately');
+SELECT is((SELECT count(*) FROM public.order_submissions
+    WHERE branch_id = pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid
+      AND creation_request_id = pg_catalog.current_setting('swiftpress_test.mr09_request')::uuid),
+  1::bigint, 'sequential idempotent calls create exactly one row');
+CREATE TEMP TABLE mr09_manual_before ON COMMIT DROP AS
+  SELECT pg_catalog.to_jsonb(s) AS state FROM public.order_submissions s
+  WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_manual', true)::uuid;
+SELECT throws_ok(pg_catalog.format('UPDATE public.order_submissions SET %s WHERE id = %L::uuid',
+    assignment, pg_catalog.current_setting('swiftpress_test.mr09_manual', true)),
+  'PT409', NULL, description)
+FROM (VALUES
+  ('branch_id = pg_catalog.current_setting(''swiftpress_test.mr09_branch_b'')::uuid', 'Manual branch mutation is rejected'),
+  ('service_code = ''bw_print''', 'Manual service mutation is rejected'),
+  ('customer_id = pg_catalog.current_setting(''swiftpress_test.mr09_customer'')::uuid', 'Manual customer identity mutation is rejected'),
+  ('guest_session_id = pg_catalog.current_setting(''swiftpress_test.mr09_guest_session'')::uuid', 'Manual Guest identity mutation is rejected'),
+  ('order_type = ''registered''', 'Manual order type mutation is rejected'),
+  ('origin = ''customer_initiated''', 'Manual origin mutation is rejected'),
+  ('initiating_branch_admin_id = pg_catalog.current_setting(''swiftpress_test.mr09_admin_b'')::uuid', 'Manual creator mutation is rejected'),
+  ('creation_request_id = pg_catalog.gen_random_uuid()', 'Manual creation request mutation is rejected'),
+  ('branch_locked_at = NULL', 'Manual branch lock removal is rejected')
+) AS mutation(assignment, description);
+SELECT is((SELECT pg_catalog.to_jsonb(s) FROM public.order_submissions s
+    WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_manual', true)::uuid),
+  (SELECT state FROM mr09_manual_before), 'failed Manual identity updates preserve the full row');
+
+-- Both legacy ownership forms keep their canonical mutation rules, but cannot
+-- change the new attribution fields or become staff-initiated Manual rows.
+SELECT throws_ok(pg_catalog.format('UPDATE public.order_submissions SET %s WHERE id = %L::uuid',
+    assignment, pg_catalog.current_setting('swiftpress_test.mr09_' || ownership, true)),
+  'PT409', NULL, ownership || ': ' || description)
+FROM (VALUES ('registered'), ('guest')) AS legacy(ownership)
+CROSS JOIN (VALUES
+  ('origin = ''staff_initiated'', initiating_branch_admin_id = pg_catalog.current_setting(''swiftpress_test.mr09_admin_a'')::uuid, creation_request_id = pg_catalog.gen_random_uuid(), customer_id = NULL, guest_session_id = NULL, order_type = ''walk_in'', branch_locked_at = pg_catalog.clock_timestamp()', 'conversion into Manual ownership is rejected'),
+  ('initiating_branch_admin_id = pg_catalog.current_setting(''swiftpress_test.mr09_admin_a'')::uuid', 'initiating staff evidence cannot be injected'),
+  ('creation_request_id = pg_catalog.gen_random_uuid()', 'staff creation request evidence cannot be injected')
+) AS mutation(assignment, description);
+
+-- Role/profile/branch unknowns exercise the real helpers (not replacements).
+SELECT pg_catalog.set_config('request.jwt.claims', pg_catalog.jsonb_build_object(
+  'sub', pg_catalog.current_setting('swiftpress_test.mr09_customer'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('book_binding', pg_catalog.gen_random_uuid())$sql$,
+  '42501', NULL, 'Customer role cannot create a Manual submission');
+RESET ROLE;
+SELECT pg_catalog.set_config('request.jwt.claims', pg_catalog.jsonb_build_object(
+  'sub', pg_catalog.current_setting('swiftpress_test.mr09_inactive_admin'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+SELECT ok(public.current_profile_id() IS NULL AND public.current_branch_id() IS NULL,
+  'inactive profile yields unknown identity and branch');
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('book_binding', pg_catalog.gen_random_uuid())$sql$,
+  '42501', NULL, 'inactive Branch Admin fails closed');
+RESET ROLE;
+SELECT pg_catalog.set_config('request.jwt.claims', pg_catalog.jsonb_build_object(
+  'sub', pg_catalog.current_setting('swiftpress_test.mr09_inactive_branch_admin'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('book_binding', pg_catalog.gen_random_uuid())$sql$,
+  '42501', NULL, 'active Branch Admin assigned to an inactive branch is denied');
+RESET ROLE;
+SELECT pg_catalog.set_config('request.jwt.claims', '{}', true);
+SET LOCAL ROLE authenticated;
+SELECT ok(public.current_profile_id() IS NULL AND public.current_branch_id() IS NULL
+    AND public.is_branch_admin_for(NULL) IS FALSE, 'missing identity and branch never authorize staff operations');
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('book_binding', pg_catalog.gen_random_uuid())$sql$,
+  '42501', NULL, 'unknown request identity fails closed');
+RESET ROLE;
+SELECT ok(public.swiftpress_branch_is_open(NULL, pg_catalog.clock_timestamp()) IS FALSE
+  AND public.swiftpress_branch_is_open(pg_catalog.gen_random_uuid(), pg_catalog.clock_timestamp()) IS FALSE
+  AND public.swiftpress_branch_is_open(pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid, NULL) IS FALSE,
+  'canonical branch-hours helper fails closed for missing branch or instant');
+SELECT pg_catalog.set_config('request.jwt.claims', pg_catalog.jsonb_build_object(
+  'sub', pg_catalog.current_setting('swiftpress_test.mr09_admin_a'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission(NULL, pg_catalog.gen_random_uuid())$sql$,
+  '22023', NULL, 'NULL service is rejected');
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('tarpaulin_printing', pg_catalog.gen_random_uuid())$sql$,
+  '22023', NULL, 'Tarpaulin is excluded from Manual creation');
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('unknown_service', pg_catalog.gen_random_uuid())$sql$,
+  '22023', NULL, 'unknown service is rejected');
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('book_binding', NULL)$sql$,
+  '22023', NULL, 'NULL creation request identity is rejected');
+RESET ROLE;
+CREATE TEMP TABLE mr09_service_state_before ON COMMIT DROP AS
+  SELECT is_active FROM public.services WHERE code = 'book_binding';
+UPDATE public.services SET is_active = false WHERE code = 'book_binding';
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('book_binding', pg_catalog.gen_random_uuid())$sql$,
+  'PT409', 'Manual service is unavailable', 'inactive service cannot admit a new Manual submission');
+RESET ROLE;
+UPDATE public.services SET is_active = (SELECT is_active FROM mr09_service_state_before) WHERE code = 'book_binding';
+-- The canonical service validator forbids switching a standard service's
+-- Walk-in flag off. Exercise that guard instead of manufacturing an impossible
+-- state or disabling the validator; Tarpaulin admission was rejected above.
+SELECT throws_ok($sql$UPDATE public.services SET allows_walk_in_orders = false WHERE code = 'book_binding'$sql$,
+  '23514', NULL, 'canonical service guard still forbids an invalid Walk-in eligibility flag');
+CREATE TEMP TABLE mr09_hours_before ON COMMIT DROP AS
+  SELECT operating_hours FROM public.branches WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid;
+UPDATE public.branches SET operating_hours = (SELECT pg_catalog.jsonb_object_agg(day::text, 'null'::jsonb)
+  FROM pg_catalog.generate_series(1, 7) day)
+WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid;
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($sql$SELECT public.create_manual_order_submission('book_binding', pg_catalog.gen_random_uuid())$sql$,
+  'PT409', 'Manual ordering is unavailable outside branch operating hours', 'closed operating hours fail closed');
+RESET ROLE;
+UPDATE public.branches SET operating_hours = (SELECT operating_hours FROM mr09_hours_before)
+WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid;
+SELECT is((SELECT count(*) FROM public.order_submissions WHERE origin = 'staff_initiated'
+    AND branch_id IN (pg_catalog.current_setting('swiftpress_test.mr09_branch_a')::uuid,
+      pg_catalog.current_setting('swiftpress_test.mr09_branch_b')::uuid,
+      pg_catalog.current_setting('swiftpress_test.mr09_branch_inactive')::uuid)),
+  1::bigint, 'all failed admission cases leave no additional Manual submissions');
+
+-- Genuine Guest file registration's existing branch-lock trigger still updates
+-- the submission. The file is database fixture metadata, not a physical upload.
+SELECT pg_catalog.set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT lives_ok($sql$INSERT INTO public.order_files(submission_id, file_sequence, storage_scope,
+    original_file_name, mime_type, extension, size_bytes, sha256_hex, canonical_sha256_hex,
+    original_bucket, original_object_path, page_count, validation_status)
+  VALUES(pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid, 1, 'walk_in_temporary',
+    'mr09-synthetic.pdf', 'application/pdf', 'pdf', 1024, repeat('1', 64), repeat('1', 64),
+    'order-files', 'walk-in/' || pg_catalog.current_setting('swiftpress_test.mr09_guest_session', true)
+      || '/mr09-synthetic.pdf', 1, 'valid')$sql$, 'existing Guest first-file branch locking succeeds');
+SELECT ok((SELECT branch_locked_at IS NOT NULL FROM public.order_submissions
+  WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid), 'genuine Guest still locks its branch on first file');
+SELECT lives_ok($sql$UPDATE public.order_submissions SET quantity = 2, total_pages = 1,
+    status = 'payment_pending', subtotal_amount = 20, total_amount = 20,
+    calculation_snapshot = pg_catalog.jsonb_build_object(
+      'locked_total_amount', '20.00', 'copies', 2, 'locked_at', '2026-10-17T00:00:00Z',
+      'files', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+        'file_id', f.id,
+        'canonical_artifact_contract', '1',
+        'canonical_object_identity_sha256', pg_catalog.encode(extensions.digest(
+          pg_catalog.convert_to(f.original_bucket, 'UTF8') || pg_catalog.decode('00', 'hex') ||
+          pg_catalog.convert_to(f.original_object_path, 'UTF8'), 'sha256'), 'hex'),
+        'canonical_mime_type', 'application/pdf',
+        'canonical_sha256_hex', f.canonical_sha256_hex,
+        'canonical_page_count', f.page_count) ORDER BY f.file_sequence)
+        FROM public.order_files f
+        WHERE f.submission_id = pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid
+          AND f.deleted_at IS NULL)),
+    configuration_locked_at = pg_catalog.clock_timestamp()
+  WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid$sql$,
+  'genuine Guest retains existing mutable configuration and quote-lock transitions');
+SELECT throws_ok($sql$UPDATE public.order_submissions SET quantity = 3
+  WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid$sql$,
+  '55000', 'SwiftPress locked quotation and production evidence are immutable', 'Guest locked-quote protection remains enforced');
+INSERT INTO public.submission_cost_items(submission_id, item_type, service_code, description, quantity, unit_amount, metadata)
+VALUES(pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid,
+  'book_binding_base', 'book_binding', 'Synthetic Guest Book Binding quote', 2, 10, '{}');
+SELECT pg_catalog.set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SET LOCAL ROLE service_role;
+SELECT lives_ok($sql$SELECT public.select_guest_payment(
+    pg_catalog.current_setting('swiftpress_test.mr09_guest_session', true)::uuid,
+    pg_catalog.current_setting('swiftpress_test.mr09_guest_token', true),
+    pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid, 'cash')$sql$,
+  'existing genuine Guest payment engine still inserts its canonical Pending order');
+RESET ROLE;
+SELECT ok((SELECT origin = 'customer_initiated' AND initiating_branch_admin_id IS NULL
+    AND order_type = 'walk_in' AND customer_id IS NULL
+    AND guest_session_id = pg_catalog.current_setting('swiftpress_test.mr09_guest_session', true)::uuid
+  FROM public.orders WHERE submission_id = pg_catalog.current_setting('swiftpress_test.mr09_guest', true)::uuid),
+  'origin trigger preserves genuine Guest canonical order ownership');
+
+-- Synthetic Registered locked quote exercises the existing signed-confirmation
+-- database entry point only. This does not contact PayMongo or assert AFA/price
+-- correctness. Book Binding's production engine is unchanged by this draft.
+UPDATE public.order_submissions SET status = 'payment_pending', paper_size = 'a4', total_pages = 1,
+  subtotal_amount = 10, total_amount = 10,
+  calculation_snapshot = '{"locked_total_amount":"10.00","copies":1,"locked_at":"2026-10-17T00:00:00Z"}',
+  configuration_locked_at = pg_catalog.clock_timestamp()
+WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_registered_locked', true)::uuid;
+SELECT throws_ok($sql$UPDATE public.order_submissions SET total_amount = 11
+  WHERE id = pg_catalog.current_setting('swiftpress_test.mr09_registered_locked', true)::uuid$sql$,
+  '55000', 'SwiftPress locked quotation and production evidence are immutable', 'Registered locked-quote protection remains enforced');
+INSERT INTO public.submission_cost_items(submission_id, item_type, service_code, description, quantity, unit_amount, metadata)
+VALUES(pg_catalog.current_setting('swiftpress_test.mr09_registered_locked', true)::uuid,
+  'book_binding_base', 'book_binding', 'Synthetic Registered Book Binding quote', 1, 10, '{}');
+SELECT pg_catalog.set_config('swiftpress_test.mr09_checkout', 'cs_' || replace(pg_catalog.gen_random_uuid()::text, '-', ''), true);
+SELECT pg_catalog.set_config('swiftpress_test.mr09_provider', 'pay_' || replace(pg_catalog.gen_random_uuid()::text, '-', ''), true);
+SELECT pg_catalog.set_config('request.jwt.claims', pg_catalog.jsonb_build_object(
+  'sub', pg_catalog.current_setting('swiftpress_test.mr09_customer'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($sql$SELECT pg_catalog.set_config('swiftpress_test.mr09_payment',
+    public.get_or_create_registered_customer_paymongo_payment(
+      pg_catalog.current_setting('swiftpress_test.mr09_registered_locked', true)::uuid)->>'payment_id', true)$sql$,
+  'Registered protected initial-payment preparation remains authorized');
+SELECT lives_ok($sql$SELECT public.attach_registered_customer_paymongo_checkout(
+    pg_catalog.current_setting('swiftpress_test.mr09_payment', true)::uuid,
+    pg_catalog.current_setting('swiftpress_test.mr09_checkout'), 'https://checkout.paymongo.com/MR09Synthetic')$sql$,
+  'synthetic Registered checkout attaches through its existing protected routine');
+RESET ROLE;
+SELECT pg_catalog.set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SET LOCAL ROLE service_role;
+SELECT lives_ok($sql$SELECT public.confirm_paymongo_payment(
+    pg_catalog.current_setting('swiftpress_test.mr09_payment', true)::uuid,
+    pg_catalog.current_setting('swiftpress_test.mr09_checkout'),
+    pg_catalog.current_setting('swiftpress_test.mr09_provider'), 1000, pg_catalog.clock_timestamp(),
+    'evt_MR09Synthetic', false)$sql$, 'existing Registered finalizer still inserts its canonical order');
+RESET ROLE;
+SELECT ok((SELECT origin = 'customer_initiated' AND initiating_branch_admin_id IS NULL
+    AND order_type = 'registered' AND guest_session_id IS NULL
+    AND customer_id = pg_catalog.current_setting('swiftpress_test.mr09_customer')::uuid
+  FROM public.orders WHERE submission_id = pg_catalog.current_setting('swiftpress_test.mr09_registered_locked', true)::uuid),
+  'origin trigger preserves Registered canonical order ownership');
+
+SELECT ok(NOT EXISTS (SELECT 1 FROM mr09_canonical_functions_before old
+    LEFT JOIN pg_catalog.pg_proc p ON p.oid = old.oid WHERE pg_catalog.to_jsonb(p) IS DISTINCT FROM old.state),
+  'canonical Registered, Guest and MR-08 function definitions/owners/grants are unchanged');
+SELECT ok(NOT EXISTS (SELECT 1 FROM mr09_security_before old
+    LEFT JOIN pg_catalog.pg_class c ON c.oid = old.oid
+    WHERE ROW(c.relowner, c.relacl, c.relrowsecurity, c.relforcerowsecurity)
+      IS DISTINCT FROM ROW(old.relowner, old.relacl, old.relrowsecurity, old.relforcerowsecurity)),
+  'behavior tests preserve relation ownership, ACL and RLS configuration');
+SELECT ok(NOT EXISTS (
+  (SELECT roleid, member, grantor, admin_option, inherit_option, set_option FROM mr09_memberships_before
+   EXCEPT SELECT roleid, member, grantor, admin_option, inherit_option, set_option FROM pg_catalog.pg_auth_members)
+  UNION ALL
+  (SELECT roleid, member, grantor, admin_option, inherit_option, set_option FROM pg_catalog.pg_auth_members
+   EXCEPT SELECT roleid, member, grantor, admin_option, inherit_option, set_option FROM mr09_memberships_before)),
+  'behavior tests leave all role memberships/options unchanged');
+SELECT ok(NOT EXISTS (
+  (SELECT state FROM mr09_policies_before
+   EXCEPT SELECT pg_catalog.to_jsonb(p) FROM pg_catalog.pg_policy p
+     WHERE polrelid IN ('public.order_submissions'::regclass, 'public.orders'::regclass))
+  UNION ALL
+  (SELECT pg_catalog.to_jsonb(p) FROM pg_catalog.pg_policy p
+     WHERE polrelid IN ('public.order_submissions'::regclass, 'public.orders'::regclass)
+   EXCEPT SELECT state FROM mr09_policies_before)), 'behavior tests preserve all existing and Manual RLS policies');
+
+SELECT * FROM finish();
+ROLLBACK;
+--
+-- Focused two-session concurrency design (not proven by sequential pgTAP):
+-- synchronize two authenticated same-branch Branch Admin sessions at a barrier,
+-- then concurrently call create_manual_order_submission with the same request
+-- UUID and service. Under READ COMMITTED, require one committed submission row
+-- and identical returned IDs. Repeat with different services and require one
+-- row plus a PT409 for the conflicting caller. Repeat a lost-response retry
+-- after commit with the same UUID and require recovery of the original ID.

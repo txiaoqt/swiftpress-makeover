@@ -114,9 +114,9 @@ BEGIN
     WHERE bucket='order-files' AND object_path=p_path) THEN RETURN NULL; END IF;
  END IF;
  IF EXISTS(SELECT 1 FROM public.order_files other_file WHERE
-    (other_file.original_bucket='order-files' AND other_file.original_object_path=p_path)
+    ((other_file.original_bucket='order-files' AND other_file.original_object_path=p_path)
      OR (other_file.preview_bucket='order-files' AND other_file.preview_object_path=p_path))
-    AND other_file.submission_id<>v_sub
+    AND other_file.submission_id<>v_sub)
  THEN RETURN NULL; END IF;
  RETURN v_due;
 END $f$;

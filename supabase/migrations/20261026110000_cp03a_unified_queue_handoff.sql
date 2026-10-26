@@ -14,6 +14,7 @@ DO $guard$ BEGIN
  THEN RAISE EXCEPTION USING ERRCODE='55000',MESSAGE='CP03A queue handoff baseline requires review'; END IF;
 END $guard$;
 GRANT swiftpress_function_owner TO postgres WITH ADMIN FALSE,INHERIT FALSE,SET TRUE GRANTED BY postgres;
+GRANT CREATE ON SCHEMA public TO swiftpress_function_owner;
 SET LOCAL ROLE swiftpress_function_owner;
 
 -- The historical manifest is NEVER promoted by relabeling its eventual_policy.
@@ -85,6 +86,7 @@ END $patch$;
 REVOKE ALL ON FUNCTION swiftpress_abandoned_draft_discovery.bridge_pending_file_queue()
  FROM PUBLIC,anon,authenticated,service_role;
 RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_function_owner;
 REVOKE swiftpress_function_owner FROM postgres GRANTED BY postgres;
 DO $post$ BEGIN
  IF EXISTS((SELECT roleid,member,grantor,admin_option,inherit_option,set_option

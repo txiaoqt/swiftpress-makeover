@@ -1,7 +1,7 @@
 import { catalogIdentity } from './abandoned-draft-storage-discovery'
 import { parseEventualClaim, type EventualClaim, type RemovalResult } from './abandoned-draft-eventual-cleanup'
 
-type RetryClaim = EventualClaim & { protocol: 3; dispatch_before: string; probe_only: boolean }
+type RetryClaim = EventualClaim & { protocol: 3; dispatch_before: string; probe_only: boolean; source_type?: 'legacy'; submission_id?: string }
 type Outcome = 'absent' | 'acknowledged' | 'rejected' | 'uncertain' | 'identity_mismatch' | 'protected'
 export type RetryEvidence = { protocol: 3; physical_erasure: false; response: unknown; absent: boolean; absence_response: unknown }
 export interface EventualRetryPort {
@@ -22,15 +22,38 @@ export async function executeEventualRetry(port: EventualRetryPort, signal: Abor
   const raw = await port.claim()
   if (raw === null) return { status: 'idle', objects: 0 }
   const value = raw as Partial<RetryClaim>
+  const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+  const identity = new RegExp('^' + uuid + '$')
+  const original = new RegExp('^registered/' + uuid + '/' + uuid + '/[1-9][0-9]*/' + uuid + '$')
+  const guest = new RegExp('^walk-in/' + uuid + '/' + uuid + '/[1-9][0-9]*/' + uuid + '$')
+  const preview = new RegExp('^validation-previews/registered/' + uuid + '/' + uuid + '/' + uuid + '[.]pdf$')
+  const linkedOriginal = new RegExp('^registered/' + uuid + '/' + uuid + '/[1-9][0-9]*(?:/' + uuid + ')?$')
+  const linkedGuest = new RegExp('^walk-in/' + uuid + '/' + uuid + '/[1-9][0-9]*(?:/' + uuid + ')?$')
+  const linkedPreview = new RegExp('^validation-previews/registered/' + uuid + '/' + uuid + '(?:/' + uuid + ')?[.]pdf$')
+  // A legacy candidate MUST carry an exact DB-issued submission identity.
+  // Only the database may establish eligibility and authorize deletion.
+  const legacy = value.source_type === 'legacy'
+  const parts = typeof value.path === 'string' ? value.path.split('/') : []
+  const exactPath = legacy && typeof value.path === 'string' &&
+    (linkedOriginal.test(value.path) || linkedGuest.test(value.path) || linkedPreview.test(value.path)) &&
+    parts[2] === value.submission_id
+  const identifiers = legacy && ['execution_id', 'attempt_id', 'claim_id', 'object_id'].every(k => {
+    const v = (value as Record<string, unknown>)[k]
+    return typeof v === 'string' && identity.test(v)
+  })
+  const legacyIdentity = exactPath && identifiers && value.policy === 'eventual_observation' &&
+    value.bucket === 'order-files' && typeof value.submission_id === 'string' && identity.test(value.submission_id) &&
+    typeof value.storage_version === 'string' && !!value.storage_version.trim() && value.storage_version.length <= 128 &&
+    Number.isSafeInteger(value.bytes) && (value.bytes as number) >= 0
+  const managedIdentity = !legacy && parseEventualClaim({ ...value, protocol: 2 })
   if (value.protocol !== 3 || typeof value.probe_only !== 'boolean' || typeof value.dispatch_before !== 'string'
-    || !Number.isFinite(Date.parse(value.dispatch_before)) || !parseEventualClaim({ ...value, protocol: 2 })) {
+    || !Number.isFinite(Date.parse(value.dispatch_before)) || !(legacyIdentity || managedIdentity)) {
     throw new Error('Invalid eventual retry authorization')
   }
   const claim = raw as RetryClaim
-  const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
-  const original = new RegExp(`^registered/${uuid}/${uuid}/[1-9][0-9]*/${uuid}$`)
-  const preview = new RegExp(`^validation-previews/registered/${uuid}/${uuid}/${uuid}\\.pdf$`)
-  if (!original.test(claim.path) && !preview.test(claim.path)) throw new Error('Unsupported retry cohort')
+  if (!legacy && !original.test(claim.path) && !guest.test(claim.path) && !preview.test(claim.path)) {
+    throw new Error('Unsupported retry cohort')
+  }
   const evidence: RetryEvidence = { protocol: 3, physical_erasure: false, response: null, absent: false, absence_response: null }
   let outcome: Outcome = 'uncertain', deleted = 0
   const assertLive = () => {

@@ -1,7 +1,7 @@
 import { catalogIdentity } from './abandoned-draft-storage-discovery'
 import { parseEventualClaim, type EventualClaim, type RemovalResult } from './abandoned-draft-eventual-cleanup'
 
-type RetryClaim = EventualClaim & { protocol: 3; dispatch_before: string; probe_only: boolean; source_type?: 'legacy'; submission_id?: string }
+type RetryClaim = EventualClaim & { protocol: 3; dispatch_before: string; probe_only: boolean; policy?: string; source_type?: 'legacy'; submission_id?: string }
 type Outcome = 'absent' | 'acknowledged' | 'rejected' | 'uncertain' | 'identity_mismatch' | 'protected'
 export type RetryEvidence = { protocol: 3; physical_erasure: false; response: unknown; absent: boolean; absence_response: unknown }
 export interface EventualRetryPort {

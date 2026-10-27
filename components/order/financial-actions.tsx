@@ -44,7 +44,7 @@ export function FinancialActions({state,role,onRecorded,onState}: {state:Financi
      <label className="flex gap-2 text-sm"><input name="confirmed" type="checkbox" required/>Documented evidence proves every earlier attempt is incapable of further collection.</label>
      <button disabled={pending || !a.checkout_session_id} className={button}>Record documented resolution</button>
     </form></details>):null}
-   {['confirmed','processing'].includes(state.order_status??'') ? <details className="rounded-xl border border-red-200 p-4"><summary className="cursor-pointer font-semibold text-red-950">Cancel Order</summary>
+   {state.bulk_eligible === true && ['confirmed','processing'].includes(state.order_status??'') ? <details className="rounded-xl border border-red-200 p-4"><summary className="cursor-pointer font-semibold text-red-950">Cancel Order</summary>
    {role==='branch_admin' && state.unsafe_attempts ? <p className="text-sm text-slate-600">Order cancellation is currently unavailable. Contact the financial administrator if cancellation is needed.</p>:null}
     <p className="mt-2 text-sm text-slate-600">This order will be cancelled and cannot be fulfilled, claimed, or reopened. Existing verified payments will remain in the financial record. Cancellation does not automatically issue a refund.</p>
     <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);void perform(()=>closeOrder(orderId,String(data.get('reason')??''),data.get('safeStop')==='on'))}}>

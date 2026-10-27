@@ -2,6 +2,7 @@ import 'server-only'
 import { createAdminClient } from '../supabase/admin'
 import { createManualFileContracts } from '../files/manual-upload-server'
 import { manualRecord, manualUuid } from './manual-contract'
+import { validateRegisteredManualFile } from './manual-validation'
 
 export const manualPortalCookie = 'sp_manual_upload'
 export const manualPortalHeaders = { 'Cache-Control':'no-store, max-age=0', 'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff' }
@@ -42,12 +43,20 @@ export async function manualPortalOperation(capabilityId:string,token:string,bod
       if(typeof body.attemptId!=='string')throw new Error('Invalid upload identity.')
       const r=await contracts.registerFromLink(capabilityId,token,body.attemptId)
       if(r.status!=='available')throw new Error('Upload registration unavailable.')
-      return {registered:r.value.file_id!==null}
+      const fileId=r.value.file_id
+      if(typeof fileId!=='string'||!manualUuid.test(fileId))throw new Error('Upload registration unavailable.')
+      // Only the file identity returned by protected capability registration
+      // reaches the trusted Validator; no validate operation is exposed here.
+      const validation=await validateRegisteredManualFile(fileId)
+      return {registered:true,validation}
     }
     case 'recover': {
       const r=await contracts.recoverFromLink(capabilityId,token)
       if(r.status!=='available')throw new Error('Upload recovery unavailable.')
-      return {registered:r.value.file_id!==null}
+      const fileId=r.value.file_id
+      const registered=typeof fileId==='string'&&manualUuid.test(fileId)
+      const validation=registered?await validateRegisteredManualFile(fileId as string):null
+      return {registered,validation}
     }
     case 'cancel': {
       if(typeof body.attemptId!=='string')throw new Error('Invalid upload identity.')

@@ -4,7 +4,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
 import { isManualDraftId } from '../../../../lib/staff/manual-drafts'
 import { manualRecord, type ManualActionResult, type ManualDocumentPage } from '../../../../lib/staff/manual-contract'
-import { manualRpc, manualFileContractsForStaff, readManualFiles, validateManualFile, readManualConfiguration, manualCost, manualPaymentReview, requireManualOutcome } from '../../../../lib/staff/manual-operations'
+import { manualRpc, manualFileContractsForStaff, readManualFiles, validateManualFile, proceedManualAnalysis, readManualConfiguration, manualCost, manualPaymentReview, requireManualOutcome } from '../../../../lib/staff/manual-operations'
 import { manualLinkForStaff } from '../../../../lib/staff/manual-link-server'
 
 async function staff<T>(operation:()=>Promise<T>):Promise<ManualActionResult<T>> {
@@ -16,10 +16,24 @@ export async function issueManualFileAction(id:string,name:string,mime:string,si
   return staff(async()=>{const r=await (await manualFileContractsForStaff(id)).issueDirect(name,mime,size);if(r.status!=='available')throw new Error('Shared Manual upload admission is not installed.');return r.value})
 }
 export async function registerManualFileAction(id:string,attemptId:string) {
-  return staff(async()=>{const r=await (await manualFileContractsForStaff(id)).register(attemptId);if(r.status!=='available')throw new Error('Protected registration is not installed.');return r.value})
+  return staff(async()=>{
+    const r=await (await manualFileContractsForStaff(id)).register(attemptId)
+    if(r.status!=='available')throw new Error('Protected registration is not installed.')
+    if(typeof r.value.file_id!=='string'||!isManualDraftId(r.value.file_id))throw new Error('Registration could not be confirmed.')
+    // Validation failure cannot turn a confirmed registration into a lost upload.
+    try { await validateManualFile(id,r.value.file_id) } catch(error) { unstable_rethrow(error) /* protected status/recovery remains available */ }
+    return r.value
+  })
 }
 export async function recoverManualFilesAction(id:string) {
-  return staff(async()=>{const r=await (await manualFileContractsForStaff(id)).recover();if(r.status!=='available')throw new Error('Protected upload recovery is not installed.');return r.value})
+  return staff(async()=>{
+    const r=await (await manualFileContractsForStaff(id)).recover()
+    if(r.status!=='available')throw new Error('Protected upload recovery is not installed.')
+    if(typeof r.value.file_id==='string'&&isManualDraftId(r.value.file_id)){
+      try { await validateManualFile(id,r.value.file_id) } catch(error) { unstable_rethrow(error) }
+    }
+    return r.value
+  })
 }
 export async function cancelManualUploadAction(id:string,attemptId:string) {
   return staff(async()=>{const r=await (await manualFileContractsForStaff(id)).cancel(attemptId);if(r.status!=='available')throw new Error('Protected upload cancellation is not installed.');return r.value})
@@ -33,10 +47,10 @@ export async function issueManualLinkAction(id:string) {
     return link
   })
 }
-export async function requestManualAnalysisAction(id:string) { return staff(()=>manualRpc('request_manual_file_analysis',{p_submission_id:id})) }
+export async function requestManualAnalysisAction(id:string) { return staff(()=>proceedManualAnalysis(id)) }
 export async function readManualConfigurationAction(id:string) { return staff(async()=>{
   const configuration=await readManualConfiguration(id)
-  const pages=await manualRpc('get_manual_document_pages',{p_submission_id:id})
+  const pages=configuration.service_code==='bw_print'||configuration.service_code==='colored_print'?await manualRpc('get_manual_document_pages',{p_submission_id:id}):[]
   if(!Array.isArray(pages)||pages.some(p=>!manualRecord(p)||!isManualDraftId(p.file_id)||!Number.isSafeInteger(p.page_number)||Number(p.page_number)<1||typeof p.is_blank!=='boolean'))throw new Error('Invalid trusted document page contract.')
   return {configuration,pages:pages as ManualDocumentPage[]}
 }) }

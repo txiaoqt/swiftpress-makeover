@@ -1,6 +1,6 @@
 'use server'
 
-import { createManualDraft } from '../../../../lib/staff/manual-drafts'
+import { createManualDraft, getManualDraftWorkspace, parseManualDraftCursor } from '../../../../lib/staff/manual-drafts'
 import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
 import { unstable_rethrow } from 'next/navigation'
 
@@ -13,5 +13,16 @@ export async function createManualDraftAction(serviceCode: string, requestId: st
   } catch (error) {
     unstable_rethrow(error)
     return { ok: false as const, message: error instanceof Error ? error.message : 'Manual draft creation is unavailable.' }
+  }
+}
+
+export async function readManualDraftWorkspaceAction(beforeAt: string | null, beforeId: string | null) {
+  await requireBranchAdmin()
+  try {
+    const cursor = parseManualDraftCursor(beforeAt, beforeId)
+    return { ok: true as const, workspace: await getManualDraftWorkspace(cursor) }
+  } catch (error) {
+    unstable_rethrow(error)
+    return { ok: false as const, message: 'The draft list could not be updated. Your saved drafts have been kept.' }
   }
 }

@@ -2,7 +2,7 @@ import 'server-only'
 
 import { requireBranchAdmin } from '../auth/branch-admin'
 import { createManualFileContracts } from '../files/manual-upload-server'
-import { validateRegisteredCustomerFile } from '../order/registered-customer-validator-client'
+import { analyzeRegisteredCustomerFile } from '../order/registered-customer-analyzer-client'
 import { parseBwPrintConfiguration, parseBwCostPreview } from '../order/registered-customer-bw-print'
 import { parseColoredPrintConfiguration, parseColoredCostPreview } from '../order/registered-customer-colored-print'
 import { parseRegisteredCustomerBookBindingConfiguration } from '../order/registered-customer-book-binding-configuration'
@@ -10,15 +10,23 @@ import { parseBookBindingCostPreview } from '../order/registered-customer-book-b
 import { parsePhotoConfiguration, parsePhotoCostPreview } from '../order/registered-customer-photo-print'
 import { getManualDraft, isManualDraftId } from './manual-drafts'
 import { manualRecord, parseManualFiles, parseManualPaymentReview, type ManualConfiguration, type ManualCost } from './manual-contract'
+import { validateRegisteredManualFile } from './manual-validation'
+import { manualAnalysisComplete, manualFilesValidated } from './manual-workflow'
 
 export class ManualContractUnavailable extends Error {}
 export async function manualRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
   const { supabase } = await requireBranchAdmin()
   const { data, error } = await supabase.rpc(name,args)
   if (error) {
+    if (name === 'get_manual_service_configuration' || name === 'get_manual_document_pages') {
+      // Deliberately exclude SQL messages, request arguments and user/file IDs.
+      console.error('Manual configuration read failed', { operation: name, code: error.code ?? 'unknown' })
+    }
     if (error.code === 'PGRST202' || error.code === '42883') throw new ManualContractUnavailable('This protected Manual operation is not installed.')
     if (error.code === '42501') throw new Error('Manual access is unavailable. Your branch authority may have changed.')
     if (error.code === 'PT409') throw new Error('The protected state changed. Refresh or reconcile the existing result before retrying.')
+    if (name === 'get_manual_service_configuration') throw new Error('Service configuration could not be loaded. Your files have been kept; try again or ask for assistance.')
+    if (name === 'get_manual_document_pages') throw new Error('Verified document pages could not be loaded. Configuration cannot continue safely; your files have been kept.')
     throw new Error('The protected Manual operation could not be completed. Review the current state before retrying.')
   }
   return data
@@ -36,16 +44,35 @@ export async function readManualFiles(submissionId: string) {
 export async function validateManualFile(submissionId: string,fileId: string) {
   if (!isManualDraftId(fileId)) throw new Error('Invalid file identity.')
   const before=await readManualFiles(submissionId)
-  if (!before.some(f=>f.id===fileId)) throw new Error('File is unavailable in this Manual draft.')
-  const outcome=await validateRegisteredCustomerFile(fileId)
+  const file=before.find(f=>f.id===fileId)
+  if (!file) throw new Error('File is unavailable in this Manual draft.')
+  if (file.validationStatus !== 'pending') return before
+  await validateRegisteredManualFile(fileId)
   const after=await readManualFiles(submissionId)
   if (!after.some(f=>f.id===fileId)) throw new Error('File authority changed during validation.')
-  if (!outcome.available) throw new Error('Trusted file validation is temporarily unavailable. Reconcile file status before retrying.')
   return after
+}
+export async function proceedManualAnalysis(submissionId: string) {
+  const {draft}=await getManualDraft(submissionId)
+  if (!draft || draft.status!=='draft' || draft.configurationLockedAt || draft.serviceCode==='photo_print') throw new Error('Document analysis is unavailable for this order.')
+  const before=await readManualFiles(submissionId)
+  if (!manualFilesValidated(before)) throw new Error('Every uploaded file must pass validation before you proceed.')
+  if (manualAnalysisComplete(before)) return {files:before,notice:null}
+  if (before.some(file=>file.analysisStatus==='failed')) throw new Error('Document analysis failed. Review the affected file before continuing; ask for assistance if it cannot be recovered.')
+  // This operation is invoked only by an explicit Proceed/recovery action.
+  // The canonical admission is idempotent and serializes with Leave/locking.
+  if (before.some(file=>file.analysisStatus===null)) await manualRpc('request_manual_file_analysis',{p_submission_id:submissionId})
+  const queued=await readManualFiles(submissionId)
+  const accepted=await Promise.all(queued.filter(file=>file.analysisStatus==='queued').map(file=>analyzeRegisteredCustomerFile(file.id)))
+  const files=await readManualFiles(submissionId)
+  return {files,notice:accepted.some(result=>!result.available)?'Analysis could not be confirmed for every document. Check the current status before using analysis recovery.':null}
 }
 export async function readManualConfiguration(submissionId: string): Promise<ManualConfiguration> {
   const { draft }=await getManualDraft(submissionId)
   if (!draft) throw new Error('Manual draft unavailable.')
+  if (draft.configurationLockedAt) throw new Error('The quotation is locked. Return to Payment to continue.')
+  const files=await readManualFiles(submissionId)
+  if (!manualFilesValidated(files) || (draft.serviceCode!=='photo_print' && !manualAnalysisComplete(files))) throw new Error('Complete file validation and document analysis before configuring this order.')
   const data=await manualRpc('get_manual_service_configuration',{p_submission_id:submissionId})
   const parsed=draft.serviceCode==='bw_print'?parseBwPrintConfiguration(data):draft.serviceCode==='colored_print'?parseColoredPrintConfiguration(data):draft.serviceCode==='book_binding'?parseRegisteredCustomerBookBindingConfiguration(data):parsePhotoConfiguration(data)
   if (!parsed || parsed.submission_id!==submissionId) throw new Error('Invalid Manual service configuration contract.')

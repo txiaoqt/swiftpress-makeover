@@ -5,7 +5,7 @@ import { createPayMongoCheckout } from '../../../../../lib/payments/paymongo'
 import { getSiteUrl } from '../../../../../lib/supabase/config'
 import {
   normalizeRegisteredCustomerSubmissionId,
-  registeredCustomerPaymentPath,
+  registeredCustomerPaymentReturnPath,
   registeredCustomerReviewPath,
 } from '../../../../../lib/order/registered-customer-submission'
 import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
@@ -134,7 +134,7 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
 
   try {
     const siteUrl = getSiteUrl()
-    const paymentPath = financial?.order_id ? `/orders/${financial.order_id}` : registeredCustomerPaymentPath(normalized)
+    const paymentPath = financial?.order_id ? `/orders/${financial.order_id}` : registeredCustomerPaymentReturnPath(normalized)
     const checkout = await createPayMongoCheckout({
       amountCentavos,
       paymentId: data.payment_id,

@@ -74,3 +74,8 @@ export function registeredCustomerDraftBranchSelectionPath(
 ) {
   return `/branch-selection?submissionId=${requireSubmissionId(submissionId)}`
 }
+
+// Provider returns must remain reachable after the draft becomes converted.
+export function registeredCustomerPaymentReturnPath(submissionId: string) {
+  return `/order/payment-return/${requireSubmissionId(submissionId)}`
+}

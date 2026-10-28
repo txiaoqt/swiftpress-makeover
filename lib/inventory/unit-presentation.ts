@@ -29,9 +29,46 @@ function scaledQuantity(value: number): bigint | null {
 }
 
 type PackageMetadata = { baseUnit: string; reportingUnit: string | null; unitsPerReportingUnit: number }
+export type BottleAccounting = { status: 'verified' | 'unresolved'; version: number; unopened: number | null }
+export type ThresholdIntent = { basis: 'base' | 'package' | 'legacy'; quantity?: number; selected_unit?: string; current_base?: number } | null
 
-export function inventoryThresholdPresentation(item: PackageMetadata & { minimumThreshold: number }): string {
+export function parseBottleAccounting(value: unknown): BottleAccounting | undefined {
+  if (value === undefined) return undefined
+  if (!value || typeof value !== 'object') throw new Error('Invalid bottle accounting.')
+  const v = value as Record<string, unknown>
+  if (!['verified', 'unresolved'].includes(String(v.status)) || !Number.isSafeInteger(v.version) || Number(v.version) < 0 ||
+      (v.status === 'verified' ? !Number.isSafeInteger(v.unopened) || Number(v.unopened) < 0 : v.unopened !== null)) {
+    throw new Error('Invalid bottle accounting.')
+  }
+  return v as BottleAccounting
+}
+
+export function parseThresholdIntent(value: unknown): ThresholdIntent | undefined {
+  if (value === undefined || value === null) return value
+  if (typeof value !== 'object' || !('basis' in value) || !['base', 'package', 'legacy'].includes(String(value.basis))) {
+    throw new Error('Invalid threshold intent.')
+  }
+  const v = value as Exclude<ThresholdIntent, null>
+  if (v.basis !== 'legacy' && (!Number.isSafeInteger(v.quantity) || Number(v.quantity) < 0 ||
+      typeof v.selected_unit !== 'string' || typeof v.current_base !== 'number' || !Number.isFinite(v.current_base))) {
+    throw new Error('Invalid threshold intent.')
+  }
+  return v
+}
+
+export function inventoryThresholdPresentation(item: PackageMetadata & { minimumThreshold: number; thresholdIntent?: ThresholdIntent }): string {
   const base = `${inventoryQuantity(item.minimumThreshold)} ${item.baseUnit === 'milliliter' ? 'mL' : inventoryUnit(item.baseUnit, item.minimumThreshold)}`
+  // Bottle threshold labels require durable selected-unit evidence, never divisibility.
+  if (item.baseUnit === 'milliliter' && item.reportingUnit === 'bottle') {
+    const intent = item.thresholdIntent
+    if (!intent || intent.basis === 'legacy' || intent.current_base !== item.minimumThreshold) return `${base} (threshold intent unresolved)`
+    if (intent.basis === 'base') return base
+    if (intent.selected_unit !== 'bottle' || intent.quantity === undefined) return `${base} (threshold intent unresolved)`
+    const threshold = scaledQuantity(item.minimumThreshold)
+    const capacity = scaledQuantity(item.unitsPerReportingUnit)
+    if (threshold === null || capacity === null || capacity * BigInt(intent.quantity) !== threshold) return `${base} (threshold intent unresolved)`
+    return `${inventoryQuantity(intent.quantity)} ${inventoryUnit('bottle', intent.quantity)} (${base})`
+  }
   const threshold = scaledQuantity(item.minimumThreshold)
   const capacity = scaledQuantity(item.unitsPerReportingUnit)
   // Non-whole historical package equivalents remain explicitly in base units.
@@ -45,16 +82,8 @@ const physicalInkCodes = new Set(['black_ink', 'cyan_ink', 'magenta_ink', 'yello
   'tarpaulin_black_ink', 'tarpaulin_cyan_ink', 'tarpaulin_magenta_ink', 'tarpaulin_yellow_ink'])
 
 // Unrelated items keep their existing display; missing bottle capacity is explicit.
-export function inkBottlePresentation(item: PackageMetadata & { code: string; quantityOnHand: number }): string | null {
+export function inkBottlePresentation(item: PackageMetadata & { code: string; quantityOnHand: number; logicalBottles?: BottleAccounting }): string | null {
   if (!physicalInkCodes.has(item.code) || item.baseUnit !== 'milliliter' || item.reportingUnit !== 'bottle') return null
-  const quantity = scaledQuantity(item.quantityOnHand)
-  const capacity = scaledQuantity(item.unitsPerReportingUnit)
-  if (quantity === null) return null
-  if (capacity === null || capacity <= BigInt(0)) return `${inventoryQuantity(item.quantityOnHand)} mL (bottle capacity unavailable)`
-  const bottles = quantity / capacity
-  if (bottles > BigInt(0)) return `${inventoryQuantity(Number(bottles))} ${inventoryUnit('bottle', Number(bottles))}`
-  const remaining = new Intl.NumberFormat('en-PH', {
-    minimumFractionDigits: item.quantityOnHand % 1 === 0 ? 0 : 2, maximumFractionDigits: 4,
-  }).format(item.quantityOnHand)
-  return `0 bottle (${remaining} mL)`
+  if (item.logicalBottles?.status !== 'verified' || item.logicalBottles.unopened === null) return `UNRESOLVED (${inventoryQuantity(item.quantityOnHand)} mL)`
+  return `${inventoryQuantity(item.logicalBottles.unopened)} ${inventoryUnit('bottle', item.logicalBottles.unopened)}`
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
+import { recordStaffOnboarding, staffOnboardingContext } from '../../lib/auth/staff-onboarding'
 import { clearCustomerTransientSessionState } from '../../lib/auth/customer-session-state'
 import { createClient } from '../../lib/supabase/server'
 
@@ -60,7 +61,7 @@ export async function loginAction(
 
   const supabase = await createClient()
 
-  const { error: signInError } =
+  const { data: signInData, error: signInError } =
     await supabase.auth.signInWithPassword({
       email,
       password,
@@ -119,6 +120,16 @@ export async function loginAction(
       )
     }
 
+    try {
+      if (!signInData?.user?.id || !signInData.session) throw new Error('Missing password-login session')
+      const { data: claims, error: claimsError } = await supabase.auth.getClaims(signInData.session.access_token)
+      if (claimsError || !claims?.claims) throw new Error('Invalid password-login session')
+      const context = staffOnboardingContext(claims.claims, branchId)
+      if (context.profileId !== signInData.user.id) throw new Error('Password-login identity changed')
+      await recordStaffOnboarding(context, 'login')
+    } catch {
+      return rejectAuthenticatedSession(supabase, 'Unable to complete Branch Admin onboarding. Contact your Super Admin.')
+    }
     redirect('/staff')
   }
 

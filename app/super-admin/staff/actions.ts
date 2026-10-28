@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { randomUUID } from 'node:crypto'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { createAdminClient } from '../../../lib/supabase/admin'
 import { getSiteUrl } from '../../../lib/supabase/config'
@@ -43,10 +44,13 @@ export async function createStaffAction(_state: StaffActionState, form: FormData
   if (branch.current_branch_admin_profile_id !== rendered) return failure('The current administrator changed. Refresh and retry.')
   if (rendered && read(form, 'confirmation') !== 'replace') return failure('Confirm replacement of the current administrator.')
 
+  const capability = await supabase.rpc('get_super_admin_staff_onboarding_capability')
+  if (capability.error || capability.data !== 1) return { status: 'error', message: 'Staff onboarding is temporarily unavailable. No account or invitation was created.' }
+  const invitationGeneration = randomUUID()
   const admin = createAdminClient()
   let createdId: string | undefined
   try {
-    const { data, error } = await admin.auth.admin.createUser({ email })
+    const { data, error } = await admin.auth.admin.createUser({ email, app_metadata: { swiftpress_staff_invitation_generation: invitationGeneration } })
     if (error) return failure('Unable to create the Branch Admin account. If this email already has an account, use a different email.')
     createdId = data.user?.id
     if (!createdId || !uuid.test(createdId) || data.user.email?.trim().toLowerCase() !== email) {
@@ -74,11 +78,12 @@ export async function createStaffAction(_state: StaffActionState, form: FormData
   let resultId: unknown
   let rpcFailed = true
   try {
-    const result = await supabase.rpc('replace_branch_admin', {
+    const result = await supabase.rpc('replace_branch_admin_with_invitation', {
       p_branch_id: branchId,
       p_expected_current_admin_profile_id: rendered,
       p_replacement_profile_id: createdId,
       p_replacement_full_name: fullName,
+      p_invitation_generation: invitationGeneration,
     })
     resultId = result.data
     rpcFailed = Boolean(result.error)

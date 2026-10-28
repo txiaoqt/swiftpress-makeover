@@ -516,7 +516,6 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
     ['day', 'Current Day'], ['week', 'Current Week'], ['month', 'Current Calendar Month'],
   ] as const
   const status = report.orderOperations.currentStatusCounts
-  const printUrl = `/staff/reports/print?period=custom&from=${period.startDate}&to=${period.endDate}`
   const reportsUrl = `/staff/reports?period=custom&from=${period.startDate}&to=${period.endDate}`
   const documentTitle = `SwiftPress - ${report.report.branchName} - Branch Performance Report - ${period.startDate} to ${period.endDate}`
   const periodLabel = period.mode === 'day' ? 'Current Day' : period.mode === 'week' ? 'Current Week' : period.mode === 'month' ? 'Current Calendar Month' : 'Custom Range'
@@ -548,7 +547,6 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
           <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold text-slate-700">To<input required type="date" name="to" defaultValue={period.endDate} className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200" /></label>
           <button type="submit" className="min-h-11 rounded-lg bg-[#315fdc] px-4 text-sm font-bold text-white outline-none transition hover:bg-[#2449b5] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 sm:col-span-2 lg:col-span-1">Apply range</button>
         </Form></CustomRangePanel></div>
-        <Link href={printUrl} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg border border-teal-700 bg-teal-700 px-4 text-sm font-semibold !text-white shadow-sm outline-none transition-colors hover:border-teal-800 hover:bg-teal-800 hover:!text-white focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 20h14"/></svg>Export PDF</Link>
       </div>
       {period.customRangeInvalid ? <p role="alert" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">The custom date range was invalid. Showing the current calendar month instead.</p> : null}
     </section>

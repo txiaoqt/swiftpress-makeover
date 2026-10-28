@@ -19,6 +19,6 @@ export default async function StaffInviteSetupPage() {
   ])
   if (!marker || claimsError || claims?.claims?.sub !== marker || roleError || branchError ||
       role !== 'branch_admin' || typeof branchId !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(branchId)) redirect('/auth/error')
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(branchId)) redirect('/auth/staff-invite/error')
   return <StaffInvitePasswordForm shopName={shopName} />
 }

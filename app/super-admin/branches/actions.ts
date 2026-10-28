@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { randomUUID } from 'node:crypto'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { createAdminClient } from '../../../lib/supabase/admin'
 import { getSiteUrl } from '../../../lib/supabase/config'
@@ -34,10 +35,13 @@ export async function createBranchAction(_state: BranchActionState, form: FormDa
     return { status: 'error', message: 'A branch with this name already exists.' }
   }
 
+  const capability = await supabase.rpc('get_super_admin_staff_onboarding_capability')
+  if (capability.error || capability.data !== 1) return { status: 'error', message: 'Staff onboarding is temporarily unavailable. No account or invitation was created.' }
+  const invitationGeneration = randomUUID()
   const admin = createAdminClient()
   let reserved: Awaited<ReturnType<typeof admin.auth.admin.createUser>>
   try {
-    reserved = await admin.auth.admin.createUser({ email })
+    reserved = await admin.auth.admin.createUser({ email, app_metadata: { swiftpress_staff_invitation_generation: invitationGeneration } })
   } catch {
     return { status: 'error', message: 'Unable to create the initial Branch Admin Auth account. No invitation was sent.' }
   }
@@ -82,11 +86,12 @@ export async function createBranchAction(_state: BranchActionState, form: FormDa
   let branchId: unknown
   let createError = true
   try {
-    const result = await supabase.rpc('create_branch_with_admin', {
+    const result = await supabase.rpc('create_branch_with_invited_admin', {
       p_branch_name: name,
       p_branch_address: address,
       p_branch_admin_profile_id: createdId,
       p_branch_admin_full_name: fullName,
+      p_invitation_generation: invitationGeneration,
     })
     branchId = result.data
     createError = Boolean(result.error)
@@ -122,8 +127,12 @@ async function changeBranchStatus(form: FormData, operation: 'activate_branch' |
   const { supabase } = await requireSuperAdmin()
   const branchId = read(form, 'branchId')
   if (!uuidPattern.test(branchId)) return { status: 'error', message: 'Invalid branch identifier.' }
+  if (operation === 'activate_branch') {
+    const capability = await supabase.rpc('get_super_admin_staff_onboarding_capability')
+    if (capability.error || capability.data !== 1) return { status: 'error', message: 'Branch activation is temporarily unavailable until the onboarding contract is ready.' }
+  }
   const { error } = await supabase.rpc(operation, { p_branch_id: branchId })
-  if (error) return { status: 'error', message: operation === 'activate_branch' ? 'Unable to activate branch. It requires exactly one active Branch Admin.' : 'Unable to deactivate branch.' }
+  if (error) return { status: 'error', message: operation === 'activate_branch' ? 'Unable to activate branch. Initial admin setup and a subsequent login are required; legacy branches need Technical Lead reconciliation. Exactly one active Branch Admin must be assigned.' : 'Unable to deactivate branch.' }
   revalidatePath('/super-admin')
   revalidatePath('/super-admin/branches')
   return { status: 'success', message: operation === 'activate_branch' ? 'Branch activated.' : 'Branch deactivated.' }

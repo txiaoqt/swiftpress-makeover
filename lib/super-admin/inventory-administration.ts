@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { requireSuperAdmin } from '../auth/super-admin'
+import { parseBottleAccounting, parseThresholdIntent, type BottleAccounting, type ThresholdIntent } from '../inventory/unit-presentation'
 
 export type InventoryBranch = { id: string; name: string; address: string; is_active: boolean }
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock'
@@ -10,6 +11,7 @@ export type InventoryBalance = {
   base_unit: string; reporting_unit: string | null; units_per_reporting_unit: number
   unit_contract_version?: 1; item_is_active: boolean; item_is_provisional: boolean
   quantity_on_hand: number; minimum_threshold: number; is_low_stock: boolean; stock_status: StockStatus
+  logical_bottles?: BottleAccounting; threshold_intent?: ThresholdIntent
 }
 export type InventorySummary = {
   branch_count: number; balance_row_count: number; active_item_balance_count: number
@@ -73,6 +75,7 @@ function isBranch(v: unknown): v is InventoryBranch {
   return obj(v) && id(v.id) && str(v.name) && str(v.address) && bool(v.is_active)
 }
 function isBalance(v: unknown): v is InventoryBalance {
+  if (obj(v)) { parseBottleAccounting(v.logical_bottles); parseThresholdIntent(v.threshold_intent) }
   if (!obj(v) || !id(v.branch_id) || !str(v.branch_name) || !bool(v.branch_is_active) ||
     (Object.prototype.hasOwnProperty.call(v, 'unit_contract_version') && v.unit_contract_version !== 1) ||
     !id(v.inventory_item_id) || !str(v.code) || !str(v.display_name) || !str(v.category) ||

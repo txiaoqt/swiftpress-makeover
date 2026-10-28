@@ -1,5 +1,3 @@
-import type { RegisteredCustomerAnalysisResult } from './registered-customer-analysis-results'
-
 export type RegisteredCustomerAnalysisObservationState =
   | 'idle'
   | 'queued'
@@ -8,7 +6,7 @@ export type RegisteredCustomerAnalysisObservationState =
   | 'failed'
 
 export function registeredCustomerAnalysisObservationState(
-  results: RegisteredCustomerAnalysisResult,
+  results: { files: Array<{ analysis: null | { status: Exclude<RegisteredCustomerAnalysisObservationState, 'idle'> } }> },
 ): RegisteredCustomerAnalysisObservationState {
   if (
     results.files.some(

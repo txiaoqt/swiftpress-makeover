@@ -24,7 +24,7 @@ import {
   registeredCustomerAnalysisObservationState,
   type RegisteredCustomerAnalysisObservationState,
 } from '../../../../lib/order/registered-customer-analysis-observation'
-import { parseRegisteredCustomerAnalysisResults } from '../../../../lib/order/registered-customer-analysis-results'
+import { observeRegisteredCustomerAnalysis } from '../../../../lib/order/registered-customer-analysis-status'
 import {
   formatBytes,
   canContinueToTarpaulinConfiguration,
@@ -91,7 +91,6 @@ const statusLabels: Partial<
 
 const analyzerWakeWindowMs = 90_000
 const analyzerReadinessRetryMs = 4_000
-const analysisObservationIntervalMs = 1_500
 
 function wait(milliseconds: number) {
   return new Promise<void>((resolve) => {
@@ -854,9 +853,6 @@ export function RegisteredCustomerFileUpload({
       return
     }
 
-    let isMounted = true
-    let observationTimer: number | null = null
-
     if (
       analysisCycleSubmissionIdRef.current !==
       context.submission_id
@@ -874,54 +870,22 @@ export function RegisteredCustomerFileUpload({
         context.submission_id,
       )
 
-    function scheduleNextObservation() {
-      if (!isMounted) return
-      observationTimer = window.setTimeout(
-        () => void observeAnalysis(),
-        analysisObservationIntervalMs,
-      )
-    }
-
-    async function observeAnalysis() {
-      if (
-        !isMounted ||
-        analysisNavigationStartedRef.current
-      ) {
-        return
-      }
-
-      if (analysisObservationInFlightRef.current) {
-        scheduleNextObservation()
-        return
-      }
-
-      analysisObservationInFlightRef.current = true
-
-      try {
-        const supabase = createClient()
-        const { data, error } = await supabase.rpc(
-          'get_registered_customer_file_analysis_results',
-          {
-            p_submission_id: context.submission_id,
-          },
-        )
-
-        if (!isMounted) return
-
-        const results = error
-          ? null
-          : parseRegisteredCustomerAnalysisResults(data)
-
-        if (
-          !results ||
-          results.submission_id !== context.submission_id
-        ) {
-          scheduleNextObservation()
-          return
-        }
-
-        const nextState =
-          registeredCustomerAnalysisObservationState(results)
+    return observeRegisteredCustomerAnalysis({
+      submissionId: context.submission_id,
+      inFlight: analysisObservationInFlightRef,
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      clear: (timer) => window.clearTimeout(timer),
+      read: async (signal) => {
+        const { data, error } = await createClient().rpc(
+          'get_registered_customer_file_analysis_status',
+          { p_submission_id: context.submission_id },
+        ).abortSignal(signal)
+        if (error) throw error
+        return data
+      },
+      onStatus: (results) => {
+        if (analysisNavigationStartedRef.current) return false
+        const nextState = registeredCustomerAnalysisObservationState(results)
 
         if (nextState === 'idle') {
           analysisCycleArmedRef.current = false
@@ -930,7 +894,7 @@ export function RegisteredCustomerFileUpload({
           )
           proceedInFlightRef.current = false
           setIsProceeding(false)
-          return
+          return false
         }
 
         if (
@@ -956,7 +920,7 @@ export function RegisteredCustomerFileUpload({
           if (!shouldRedirect) {
             proceedInFlightRef.current = false
             setIsProceeding(false)
-            return
+            return false
           }
 
           analysisCycleArmedRef.current = false
@@ -967,7 +931,7 @@ export function RegisteredCustomerFileUpload({
           router.replace(
             `/order/draft/${context.submission_id}/analysis`,
           )
-          return
+          return false
         }
 
         if (nextState === 'failed') {
@@ -980,28 +944,13 @@ export function RegisteredCustomerFileUpload({
           showError(
             'Analysis could not be completed for one or more documents. Please contact SwiftPress for assistance with your order setup.',
           )
-          return
+          return false
         }
 
         setIsProceeding(true)
-        scheduleNextObservation()
-      } catch {
-        if (isMounted) {
-          scheduleNextObservation()
-        }
-      } finally {
-        analysisObservationInFlightRef.current = false
-      }
-    }
-
-    void observeAnalysis()
-
-    return () => {
-      isMounted = false
-      if (observationTimer !== null) {
-        window.clearTimeout(observationTimer)
-      }
-    }
+        return true
+      },
+    })
   }, [
     analysisObservationCycle,
     canObserveAnalysis,

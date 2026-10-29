@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '../../../lib/supabase/server'
-import { recordStaffOnboarding, staffOnboardingContext } from '../../../lib/auth/staff-onboarding'
+import { recordStaffOnboarding, resolveStaffOnboardingContext } from '../../../lib/auth/staff-onboarding'
 
 export async function continueStaffInviteAction(form: FormData) {
   const supabase = await createClient()
@@ -27,17 +27,13 @@ export async function continueStaffInviteAction(form: FormData) {
     redirect('/auth/staff-invite/error')
   }
   const { data: claims, error: claimsError } = await supabase.auth.getClaims(data.session.access_token)
-  const [{ data: role, error: roleError }, { data: branchId, error: branchError }] = await Promise.all([
-    supabase.rpc('current_user_role'), supabase.rpc('current_branch_id'),
-  ])
-  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-  if (claimsError || claims?.claims?.sub !== data.user.id || roleError || branchError ||
-      role !== 'branch_admin' || typeof branchId !== 'string' || !uuidPattern.test(branchId)) {
+  if (claimsError || claims?.claims?.sub !== data.user.id) {
     await supabase.auth.signOut({ scope: 'local' })
     redirect('/auth/staff-invite/error')
   }
   try {
-    await recordStaffOnboarding(staffOnboardingContext(claims.claims, branchId), 'accepted')
+    const context = await resolveStaffOnboardingContext(claims.claims)
+    await recordStaffOnboarding(context, 'accepted')
   } catch {
     await supabase.auth.signOut({ scope: 'local' })
     redirect('/auth/staff-invite/error')

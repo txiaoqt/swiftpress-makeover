@@ -12,8 +12,9 @@ import {
   type InventoryActionState, type ThresholdActionState,
 } from '../../app/super-admin/inventory/actions'
 import type { InventoryBalance, InventoryWorkspace, ReconciliationIssue } from '../../lib/super-admin/inventory-administration'
-import { inventoryThresholdPresentation, inkBottlePresentation } from '../../lib/inventory/unit-presentation'
+import { inventoryThresholdPresentation, inventoryOnHandPresentation } from '../../lib/inventory/unit-presentation'
 import { PaginationControls } from './pagination-controls'
+import { PackageReconciliationForm, PackageReconciliationProvider } from './package-reconciliation-form'
 import { SUPER_ADMIN_STAT_CARD_SURFACE, SUPER_ADMIN_STAT_ICON } from './stat-card-styles'
 import { StatusBadge } from './status-badge'
 
@@ -35,9 +36,9 @@ export function thresholdPresentation(item: Pick<InventoryBalance, 'minimum_thre
   return inventoryThresholdPresentation({ baseUnit: item.base_unit, reportingUnit: item.reporting_unit,
     unitsPerReportingUnit: item.units_per_reporting_unit, minimumThreshold: item.minimum_threshold, thresholdIntent: item.threshold_intent })
 }
-function bottlePresentation(item: InventoryBalance): string | null {
-  return inkBottlePresentation({ code: item.code, baseUnit: item.base_unit, reportingUnit: item.reporting_unit,
-    unitsPerReportingUnit: item.units_per_reporting_unit, quantityOnHand: item.quantity_on_hand, logicalBottles: item.logical_bottles })
+function onHandPresentation(item: InventoryBalance): string | null {
+  return inventoryOnHandPresentation({ code: item.code, baseUnit: item.base_unit, reportingUnit: item.reporting_unit,
+    unitsPerReportingUnit: item.units_per_reporting_unit, quantityOnHand: item.quantity_on_hand, logicalBottles: item.logical_bottles, logicalPackages: item.logical_packages })
 }
 
 const date = (v: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v))
@@ -218,19 +219,20 @@ function ItemState({ item }: { item: InventoryBalance }) {
 function ManagementPanel({ item, panelId, operation, requestKeys, onOperationChange, onClose, onSuccess }: {
   item: InventoryBalance
   panelId: string
-  operation: 'restock' | 'adjustment' | 'threshold'
+  operation: 'restock' | 'adjustment' | 'threshold' | 'packages'
   requestKeys: { restock: string; adjustment: string }
-  onOperationChange: (operation: 'restock' | 'adjustment' | 'threshold') => void
+  onOperationChange: (operation: 'restock' | 'adjustment' | 'threshold' | 'packages') => void
   onClose: () => void
   onSuccess: (message: string) => void
 }) {
   return <div id={panelId} className="bg-slate-50 px-4 py-4 sm:px-5 sm:py-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-bold text-[#17365d]">Manage {item.display_name}</h3><p className="mt-1 text-sm text-slate-500">Choose one inventory operation.</p></div><button type="button" onClick={onClose} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Close</button></div>
     <div className="my-4 flex flex-wrap gap-2" aria-label="Inventory operation">
-      {(['restock', 'adjustment', 'threshold'] as const).map(op => <button key={op} type="button" aria-pressed={operation === op}
-        className={`min-h-11 rounded-lg px-4 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${operation === op ? 'bg-[#dff3f0] text-[#123f5b]' : 'border border-slate-300 text-slate-700'}`} onClick={() => onOperationChange(op)}>{op === 'adjustment' ? 'Manual adjustment' : op === 'threshold' ? 'Minimum threshold' : 'Restock'}</button>)}
+      {(['restock', 'adjustment', 'threshold', ...(item.logical_packages ? ['packages' as const] : [])] as const).map(op => <button key={op} type="button" aria-pressed={operation === op}
+        className={`min-h-11 rounded-lg px-4 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${operation === op ? 'bg-[#dff3f0] text-[#123f5b]' : 'border border-slate-300 text-slate-700'}`} onClick={() => onOperationChange(op)}>{op === 'adjustment' ? 'Manual adjustment' : op === 'threshold' ? 'Minimum threshold' : op === 'packages' ? 'Physical package count' : 'Restock'}</button>)}
     </div>
     <div className="max-w-2xl rounded-lg bg-white p-4 ring-1 ring-inset ring-slate-200 sm:p-5">{operation === 'restock' ? <RestockForm key={`${item.inventory_item_id}:restock`} item={item} instanceId={panelId} requestKey={requestKeys.restock} onSuccess={onSuccess} /> :
       operation === 'adjustment' ? <AdjustmentForm key={`${item.inventory_item_id}:adjustment`} item={item} instanceId={panelId} requestKey={requestKeys.adjustment} onSuccess={onSuccess} /> :
+        operation === 'packages' ? <PackageReconciliationForm key={`${item.inventory_item_id}:packages`} item={item} requestKey={requestKeys.restock} onSuccess={onSuccess} /> :
         <ThresholdForm key={`${item.inventory_item_id}:threshold`} item={item} instanceId={panelId} onSuccess={onSuccess} />}</div>
   </div>
 }
@@ -256,11 +258,17 @@ export function groupInventoryBalances(items: InventoryBalance[]) {
 export function InventoryAdministration({ workspace, requestKeys }: {
   workspace: InventoryWorkspace; requestKeys: Record<string, { restock: string; adjustment: string }>
 }) {
+  return <PackageReconciliationProvider><InventoryAdministrationContent workspace={workspace} requestKeys={requestKeys} /></PackageReconciliationProvider>
+}
+
+function InventoryAdministrationContent({ workspace, requestKeys }: {
+  workspace: InventoryWorkspace; requestKeys: Record<string, { restock: string; adjustment: string }>
+}) {
   const router = useRouter()
   const { inventory, transactions, reconciliation } = workspace
   const selectedBranch = inventory.selected_branch_id
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
-  const [operation, setOperation] = useState<'restock' | 'adjustment' | 'threshold'>('restock')
+  const [operation, setOperation] = useState<'restock' | 'adjustment' | 'threshold' | 'packages'>('restock')
   const [feedback, setFeedback] = useState<string | null>(null)
   const [balancesPage, setBalancesPage] = useState(1)
   useEffect(() => {
@@ -297,15 +305,15 @@ export function InventoryAdministration({ workspace, requestKeys }: {
     </section>
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="balances-heading"><div className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 id="balances-heading" className="text-xl font-bold text-[#17365d]">Current balances</h2><p className="mt-1 text-sm text-slate-500">{selectedBranchName ? `${selectedBranchName} inventory balances and stock status.` : 'Consolidated inventory balances and stock status across all branches.'}</p></div>
       {inventory.items.length === 0 ? <div className="px-5 py-10 text-center"><p className="font-semibold text-slate-700">No inventory balances are available for this selection.</p></div> : <>{visibleGroups.map(group => <details key={group.key} open={group.key !== 'history'} className="border-t border-slate-200 first:border-t-0"><summary className="cursor-pointer rounded px-4 py-4 text-sm font-bold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 sm:px-5">{group.label}</summary><div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[58rem] table-fixed text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>
-          {!selectedBranch && <th scope="col" className="w-[16%] px-5 py-3 font-semibold">Branch</th>}<th scope="col" className="w-[25%] px-5 py-3 font-semibold">Item</th><th scope="col" className="w-[20%] px-5 py-3 font-semibold">Category</th>
-          <th scope="col" className="w-[13%] px-5 py-3 font-semibold">Quantity</th><th scope="col" className="w-[12%] px-5 py-3 font-semibold">Minimum</th><th scope="col" className="w-[14%] px-5 py-3 font-semibold">Status</th>
+          {!selectedBranch && <th scope="col" className="w-[16%] px-5 py-3 font-semibold">Branch</th>}<th scope="col" className="w-[25%] px-5 py-3 font-semibold">Item</th><th scope="col" className="w-[12%] px-5 py-3 font-semibold">Category</th>
+          <th scope="col" className="w-[21%] px-5 py-3 font-semibold">On Hand</th><th scope="col" className="w-[12%] px-5 py-3 font-semibold">Minimum</th><th scope="col" className="w-[14%] px-5 py-3 font-semibold">Status</th>
           {selectedBranch && <th scope="col" className="w-[11%] px-5 py-3 font-semibold">Action</th>}</tr></thead><tbody className="divide-y divide-slate-200">{group.items.map(item => <Fragment key={`${item.branch_id}:${item.inventory_item_id}`}><tr className="align-middle transition-colors hover:bg-slate-50/60">
             {!selectedBranch && <td className="px-5 py-3.5"><span className="font-medium text-slate-800">{item.branch_name}</span>{!item.branch_is_active && <span className="mt-1 block text-xs text-slate-500">Inactive branch</span>}</td>}
             <td className="px-5 py-3.5"><p className="font-bold text-[#17365d]">{item.display_name}</p><ItemState item={item} /></td>
             <td className="px-5 py-3.5"><p className="font-medium text-slate-700">{humanLabel(item.category)}</p></td>
-            <td className="px-5 py-3.5"><span className="font-bold tabular-nums text-slate-900">{bottlePresentation(item) ?? <>{number(item.quantity_on_hand)} <span className="text-xs font-normal text-slate-500">{unit(item.base_unit)}</span></>}</span></td><td className="px-5 py-3.5"><span className="font-semibold tabular-nums text-slate-700">{thresholdPresentation(item)}</span></td>
+            <td className="px-5 py-3.5"><span className="whitespace-pre-line break-words font-semibold leading-6 tabular-nums text-slate-900">{onHandPresentation(item) ?? <>{number(item.quantity_on_hand)} <span className="text-xs font-normal text-slate-500">{unit(item.base_unit)}</span></>}</span></td><td className="px-5 py-3.5"><span className="break-words font-semibold tabular-nums text-slate-700">{thresholdPresentation(item)}</span></td>
             <td className="px-5 py-3.5">{item.item_is_active ? <StockStatusBadge status={item.stock_status} /> : <span className="text-xs text-slate-500">History</span>}</td>{selectedBranch && <td className="px-5 py-3.5">{manage(item, `inventory-management-desktop-${item.inventory_item_id}`)}</td>}
-          </tr>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <tr><td colSpan={7} className="p-0"><ManagementPanel item={item} panelId={`inventory-management-desktop-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /></td></tr> : null}</Fragment>)}</tbody></table></div><div className="divide-y divide-slate-200 lg:hidden">{group.items.map(item => <article key={`${item.branch_id}:${item.inventory_item_id}`}><div className="px-4 py-4 sm:px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-bold text-[#17365d]">{item.display_name}</p><ItemState item={item} /></div>{item.item_is_active ? <StockStatusBadge status={item.stock_status} /> : <span className="text-xs text-slate-500">History</span>}</div>{!selectedBranch ? <p className="mt-3 text-sm font-medium text-slate-700">{item.branch_name}{!item.branch_is_active ? <span className="ml-2 text-xs font-normal text-slate-500">Inactive branch</span> : null}</p> : null}<dl className="mt-3 grid gap-3 text-sm min-[430px]:grid-cols-3"><div><dt className="text-xs text-slate-500">Category</dt><dd className="mt-1 font-medium text-slate-700">{humanLabel(item.category)}</dd></div><div><dt className="text-xs text-slate-500">Quantity</dt><dd className="mt-1 font-bold tabular-nums text-slate-900">{bottlePresentation(item) ?? <>{number(item.quantity_on_hand)} <span className="text-xs font-normal text-slate-500">{unit(item.base_unit)}</span></>}</dd></div><div><dt className="text-xs text-slate-500">Minimum</dt><dd className="mt-1 font-semibold tabular-nums text-slate-700">{thresholdPresentation(item)}</dd></div></dl>{selectedBranch ? <div className="mt-3">{manage(item, `inventory-management-mobile-${item.inventory_item_id}`)}</div> : null}</div>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <ManagementPanel item={item} panelId={`inventory-management-mobile-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /> : null}</article>)}</div></details>)}</>}
+          </tr>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <tr><td colSpan={7} className="p-0"><ManagementPanel item={item} panelId={`inventory-management-desktop-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /></td></tr> : null}</Fragment>)}</tbody></table></div><div className="divide-y divide-slate-200 lg:hidden">{group.items.map(item => <article key={`${item.branch_id}:${item.inventory_item_id}`}><div className="px-4 py-4 sm:px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-bold text-[#17365d]">{item.display_name}</p><ItemState item={item} /></div>{item.item_is_active ? <StockStatusBadge status={item.stock_status} /> : <span className="text-xs text-slate-500">History</span>}</div>{!selectedBranch ? <p className="mt-3 text-sm font-medium text-slate-700">{item.branch_name}{!item.branch_is_active ? <span className="ml-2 text-xs font-normal text-slate-500">Inactive branch</span> : null}</p> : null}<dl className="mt-3 grid min-w-0 gap-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]"><div><dt className="text-xs text-slate-500">Category</dt><dd className="mt-1 font-medium text-slate-700">{humanLabel(item.category)}</dd></div><div><dt className="text-xs text-slate-500">On Hand</dt><dd className="mt-1 whitespace-pre-line break-words font-semibold leading-6 tabular-nums text-slate-900">{onHandPresentation(item) ?? <>{number(item.quantity_on_hand)} <span className="text-xs font-normal text-slate-500">{unit(item.base_unit)}</span></>}</dd></div><div><dt className="text-xs text-slate-500">Minimum</dt><dd className="mt-1 break-words font-semibold tabular-nums text-slate-700">{thresholdPresentation(item)}</dd></div></dl>{selectedBranch ? <div className="mt-3">{manage(item, `inventory-management-mobile-${item.inventory_item_id}`)}</div> : null}</div>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <ManagementPanel item={item} panelId={`inventory-management-mobile-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /> : null}</article>)}</div></details>)}</>}
       <PaginationControls page={currentBalancesPage} pageSize={CURRENT_BALANCES_PAGE_SIZE} total={inventory.items.length} label="Current balances" onChange={(nextPage) => { setSelectedItemId(null); setBalancesPage(nextPage) }} />
     </section>
     <section className={panel} aria-labelledby="ledger-heading"><h2 id="ledger-heading" className="text-xl font-bold text-[#17365d]">Movement History</h2>

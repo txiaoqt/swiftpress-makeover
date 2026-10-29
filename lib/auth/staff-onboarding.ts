@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { createAdminClient } from '../supabase/admin'
+import { createClient } from '../supabase/server'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export type StaffOnboardingEvent = 'accepted' | 'check_setup' | 'setup' | 'check_finish' | 'signout' | 'login'
@@ -44,4 +45,20 @@ export async function recordStaffOnboarding(context: StaffOnboardingContext, eve
   }
   if (error || typeof data !== 'boolean') throw new Error('Staff onboarding could not be verified. Contact your Super Admin.')
   return data
+}
+
+// Callers supply only verified getClaims() output. This path grants no operational role.
+export async function resolveStaffOnboardingContext(claims: Record<string, unknown>): Promise<StaffOnboardingContext> {
+  if (typeof claims.sub !== 'string' || !uuid.test(claims.sub)) throw new Error('Invalid onboarding identity.')
+  const admin = createAdminClient()
+  const { data, error } = await admin.rpc('get_staff_onboarding_assignment', { p_profile_id: claims.sub })
+  if (error && ['PGRST202', '42883'].includes(error.code)) {
+    const supabase = await createClient()
+    const [role, branch] = await Promise.all([supabase.rpc('current_user_role'), supabase.rpc('current_branch_id')])
+    if (!role.error && role.data === 'branch_admin' && !branch.error && typeof branch.data === 'string' && uuid.test(branch.data)) {
+      return staffOnboardingContext(claims, branch.data)
+    }
+  }
+  if (error || typeof data !== 'string' || !uuid.test(data)) throw new Error('Current onboarding assignment is unavailable.')
+  return staffOnboardingContext(claims, data)
 }

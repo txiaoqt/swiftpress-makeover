@@ -5,9 +5,9 @@ import { createAdminClient } from '../supabase/admin'
 
 export type StaffManagement = {
   display_name: string
-  counts: { total: number; active: number; inactive: number }
+  counts: { total: number; active: number; inactive: number; pending?: number }
   branches: Array<{ id: string; name: string; address: string; is_active: boolean; current_branch_admin_profile_id: string | null }>
-  staff: Array<{ profile_id: string; full_name: string; branch_id: string; branch_name: string; branch_is_active: boolean; is_active: boolean; created_at: string; updated_at: string; email: string }>
+  staff: Array<{ profile_id: string; full_name: string; branch_id: string; branch_name: string; branch_is_active: boolean; is_active: boolean; operational_status?: 'active' | 'inactive' | 'pending_invitation' | 'pending_setup' | 'unverified'; created_at: string; updated_at: string; email: string }>
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -24,6 +24,8 @@ function parse(value: unknown): Projection {
   if (!object(value) || !text(value.display_name) || !object(value.counts) ||
       !count(value.counts.total) || !count(value.counts.active) || !count(value.counts.inactive) ||
       !Array.isArray(value.branches) || !Array.isArray(value.staff)) throw new Error('Invalid staff management response.')
+  const currentContract = value.contract_version !== undefined
+  if (currentContract && (value.contract_version !== 2 || !count(value.counts.pending))) throw new Error('Invalid staff management response.')
   const branches = new Map<string, Projection['branches'][number]>()
   for (const row of value.branches) {
     if (!object(row) || !validUuid(row.id) || branches.has(row.id) || !text(row.name) ||
@@ -39,14 +41,20 @@ function parse(value: unknown): Projection {
         !text(row.full_name) || !validUuid(row.branch_id) || !text(row.branch_name) ||
         typeof row.branch_is_active !== 'boolean' || typeof row.is_active !== 'boolean' ||
         !validTime(row.created_at) || !validTime(row.updated_at)) throw new Error('Invalid staff management response.')
+    if (!currentContract && row.operational_status !== undefined) throw new Error('Invalid staff management response.')
+    if (currentContract && (!['active', 'inactive', 'pending_invitation', 'pending_setup', 'unverified'].includes(String(row.operational_status)) ||
+        (row.operational_status === 'active' && (!row.is_active || !row.branch_is_active)) ||
+        (['pending_invitation', 'pending_setup'].includes(String(row.operational_status)) && !row.is_active))) throw new Error('Invalid staff management response.')
     const branch = branches.get(row.branch_id)
     if (!branch || branch.name !== row.branch_name || branch.is_active !== row.branch_is_active) throw new Error('Invalid staff management response.')
     staff.set(row.profile_id, row as Projection['staff'][number])
   }
   if (value.counts.total !== staff.size ||
-      value.counts.active !== [...staff.values()].filter(s => s.is_active).length ||
-      value.counts.inactive !== [...staff.values()].filter(s => !s.is_active).length ||
-      value.counts.total !== value.counts.active + value.counts.inactive) throw new Error('Invalid staff management response.')
+      value.counts.active !== [...staff.values()].filter(s => currentContract ? s.operational_status === 'active' : s.is_active).length ||
+      value.counts.inactive !== [...staff.values()].filter(s => currentContract ? s.operational_status === 'inactive' : !s.is_active).length ||
+      value.counts.total !== value.counts.active + value.counts.inactive + (currentContract ? value.counts.pending as number : 0)) throw new Error('Invalid staff management response.')
+  if (currentContract && (value.counts.pending !== [...staff.values()].filter(s => ['pending_invitation', 'pending_setup', 'unverified'].includes(s.operational_status ?? '')).length ||
+      new Set([...staff.values()].map(s => s.branch_id)).size !== staff.size)) throw new Error('Invalid staff management response.')
   for (const branch of branches.values()) {
     const active = [...staff.values()].filter(s => s.branch_id === branch.id && s.is_active)
     if (active.length > 1 || (active[0]?.profile_id ?? null) !== branch.current_branch_admin_profile_id ||
@@ -59,7 +67,15 @@ export async function getStaffManagement(): Promise<StaffManagement> {
   const { supabase } = await requireSuperAdmin()
   const { data, error } = await supabase.rpc('get_super_admin_staff_management')
   if (error) throw new Error('Unable to load staff management.')
-  const projection = parse(data)
+  const parsed = parse(data)
+  // A baseline response cannot establish invitation completion. Keep it readable
+  // during application-first rollout without asserting operational Active status.
+  const legacy = parsed.staff.some(row => row.operational_status === undefined)
+  const projection: Projection = legacy ? { ...parsed,
+    staff: parsed.staff.map(row => ({ ...row, operational_status: row.is_active ? 'unverified' : 'inactive' })),
+    counts: { total: parsed.staff.length, active: 0, inactive: parsed.staff.filter(row => !row.is_active).length,
+      pending: parsed.staff.filter(row => row.is_active).length },
+  } : parsed
   const admin = createAdminClient()
   const staff = await Promise.all(projection.staff.map(async row => {
     const { data: identity, error: authError } = await admin.auth.admin.getUserById(row.profile_id)

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
-import { recordStaffOnboarding, staffOnboardingContext } from '../../lib/auth/staff-onboarding'
+import { recordStaffOnboarding, staffOnboardingContext, resolveStaffOnboardingContext } from '../../lib/auth/staff-onboarding'
 import { clearCustomerTransientSessionState } from '../../lib/auth/customer-session-state'
 import { createClient } from '../../lib/supabase/server'
 
@@ -81,13 +81,27 @@ export async function loginAction(
    */
   await clearCustomerTransientSessionState()
 
-  const {
+  let {
     data: profileRole,
     error: profileRoleError,
   } = await supabase.rpc(
     'current_user_role',
   )
 
+  if (!profileRoleError && profileRole === null) {
+    try {
+      if (!signInData?.user?.id || !signInData.session) throw new Error('Missing password-login session')
+      const { data: verified, error } = await supabase.auth.getClaims(signInData.session.access_token)
+      if (error || verified?.claims?.sub !== signInData.user.id) throw new Error('Invalid password-login identity')
+      const context = await resolveStaffOnboardingContext(verified.claims)
+      await recordStaffOnboarding(context, 'login')
+      const authority = await supabase.rpc('current_user_role')
+      profileRole = authority.data
+      profileRoleError = authority.error
+    } catch {
+      return rejectAuthenticatedSession(supabase, 'Unable to complete Branch Admin onboarding. Contact your Super Admin.')
+    }
+  }
   if (profileRoleError || !profileRole) {
     return rejectAuthenticatedSession(
       supabase,
@@ -127,6 +141,8 @@ export async function loginAction(
       const context = staffOnboardingContext(claims.claims, branchId)
       if (context.profileId !== signInData.user.id) throw new Error('Password-login identity changed')
       await recordStaffOnboarding(context, 'login')
+      const [role, branch] = await Promise.all([supabase.rpc('current_user_role'), supabase.rpc('current_branch_id')])
+      if (role.error || role.data !== 'branch_admin' || branch.error || branch.data !== branchId) throw new Error('Operational authority unavailable')
     } catch {
       return rejectAuthenticatedSession(supabase, 'Unable to complete Branch Admin onboarding. Contact your Super Admin.')
     }

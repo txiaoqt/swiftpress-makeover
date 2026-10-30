@@ -2,6 +2,8 @@ import 'server-only'
 
 import { requireSuperAdmin } from '../auth/super-admin'
 import { parseBottleAccounting, parsePackageAccounting, parseThresholdIntent, type PackageAccounting, type BottleAccounting, type ThresholdIntent } from '../inventory/unit-presentation'
+import { parsePhotoPaperAccounting, type PhotoPaperAccounting } from '../inventory/photo-paper'
+import { parsePhysicalPackageDetails, type PhysicalPackageDetails } from '../inventory/stock-presentation'
 
 export type InventoryBranch = { id: string; name: string; address: string; is_active: boolean }
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock'
@@ -12,6 +14,7 @@ export type InventoryBalance = {
   unit_contract_version?: 1; item_is_active: boolean; item_is_provisional: boolean
   quantity_on_hand: number; minimum_threshold: number; is_low_stock: boolean; stock_status: StockStatus
   logical_bottles?: BottleAccounting; logical_packages?: PackageAccounting | null; threshold_intent?: ThresholdIntent
+  logical_photo_paper?: PhotoPaperAccounting; physical_package_details?: PhysicalPackageDetails
 }
 export type InventorySummary = {
   branch_count: number; balance_row_count: number; active_item_balance_count: number
@@ -75,7 +78,7 @@ function isBranch(v: unknown): v is InventoryBranch {
   return obj(v) && id(v.id) && str(v.name) && str(v.address) && bool(v.is_active)
 }
 function isBalance(v: unknown): v is InventoryBalance {
-  if (obj(v)) { parseBottleAccounting(v.logical_bottles, typeof v.quantity_on_hand === 'number' ? v.quantity_on_hand : undefined); parsePackageAccounting(v.logical_packages, String(v.code), Number(v.quantity_on_hand)); parseThresholdIntent(v.threshold_intent) }
+  if (obj(v)) { parseBottleAccounting(v.logical_bottles, typeof v.quantity_on_hand === 'number' ? v.quantity_on_hand : undefined); parsePackageAccounting(v.logical_packages, String(v.code), Number(v.quantity_on_hand)); parseThresholdIntent(v.threshold_intent); parsePhotoPaperAccounting(v.logical_photo_paper, String(v.code), Number(v.quantity_on_hand)); parsePhysicalPackageDetails(v.physical_package_details) }
   if (!obj(v) || !id(v.branch_id) || !str(v.branch_name) || !bool(v.branch_is_active) ||
     (Object.prototype.hasOwnProperty.call(v, 'unit_contract_version') && v.unit_contract_version !== 1) ||
     !id(v.inventory_item_id) || !str(v.code) || !str(v.display_name) || !str(v.category) ||

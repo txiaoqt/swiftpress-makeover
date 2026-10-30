@@ -1,5 +1,7 @@
 import type { BranchInventoryItem } from '../../app/staff/inventory/inventory-restock-card'
 import { parseBottleAccounting, parsePackageAccounting, parseThresholdIntent } from '../inventory/unit-presentation'
+import { parsePhotoPaperAccounting } from '../inventory/photo-paper'
+import { parsePhysicalPackageDetails } from '../inventory/stock-presentation'
 
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 const number = (value: unknown) => {
@@ -24,6 +26,8 @@ export function parseBranchInventory(value: unknown): BranchInventoryItem[] {
       category: entry.category, baseUnit: entry.base_unit, reportingUnit: entry.reporting_unit,
       unitsPerReportingUnit, quantityOnHand, minimumThreshold,
       logicalPackages: parsePackageAccounting(entry.logical_packages, entry.code, quantityOnHand),
+      logicalPhotoPaper: parsePhotoPaperAccounting(entry.logical_photo_paper, entry.code, quantityOnHand),
+      physicalPackageDetails: parsePhysicalPackageDetails(entry.physical_package_details),
       logicalBottles: parseBottleAccounting(entry.logical_bottles, quantityOnHand), thresholdIntent: parseThresholdIntent(entry.threshold_intent),
     }]
   })

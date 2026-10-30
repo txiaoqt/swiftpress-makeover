@@ -83,12 +83,13 @@ export function PackageReconciliationForm({ item, requestKey, onSuccess }: {
   const attempt = session?.attempt
   if (attempt) {
     const saved = new Map(attempt.submission.entries)
+    const savedPhotoGroups = saved.has('photo_groups') ? JSON.parse(saved.get('photo_groups')!) as PhotoGroup[] : null
     const resolved = attempt.result.outcome === 'rejected' || attempt.result.outcome === 'recorded' || attempt.result.outcome === 'verified'
     return <section className="space-y-4" aria-busy={attempt.pending}>
       <h3 className="text-lg font-bold text-[#17365d]">Saved physical count</h3>
-      <p className="text-sm text-slate-700">Original stock: {saved.get('expected_balance')} {inventoryUnit(item.base_unit, 2)}. Package unit: {saved.get('configured_package_unit')}. This saved count stays unchanged when inventory refreshes.</p>
+      <p className="text-sm text-slate-700">Original stock: {saved.get('expected_balance')} {inventoryUnit(item.base_unit, 2)}. {!savedPhotoGroups ? <>Package unit: {saved.get('configured_package_unit')}. </> : null} This saved count stays unchanged when inventory refreshes.</p>
       <p className="whitespace-pre-wrap break-words text-sm text-slate-700">Notes: {saved.get('notes') || saved.get('evidence') || 'None'}</p>
-      {saved.has('photo_groups') ? <p className="break-words text-sm text-slate-700">Original physical sheet evidence: {saved.get('photo_groups')}</p> : null}
+      {savedPhotoGroups ? <ul className="space-y-1 text-sm text-slate-700">{savedPhotoGroups.map((row, index) => <li key={index}>{row.unopened ? row.unit === 'pack' ? `${inventoryQuantity(row.count)} full packs (${inventoryQuantity(row.capacity)} sheets each)` : `${inventoryQuantity(row.count)} whole sheets` : `${inventoryQuantity(row.whole)} whole sheets; ${inventoryQuantity(row.partial_count)} partial sheets in use${row.unit === 'pack' ? ' in one pack' : ''}; usable contents: ${inventoryQuantity(row.remaining)} A4 sheets`}</li>)}</ul> : null}
       {!saved.has('photo_groups') ? Array.from({ length: Number(saved.get('group_count')) }, (_, index) => <p key={index} className="text-sm text-slate-700">Group {index + 1}: {saved.get(`group_${index}_kind`)}, {saved.get(`group_${index}_count`)} {saved.get(`group_${index}_unit`)}; original capacity {saved.get(`group_${index}_capacity`) || 'unknown'}; remaining {saved.get(`group_${index}_remaining`) || saved.get(`group_${index}_capacity`)}.</p>) : null}
       {attempt.pending ? <p role="status">Verifying the saved request…</p> : <>
         <StatusNotice tone={attempt.result.status === 'success' ? 'success' : 'error'}>{attempt.result.message}</StatusNotice>
@@ -146,26 +147,26 @@ function PhotoCountEditor({ item, requestKey, submit }: { item: InventoryBalance
       return submit(form)
     } catch { setCounted(null) }
   }}>
-    <h3 className="text-lg font-bold text-[#17365d]">Verify Existing Packages</h3>
-    <p className="text-sm text-slate-600">Count the actual whole and partial sheets, including sheets inside packs. Pack sizes must come from their original labels or established evidence. Recorded stock stays unchanged.</p>
-    <p className="text-sm text-amber-900">Photo Print uses partial sheets first, then whole sheets. Counts follow recorded consumption, not a measured cutting layout. Uncertain counts or other stock movements become Unverified.</p>
+    <h3 className="text-lg font-bold text-[#17365d]">Verify Photo Paper Stock</h3>
+    <p className="text-sm font-semibold text-slate-700">Recorded stock: {inventoryQuantity(item.quantity_on_hand)} {inventoryUnit(item.base_unit, 2)} &middot; Base Unit: {inventoryUnit(item.base_unit)}</p>
+    <p className="text-sm text-slate-600">Enter your actual physical count. Add partial sheets or packs only when present.</p>
     <input type="hidden" name="branch_id" value={item.branch_id}/><input type="hidden" name="inventory_item_id" value={item.inventory_item_id}/>
     <input type="hidden" name="idempotency_key" value={requestKey}/><input type="hidden" name="expected_balance" value={item.quantity_on_hand}/>
     <input type="hidden" name="expected_version" value={item.logical_photo_paper.version}/><input type="hidden" name="configured_package_unit" value="physical photo-paper evidence"/>
-    {groups.map(({ id, kind }, index) => <fieldset key={id} className="min-w-0 space-y-3 rounded-lg border border-slate-200 p-3">
-      <legend className="px-1 text-sm font-semibold">Physical group {index + 1}</legend>
-      <label className="block text-sm font-semibold">What did you count?<select className={field} value={kind} onChange={event => { setCounted(null); setGroups(rows => rows.map(row => row.id === id ? { ...row, kind: event.target.value as PhotoKind } : row)) }}>
-        <option value="whole">Loose whole sheets</option><option value="partial">Loose partial sheets in use</option><option value="full_pack">Full packs</option><option value="opened_pack">One pack in use</option>
-      </select></label>
+    {groups.map(({ id, kind }, index) => kind === 'whole' ? <label key={id} className="block text-sm font-semibold">Whole Sheets<input className={field} name={`photo_${index}_count`} type="number" min={0} max={9999999999} step={1} required/></label> : <fieldset key={id} className="min-w-0 space-y-3 rounded-lg border border-slate-200 p-3">
+      <legend className="px-1 text-sm font-semibold">{kind === 'partial' ? 'Partial Sheets' : 'Packs'}</legend>
+      {kind.endsWith('pack') ? <label className="block text-sm font-semibold">Packs<select className={field} value={kind} onChange={event => { setCounted(null); setGroups(rows => rows.map(row => row.id === id ? { ...row, kind: event.target.value as PhotoKind } : row)) }}>
+        <option value="full_pack">Full packs</option><option value="opened_pack">One pack in use</option>
+      </select></label> : null}
       {kind.endsWith('pack') ? <label className="block text-sm font-semibold">Original pack capacity (sheets)<input className={field} name={`photo_${index}_capacity`} type="number" min={1} max={9999999999} step={1} required/></label> : null}
-      {kind !== 'opened_pack' ? <label className="block text-sm font-semibold">{kind === 'full_pack' ? 'Full packs' : kind === 'whole' ? 'Whole sheets' : 'Partial sheets in use'}<input className={field} name={`photo_${index}_count`} type="number" min={0} max={9999999999} step={1} required/></label> : <>
+      {kind !== 'opened_pack' ? <label className="block text-sm font-semibold">{kind === 'full_pack' ? 'Full packs' : 'Partial sheets in use'}<input className={field} name={`photo_${index}_count`} type="number" min={0} max={9999999999} step={1} required/></label> : <>
         <label className="block text-sm font-semibold">Whole sheets in this pack<input className={field} name={`photo_${index}_whole`} type="number" min={0} max={9999999999} step={1} required/></label>
         <label className="block text-sm font-semibold">Partial sheets in this pack<input className={field} name={`photo_${index}_partial_count`} type="number" min={0} max={9999999999} step={1} required/></label>
       </>}
       {kind === 'partial' || kind === 'opened_pack' ? <label className="block text-sm font-semibold">Total usable paper in the counted partial sheets (A4 sheets)<input className={field} name={`photo_${index}_partial_contents`} type="number" min={0} max={9999999999.9999} step={0.0001} required/><span className="block text-xs font-normal text-slate-600">Enter separately established remaining contents. The recorded decimal balance does not establish the physical partial-sheet count.</span></label> : null}
-      <button type="button" className="min-h-10 text-sm font-semibold text-red-700" onClick={() => { setCounted(null); setGroups(rows => rows.filter(row => row.id !== id)) }}>Remove group {index + 1}</button>
+      <button type="button" className="min-h-10 text-sm font-semibold text-red-700" onClick={() => { setCounted(null); setGroups(rows => rows.filter(row => row.id !== id)) }}>Remove {kind === 'partial' ? 'partial sheets' : 'packs'}</button>
     </fieldset>)}
-    <button type="button" className={field} disabled={groups.length >= 100} onClick={() => { setCounted(null); const id = next.current++; setGroups(rows => [...rows, { id, kind: 'whole' }]) }}>Add physical group</button>
+    <div className="flex flex-wrap gap-2">{([['whole', 'Add Whole Sheets'], ['partial', 'Add Partial Sheets'], ['full_pack', 'Add Packs']] as const).filter(([kind]) => kind === 'full_pack' || !groups.some(row => row.kind === kind)).map(([kind, label]) => <button key={kind} type="button" className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-semibold" disabled={groups.length >= 100} onClick={() => { setCounted(null); const id = next.current++; setGroups(rows => [...rows, { id, kind }]) }}>{label}</button>)}</div>
     <output aria-live="polite" className="block text-sm font-semibold">{counted ? `Physical contents: ${inventoryQuantity(counted.total)} A4 sheets. ${counted.matches ? 'Matches recorded stock.' : 'Does not match recorded stock.'}` : 'Enter the actual physical count to compare with recorded stock.'}</output>
     <label className="block text-sm font-semibold">Notes (optional)<textarea className={field} name="notes" rows={2} maxLength={1800}/></label>
     <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="physically_verified" value="yes" required className="mt-1 size-4 shrink-0 accent-teal-700"/>I physically counted these packs, whole sheets and partial sheets and checked their usable contents.</label>

@@ -30,15 +30,11 @@ export function inventoryStockPresentation(item: InventoryStockItem) {
     if (physical?.status !== 'verified' || !physical.groups) { stock.unverified = true; return stock }
     stock.value = inventoryQuantity(physical.whole_sheets!); stock.label = `Whole ${inventoryUnit('sheet', physical.whole_sheets!)}`
     if (physical.partial_sheets) stock.secondary.push(`${inventoryQuantity(physical.partial_sheets)} partial ${inventoryUnit('sheet', physical.partial_sheets)} in use`)
-    for (const [index, group] of physical.groups.entries()) {
-      if (group.unit === 'pack') stock.details.push({ label: `${group.unopened ? 'Full pack' : 'Pack in use'} ${index + 1}`, value: group.unopened ? `${inventoryQuantity(group.count)} ${inventoryUnit('pack', group.count)} × ${inventoryQuantity(group.capacity)} sheets (original capacity)` : `Original capacity: ${inventoryQuantity(group.capacity)} sheets; ${inventoryQuantity(group.whole)} whole sheets; ${inventoryQuantity(group.partial_count)} partial sheets in use` })
-    }
     if (physical.partial_sheets) {
       const partial = physical.groups.reduce((sum, group) => sum + (group.unopened ? BigInt(0) : photoQuantity(group.remaining) - BigInt(group.whole) * BigInt(10000)), BigInt(0))
       const area = (partial * BigInt(6237) + BigInt(50000)) / BigInt(100000)
       stock.details.push({ label: 'Estimated remaining paper area', value: `≈ ${inventoryQuantity(Number(area))} cm²` })
     }
-    stock.details.push({ label: 'Physical sheets', value: `${inventoryQuantity(physical.whole_sheets!)} whole sheets${physical.partial_sheets ? `; ${inventoryQuantity(physical.partial_sheets)} partial sheets in use` : ''}` }, { label: 'Recorded paper balance', value: `${inventoryQuantity(balance)} A4 sheets` }, { label: 'Verification', value: `Initial physical count; partial sheets used first; tracking version ${physical.version}${physical.verified_at ? `; ${physical.verified_at}` : ''}` }, { label: 'Estimation notice', value: "Estimated from recorded paper consumption. Actual usable size depends on the remaining paper's shape." })
     return stock
   }
   if (proof?.status !== 'verified' || proof.unopened === null) { stock.unverified = true; return stock }
@@ -64,9 +60,5 @@ export function inventoryStockPresentation(item: InventoryStockItem) {
     }
     if (capacities.capacities.some(row => !groups.some(group => group.unit === row.unit))) throw new Error('Unrelated capacity evidence.')
   }
-  for (const [index, row] of (capacities?.capacities ?? []).entries()) stock.details.push({ label: `Original ${inventoryUnit(row.unit)} capacity ${index + 1}`, value: row.capacity === null ? 'Original capacity unknown; remaining contents were explicitly counted.' : `${inventoryQuantity(Number(row.capacity))} ${unit}` })
-  if (!capacities) stock.details.push({ label: 'Original capacities', value: 'Not supplied by this database contract; current configuration is not historical evidence.' })
-  stock.details.push({ label: 'Recorded Base stock', value: `${inventoryQuantity(balance)} ${unit}` }, { label: 'Verification', value: `Verified package records; tracking version ${proof.version}${capacities?.verified_at ? `; ${capacities.verified_at}` : ''}` })
-  if (inks.has(code)) stock.details.push({ label: 'Estimation notice', value: 'Ink consumption is estimated, not printer-sensor measurement. Package records do not measure remaining ink physically.' })
   return stock
 }

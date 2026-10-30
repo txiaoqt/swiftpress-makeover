@@ -1,5 +1,8 @@
-import { inventoryQuantity as formatQuantity, inventoryUnit as readableUnit, inventoryThresholdPresentation, inventoryOnHandPresentation } from '../../../lib/inventory/unit-presentation'
+import { inventoryQuantity as formatQuantity, inventoryUnit as readableUnit, inventoryThresholdPresentation } from '../../../lib/inventory/unit-presentation'
 import type { BottleAccounting, PackageAccounting, ThresholdIntent } from '../../../lib/inventory/unit-presentation'
+import type { PhotoPaperAccounting } from '../../../lib/inventory/photo-paper'
+import type { PhysicalPackageDetails } from '../../../lib/inventory/stock-presentation'
+import { InventoryOnHand } from '../../../components/inventory-on-hand'
 
 export type BranchInventoryItem = {
   inventoryItemId: string
@@ -13,6 +16,8 @@ export type BranchInventoryItem = {
   minimumThreshold: number
   logicalBottles?: BottleAccounting
   logicalPackages?: PackageAccounting
+  logicalPhotoPaper?: PhotoPaperAccounting
+  physicalPackageDetails?: PhysicalPackageDetails
   thresholdIntent?: ThresholdIntent
 }
 
@@ -26,7 +31,6 @@ const categoryPresentation: Record<string, { label: string; style: string }> = {
 }
 
 export function InventoryRestockCard({ item }: { item: BranchInventoryItem }) {
-  const onHand = inventoryOnHandPresentation(item)
   const packagedThreshold = item.reportingUnit && item.reportingUnit !== item.baseUnit
   const stockStatus = item.quantityOnHand === 0 ? 'out_of_stock' : item.quantityOnHand <= item.minimumThreshold ? 'low_stock' : 'in_stock'
   const category = categoryPresentation[item.category] ?? { label: item.category.replaceAll('_', ' '), style: 'bg-slate-100 text-slate-700' }
@@ -39,7 +43,7 @@ export function InventoryRestockCard({ item }: { item: BranchInventoryItem }) {
     <h2 className="mt-3 text-xl font-bold text-[#19285f]">{item.displayName}</h2>
     {item.code === 'black_ink' ? <p className="mt-3 text-sm text-slate-600">Black ink consumption uses provisional coverage estimation, not printer-sensor measurement.</p> : ['black_toner_yield','colored_toner_yield'].includes(item.code) ? <p className="mt-3 text-sm text-slate-600">Legacy page-yield allowance; this is not measured physical ink.</p> : null}
     <dl className="mt-3 grid min-w-0 divide-y divide-slate-200 text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-      <div className="flex min-w-0 flex-col justify-start break-words py-2.5 sm:px-4 sm:first:pl-0"><dt className="text-xs font-medium text-slate-500">On Hand</dt><dd className={`mt-1 whitespace-pre-line break-words tabular-nums text-[#19285f] ${onHand === null ? 'text-3xl font-extrabold' : 'text-sm font-semibold leading-6'}`}>{onHand ?? formatQuantity(item.quantityOnHand)}</dd><p className="mt-0.5 text-xs text-slate-500">{onHand === null ? readableUnit(item.baseUnit, item.quantityOnHand) : null}</p></div>
+      <div className="flex min-w-0 flex-col justify-start break-words py-2.5 sm:px-4 sm:first:pl-0"><dt className="text-xs font-medium text-slate-500">On Hand</dt><dd className="mt-1"><InventoryOnHand item={item} /></dd></div>
       <div className="flex min-w-0 flex-col justify-start break-words py-2.5 sm:px-4"><dt className="text-xs font-medium text-slate-500">Minimum Threshold</dt><dd className="mt-1 break-words text-xl font-bold tabular-nums text-[#19285f]">{packagedThreshold ? inventoryThresholdPresentation(item) : formatQuantity(item.minimumThreshold)}</dd><p className="mt-0.5 text-xs text-slate-500">{!packagedThreshold ? readableUnit(item.baseUnit, item.minimumThreshold) : null}</p></div>
       <div className="flex min-w-0 flex-col justify-start break-words py-2.5 sm:px-4 sm:last:pr-0"><dt className="text-xs font-medium text-slate-500">Reporting / Package Unit</dt><dd className="mt-1 text-xl font-semibold text-[#19285f]">{item.reportingUnit ? readableUnit(item.reportingUnit) : '—'}</dd></div>
     </dl>

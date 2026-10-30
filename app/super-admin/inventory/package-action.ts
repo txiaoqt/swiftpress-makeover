@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { parseInventorySnapshot } from '../../../lib/super-admin/inventory-administration'
 import type { InventoryActionState } from './actions'
+import { isPhotoPaper, photoPhysicalCount } from '../../../lib/inventory/photo-paper'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const text = (form: FormData, key: string) => { const value = form.get(key); return typeof value === 'string' ? value.trim() : '' }
@@ -37,12 +38,19 @@ export async function reconcileInventoryPackagesAction(state: InventoryActionSta
   try { item = parseInventorySnapshot(snapshot.data, branch).items.find(row => row.inventory_item_id === itemId) }
   catch { return fail('Unable to verify inventory. Refresh the page.') }
   const configuredUnits = item?.base_unit === 'milliliter' ? ['bottle', 'pack', 'cartridge'] : item?.base_unit === 'sheet' ? ['ream'] : item?.base_unit === 'piece' ? ['pack'] : []
-  if (!item?.item_is_active || !item.logical_packages || item.logical_packages.contract_version !== 1 ||
-      !item.reporting_unit || !configuredUnits.includes(item.reporting_unit)) {
+  const photo = !!item && isPhotoPaper(item.code)
+  if (!item?.item_is_active || (photo ? item.base_unit !== 'sheet' || item.logical_photo_paper?.contract_version !== 1 : !item.logical_packages || item.logical_packages.contract_version !== 1 ||
+      !item.reporting_unit || !configuredUnits.includes(item.reporting_unit))) {
     return fail('Physical package verification is temporarily unavailable.')
   }
-  const packages: Array<{ unit: string; capacity: number | null; count: number; remaining: number; unopened: boolean }> = []
-  for (let index = 0; index < groups; index++) {
+  let packages: Array<{ unit: string; capacity: number | null; count: number; remaining: number; unopened: boolean }> = []
+  if (photo) {
+    try {
+      packages = photoPhysicalCount(JSON.parse(text(form, 'photo_groups')), balance).groups
+      if (packages.length !== groups) throw new Error('Group count differs')
+    } catch { return fail('Check the counted whole sheets, partial sheets and original pack capacities.', 'rejected') }
+  }
+  for (let index = 0; !photo && index < groups; index++) {
     const prefix = `group_${index}_`, kind = text(form, `${prefix}kind`), unit = text(form, `${prefix}unit`)
     const countValue = text(form, `${prefix}count`), capacityValue = text(form, `${prefix}capacity`)
     const n = Number(countValue), capacity = capacityValue ? quantity(capacityValue) : null
@@ -84,7 +92,7 @@ export async function reconcileInventoryPackagesAction(state: InventoryActionSta
   // The protected RPC advances the submitted tracking version exactly once.
   // A historical replay acknowledges that request, not today's physical count.
   const confirmedVersion = version + 1
-  const accounting = current.logical_packages
+  const accounting = photo ? current.logical_photo_paper : current.logical_packages
   if (!current.item_is_active || accounting?.contract_version !== 1 || accounting.status !== 'verified' ||
       accounting.version !== confirmedVersion || current.quantity_on_hand !== balance ||
       (data.version !== undefined && data.version !== confirmedVersion)) {

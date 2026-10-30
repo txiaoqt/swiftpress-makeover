@@ -1,10 +1,11 @@
-﻿'use client'
+'use client'
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { StatusNotice } from '@/components/ui/status-notice'
 import { reconcileInventoryPackagesAction, type PackageReconciliationState } from '../../app/super-admin/inventory/package-action'
 import type { InventoryBalance } from '../../lib/super-admin/inventory-administration'
 import { inventoryQuantity, inventoryUnit } from '../../lib/inventory/unit-presentation'
+import { isPhotoPaper, photoPhysicalCount, photoQuantity, type PhotoGroup } from '../../lib/inventory/photo-paper'
 
 const field = 'mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700'
 type Submission = Readonly<{ request: string; entries: ReadonlyArray<readonly [string, string]> }>
@@ -87,7 +88,8 @@ export function PackageReconciliationForm({ item, requestKey, onSuccess }: {
       <h3 className="text-lg font-bold text-[#17365d]">Saved physical count</h3>
       <p className="text-sm text-slate-700">Original stock: {saved.get('expected_balance')} {inventoryUnit(item.base_unit, 2)}. Package unit: {saved.get('configured_package_unit')}. This saved count stays unchanged when inventory refreshes.</p>
       <p className="whitespace-pre-wrap break-words text-sm text-slate-700">Notes: {saved.get('notes') || saved.get('evidence') || 'None'}</p>
-      {Array.from({ length: Number(saved.get('group_count')) }, (_, index) => <p key={index} className="text-sm text-slate-700">Group {index + 1}: {saved.get(`group_${index}_kind`)}, {saved.get(`group_${index}_count`)} {saved.get(`group_${index}_unit`)}; original capacity {saved.get(`group_${index}_capacity`) || 'unknown'}; remaining {saved.get(`group_${index}_remaining`) || saved.get(`group_${index}_capacity`)}.</p>)}
+      {saved.has('photo_groups') ? <p className="break-words text-sm text-slate-700">Original physical sheet evidence: {saved.get('photo_groups')}</p> : null}
+      {!saved.has('photo_groups') ? Array.from({ length: Number(saved.get('group_count')) }, (_, index) => <p key={index} className="text-sm text-slate-700">Group {index + 1}: {saved.get(`group_${index}_kind`)}, {saved.get(`group_${index}_count`)} {saved.get(`group_${index}_unit`)}; original capacity {saved.get(`group_${index}_capacity`) || 'unknown'}; remaining {saved.get(`group_${index}_remaining`) || saved.get(`group_${index}_capacity`)}.</p>) : null}
       {attempt.pending ? <p role="status">Verifying the saved request…</p> : <>
         <StatusNotice tone={attempt.result.status === 'success' ? 'success' : 'error'}>{attempt.result.message}</StatusNotice>
         {!resolved ? <p className="text-sm text-slate-700">The original outcome is unresolved. Retry this saved request before starting another physical count.</p> : null}
@@ -97,7 +99,78 @@ export function PackageReconciliationForm({ item, requestKey, onSuccess }: {
     </section>
   }
   const request = session?.request ?? requestKey
+  if (isPhotoPaper(item.code)) return <PhotoCountEditor key={`${scope}:${request}`} item={item} requestKey={request} submit={form => owner.submit(scope, request, form, onSuccess)} />
   return <PackageCountEditor key={`${scope}:${request}`} item={item} requestKey={request} submit={form => owner.submit(scope, request, form, onSuccess)} />
+}
+
+type PhotoKind = 'whole' | 'partial' | 'full_pack' | 'opened_pack'
+function PhotoCountEditor({ item, requestKey, submit }: { item: InventoryBalance; requestKey: string; submit: (form: FormData) => Promise<void> }) {
+  const [groups, setGroups] = useState<Array<{ id: number; kind: PhotoKind }>>([{ id: 0, kind: 'whole' }])
+  const [counted, setCounted] = useState<{ groups: PhotoGroup[]; total: number; matches: boolean } | null>(null)
+  const next = useRef(1)
+  function read(form: FormData) {
+    const rows: PhotoGroup[] = []
+    let total = BigInt(0)
+    const number = (index: number, name: string) => {
+      const value = form.get(`photo_${index}_${name}`)
+      if (typeof value !== 'string' || !/^\d{1,10}(?:\.\d{1,4})?$/.test(value)) throw Error('Enter the actual count')
+      return Number(value)
+    }
+    groups.forEach(({ kind }, index) => {
+      const pack = kind === 'full_pack' || kind === 'opened_pack'
+      const full = kind === 'full_pack' || kind === 'whole'
+      const capacity = pack ? number(index, 'capacity') : 1
+      const n = kind === 'opened_pack' ? 1 : number(index, 'count')
+      const whole = full ? capacity : kind === 'opened_pack' ? number(index, 'whole') : 0
+      const partial = full ? 0 : kind === 'partial' ? n : number(index, 'partial_count')
+      const remainder = full ? photoQuantity(capacity) : photoQuantity(whole) + photoQuantity(number(index, 'partial_contents'))
+      // A zero count represents no evidence and is omitted before freezing.
+      if (n === 0 && full || !full && whole === 0 && partial === 0 && remainder === BigInt(0)) return
+      rows.push({ unit: pack ? 'pack' : 'sheet', capacity, count: n, remaining: Number(remainder) / 10000, unopened: full, whole, partial_count: partial })
+      total += full ? remainder * BigInt(n) : remainder
+    })
+    const balance = Number(total) / 10000
+    photoPhysicalCount(rows, balance)
+    return { groups: rows, total: balance, matches: total === photoQuantity(item.quantity_on_hand) }
+  }
+  if (item.logical_photo_paper?.contract_version !== 1 || item.base_unit !== 'sheet') return <p>Physical photo-paper verification is temporarily unavailable.</p>
+  return <form className="space-y-4" onInput={event => {
+    if (Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="number"]')).some(input => !input.validity.valid)) { setCounted(null); return }
+    try { setCounted(read(new FormData(event.currentTarget))) } catch { setCounted(null) }
+  }} action={form => {
+    try {
+      const actual = read(form)
+      if (!actual.matches) return
+      form.set('photo_groups', JSON.stringify(actual.groups))
+      form.set('group_count', String(actual.groups.length))
+      return submit(form)
+    } catch { setCounted(null) }
+  }}>
+    <h3 className="text-lg font-bold text-[#17365d]">Verify Existing Packages</h3>
+    <p className="text-sm text-slate-600">Count the actual whole and partial sheets, including sheets inside packs. Pack sizes must come from their original labels or established evidence. Recorded stock stays unchanged.</p>
+    <p className="text-sm text-amber-900">Photo Print uses partial sheets first, then whole sheets. Counts follow recorded consumption, not a measured cutting layout. Uncertain counts or other stock movements become Unverified.</p>
+    <input type="hidden" name="branch_id" value={item.branch_id}/><input type="hidden" name="inventory_item_id" value={item.inventory_item_id}/>
+    <input type="hidden" name="idempotency_key" value={requestKey}/><input type="hidden" name="expected_balance" value={item.quantity_on_hand}/>
+    <input type="hidden" name="expected_version" value={item.logical_photo_paper.version}/><input type="hidden" name="configured_package_unit" value="physical photo-paper evidence"/>
+    {groups.map(({ id, kind }, index) => <fieldset key={id} className="min-w-0 space-y-3 rounded-lg border border-slate-200 p-3">
+      <legend className="px-1 text-sm font-semibold">Physical group {index + 1}</legend>
+      <label className="block text-sm font-semibold">What did you count?<select className={field} value={kind} onChange={event => { setCounted(null); setGroups(rows => rows.map(row => row.id === id ? { ...row, kind: event.target.value as PhotoKind } : row)) }}>
+        <option value="whole">Loose whole sheets</option><option value="partial">Loose partial sheets in use</option><option value="full_pack">Full packs</option><option value="opened_pack">One pack in use</option>
+      </select></label>
+      {kind.endsWith('pack') ? <label className="block text-sm font-semibold">Original pack capacity (sheets)<input className={field} name={`photo_${index}_capacity`} type="number" min={1} max={9999999999} step={1} required/></label> : null}
+      {kind !== 'opened_pack' ? <label className="block text-sm font-semibold">{kind === 'full_pack' ? 'Full packs' : kind === 'whole' ? 'Whole sheets' : 'Partial sheets in use'}<input className={field} name={`photo_${index}_count`} type="number" min={0} max={9999999999} step={1} required/></label> : <>
+        <label className="block text-sm font-semibold">Whole sheets in this pack<input className={field} name={`photo_${index}_whole`} type="number" min={0} max={9999999999} step={1} required/></label>
+        <label className="block text-sm font-semibold">Partial sheets in this pack<input className={field} name={`photo_${index}_partial_count`} type="number" min={0} max={9999999999} step={1} required/></label>
+      </>}
+      {kind === 'partial' || kind === 'opened_pack' ? <label className="block text-sm font-semibold">Total usable paper in the counted partial sheets (A4 sheets)<input className={field} name={`photo_${index}_partial_contents`} type="number" min={0} max={9999999999.9999} step={0.0001} required/><span className="block text-xs font-normal text-slate-600">Enter separately established remaining contents. The recorded decimal balance does not establish the physical partial-sheet count.</span></label> : null}
+      <button type="button" className="min-h-10 text-sm font-semibold text-red-700" onClick={() => { setCounted(null); setGroups(rows => rows.filter(row => row.id !== id)) }}>Remove group {index + 1}</button>
+    </fieldset>)}
+    <button type="button" className={field} disabled={groups.length >= 100} onClick={() => { setCounted(null); const id = next.current++; setGroups(rows => [...rows, { id, kind: 'whole' }]) }}>Add physical group</button>
+    <output aria-live="polite" className="block text-sm font-semibold">{counted ? `Physical contents: ${inventoryQuantity(counted.total)} A4 sheets. ${counted.matches ? 'Matches recorded stock.' : 'Does not match recorded stock.'}` : 'Enter the actual physical count to compare with recorded stock.'}</output>
+    <label className="block text-sm font-semibold">Notes (optional)<textarea className={field} name="notes" rows={2} maxLength={1800}/></label>
+    <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="physically_verified" value="yes" required className="mt-1 size-4 shrink-0 accent-teal-700"/>I physically counted these packs, whole sheets and partial sheets and checked their usable contents.</label>
+    <button disabled={!counted?.matches} className="min-h-11 rounded-lg bg-teal-700 px-4 font-semibold text-white disabled:opacity-50">Verify package count</button>
+  </form>
 }
 
 function PackageCountEditor({ item, requestKey, submit }: { item: InventoryBalance; requestKey: string; submit: (form: FormData) => Promise<void> }) {

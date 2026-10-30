@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { parseInventorySnapshot } from '../../../lib/super-admin/inventory-administration'
 import type { InventoryActionState } from './actions'
-import { isPhotoPaper, photoPhysicalCount } from '../../../lib/inventory/photo-paper'
+import { isPhotoPaper, photoPhysicalCount, photoObservedCount } from '../../../lib/inventory/photo-paper'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const text = (form: FormData, key: string) => { const value = form.get(key); return typeof value === 'string' ? value.trim() : '' }
@@ -23,8 +23,10 @@ export async function reconcileInventoryPackagesAction(state: InventoryActionSta
   const branch = text(form, 'branch_id'), itemId = text(form, 'inventory_item_id'), request = text(form, 'idempotency_key')
   // Old frozen requests retain their original evidence byte-for-byte. New forms
   // supply optional notes; actor, time and package details are recorded by SQL.
+  const observedPhoto = form.get('photo_count_contract') === '1'
+  if (form.has('photo_count_contract') && !observedPhoto) return fail('Physical count contract is unavailable.', 'rejected')
   const notes = text(form, 'notes')
-  const evidence = form.has('notes') ? `Administrator confirmed a physical count of these packages and contents.${notes ? ` Notes: ${notes}` : ''}` : text(form, 'evidence')
+  const evidence = form.has('notes') ? `Administrator confirmed a physical count of these ${observedPhoto ? 'sheets and packs; partial-sheet usable contents were not measured' : 'packages and contents'}.${notes ? ` Notes: ${notes}` : ''}` : text(form, 'evidence')
   const balance = quantity(text(form, 'expected_balance'))
   const versionText = text(form, 'expected_version'), countText = text(form, 'group_count')
   const version = Number(versionText), groups = Number(countText)
@@ -43,10 +45,11 @@ export async function reconcileInventoryPackagesAction(state: InventoryActionSta
       !item.reporting_unit || !configuredUnits.includes(item.reporting_unit))) {
     return fail('Physical package verification is temporarily unavailable.')
   }
-  let packages: Array<{ unit: string; capacity: number | null; count: number; remaining: number; unopened: boolean }> = []
+  if (observedPhoto && (!photo || item.logical_photo_paper?.count_contract_version !== 1)) return fail('Physical photo-paper counting is temporarily unavailable. The count has not been saved.', 'rejected')
+  let packages: Array<{ unit: string; capacity: number | null; count: number; remaining?: number; unopened: boolean }> = []
   if (photo) {
     try {
-      packages = photoPhysicalCount(JSON.parse(text(form, 'photo_groups')), balance).groups
+      packages = observedPhoto ? photoObservedCount(JSON.parse(text(form, 'photo_groups'))).groups : photoPhysicalCount(JSON.parse(text(form, 'photo_groups')), balance).groups
       if (packages.length !== groups) throw new Error('Group count differs')
     } catch { return fail('Check the counted whole sheets, partial sheets and original pack capacities.', 'rejected') }
   }
@@ -66,14 +69,14 @@ export async function reconcileInventoryPackagesAction(state: InventoryActionSta
     }
     packages.push({ unit, capacity, count: n, remaining, unopened: kind === 'unopened' })
   }
-  const { data, error } = await supabase.rpc('reconcile_inventory_packages', {
+  const { data, error } = await supabase.rpc(observedPhoto ? 'record_photo_paper_count' : 'reconcile_inventory_packages', {
     p_branch: branch, p_item: itemId, p_expected_balance: balance, p_expected_version: version,
-    p_packages: packages, p_evidence: evidence, p_request: request,
+    ...(observedPhoto ? { p_counts: packages } : { p_packages: packages }), p_evidence: evidence, p_request: request,
   })
   if (error) {
-    if (['PGRST202', '42883'].includes(error.code)) return fail('Physical package verification is temporarily unavailable.')
+    if (['PGRST202', '42883'].includes(error.code)) return fail(observedPhoto ? 'Physical photo-paper counting is temporarily unavailable. The count has not been saved.' : 'Physical package verification is temporarily unavailable.', observedPhoto ? 'rejected' : 'unresolved')
     if (error.code === 'PT409') return fail('Inventory changed. Refresh and verify the physical count again.', 'rejected')
-    if (error.code === '22023') return fail('New package evidence must use the current configured package unit and exactly equal the recorded Base stock.', 'rejected')
+    if (error.code === '22023') return fail(observedPhoto ? 'Check the actual sheet counts and original pack capacities.' : 'New package evidence must use the current configured package unit and exactly equal the recorded Base stock.', 'rejected')
     if (error.code === '42501') return fail('Active Super Admin authority is required.')
     if (error.code === '23505') return fail('This request was already used for a different count. Refresh the page.', 'rejected')
     return fail('The outcome could not be confirmed. Retry the same request before entering a different count.', 'unresolved')
@@ -93,6 +96,21 @@ export async function reconcileInventoryPackagesAction(state: InventoryActionSta
   // A historical replay acknowledges that request, not today's physical count.
   const confirmedVersion = version + 1
   const accounting = photo ? current.logical_photo_paper : current.logical_packages
+  if (observedPhoto) {
+    const observed = current.logical_photo_paper
+    const saved = observed?.observation
+    if (!current.item_is_active || observed?.count_contract_version !== 1 || observed.version !== confirmedVersion ||
+        current.quantity_on_hand !== balance || saved?.request_id !== request || saved.version !== confirmedVersion || saved.recorded_balance !== balance ||
+        saved.groups.length !== packages.length || !saved.groups.every((row, index) => ['unit', 'capacity', 'count', 'unopened', 'whole', 'partial_count'].every(key => row[key as keyof typeof row] === packages[index][key as keyof typeof packages[number]])) ||
+        data.version !== undefined && data.version !== confirmedVersion) return fail('The physical count was recorded, but its current evidence could not be confirmed. Retry the same saved request.', 'recorded')
+    const actualCount = photoObservedCount(packages)
+    if (observed.status === 'verified' && (actualCount.partial !== 0 || actualCount.whole !== balance)) return fail('The saved physical count does not establish exact usable contents.', 'recorded')
+    if (observed.status === 'unresolved') {
+      revalidatePath('/super-admin/inventory')
+      revalidatePath('/staff/inventory')
+      return { status: 'success', message: 'Physical count recorded · Stock balance unchanged', idempotencyKey: randomUUID(), outcome: 'recorded' }
+    }
+  }
   if (!current.item_is_active || accounting?.contract_version !== 1 || accounting.status !== 'verified' ||
       accounting.version !== confirmedVersion || current.quantity_on_hand !== balance ||
       (data.version !== undefined && data.version !== confirmedVersion)) {

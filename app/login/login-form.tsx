@@ -152,7 +152,6 @@ export function LoginForm({ shopName }: { shopName: string }) {
           </div>
 
           <GoogleAuthButton />
-          <p className="mt-2 text-center text-xs leading-5 text-slate-600">Google sign-in is for Registered Customers only. Branch Admins and Super Admins must use their staff email and password.</p>
 
           <p className="mt-5 text-center text-sm text-slate-600">
             Don&apos;t have an account?{' '}

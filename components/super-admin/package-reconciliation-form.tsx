@@ -86,7 +86,7 @@ export function PackageReconciliationForm({ item, requestKey, onSuccess }: {
     return <section className="space-y-4" aria-busy={attempt.pending}>
       <h3 className="text-lg font-bold text-[#17365d]">Saved physical count</h3>
       <p className="text-sm text-slate-700">Original stock: {saved.get('expected_balance')} {inventoryUnit(item.base_unit, 2)}. Package unit: {saved.get('configured_package_unit')}. This saved count stays unchanged when inventory refreshes.</p>
-      <p className="whitespace-pre-wrap break-words text-sm text-slate-700">Evidence: {saved.get('evidence')}</p>
+      <p className="whitespace-pre-wrap break-words text-sm text-slate-700">Notes: {saved.get('notes') || saved.get('evidence') || 'None'}</p>
       {Array.from({ length: Number(saved.get('group_count')) }, (_, index) => <p key={index} className="text-sm text-slate-700">Group {index + 1}: {saved.get(`group_${index}_kind`)}, {saved.get(`group_${index}_count`)} {saved.get(`group_${index}_unit`)}; original capacity {saved.get(`group_${index}_capacity`) || 'unknown'}; remaining {saved.get(`group_${index}_remaining`) || saved.get(`group_${index}_capacity`)}.</p>)}
       {attempt.pending ? <p role="status">Verifying the saved request…</p> : <>
         <StatusNotice tone={attempt.result.status === 'success' ? 'success' : 'error'}>{attempt.result.message}</StatusNotice>
@@ -102,32 +102,66 @@ export function PackageReconciliationForm({ item, requestKey, onSuccess }: {
 
 function PackageCountEditor({ item, requestKey, submit }: { item: InventoryBalance; requestKey: string; submit: (form: FormData) => Promise<void> }) {
   const [groups, setGroups] = useState<Array<{ id: number; kind: 'unopened' | 'opened' }>>([{ id: 0, kind: 'unopened' }])
+  const [physicalTotal, setPhysicalTotal] = useState<bigint | null>(null)
   const nextId = useRef(1)
   const base = item.base_unit === 'milliliter' ? 'mL' : inventoryUnit(item.base_unit, 2)
   const configuredUnit = item.reporting_unit
+  const packageName = inventoryUnit(configuredUnit ?? 'pack')
+  const scale = (value: string) => /^\d{1,10}(\.\d{1,4})?$/.test(value) ? BigInt(value.split('.')[0]) * BigInt(10000) + BigInt((value.split('.')[1] ?? '').padEnd(4, '0')) : null
+  const recorded = scale(String(item.quantity_on_hand))
+  const physicalText = physicalTotal === null ? '' : `${physicalTotal / BigInt(10000)}${physicalTotal % BigInt(10000) ? '.' + (physicalTotal % BigInt(10000)).toString().padStart(4, '0').replace(/0+$/, '') : ''}`
   const supportedUnits = item.base_unit === 'milliliter' ? ['bottle', 'pack', 'cartridge'] : item.base_unit === 'sheet' ? ['ream'] : item.base_unit === 'piece' ? ['pack'] : []
   if (!item.logical_packages || item.logical_packages.contract_version !== 1 || !configuredUnit || !supportedUnits.includes(configuredUnit)) return <p className="text-sm text-slate-600">Physical package verification is temporarily unavailable.</p>
-  return <form action={submit} className="space-y-4">
+  return <form action={form => {
+    if (physicalTotal === null || recorded === null || physicalTotal !== recorded) return
+    // Zero rows describe no physical packages. Omit them before freezing the
+    // actual RPC submission; all remaining groups retain order and exact values.
+    const included = groups.map((group, index) => ({ group, index })).filter(({ group, index }) =>
+      !/^0+(?:\.0+)?$/.test(String(form.get(`group_${index}_${group.kind === 'unopened' ? 'count' : 'remaining'}`))))
+    if (included.length === groups.length) return submit(form)
+    const normalized = new FormData()
+    for (const [name, value] of form.entries()) normalized.append(name, value)
+    const names = ['kind', 'unit', 'count', 'capacity', 'remaining']
+    for (let index = 0; index < groups.length; index++) for (const name of names) normalized.delete(`group_${index}_${name}`)
+    included.forEach(({ index }, next) => { for (const name of names) { const value = form.get(`group_${index}_${name}`); if (typeof value === 'string') normalized.append(`group_${next}_${name}`, value) } })
+    normalized.set('group_count', String(included.length))
+    return submit(normalized)
+  }} onInput={event => {
+    if (Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="number"]')).some(input => !input.validity.valid)) { setPhysicalTotal(null); return }
+    const data = new FormData(event.currentTarget)
+    let total = BigInt(0)
+    for (let index = 0; index < groups.length; index++) {
+      const count = String(data.get(`group_${index}_count`) ?? '')
+      const contents = scale(String(data.get(`group_${index}_${groups[index].kind === 'unopened' ? 'capacity' : 'remaining'}`) ?? ''))
+      const capacityText = String(data.get(`group_${index}_capacity`) ?? '')
+      const capacity = capacityText ? scale(capacityText) : null
+      if (!/^\d{1,10}$/.test(count) || contents === null || capacityText && (capacity === null || capacity <= BigInt(0)) || capacity !== null && contents > capacity) { setPhysicalTotal(null); return }
+      total += BigInt(count) * contents
+    }
+    setPhysicalTotal(total)
+  }} className="space-y-4">
     <input type="hidden" name="branch_id" value={item.branch_id}/><input type="hidden" name="inventory_item_id" value={item.inventory_item_id}/>
     <input type="hidden" name="idempotency_key" value={requestKey}/><input type="hidden" name="expected_balance" value={item.quantity_on_hand}/>
     <input type="hidden" name="configured_package_unit" value={configuredUnit}/>
     <input type="hidden" name="expected_version" value={item.logical_packages.version}/><input type="hidden" name="group_count" value={groups.length}/>
-    <h3 className="text-lg font-bold text-[#17365d]">Verify physical packages</h3>
+    <h3 className="text-lg font-bold text-[#17365d]">Verify Existing Packages</h3>
     <p className="text-sm leading-6 text-slate-600">Record the packages you physically counted. Their contents must total exactly <strong>{inventoryQuantity(item.quantity_on_hand)} {base}</strong>. Recorded stock will stay unchanged.</p>
-    <p className="text-sm leading-6 text-slate-600">Use separate groups for different original capacities. Check each capacity against the package label or receiving evidence; older packages can differ from the current configuration.</p>
+    <p className="text-sm leading-6 text-slate-600">Enter unopened {packageName}s, then use Add opened {packageName} for any remaining contents. Check the capacity on each package; older packages may differ.</p>
+    <output aria-live="polite" className="block rounded-lg bg-slate-50 p-3 text-sm font-semibold">{physicalTotal === null ? 'Enter your physical count to compare with recorded stock.' : `Physical total: ${physicalText} ${base}. ${physicalTotal === recorded ? 'Matches recorded balance.' : 'Does not match recorded balance.'}`}</output>
     <fieldset className="space-y-4"><legend className="sr-only">Physical package evidence</legend>
-      {groups.map((group, index) => <fieldset key={group.id} className="min-w-0 space-y-3 rounded-lg border border-slate-200 p-3"><legend className="px-1 text-sm font-semibold">Package group {index + 1}</legend>
-        <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-semibold">Condition<select className={field} name={`group_${index}_kind`} value={group.kind} onChange={event => setGroups(current => current.map(row => row.id === group.id ? { ...row, kind: event.target.value as 'unopened' | 'opened' } : row))}><option value="unopened">Unopened packages</option><option value="opened">One opened package</option></select></label>
+      {groups.map((group, index) => <fieldset key={group.id} className="min-w-0 space-y-3 rounded-lg border border-slate-200 p-3"><legend className="px-1 text-sm font-semibold">{group.kind === 'unopened' ? `Unopened ${packageName}s` : `Opened ${packageName}`}</legend>
+        <details><summary className="cursor-pointer py-2 text-sm font-semibold text-slate-600">Advanced: original capacity and condition</summary><div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-semibold">Condition<select className={field} name={`group_${index}_kind`} value={group.kind} onChange={event => { setPhysicalTotal(null); setGroups(current => current.map(row => row.id === group.id ? { ...row, kind: event.target.value as 'unopened' | 'opened' } : row)) }}><option value="unopened">Unopened packages</option><option value="opened">One opened package</option></select></label>
           <div className="text-sm font-semibold">Configured package unit<input type="hidden" name={`group_${index}_unit`} value={configuredUnit}/><span className={`${field} block bg-slate-50`}>{inventoryUnit(configuredUnit)}</span></div></div>
-        <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-semibold">Original capacity ({base})<input className={field} name={`group_${index}_capacity`} type="number" min={item.base_unit === 'milliliter' ? 0.0001 : 1} max={9999999999.9999} step={item.base_unit === 'milliliter' ? 0.0001 : 1} defaultValue={item.units_per_reporting_unit} required={group.kind === 'unopened'}/>{group.kind === 'opened' ? <span className="mt-1 block text-xs font-normal text-slate-500">Leave blank only if the original capacity is unknown.</span> : null}</label>
-          {group.kind === 'unopened' ? <label className="text-sm font-semibold">Unopened count<input className={field} name={`group_${index}_count`} type="number" min={1} max={9999999999} step={1} required defaultValue={1}/></label> : <label className="text-sm font-semibold">Contents remaining ({base})<input type="hidden" name={`group_${index}_count`} value="1"/><input className={field} name={`group_${index}_remaining`} type="number" min={item.base_unit === 'milliliter' ? 0.0001 : 1} max={9999999999.9999} step={item.base_unit === 'milliliter' ? 0.0001 : 1} required/></label>}</div>
-        <button type="button" className="min-h-10 rounded px-2 text-sm font-semibold text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700" onClick={() => setGroups(current => current.filter(row => row.id !== group.id))}>Remove group {index + 1}</button>
+        <label className="block text-sm font-semibold">Original capacity ({base})<input className={field} name={`group_${index}_capacity`} type="number" min={item.base_unit === 'milliliter' ? 0.0001 : 1} max={9999999999.9999} step={item.base_unit === 'milliliter' ? 0.0001 : 1} defaultValue={item.units_per_reporting_unit} required={group.kind === 'unopened'}/><span className="mt-1 block text-xs font-normal text-slate-500">Current configuration is shown as a starting point. Check the original label; edit for older packages. For an opened package only, leave blank if its original capacity is unknown.</span></label></details>
+          {group.kind === 'unopened' ? <label className="block text-sm font-semibold">Unopened {packageName}s<input className={field} name={`group_${index}_count`} type="number" min={0} max={9999999999} step={1} required/></label> : <label className="block text-sm font-semibold">{base} remaining in opened {packageName}<input type="hidden" name={`group_${index}_count`} value="1"/><input className={field} name={`group_${index}_remaining`} type="number" min={0} max={9999999999.9999} step={item.base_unit === 'milliliter' ? 0.0001 : 1} required/></label>}
+        <button type="button" className="min-h-10 rounded px-2 text-sm font-semibold text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700" onClick={() => { setPhysicalTotal(null); setGroups(current => current.filter(row => row.id !== group.id)) }}>Remove group {index + 1}</button>
       </fieldset>)}
-      <button type="button" disabled={groups.length >= 100} className="min-h-11 rounded-lg border border-teal-300 px-4 text-sm font-semibold text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:opacity-50" onClick={() => { const id = nextId.current++; setGroups(current => [...current, { id, kind: 'unopened' }]) }}>Add package group</button>
+      <button type="button" disabled={groups.length >= 100} className="min-h-11 rounded-lg border border-teal-300 px-4 text-sm font-semibold text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:opacity-50" onClick={() => { const id = nextId.current++; setGroups(current => [...current, { id, kind: 'unopened' }]); setPhysicalTotal(null) }}>Add package group</button>
+      <button type="button" disabled={groups.length >= 100} className="ml-2 min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-semibold" onClick={() => { const id = nextId.current++; setGroups(current => [...current, { id, kind: 'opened' }]); setPhysicalTotal(null) }}>Add opened {packageName}</button>
       {!groups.length ? <p className="text-sm text-slate-600">No packages or contents remain. This count can only verify zero recorded stock.</p> : null}
-      <label className="block text-sm font-semibold">Physical count evidence<textarea className={field} name="evidence" rows={3} maxLength={2000} required placeholder="Count date, package labels or receiving references, and how remaining contents were checked"/></label>
+      <label className="block text-sm font-semibold">Notes (optional)<textarea className={field} name="notes" rows={2} maxLength={1800} placeholder="Any useful details about this count"/></label>
       <label className="flex items-start gap-3 text-sm leading-6 text-slate-700"><input className="mt-1 size-4 shrink-0 accent-teal-700" type="checkbox" name="physically_verified" value="yes" required/><span>I checked these physical packages and their remaining contents.</span></label>
-      <button className="min-h-11 rounded-lg bg-teal-700 px-4 font-semibold text-white hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2">Verify package count</button>
+      <button disabled={physicalTotal === null || recorded === null || physicalTotal !== recorded} className="min-h-11 rounded-lg bg-teal-700 px-4 font-semibold text-white hover:bg-teal-800 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2">Verify package count</button>
     </fieldset>
   </form>
 }

@@ -7,7 +7,7 @@ import { createAdminClient } from '../../../lib/supabase/admin'
 import { getSiteUrl } from '../../../lib/supabase/config'
 import { getStaffManagement } from '../../../lib/super-admin/staff-management'
 
-export type StaffActionState = { status: 'idle' | 'success' | 'error' | 'reconcile'; message: string }
+export type StaffActionState = { status: 'idle' | 'success' | 'error' | 'reconcile'; message: string; recoveryLink?: string }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const read = (form: FormData, key: string) => String(form.get(key) ?? '').trim()
 const failure = (message: string): StaffActionState => ({ status: 'error', message })
@@ -20,6 +20,43 @@ const refresh = () => {
 const expected = (form: FormData): string | null | undefined => {
   const value = read(form, 'expectedCurrentAdminId')
   return value === '' ? null : uuid.test(value) ? value : undefined
+}
+
+// Explicit Super Admin reconciliation. No email is sent and no account is
+// created, deleted, reassigned or reset here. The recipient sets their password
+// only after presenting the provider-verified, one-use recovery token.
+export async function reconcileStaffOnboardingAction(_state: StaffActionState, form: FormData): Promise<StaffActionState> {
+  const { supabase } = await requireSuperAdmin()
+  const profileId = read(form, 'profileId'), branchId = read(form, 'branchId'), mode = read(form, 'mode'), evidence = read(form, 'evidence')
+  if (!uuid.test(profileId) || !uuid.test(branchId) || !['confirm_legacy', 'recover'].includes(mode) || !evidence || evidence.length > 2000 || read(form, 'confirmation') !== 'yes') return failure('Confirm this reconciliation and provide the evidence or recovery reason.')
+  let expectedRecord: unknown
+  try { expectedRecord = JSON.parse(read(form, 'expectedOnboarding')) } catch { return failure('Refresh the staff directory before reconciling.') }
+  const current = await getStaffManagement()
+  const staff = current.staff.find(row => row.profile_id === profileId && row.branch_id === branchId && row.is_active)
+  if (!staff || staff.onboarding_classification === undefined || current.branches.find(row => row.id === branchId)?.current_branch_admin_profile_id !== profileId) return failure('Current protected onboarding assignment is unavailable.')
+  const generation = mode === 'recover' ? randomUUID() : null
+  let result
+  try { result = await supabase.rpc('reconcile_staff_onboarding', { p_profile: profileId, p_branch: branchId, p_expected: expectedRecord, p_mode: mode, p_generation: generation, p_evidence: evidence }) }
+  catch { return reconcile('The reconciliation outcome is uncertain. Do not issue another recovery; ask the technical lead to inspect the protected assignment.') }
+  if (result.error || result.data !== true) return result.error && ['PT409', '42501', '22023', 'PGRST202', '42883'].includes(result.error.code)
+    ? failure('Onboarding reconciliation was not confirmed. Refresh the directory before another action.')
+    : reconcile('The reconciliation outcome is uncertain. Ask the technical lead to inspect the protected assignment before another recovery.')
+  refresh()
+  if (mode === 'confirm_legacy') return { status: 'success', message: 'Historical access explicitly confirmed. No invitation completion was fabricated.' }
+  try {
+    const admin = createAdminClient()
+    const identity = await admin.auth.admin.getUserById(profileId)
+    if (identity.error || identity.data.user?.id !== profileId || identity.data.user.email?.trim().toLowerCase() !== staff.email) throw new Error('Identity changed')
+    const update = await admin.auth.admin.updateUserById(profileId, { app_metadata: { ...identity.data.user.app_metadata, swiftpress_staff_invitation_generation: generation } })
+    if (update.error || update.data.user?.id !== profileId || update.data.user.app_metadata?.swiftpress_staff_invitation_generation !== generation) throw new Error('Generation unconfirmed')
+    const link = await admin.auth.admin.generateLink({ type: 'recovery', email: staff.email })
+    if (link.error || link.data.user?.id !== profileId || !link.data.properties?.hashed_token) throw new Error('Recovery unconfirmed')
+    const url = new URL('/auth/staff-recovery', getSiteUrl())
+    url.searchParams.set('token_hash', link.data.properties.hashed_token)
+    return { status: 'success', message: 'Recovery is pending. Deliver this one-use link privately to this administrator. No email was sent. Acceptance, password setup, sign-out and a separate password sign-in are required.', recoveryLink: url.toString() }
+  } catch {
+    return reconcile('The protected recovery generation is pending, but its link could not be confirmed. Access remains pending. Ask the technical lead to reconcile before issuing another recovery.')
+  }
 }
 async function deleteCreated(admin: ReturnType<typeof createAdminClient>, id: string) {
   try {

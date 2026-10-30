@@ -1,8 +1,9 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
 
-export default async function AuthenticationErrorPage() {
+export default async function AuthenticationErrorPage({ searchParams }: { searchParams?: Promise<{ reason?: string }> }) {
   const { shop_name: shopName } = await getPublicShopBranding()
+  const staffGoogle = (await searchParams)?.reason === 'staff-google'
   return (
     <main className="min-h-screen bg-slate-50 px-5 py-12 sm:px-8">
       <div className="mx-auto w-full max-w-md">
@@ -19,13 +20,11 @@ export default async function AuthenticationErrorPage() {
             id="authentication-error-heading"
             className="mt-4 text-2xl font-bold tracking-tight text-slate-950"
           >
-            Google authentication could not be completed
+            {staffGoogle ? 'Staff accounts require password sign-in' : 'Authentication could not be completed'}
           </h1>
 
           <p className="mt-4 text-sm leading-6 text-slate-600">
-            Return to sign in and try again. {shopName}
-            could not establish an approved Registered
-            Customer session.
+            {staffGoogle ? 'Google sign-in is available to Registered Customers only. Use your staff email and password, or contact your Super Admin for onboarding help.' : `Return to sign in and try again. ${shopName} could not establish a valid session.`}
           </p>
 
           <Link

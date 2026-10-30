@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { clearCustomerTransientSessionState } from '../../../lib/auth/customer-session-state'
 import { getSiteUrl } from '../../../lib/supabase/config'
 import { createClient } from '../../../lib/supabase/server'
+import { createAdminClient } from '../../../lib/supabase/admin'
 
 function applicationRedirect(path: string) {
   return NextResponse.redirect(
@@ -11,12 +12,13 @@ function applicationRedirect(path: string) {
 
 async function rejectEstablishedSession(
   supabase: Awaited<ReturnType<typeof createClient>>,
+  staffGoogle = false,
 ) {
   await supabase.auth.signOut({
     scope: 'local',
   })
 
-  return applicationRedirect('/auth/error')
+  return applicationRedirect(staffGoogle ? '/auth/error?reason=staff-google' : '/auth/error')
 }
 
 export async function GET(request: Request) {
@@ -127,7 +129,16 @@ export async function GET(request: Request) {
     profileRoleError ||
     profileRole !== 'customer'
   ) {
-    return rejectEstablishedSession(supabase)
+    let staffGoogle = !profileRoleError && ['branch_admin', 'super_admin'].includes(profileRole)
+    // A pending Branch Admin intentionally has no operational role. Only the
+    // existing protected assignment resolver can identify that authenticated user.
+    if (!profileRoleError && profileRole === null) {
+      try {
+        const assignment = await createAdminClient().rpc('get_staff_onboarding_assignment', { p_profile_id: claimsData.claims.sub })
+        staffGoogle = !assignment.error && typeof assignment.data === 'string'
+      } catch { /* Keep unrelated/unknown failures generic and fail closed. */ }
+    }
+    return rejectEstablishedSession(supabase, staffGoogle)
   }
 
   return applicationRedirect(

@@ -20,13 +20,17 @@ export async function reconcileInventoryPackagesAction(state: InventoryActionSta
   const { supabase } = await requireSuperAdmin()
   const fail = (message: string, outcome: PackageReconciliationState['outcome'] = 'unresolved'): PackageReconciliationState => ({ status: 'error', message, idempotencyKey: state.idempotencyKey, outcome })
   const branch = text(form, 'branch_id'), itemId = text(form, 'inventory_item_id'), request = text(form, 'idempotency_key')
-  const evidence = text(form, 'evidence'), balance = quantity(text(form, 'expected_balance'))
+  // Old frozen requests retain their original evidence byte-for-byte. New forms
+  // supply optional notes; actor, time and package details are recorded by SQL.
+  const notes = text(form, 'notes')
+  const evidence = form.has('notes') ? `Administrator confirmed a physical count of these packages and contents.${notes ? ` Notes: ${notes}` : ''}` : text(form, 'evidence')
+  const balance = quantity(text(form, 'expected_balance'))
   const versionText = text(form, 'expected_version'), countText = text(form, 'group_count')
   const version = Number(versionText), groups = Number(countText)
   if (!uuid.test(branch) || !uuid.test(itemId) || !uuid.test(request) || request !== state.idempotencyKey ||
       balance === null || !/^\d+$/.test(versionText) || !Number.isSafeInteger(version) || version < 0 ||
       !/^\d+$/.test(countText) || !Number.isSafeInteger(groups) || groups < 0 || groups > 100 ||
-      !evidence || evidence.length > 2000 || text(form, 'physically_verified') !== 'yes') return fail('Enter the physical package count and its evidence.', 'rejected')
+      !evidence || evidence.length > 2000 || notes.length > 1800 || form.has('notes') && typeof form.get('notes') !== 'string' || text(form, 'physically_verified') !== 'yes') return fail('Enter and confirm the physical package count.', 'rejected')
   const snapshot = await supabase.rpc('get_super_admin_inventory', { p_branch_id: branch })
   if (snapshot.error) return fail('Unable to verify inventory. Refresh the page.')
   let item

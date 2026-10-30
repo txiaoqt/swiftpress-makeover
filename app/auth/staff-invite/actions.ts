@@ -4,8 +4,17 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '../../../lib/supabase/server'
 import { recordStaffOnboarding, resolveStaffOnboardingContext } from '../../../lib/auth/staff-onboarding'
+import { createAdminClient } from '../../../lib/supabase/admin'
 
 export async function continueStaffInviteAction(form: FormData) {
+  return acceptStaffToken(form, 'invite')
+}
+
+export async function continueStaffRecoveryAction(form: FormData) {
+  return acceptStaffToken(form, 'recovery')
+}
+
+async function acceptStaffToken(form: FormData, kind: 'invite' | 'recovery') {
   const supabase = await createClient()
   const token = form.get('tokenHash')
   const tokenHash = typeof token === 'string' ? token.trim() : ''
@@ -16,7 +25,7 @@ export async function continueStaffInviteAction(form: FormData) {
 
   let verification: Awaited<ReturnType<typeof supabase.auth.verifyOtp>>
   try {
-    verification = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'invite' })
+    verification = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: kind })
   } catch {
     await supabase.auth.signOut({ scope: 'local' })
     redirect('/auth/staff-invite/error')
@@ -33,6 +42,10 @@ export async function continueStaffInviteAction(form: FormData) {
   }
   try {
     const context = await resolveStaffOnboardingContext(claims.claims)
+    if (kind === 'recovery') {
+      const valid = await createAdminClient().rpc('verify_staff_recovery_generation', { p_profile: context.profileId, p_generation: context.generation })
+      if (valid.error || valid.data !== true) throw new Error('Recovery is not the protected current generation')
+    }
     await recordStaffOnboarding(context, 'accepted')
   } catch {
     await supabase.auth.signOut({ scope: 'local' })

@@ -7,7 +7,7 @@ export type StaffManagement = {
   display_name: string
   counts: { total: number; active: number; inactive: number; pending?: number }
   branches: Array<{ id: string; name: string; address: string; is_active: boolean; current_branch_admin_profile_id: string | null }>
-  staff: Array<{ profile_id: string; full_name: string; branch_id: string; branch_name: string; branch_is_active: boolean; is_active: boolean; operational_status?: 'active' | 'inactive' | 'pending_invitation' | 'pending_setup' | 'unverified'; created_at: string; updated_at: string; email: string }>
+  staff: Array<{ profile_id: string; full_name: string; branch_id: string; branch_name: string; branch_is_active: boolean; is_active: boolean; operational_status?: 'active' | 'inactive' | 'pending_invitation' | 'pending_setup' | 'unverified'; onboarding_record?: Record<string, unknown> | null; onboarding_classification?: 'pending_invitation' | 'pending_setup' | 'completed' | 'legacy_confirmed' | 'legacy_unresolved'; created_at: string; updated_at: string; email: string }>
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -37,6 +37,19 @@ function parse(value: unknown): Projection {
   }
   const staff = new Map<string, Projection['staff'][number]>()
   for (const row of value.staff) {
+    if (object(row) && (row.onboarding_classification !== undefined || row.onboarding_record !== undefined)) {
+      if (!['pending_invitation', 'pending_setup', 'completed', 'legacy_confirmed', 'legacy_unresolved'].includes(String(row.onboarding_classification)) ||
+          !(row.onboarding_record === null || object(row.onboarding_record)) ||
+          (['pending_invitation', 'pending_setup'].includes(String(row.onboarding_classification)) && row.operational_status !== row.onboarding_classification)) throw new Error('Invalid onboarding projection.')
+      const record = row.onboarding_record
+      const assignment = object(record) && record.current
+      if (object(assignment) && Object.keys(assignment).length && assignment.profile_id !== row.profile_id) throw new Error('Invalid onboarding assignment.')
+      if (row.onboarding_classification === 'completed' && (!object(assignment) ||
+          !['accepted_at', 'setup_at', 'signed_out_at', 'normal_session_id', 'completed_at'].every(key => text(assignment[key])))) throw new Error('Invalid completed onboarding.')
+      if (row.onboarding_classification === 'legacy_confirmed' && (!object(record) || !object(record.legacy_confirmation) ||
+          record.legacy_confirmation.profile_id !== row.profile_id || !validUuid(record.legacy_confirmation.actor) ||
+          !validTime(record.legacy_confirmation.confirmed_at) || !text(record.legacy_confirmation.evidence))) throw new Error('Invalid legacy attestation.')
+    }
     if (!object(row) || !validUuid(row.profile_id) || staff.has(row.profile_id) ||
         !text(row.full_name) || !validUuid(row.branch_id) || !text(row.branch_name) ||
         typeof row.branch_is_active !== 'boolean' || typeof row.is_active !== 'boolean' ||

@@ -5,6 +5,13 @@ SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 -- Match the established owner-isolated migration choreography. The temporary
 -- postgres-granted SET membership is removed before commit; no durable ACL change.
+DO $photo_items$ BEGIN
+ IF (SELECT count(*) FROM public.inventory_items
+   WHERE code IN ('a4_glossy_photo_paper','a4_matte_photo_paper')
+     AND base_unit='sheet'::public.inventory_unit AND reporting_unit IS NULL) <> 2
+ THEN RAISE EXCEPTION 'Photo Paper item contract differs' USING ERRCODE='55000'; END IF;
+
+END $photo_items$;
 CREATE TEMP TABLE photo_restocks_prior_members ON COMMIT DROP AS TABLE pg_auth_members;
 GRANT swiftpress_super_admin_inventory_owner TO postgres
  WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
@@ -17,11 +24,6 @@ DECLARE
  anchor text;
  replacement text;
 BEGIN
- IF (SELECT count(*) FROM public.inventory_items
-   WHERE code IN ('a4_glossy_photo_paper','a4_matte_photo_paper')
-     AND base_unit='sheet'::public.inventory_unit AND reporting_unit IS NULL) <> 2
- THEN RAISE EXCEPTION 'Photo Paper item contract differs' USING ERRCODE='55000'; END IF;
-
  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid='swiftpress_inventory_packages.photo_observe_ledger()'::regprocedure
    AND pg_get_userbyid(proowner)='swiftpress_super_admin_inventory_owner'
    AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']

@@ -78,7 +78,7 @@ CREATE TEMP TABLE initial_verified255 AS SELECT r.branch,r.item,
  swiftpress_inventory_packages.photo_presentation(r.branch,r.item,100)->>'verified_at' AS receipt_time,
  s.auto_verified_at AS stored_time FROM receipts255 r
  JOIN swiftpress_inventory_packages.photo_scopes s ON s.branch_id=r.branch AND s.item_id=r.item;
-SELECT is(receipt_time,stored_time::text,'reported verified time is exactly the stored origin') FROM initial_verified255;
+SELECT is(receipt_time::timestamptz,stored_time,'reported verified time is exactly the stored origin') FROM initial_verified255;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,100)->>'verified_at',receipt_time,
  're-reading does not invent a new verification timestamp') FROM initial_verified255;
 SET LOCAL ROLE authenticated;

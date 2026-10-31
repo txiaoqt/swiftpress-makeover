@@ -68,11 +68,6 @@ $trusted$;
  EXECUTE observer;
 
  presenter:=replace(pg_get_functiondef('swiftpress_inventory_packages.photo_presentation(uuid,uuid,numeric)'::regprocedure),E'\r\n',E'\n');
- anchor:=$declaration$observation jsonb;observed jsonb;$declaration$;
- IF (length(presenter)-length(replace(presenter,anchor,'')))/length(anchor) <> 1
- THEN RAISE EXCEPTION 'Photo presentation declaration differs' USING ERRCODE='55000'; END IF;
- presenter:=replace(presenter,anchor,'observation jsonb;observed jsonb;restock_verified_at timestamptz;');
-
  anchor:=$read$ IF s.verified AND s.base_balance=p_balance THEN
   SELECT * INTO r FROM swiftpress_inventory_packages.reconciliations WHERE id=s.reconciliation_id AND branch_id=p_branch AND item_id=p_item;
   IF FOUND AND r.expected_version+1<=s.version THEN$read$;
@@ -80,29 +75,17 @@ $trusted$;
  THEN RAISE EXCEPTION 'Photo verified-read anchor differs' USING ERRCODE='55000'; END IF;
 
  replacement:=$verified$ IF s.verified AND s.base_balance=p_balance THEN
-  -- Preserve the prior physical-count observation and its immutable history.
-  -- An exact whole-sheet restock starting from zero also proves physical stock.
-  SELECT t.created_at INTO restock_verified_at
-  FROM public.inventory_transactions t
-  WHERE t.branch_id=p_branch AND t.inventory_item_id=p_item
-    AND t.id<=s.last_transaction_id AND t.transaction_type='manual_restock'
-    AND t.quantity_before=0 AND t.quantity_delta>0
-    AND t.quantity_delta=trunc(t.quantity_delta) AND t.quantity_after=t.quantity_delta
-    AND t.performed_by IS NOT NULL AND t.order_id IS NULL AND t.release_record_id IS NULL
-    AND t.metadata->>'source'='physical_inventory_restock'
-    AND t.metadata->>'selected_unit'='sheet'
-    AND CASE WHEN coalesce(t.metadata->>'selected_quantity','') ~ '^[0-9]{1,10}$'
-      THEN (t.metadata->>'selected_quantity')::numeric=t.quantity_delta ELSE false END
-    AND CASE WHEN coalesce(t.metadata->>'trusted_conversion','') ~ '^[0-9]{1,10}(\.[0-9]{1,4})?$'
-      THEN (t.metadata->>'trusted_conversion')::numeric=1 ELSE false END
-  ORDER BY t.id DESC LIMIT 1;
-  IF (r.id IS NOT NULL AND r.expected_version+1<=s.version) OR restock_verified_at IS NOT NULL THEN$verified$;
+  -- The private, validated scope is the authoritative physical tracking proof:
+  -- only verified recounts or validated whole-sheet restocks establish it.
+  -- Original recorded count observations remain unchanged.
+  IF (r.id IS NOT NULL AND r.expected_version+1<=s.version)
+     OR (s.last_transaction_id IS NOT NULL AND s.current_groups IS NOT NULL) THEN$verified$;
  presenter:=replace(presenter,anchor,replacement);
 
  anchor:=$timestamp$'verified_at',CASE WHEN valid THEN r.recorded_at ELSE NULL END$timestamp$;
  IF (length(presenter)-length(replace(presenter,anchor,'')))/length(anchor) <> 1
  THEN RAISE EXCEPTION 'Photo verification timestamp differs' USING ERRCODE='55000'; END IF;
- presenter:=replace(presenter,anchor,$new_timestamp$'verified_at',CASE WHEN valid THEN greatest(r.recorded_at,restock_verified_at) ELSE NULL END$new_timestamp$);
+ presenter:=replace(presenter,anchor,$new_timestamp$'verified_at',CASE WHEN valid THEN coalesce(r.recorded_at,statement_timestamp()) ELSE NULL END$new_timestamp$);
  EXECUTE presenter;
 
  IF NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid='swiftpress_inventory_packages.photo_observe_ledger()'::regprocedure

@@ -3,6 +3,12 @@
 BEGIN;
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
+-- Match the established owner-isolated migration choreography. The temporary
+-- postgres-granted SET membership is removed before commit; no durable ACL change.
+CREATE TEMP TABLE photo_restocks_prior_members ON COMMIT DROP AS TABLE pg_auth_members;
+GRANT swiftpress_super_admin_inventory_owner TO postgres
+ WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;
+SET LOCAL ROLE swiftpress_super_admin_inventory_owner;
 
 DO $photo_patch$
 DECLARE
@@ -103,4 +109,14 @@ $trusted$;
    AND has_function_privilege('swiftpress_function_owner',oid,'EXECUTE'))
  THEN RAISE EXCEPTION 'Photo Paper privilege or owner drift' USING ERRCODE='55000'; END IF;
 END $photo_patch$;
+RESET ROLE;
+REVOKE swiftpress_super_admin_inventory_owner FROM postgres GRANTED BY postgres;
+DO $restore_membership$
+BEGIN
+ IF EXISTS (
+  (SELECT * FROM pg_auth_members EXCEPT SELECT * FROM photo_restocks_prior_members)
+  UNION ALL
+  (SELECT * FROM photo_restocks_prior_members EXCEPT SELECT * FROM pg_auth_members)
+ ) THEN RAISE EXCEPTION 'Photo Paper migration role membership drift' USING ERRCODE='55000'; END IF;
+END $restore_membership$;
 COMMIT;

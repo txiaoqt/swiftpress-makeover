@@ -72,6 +72,15 @@ SELECT ok(swiftpress_inventory_packages.photo_presentation(branch,item,100)->>'v
  'trusted restock evidence provides a valid verification timestamp') FROM receipts255;
 SELECT is((SELECT count(*) FROM swiftpress_inventory_packages.reconciliations),0::bigint,
  'automatic restock does not invent a physical recount or mutate count history');
+SELECT ok((SELECT auto_verified_at IS NOT NULL FROM swiftpress_inventory_packages.photo_scopes s
+ WHERE s.branch_id=r.branch AND s.item_id=r.item),'zero-stock receipt saves a durable verification origin') FROM receipts255 r;
+CREATE TEMP TABLE initial_verified255 AS SELECT r.branch,r.item,
+ swiftpress_inventory_packages.photo_presentation(r.branch,r.item,100)->>'verified_at' AS receipt_time,
+ s.auto_verified_at AS stored_time FROM receipts255 r
+ JOIN swiftpress_inventory_packages.photo_scopes s ON s.branch_id=r.branch AND s.item_id=r.item;
+SELECT is(receipt_time,stored_time::text,'reported verified time is exactly the stored origin') FROM initial_verified255;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,100)->>'verified_at',receipt_time,
+ 're-reading does not invent a new verification timestamp') FROM initial_verified255;
 SET LOCAL ROLE authenticated;
 SELECT is(public.restock_physical_inventory_unit(branch,item,'sheet',100,first_request,'QA whole photo receipt')->>'already_applied','true',
  'repeating the original request does not duplicate stock') FROM receipts255;
@@ -90,6 +99,10 @@ SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,150)->>'s
  'additional trusted whole-sheet receipt remains Verified') FROM receipts255;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,150)->>'whole_sheets','150',
  'all whole receipts are tracked without manual recount') FROM receipts255;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,150)->>'verified_at',receipt_time,
+ 'ordinary subsequent restock preserves the original verified-at time') FROM initial_verified255;
+SELECT is(jsonb_array_length(swiftpress_inventory_packages.photo_presentation(branch,item,150)->'groups'),1,
+ 'multiple trusted receipts coalesce whole-sheet groups without altering evidence') FROM receipts255;
 SELECT is((SELECT count(*) FROM swiftpress_inventory_packages.reconciliations),0::bigint,
  'second verified restock still requires no artificial count records');
 SELECT ok(NOT EXISTS(
@@ -134,6 +147,8 @@ SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,149.8318)
  'fractional deduction opens exactly one whole sheet') FROM receipts255;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,149.8318)->>'partial_sheets','1',
  'existing partial-sheet mechanism reports one sheet in use') FROM receipts255;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,149.8318)->>'verified_at',receipt_time,
+ 'fractional order consumption preserves immutable verified-at origin') FROM initial_verified255;
 SELECT is((swiftpress_inventory_packages.photo_presentation(branch,item,149.8318)->'groups'->1->>'remaining')::numeric,
  0.8318::numeric,'exact partial remainder is preserved internally') FROM receipts255;
 
@@ -150,6 +165,10 @@ SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,199.8318)
  '149 intact sheets plus 50 newly received intact sheets') FROM receipts255;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,199.8318)->>'partial_sheets','1',
  'the prior partial sheet is neither discarded nor converted into whole') FROM receipts255;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,199.8318)->>'verified_at',receipt_time,
+ 'receiving additional whole sheets after partial consumption cannot rewrite verified_at') FROM initial_verified255;
+SELECT is(jsonb_array_length(swiftpress_inventory_packages.photo_presentation(branch,item,199.8318)->'groups'),2,
+ 'whole sheets coalesce after a fractional opening without dropping the partial') FROM receipts255;
 SELECT ok(swiftpress_inventory_packages.photo_count(
  swiftpress_inventory_packages.photo_presentation(branch,item,199.8318)->'groups',199.8318)->>'partial'='1',
  'all saved physical groups continue reconciling exactly to recorded stock') FROM receipts255;
@@ -183,11 +202,58 @@ SELECT lives_ok(format('SELECT public.adjust_physical_inventory_unit(%L,%L,''she
 RESET ROLE;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,198.8318)->>'status','unresolved',
  'manual adjustments still invalidate physical verification') FROM receipts255;
+SELECT is((SELECT s.auto_verified_at FROM swiftpress_inventory_packages.photo_scopes s WHERE s.branch_id=r.branch AND s.item_id=r.item),
+ NULL::timestamptz,'unsupported adjustment clears automatic verification provenance') FROM receipts255 r;
 SELECT is((SELECT count(*) FROM swiftpress_inventory_packages.reconciliations),0::bigint,
  'no automatic restock or manual adjustment fabricates a physical count');
 SELECT ok(NOT has_function_privilege('authenticated','swiftpress_inventory_packages.photo_observe_ledger()','EXECUTE')
  AND NOT has_function_privilege('service_role','swiftpress_inventory_packages.photo_observe_ledger()','EXECUTE')
  AND NOT has_function_privilege('authenticated','swiftpress_inventory_packages.photo_presentation(uuid,uuid,numeric)','EXECUTE'),
  'private Photo functions retain their protected function permissions');
+
+-- A real exact manual photo count remains authoritative, then subsequent trusted
+-- receipts must preserve Verified without asking for another physical count.
+CREATE TEMP TABLE manual_count255 AS
+ SELECT r.branch,r.item,s.version AS count_version,gen_random_uuid() AS count_request,
+ gen_random_uuid() AS next_request
+ FROM receipts255 r JOIN swiftpress_inventory_packages.photo_scopes s ON s.branch_id=r.branch AND s.item_id=r.item;
+GRANT SELECT ON manual_count255 TO authenticated;
+SELECT pg_temp.signin255('00000000-0000-4000-8000-000000255010');
+SET LOCAL ROLE authenticated;
+SELECT lives_ok(format(
+ 'SELECT public.reconcile_inventory_packages(%L,%L,198.8318,%s,%L,''Independent exact physical recount'',%L)',
+ branch,item,count_version,
+ '[{"unit":"sheet","capacity":1,"count":198,"remaining":1,"unopened":true,"whole":1,"partial_count":0},{"unit":"sheet","capacity":1,"count":1,"remaining":0.8318,"unopened":false,"whole":0,"partial_count":1}]'::jsonb,
+ count_request),'existing exact manual physical reconciliation still verifies stock') FROM manual_count255;
+RESET ROLE;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,198.8318)->>'status','verified',
+ 'explicit exact recount re-verifies a previously unverified balance') FROM manual_count255;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,198.8318)->>'partial_sheets','1',
+ 'verified physical recount retains its explicitly counted partial sheet') FROM manual_count255;
+CREATE TEMP TABLE manually_verified255 AS SELECT branch,item,
+ swiftpress_inventory_packages.photo_presentation(branch,item,198.8318)->>'verified_at' AS counted_at,
+ (SELECT count(*) FROM swiftpress_inventory_packages.reconciliations) AS reconciliation_count
+ FROM manual_count255;
+SELECT ok(counted_at IS NOT NULL,'manual reconciliation carries its recorded timestamp') FROM manually_verified255;
+SET LOCAL ROLE authenticated;
+SELECT lives_ok(format('SELECT public.restock_physical_inventory_unit(%L,%L,''sheet'',12,%L,''After exact verified count'')',
+ branch,item,next_request),'trusted restock succeeds after explicit verified physical count') FROM manual_count255;
+RESET ROLE;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,210.8318)->>'status','verified',
+ 'manual verified count remains Verified after subsequent restock') FROM manual_count255;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,210.8318)->>'whole_sheets','210',
+ 'existing counted whole sheets plus 12 new whole sheets are accounted exactly') FROM manual_count255;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,210.8318)->>'partial_sheets','1',
+ 'manually counted partial-sheet contents survive the subsequent restock') FROM manual_count255;
+SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,210.8318)->>'verified_at',counted_at,
+ 'restocking after manual count retains original physical count timestamp') FROM manually_verified255;
+SELECT is((SELECT count(*) FROM swiftpress_inventory_packages.reconciliations),2::bigint,
+ 'automatic restock creates no additional immutable physical-count records');
+SELECT is((SELECT quantity_on_hand FROM branch_inventory WHERE branch_id=r.branch AND inventory_item_id=r.item),210.8318::numeric,
+ 'recount and restock do not alter the correct accounting balance') FROM manual_count255 r;
+SELECT ok(NOT has_function_privilege('anon','swiftpress_inventory_packages.photo_presentation(uuid,uuid,numeric)','EXECUTE')
+ AND NOT has_function_privilege('authenticated','swiftpress_inventory_packages.photo_presentation(uuid,uuid,numeric)','EXECUTE'),
+ 'photo read remains private after scope correction');
+
 SELECT * FROM finish();
 ROLLBACK;

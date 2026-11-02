@@ -64,7 +64,7 @@ SELECT is((SELECT bi.quantity_on_hand FROM branch_inventory bi WHERE bi.branch_i
  100::numeric,'initial restock records exactly 100 Base sheets') FROM receipts255 r;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,100)->>'status','verified',
  'trusted whole-sheet zero-opening automatically becomes Verified') FROM receipts255;
-SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,100)->>'whole_sheets','100',
+SELECT is((swiftpress_inventory_packages.photo_presentation(branch,item,100)->>'whole_sheets')::numeric,100::numeric,
  'all 100 received sheets are whole') FROM receipts255;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,100)->>'partial_sheets','0',
  'restocking invents no partial sheets') FROM receipts255;

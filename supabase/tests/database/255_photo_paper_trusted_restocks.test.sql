@@ -97,7 +97,7 @@ SELECT is((SELECT quantity_on_hand FROM branch_inventory WHERE branch_id=r.branc
  'second valid restock preserves exact 150-sheet Base balance') FROM receipts255 r;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,150)->>'status','verified',
  'additional trusted whole-sheet receipt remains Verified') FROM receipts255;
-SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,150)->>'whole_sheets','150',
+SELECT is((swiftpress_inventory_packages.photo_presentation(branch,item,150)->>'whole_sheets')::numeric,150::numeric,
  'all whole receipts are tracked without manual recount') FROM receipts255;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,150)->>'verified_at',receipt_time,
  'ordinary subsequent restock preserves the original verified-at time') FROM initial_verified255;
@@ -143,7 +143,7 @@ SELECT is((SELECT quantity_on_hand FROM branch_inventory WHERE branch_id=o.branc
  'unchanged fractional order deduction consumes exactly 0.1682 A4 sheet') FROM orders255 o;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,149.8318)->>'status','verified',
  'valid fractional automatic deduction retains Verified') FROM receipts255;
-SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,149.8318)->>'whole_sheets','149',
+SELECT is((swiftpress_inventory_packages.photo_presentation(branch,item,149.8318)->>'whole_sheets')::numeric,149::numeric,
  'fractional deduction opens exactly one whole sheet') FROM receipts255;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,149.8318)->>'partial_sheets','1',
  'existing partial-sheet mechanism reports one sheet in use') FROM receipts255;
@@ -161,7 +161,7 @@ SELECT is((SELECT quantity_on_hand FROM branch_inventory WHERE branch_id=r.branc
  'new whole-sheet stock adds to fractional Base balance without rounding') FROM receipts255 r;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,199.8318)->>'status','verified',
  'a subsequent restock retains Verified with partial sheets in use') FROM receipts255;
-SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,199.8318)->>'whole_sheets','199',
+SELECT is((swiftpress_inventory_packages.photo_presentation(branch,item,199.8318)->>'whole_sheets')::numeric,199::numeric,
  '149 intact sheets plus 50 newly received intact sheets') FROM receipts255;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,199.8318)->>'partial_sheets','1',
  'the prior partial sheet is neither discarded nor converted into whole') FROM receipts255;
@@ -241,7 +241,7 @@ SELECT lives_ok(format('SELECT public.restock_physical_inventory_unit(%L,%L,''sh
 RESET ROLE;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,210.8318)->>'status','verified',
  'manual verified count remains Verified after subsequent restock') FROM manual_count255;
-SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,210.8318)->>'whole_sheets','210',
+SELECT is((swiftpress_inventory_packages.photo_presentation(branch,item,210.8318)->>'whole_sheets')::numeric,210::numeric,
  'existing counted whole sheets plus 12 new whole sheets are accounted exactly') FROM manual_count255;
 SELECT is(swiftpress_inventory_packages.photo_presentation(branch,item,210.8318)->>'partial_sheets','1',
  'manually counted partial-sheet contents survive the subsequent restock') FROM manual_count255;

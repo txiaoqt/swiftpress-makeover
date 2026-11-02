@@ -43,8 +43,8 @@ BEGIN
  IF (length(observer)-length(replace(observer,anchor,'')))/length(anchor) <> 1
  THEN RAISE EXCEPTION 'Photo observer declaration differs' USING ERRCODE='55000'; END IF;
  observer:=replace(observer,anchor,$new_decl$partial_groups jsonb:='[]';found_whole_sheet_group boolean:=false;$new_decl$);
- anchor:=$original$ IF s.base_balance IS DISTINCT FROM NEW.quantity_before OR NEW.quantity_before+NEW.quantity_delta<>NEW.quantity_after
- OR NEW.transaction_type<>'automatic_deduction'$original$;
+ anchor:=replace($original$ IF s.base_balance IS DISTINCT FROM NEW.quantity_before OR NEW.quantity_before+NEW.quantity_delta<>NEW.quantity_after
+ OR NEW.transaction_type<>'automatic_deduction'$original$,E'\r\n',E'\n');
  IF (length(observer)-length(replace(observer,anchor,'')))/length(anchor) <> 1
  THEN RAISE EXCEPTION 'Photo observer guard anchor differs' USING ERRCODE='55000'; END IF;
 
@@ -53,10 +53,10 @@ BEGIN
  AND NEW.performed_by IS NOT NULL AND NEW.order_id IS NULL AND NEW.release_record_id IS NULL
  AND NEW.metadata->>'source'='physical_inventory_restock'
  AND NEW.metadata->>'selected_unit'='sheet'
- AND CASE WHEN coalesce(NEW.metadata->>'selected_quantity','') ~ '^[0-9]{1,10}$'
-   THEN (NEW.metadata->>'selected_quantity')::numeric=NEW.quantity_delta ELSE false END
- AND CASE WHEN coalesce(NEW.metadata->>'trusted_conversion','') ~ '^[0-9]{1,10}(\.[0-9]{1,4})?$'
-   THEN (NEW.metadata->>'trusted_conversion')::numeric=1 ELSE false END
+ AND (CASE WHEN coalesce(NEW.metadata->>'selected_quantity','') ~ '^[0-9]{1,10}$'
+   THEN (NEW.metadata->>'selected_quantity')::numeric=NEW.quantity_delta ELSE false END)
+ AND (CASE WHEN coalesce(NEW.metadata->>'trusted_conversion','') ~ '^[0-9]{1,10}(\.[0-9]{1,4})?$'
+   THEN (NEW.metadata->>'trusted_conversion')::numeric=1 ELSE false END)
  AND NEW.quantity_before+NEW.quantity_delta=NEW.quantity_after THEN
   BEGIN
    IF s.base_balance IS DISTINCT FROM NEW.quantity_before THEN s.verified:=false;
@@ -102,9 +102,9 @@ $trusted$;
  EXECUTE observer;
 
  presenter:=replace(pg_get_functiondef('swiftpress_inventory_packages.photo_presentation(uuid,uuid,numeric)'::regprocedure),E'\r\n',E'\n');
- anchor:=$read$ IF s.verified AND s.base_balance=p_balance THEN
+ anchor:=replace($read$ IF s.verified AND s.base_balance=p_balance THEN
   SELECT * INTO r FROM swiftpress_inventory_packages.reconciliations WHERE id=s.reconciliation_id AND branch_id=p_branch AND item_id=p_item;
-  IF FOUND AND r.expected_version+1<=s.version THEN$read$;
+  IF FOUND AND r.expected_version+1<=s.version THEN$read$,E'\r\n',E'\n');
  IF (length(presenter)-length(replace(presenter,anchor,'')))/length(anchor) <> 1
  THEN RAISE EXCEPTION 'Photo verified-read anchor differs' USING ERRCODE='55000'; END IF;
 

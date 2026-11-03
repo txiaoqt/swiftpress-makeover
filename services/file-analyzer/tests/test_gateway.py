@@ -38,6 +38,9 @@ class Client:
         self.responses: dict[str, object] = {}
         self.error: Exception | None = None
         self.errors: dict[str, Exception] = {}
+        missing = RuntimeError('synthetic baseline without additive RPC')
+        missing.code = 'PGRST202'
+        self.errors['claim_next_file_analysis_lane'] = missing
         self.storage = Storage()
 
     def rpc(self, name: str, parameters: dict[str, object]) -> Query:
@@ -265,6 +268,11 @@ def test_lane_claim_uses_configurable_immutable_workload_thresholds(
     )
     assert context is not None
     assert client.calls == [
+        ('claim_next_file_analysis_lane', {
+            'p_worker_id': 'worker-interactive', 'p_engine_version': 'afa-book-binding-test-v1',
+            'p_workload_class': 'interactive', 'p_lease_seconds': 120, 'p_max_attempts': 3,
+            'p_interactive_max_pages': 10, 'p_interactive_max_bytes': 10_485_760,
+        }),
         (
             "claim_next_registered_customer_file_analysis_lane",
             {
@@ -292,6 +300,7 @@ def test_idle_registered_lane_claims_guest_work(settings: Settings) -> None:
     assert context is not None
     assert context.original_object_path == "walk-in/session/submission/1"
     assert [name for name, _parameters in client.calls] == [
+        "claim_next_file_analysis_lane",
         "claim_next_registered_customer_file_analysis_lane",
         "claim_next_guest_file_analysis_lane",
     ]
@@ -313,6 +322,7 @@ def test_guest_claim_release_uses_guest_attempt_boundary(settings: Settings) -> 
     assert context is not None
     assert subject.release_analysis(context.analysis_id, "worker-interactive").released is True
     assert [name for name, _parameters in client.calls] == [
+        "claim_next_file_analysis_lane",
         "claim_next_registered_customer_file_analysis_lane",
         "claim_next_guest_file_analysis_lane",
         "release_guest_file_analysis_attempt",
@@ -390,7 +400,7 @@ def test_cancellation_signal_and_retirement_use_service_rpcs(settings: Settings)
     ]
 
 
-def test_canceled_submission_cleanup_removes_only_returned_private_objects(settings: Settings) -> None:
+def test_canceled_submission_cleanup_rejects_legacy_path_only_objects(settings: Settings) -> None:
     subject, client = gateway(settings)
     client.responses["finalize_registered_customer_active_order_cancellation"] = {
         "cleanup_ready": True,
@@ -399,11 +409,10 @@ def test_canceled_submission_cleanup_removes_only_returned_private_objects(setti
             {"bucket": "validation-previews", "path": "registered/preview.pdf"},
         ],
     }
-    subject.finalize_canceled_submission(SUBMISSION_ID)
-    assert client.storage.removals == [
-        ("order-files", ["registered/source.pdf"]),
-        ("validation-previews", ["registered/preview.pdf"]),
-    ]
+    with pytest.raises(GatewayUnavailable):
+        subject.finalize_canceled_submission(SUBMISSION_ID)
+    assert client.storage.removals == []
+    assert client.calls == [("finalize_registered_customer_active_order_cancellation", {"p_submission_id": str(SUBMISSION_ID)})]
 
 
 def test_pdf_analysis_downloads_only_the_trusted_private_original(

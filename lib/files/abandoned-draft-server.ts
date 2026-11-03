@@ -4,6 +4,7 @@ import { getSupabasePublicConfig } from '../supabase/config'
 import { executeHistoricalCleanup } from './abandoned-draft-historical-cleanup'
 import { versionedStorageRemoval } from './abandoned-draft-versioned-storage'
 import { createAdminClient } from '../supabase/admin'
+import { executeFileRetentionCleanup, parseRetentionCoordination } from './file-retention-cleanup'
 import { parseReconciliationObservation } from './abandoned-draft-reconciliation'
 import { discoverStorageBucket } from './abandoned-draft-storage-discovery'
 import { executeEventualRetry, type EventualRetryPort } from './abandoned-draft-eventual-retry'
@@ -17,13 +18,17 @@ import { ABANDONED_DRAFT_LIMITS, parseAbandonedDraftBatch, parseAbandonedDraftCo
  */
 export async function runAbandonedDraftCoordinator() {
   const deletionEnabled = process.env.SWIFTPRESS_ABANDONED_DRAFT_CLEANUP_ENABLED === 'true'
-  if (!deletionEnabled && process.env.SWIFTPRESS_ABANDONED_DRAFT_MAINTENANCE_ENABLED !== 'true') {
+  const retentionEnabled = process.env.SWIFTPRESS_FILE_RETENTION_MAINTENANCE_ENABLED === 'true'
+  if (!retentionEnabled && !deletionEnabled && process.env.SWIFTPRESS_ABANDONED_DRAFT_MAINTENANCE_ENABLED !== 'true') {
     return { status: 'disabled', files: 0, objects: 0 } as const
   }
   const limits = readAbandonedDraftLimits(process.env)
-  if (!limits) return { status: 'unavailable', files: 0, objects: 0 } as const
+  if (!limits) return { status: 'unavailable', files: 0, objects: 0, failure_code: 'invalid_cleanup_limits' } as const
   const startedAt = Date.now()
-  const budget = AbortSignal.timeout(limits.durationMs)
+  const executionBudget = AbortSignal.timeout(limits.durationMs)
+  // Reserve the final five seconds for the independent durable result recorder.
+  // Both phases remain inside the same finite invocation budget.
+  const budget = AbortSignal.timeout(Math.max(1, limits.durationMs - 5_000))
   const admin = createAdminClient((input, init) => fetch(input, {
     ...init,
     signal: AbortSignal.any([budget, AbortSignal.timeout(5_000), ...(init?.signal ? [init.signal] : [])]),
@@ -32,6 +37,41 @@ export async function runAbandonedDraftCoordinator() {
     return admin.rpc(name, args).abortSignal(AbortSignal.any([signal, budget, AbortSignal.timeout(5_000)]))
   }
   try {
+    if (retentionEnabled) {
+      const maintenance = await rpc('coordinate_file_retention', { p_limit: limits.files })
+      if (maintenance.error || !parseRetentionCoordination(maintenance.data)) {
+        return { status: 'unavailable', files: 0, objects: 0 } as const
+      }
+      if (deletionEnabled && process.env.SWIFTPRESS_FILE_RETENTION_CLEANUP_ENABLED === 'true') {
+        const removal = versionedStorageRemoval(getSupabasePublicConfig().url, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
+          (input, init) => fetch(input, { ...init, signal: AbortSignal.any([budget, AbortSignal.timeout(5_000)]), redirect: 'error' }))
+        const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.any([executionBudget, AbortSignal.timeout(5_000)]) }))
+        const retained = await executeFileRetentionCleanup({
+          available: removal.available,
+          async claim() {
+            const result = await rpc('claim_file_retention_cleanup', {})
+            if (result.error) throw new Error('Retention claim unavailable')
+            return result.data
+          },
+          info: path => admin.storage.from('order-files').info(path),
+          async dispatch(claim) {
+            const result = await rpc('dispatch_file_retention_cleanup', { p_claim: claim.claim_id })
+            return !result.error && result.data === true
+          },
+          remove: removal.remove, absent: removal.absent,
+          async record(claim, outcome, evidence) {
+            const result = await recorder.rpc('record_file_retention_cleanup', {
+              p_claim: claim.claim_id, p_outcome: outcome, p_evidence: evidence,
+            })
+            return !result.error && result.data === true
+          },
+        }, budget)
+        if (retained.status !== 'idle') return retained
+      }
+      if (!deletionEnabled && process.env.SWIFTPRESS_ABANDONED_DRAFT_MAINTENANCE_ENABLED !== 'true') {
+        return { status: 'idle', files: 0, objects: 0, retention: maintenance.data } as const
+      }
+    }
     const coordinated = await rpc('coordinate_abandoned_draft_cleanup', {
       p_session_limit: limits.files,
       p_file_limit: limits.files,
@@ -94,7 +134,7 @@ export async function runAbandonedDraftCoordinator() {
       && process.env.SWIFTPRESS_ABANDONED_DRAFT_MAINTENANCE_ENABLED === 'true') {
       const removal = versionedStorageRemoval(getSupabasePublicConfig().url, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
         (input, init) => fetch(input, { ...init, signal: AbortSignal.any([budget, AbortSignal.timeout(5_000)]), redirect: 'error' }))
-      const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(5_000) }))
+      const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.any([executionBudget, AbortSignal.timeout(5_000)]) }))
       return await executeHistoricalCleanup({
         available: removal.available,
         async claim() {
@@ -118,13 +158,13 @@ export async function runAbandonedDraftCoordinator() {
     }
     // Explicitly opt-in operational policy. It cannot call the legacy finalizer
     // and still needs database eligibility/deletion authority. Disabled by default.
-    if (deletionEnabled && process.env.SWIFTPRESS_ABANDONED_DRAFT_EVENTUAL_CLEANUP_ENABLED === 'true') {
+    if (!retentionEnabled && deletionEnabled && process.env.SWIFTPRESS_ABANDONED_DRAFT_EVENTUAL_CLEANUP_ENABLED === 'true') {
       const bucket = admin.storage.from('order-files')
       const removal = versionedStorageRemoval(getSupabasePublicConfig().url, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
         (input, init) => fetch(input, { ...init, signal: AbortSignal.any([budget, AbortSignal.timeout(5_000)]), redirect: 'error' }))
       // Independent bounded client for recording a result after caller timeout.
       // It has no remove capability here; it cannot retry the provider request.
-      const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(5_000) }))
+      const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.any([executionBudget, AbortSignal.timeout(5_000)]) }))
       const port: EventualRetryPort = {
         available: removal.available,
         async claim() {
@@ -165,7 +205,7 @@ export async function runAbandonedDraftCoordinator() {
         objects: attemptedObjects, processed,
       }
     }
-    if (!state.ready || !deletionEnabled) {
+    if (retentionEnabled || !state.ready || !deletionEnabled) {
       return { status: 'idle', files: 0, objects: 0, ...(reconciliation ? { reconciliation } : {}), ...(daily ? { daily } : {}) } as const
     }
     const port: AbandonedDraftCleanupPort = {

@@ -99,17 +99,17 @@ export default async function BranchOrderDetailsPage({ params }: { params: Promi
   const { orderId } = await params
   const order = await getBranchOrderDetail(orderId)
   if (!order) notFound()
-  const fileAvailability = await getFileAvailability(order.files.map((file) => file.id))
   const {supabase} = await requireBranchAdmin()
-  const financial = await readFinancialState(supabase,orderId,'order')
+  const [fileAvailability, financial, artworkResult] = await Promise.all([
+    getFileAvailability(order.files.map((file) => file.id)),
+    readFinancialState(supabase,orderId,'order'),
+    order.serviceCode === 'tarpaulin_printing'
+      ? supabase.rpc('get_tarpaulin_order_artwork', { p_order_id: order.id })
+      : Promise.resolve(null),
+  ])
   const cancelled = Boolean(order.closedAt || financial?.closed_at)
-  const tarpaulinArtwork = order.serviceCode === 'tarpaulin_printing'
-    ? await (async () => {
-        const { supabase } = await requireBranchAdmin()
-        const result = await supabase.rpc('get_tarpaulin_order_artwork', { p_order_id: order.id })
-        return result.error ? null : parseTarpaulinArtwork(result.data)
-      })()
-    : null
+  const tarpaulinArtwork = artworkResult && !artworkResult.error
+    ? parseTarpaulinArtwork(artworkResult.data) : null
   const fileAccessAvailable = order.status !== 'pending'
   const hasDocumentSummary = order.serviceCode !== 'photo_print' && order.serviceCode !== 'tarpaulin_printing'
   const displayedPaperStock = paperStockDisplayName(order.serviceCode, order.paperSize, order.paperStockDisplayName)

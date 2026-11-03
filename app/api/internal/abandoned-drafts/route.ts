@@ -2,13 +2,14 @@ import { timingSafeEqual } from 'node:crypto'
 import { runAbandonedDraftCoordinator } from '../../../../lib/files/abandoned-draft-server'
 
 export const runtime = 'nodejs'
-export const maxDuration = 60
+export const maxDuration = 30
 
 /** Fixed-coordinator target. No scheduler is installed or activated by this route. */
 export async function POST(request: Request) {
   const secret = process.env.SWIFTPRESS_ABANDONED_DRAFT_CLEANUP_SECRET
   if ((process.env.SWIFTPRESS_ABANDONED_DRAFT_CLEANUP_ENABLED !== 'true' &&
-      process.env.SWIFTPRESS_ABANDONED_DRAFT_MAINTENANCE_ENABLED !== 'true') || !secret || secret.length < 32) {
+      process.env.SWIFTPRESS_ABANDONED_DRAFT_MAINTENANCE_ENABLED !== 'true' &&
+      process.env.SWIFTPRESS_FILE_RETENTION_MAINTENANCE_ENABLED !== 'true') || !secret || secret.length < 32) {
     return new Response(null, { status: 404 })
   }
   const expected = Buffer.from(`Bearer ${secret}`)
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
     }
     const result = await runAbandonedDraftCoordinator()
     return Response.json(result, {
-      status: result.status === 'unavailable' || result.status === 'retryable' ? 503 : 200,
+      status: ['unavailable', 'retryable', 'review'].includes(result.status) ? 503 : 200,
       headers: { 'Cache-Control': 'no-store' },
     })
   } catch {

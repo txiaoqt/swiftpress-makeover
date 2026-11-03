@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 
 from typing import Any
 from uuid import UUID
@@ -57,12 +58,24 @@ class SupabaseGateway:
             settings.supabase_service_role_key.get_secret_value(),
         )
         self._guest_analysis_ids: set[UUID] = set()
+        self._combined_claim_missing_until = 0.0
 
     def _execute(self, name: str, parameters: dict[str, object]) -> Any:
         try:
             return self._client.rpc(name, parameters).execute().data
         except Exception as error:
-            if _error_code(error) == "P0002":
+            code = _error_code(error)
+            category = (
+                "statement_timeout" if code == "57014" else
+                "missing_contract" if code in {"PGRST202", "42883"} else
+                "authorization" if code in {"42501", "28000"} else
+                "business_state" if code in {"P0002", "55000", "PT409"} else
+                "dependency_unavailable"
+            )
+            LOGGER.warning("protected analyzer RPC failed", extra={
+                "operation": name, "failure_category": category,
+            })
+            if code == "P0002":
                 raise AnalysisNotEligible("analysis is not eligible") from error
             raise GatewayUnavailable(f"{name} is unavailable") from error
 
@@ -112,16 +125,36 @@ class SupabaseGateway:
                     "p_interactive_max_bytes": interactive_max_bytes,
                 }
             )
-            data = self._execute(
-                "claim_next_registered_customer_file_analysis_lane",
-                parameters,
-            )
-            guest_claim = data is None
-            if guest_claim:
+            combined = time.monotonic() >= self._combined_claim_missing_until
+            if combined:
+                try:
+                    envelope = self._execute("claim_next_file_analysis_lane", parameters)
+                except GatewayUnavailable as error:
+                    # Only an absent function proves no claim occurred. Never
+                    # fall back after a timeout, malformed result or lost reply.
+                    if _error_code(error.__cause__) not in {"PGRST202", "42883"}:
+                        raise
+                    self._combined_claim_missing_until = time.monotonic() + 60
+                    combined = False
+                else:
+                    if envelope is None:
+                        return None
+                    if (not isinstance(envelope, dict)
+                        or set(envelope) != {"audience", "claim"}
+                        or envelope["audience"] not in {"registered", "guest"}):
+                        raise GatewayUnavailable("combined analysis claim response is invalid")
+                    data = envelope["claim"]
+                    if data is None:
+                        raise GatewayUnavailable("combined analysis claim is missing")
+                    guest_claim = envelope["audience"] == "guest"
+            if not combined:
                 data = self._execute(
-                    "claim_next_guest_file_analysis_lane",
+                    "claim_next_registered_customer_file_analysis_lane",
                     parameters,
                 )
+                guest_claim = data is None
+                if guest_claim:
+                    data = self._execute("claim_next_guest_file_analysis_lane", parameters)
         else:
             guest_claim = False
             data = self._execute(
@@ -327,23 +360,21 @@ class SupabaseGateway:
             raise GatewayUnavailable("canceled analysis retirement is invalid") from error
 
     def finalize_canceled_submission(self, submission_id: UUID) -> None:
+        """Close logical metadata only; no legacy or flagged Storage fallback."""
         data = self._execute(
             "finalize_registered_customer_active_order_cancellation",
             {"p_submission_id": str(submission_id)},
         )
-        if not isinstance(data, dict) or data.get("cleanup_ready") is not True:
-            return
-        objects = data.get("objects")
-        if not isinstance(objects, list):
-            raise GatewayUnavailable("canceled storage cleanup context is invalid")
-        grouped: dict[str, list[str]] = {}
-        for item in objects:
-            if not isinstance(item, dict) or not isinstance(item.get("bucket"), str) or not isinstance(item.get("path"), str):
-                raise GatewayUnavailable("canceled storage object identity is invalid")
-            grouped.setdefault(item["bucket"], []).append(item["path"])
-        for bucket, paths in grouped.items():
-            try:
-                self._client.storage.from_(bucket).remove(paths)
-            except Exception as error:
-                raise GatewayUnavailable("canceled storage cleanup is unavailable") from error
-
+        expected = {"protocol", "logical_closed", "cleanup_pending", "physical_deleted", "cleanup_ready", "objects"}
+        if (
+            not isinstance(data, dict)
+            or set(data) != expected
+            or type(data.get("protocol")) is not int
+            or data["protocol"] != 1
+            or data.get("logical_closed") is not True
+            or data.get("cleanup_pending") is not True
+            or data.get("physical_deleted") is not False
+            or data.get("cleanup_ready") is not False
+            or data.get("objects") != []
+        ):
+            raise GatewayUnavailable("canceled submission metadata closure requires recovery")

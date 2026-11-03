@@ -10,7 +10,6 @@ import {
   registeredCustomerDraftPath,
 } from '../../../../../lib/order/registered-customer-submission'
 import { BookBindingConfigurationForm } from './book-binding-configuration-form'
-import { parseRegisteredCustomerAnalysisResults } from '../../../../../lib/order/registered-customer-analysis-results'
 import { parseBwAnalysisResults, parseBwPrintConfiguration } from '../../../../../lib/order/registered-customer-bw-print'
 import { BwPrintConfigurationForm } from './bw-print-configuration-form'
 import { parseColoredAnalysisResults, parseColoredPrintConfiguration } from '../../../../../lib/order/registered-customer-colored-print'
@@ -38,59 +37,35 @@ export default async function OrderConfigurationPage({
 
   const { supabase } = await requireRegisteredCustomer()
   const service = await supabase.rpc('get_registered_customer_review_service', { p_submission_id: submissionId })
+  if (service.error?.code === 'P0002') notFound()
+  if (service.error) throwConfigurationLoadError('get_registered_customer_review_service', 'rpc_error', service.error.code)
   if (!service.error && service.data === 'tarpaulin_printing') return <TarpaulinConfiguration submissionId={submissionId} />
-  const { data: analysisData, error: analysisError } = await supabase.rpc(
-    'get_registered_customer_file_analysis_results',
-    { p_submission_id: submissionId },
-  )
-  if (analysisError?.code === 'P0002') notFound()
-  if (analysisError) {
-    throwConfigurationLoadError(
-      'get_registered_customer_file_analysis_results',
-      'rpc_error',
-      analysisError.code,
-    )
-  }
-
-  const analysis = parseRegisteredCustomerAnalysisResults(analysisData)
-  if (!analysis) {
-    throwConfigurationLoadError(
-      'get_registered_customer_file_analysis_results',
-      'response_contract_rejected',
-    )
-  }
-  if (analysis.submission_id !== submissionId) {
-    throwConfigurationLoadError(
-      'get_registered_customer_file_analysis_results',
-      'submission_mismatch',
-    )
-  }
-
-  const isBwPrint = analysis.service_code === 'bw_print'
-  const isColoredPrint = analysis.service_code === 'colored_print'
+  // The configuration RPC itself validates the complete generic analysis.
+  // Dispatch from the authorized service read, avoiding a second full JSON scan.
+  const serviceCode = service.data
+  const isBwPrint = serviceCode === 'bw_print'
+  const isColoredPrint = serviceCode === 'colored_print'
   const configurationRpc = isBwPrint
     ? 'get_registered_customer_bw_print_configuration'
     : isColoredPrint
       ? 'get_registered_customer_colored_print_configuration'
-      : analysis.service_code === 'book_binding'
+      : serviceCode === 'book_binding'
         ? 'get_registered_customer_book_binding_configuration'
         : null
   if (!configurationRpc) throwConfigurationLoadError('configuration_dispatch', 'unsupported_service')
-  const { data, error } = await supabase.rpc(
-    configurationRpc,
-    { p_submission_id: submissionId },
-  )
+  const [{ data, error }, bwAnalysisResult, coloredAnalysisResult] = await Promise.all([
+    supabase.rpc(configurationRpc, { p_submission_id: submissionId }),
+    isBwPrint ? supabase.rpc('get_registered_customer_bw_print_analysis_results', { p_submission_id: submissionId }) : Promise.resolve(null),
+    isColoredPrint ? supabase.rpc('get_registered_customer_colored_print_analysis_results', { p_submission_id: submissionId }) : Promise.resolve(null),
+  ])
   if (error?.code === 'P0002') notFound()
   if (error) throwConfigurationLoadError(configurationRpc, 'rpc_error', error.code)
 
-  const bookConfiguration = analysis.service_code === 'book_binding'
+  const bookConfiguration = serviceCode === 'book_binding'
     ? parseRegisteredCustomerBookBindingConfiguration(data)
     : null
   const bwConfiguration = isBwPrint ? parseBwPrintConfiguration(data) : null
   const coloredConfiguration = isColoredPrint ? parseColoredPrintConfiguration(data) : null
-  const bwAnalysisResult = isBwPrint
-    ? await supabase.rpc('get_registered_customer_bw_print_analysis_results', { p_submission_id: submissionId })
-    : null
   const bwAnalysis = bwAnalysisResult && !bwAnalysisResult.error
     ? parseBwAnalysisResults(bwAnalysisResult.data)
     : null
@@ -101,9 +76,6 @@ export default async function OrderConfigurationPage({
       bwAnalysisResult?.error?.code,
     )
   }
-  const coloredAnalysisResult = isColoredPrint
-    ? await supabase.rpc('get_registered_customer_colored_print_analysis_results', { p_submission_id: submissionId })
-    : null
   const coloredAnalysis = coloredAnalysisResult && !coloredAnalysisResult.error
     ? parseColoredAnalysisResults(coloredAnalysisResult.data)
     : null
@@ -111,6 +83,9 @@ export default async function OrderConfigurationPage({
     throwConfigurationLoadError('get_registered_customer_colored_print_analysis_results', coloredAnalysisResult?.error ? 'rpc_error' : 'response_contract_rejected', coloredAnalysisResult?.error?.code)
   }
   const trustedAnalysis = bwAnalysis ?? coloredAnalysis
+  if (trustedAnalysis && trustedAnalysis.submission_id !== submissionId) {
+    throwConfigurationLoadError('configuration_analysis', 'submission_mismatch')
+  }
   const blankPageKeys = trustedAnalysis?.files.flatMap((file) =>
     file.analysis?.status === 'completed'
       ? file.analysis.pages.filter((page) => page.is_blank).map((page) => `${file.file_id}:${page.page_number}`)

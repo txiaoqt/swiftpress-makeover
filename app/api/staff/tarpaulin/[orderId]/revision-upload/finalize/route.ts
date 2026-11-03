@@ -53,20 +53,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
       })
       return response.error ? null : parseRevisionRecordingState(response.data)
     }
-    async function cleanupIfSafe(validationWasInvalid: boolean) {
-      const state = await recordingState()
-      if (state && !state.isCanonical &&
-        (state.version > intent!.expectedVersion || (validationWasInvalid && state.version === intent!.expectedVersion))) {
-        await admin.storage.from('order-files').remove([intent!.objectPath])
-      }
-    }
+    // A noncurrent pointer does not establish orphanhood or writer finality.
+    // Preserve every generation for the database-authorized retention cleaner.
     const state = await recordingState()
     if (!state) return result('retryable', 'Revision state is temporarily unavailable. Please try again.', 503)
     if (state.isCanonical && state.version === intent.expectedVersion + 1) return success(orderId)
     if (!state.recordingEligible || state.version !== intent.expectedVersion ||
       order.status !== 'confirmed' || !order.artwork.configuration.layout_design ||
       order.artwork.approved_at || order.artwork.version !== intent.expectedVersion) {
-      await cleanupIfSafe(false)
       return result('error', 'The revision state changed. Refresh this order before uploading again.', 409)
     }
 
@@ -102,7 +96,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
     if (body.status === 'invalid') {
       const latest = await recordingState()
       if (latest?.isCanonical && latest.version === intent.expectedVersion + 1) return success(orderId)
-      await cleanupIfSafe(true)
       return result('error', safeRevisionValidationMessage(body.message), 422)
     }
     return result('retryable', 'Revision validation is still pending. Please try again.', 503)

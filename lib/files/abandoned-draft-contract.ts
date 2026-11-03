@@ -12,6 +12,9 @@ export type AbandonedDraftLimits = { files: number; objects: number; durationMs:
 
 /** These are execution bounds, never client-owned abandonment or retention policy. */
 export function readAbandonedDraftLimits(env: Record<string, string | undefined>): AbandonedDraftLimits | null {
+  const maximums = env.NODE_ENV === 'production'
+    ? { files: 1, objects: 1, durationMs: 30_000 }
+    : ABANDONED_DRAFT_LIMITS
   function bound(name: string, maximum: number) {
     const raw = env[name]
     if (raw === undefined) return maximum
@@ -19,9 +22,9 @@ export function readAbandonedDraftLimits(env: Record<string, string | undefined>
     const value = Number(raw)
     return Number.isSafeInteger(value) && value <= maximum ? value : null
   }
-  const files = bound('SWIFTPRESS_ABANDONED_DRAFT_FILE_LIMIT', ABANDONED_DRAFT_LIMITS.files)
-  const objects = bound('SWIFTPRESS_ABANDONED_DRAFT_OBJECT_LIMIT', ABANDONED_DRAFT_LIMITS.objects)
-  const durationMs = bound('SWIFTPRESS_ABANDONED_DRAFT_DURATION_MS', ABANDONED_DRAFT_LIMITS.durationMs)
+  const files = bound('SWIFTPRESS_ABANDONED_DRAFT_FILE_LIMIT', maximums.files)
+  const objects = bound('SWIFTPRESS_ABANDONED_DRAFT_OBJECT_LIMIT', maximums.objects)
+  const durationMs = bound('SWIFTPRESS_ABANDONED_DRAFT_DURATION_MS', maximums.durationMs)
   return files === null || objects === null || durationMs === null ? null : { files, objects, durationMs }
 }
 

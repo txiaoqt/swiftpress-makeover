@@ -287,7 +287,6 @@ export function RegisteredCustomerFileUpload({
 
   async function reconcileUpload(
     expectedSequence: number,
-    objectName: string,
   ): Promise<ReconciliationResult> {
     setOperationState('recovering')
 
@@ -313,40 +312,8 @@ export function RegisteredCustomerFileUpload({
     }
 
     // A missing registration cannot prove an admitted Storage write stopped.
-    // Keep the capability's immutable identity reserved for review.
-    if (lifecycleEnabled) return 'unresolved'
-
-    const supabase = createClient()
-
-    const { error: removalError } =
-      await supabase.storage
-        .from('order-files')
-        .remove([objectName])
-
-    const secondContext =
-      await readAuthoritativeContext()
-
-    if (!secondContext) {
-      return 'unresolved'
-    }
-
-    const secondRegisteredFile =
-      secondContext.files.find(
-        (file) =>
-          file.file_sequence ===
-          expectedSequence,
-      )
-
-    if (secondRegisteredFile) {
-      return {
-        state: 'registered',
-        fileId: secondRegisteredFile.id,
-      }
-    }
-
-    return removalError
-      ? 'unresolved'
-      : 'retryable'
+    // Preserve the capability identity for independent trusted cleanup in every mode.
+    return 'unresolved'
   }
 
   async function processFile(file: File) {
@@ -461,7 +428,7 @@ export function RegisteredCustomerFileUpload({
         })
 
     if (cancelUploadRequestedRef.current) {
-      const reconciled = await reconcileUpload(expectedSequence, objectName)
+      const reconciled = await reconcileUpload(expectedSequence)
       if (reconciled === 'unresolved') {
         setOperationState('halted')
         showError('Removal could not be completed yet. Refresh and retry.')
@@ -536,7 +503,6 @@ export function RegisteredCustomerFileUpload({
     const reconciliation =
       await reconcileUpload(
         expectedSequence,
-        objectName,
       )
 
     if (

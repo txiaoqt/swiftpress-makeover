@@ -49,6 +49,14 @@ class Settings(BaseSettings):
         le=3600,
         validation_alias="SWIFTPRESS_AFA_LEASE_SECONDS",
     )
+    swiftpress_afa_idle_max_seconds: float = Field(
+        default=30.0, ge=0.25, le=60.0,
+        validation_alias="SWIFTPRESS_AFA_IDLE_MAX_SECONDS",
+    )
+    swiftpress_afa_recovery_seconds: float = Field(
+        default=60.0, ge=10.0, le=120.0,
+        validation_alias="SWIFTPRESS_AFA_RECOVERY_SECONDS",
+    )
     swiftpress_afa_heartbeat_seconds: int = Field(
         default=30,
         ge=5,

@@ -116,3 +116,16 @@ def test_interactive_lane_thresholds_are_bounded(name: str, value: str) -> None:
 
 def test_settings_do_not_read_an_env_file() -> None:
     assert Settings.model_config["env_file"] is None
+
+
+@pytest.mark.parametrize(('field','value'), [
+    ('SWIFTPRESS_AFA_IDLE_MAX_SECONDS','0'),
+    ('SWIFTPRESS_AFA_IDLE_MAX_SECONDS','61'),
+    ('SWIFTPRESS_AFA_RECOVERY_SECONDS','9'),
+    ('SWIFTPRESS_AFA_RECOVERY_SECONDS','121'),
+])
+def test_idle_and_recovery_latency_bounds_are_validated(field, value):
+    configured = values()
+    configured[field] = value
+    with pytest.raises(ValidationError):
+        Settings.model_validate(configured)

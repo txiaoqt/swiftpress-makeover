@@ -102,13 +102,13 @@ def test_unconfirmed_release_leaves_bounded_recovery_and_no_local_orphan(setting
 def test_non_colored_claim_does_not_probe_policy(settings, service):
     subject, client, _ = setup_claim(settings, service=service)
     assert claim(subject).service_code == service
-    assert len(client.calls) == 1
+    assert len(client.calls) == 2  # Missing additive claim probe, then unchanged lane claim.
 
 
 def test_empty_queue_does_not_probe_policy(settings):
     subject, client = gateway(settings)
     assert claim(subject) is None
-    assert [name for name, _ in client.calls] == ["claim_next_registered_customer_file_analysis_lane", "claim_next_guest_file_analysis_lane"]
+    assert [name for name, _ in client.calls] == ["claim_next_file_analysis_lane", "claim_next_registered_customer_file_analysis_lane", "claim_next_guest_file_analysis_lane"]
 
 
 def test_different_returned_owner_never_receives_unowned_release(settings, caplog):

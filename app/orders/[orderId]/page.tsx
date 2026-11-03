@@ -48,8 +48,10 @@ export default async function OrderDetailPage({
   const order = parseCustomerOrderDetail(data)
   if (!order) throwOrderDetailLoadError('response_contract_rejected')
 
-  const fileAvailability = await getFileAvailability(order.files.map((file) => file.id))
-  const financial = await readFinancialState(supabase,orderId,'order')
+  const [fileAvailability, financial] = await Promise.all([
+    getFileAvailability(order.files.map((file) => file.id)),
+    readFinancialState(supabase,orderId,'order'),
+  ])
 
   let claim: { token: string; qrDataUrl: string } | null = null
   if (order.status === 'ready_for_claiming' && (!financial || financial.settled && !financial.closed_at)) {

@@ -7,6 +7,7 @@ import { createAdminClient } from '../supabase/admin'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const stagePath = /^walk-in\/([0-9a-f-]{36})\/([0-9a-f-]{36})\/([1-9][0-9]*)$/
 
+/** removed/already_removed describe logical metadata, never physical erasure. */
 export type FileRemovalStatus =
   | 'removed' | 'already_removed' | 'protected' | 'retryable' | 'unavailable'
 
@@ -59,36 +60,26 @@ function argumentsFor(actor: Actor, submissionId: string, fileId: string) {
         p_submission_id: submissionId, p_file_id: fileId }
 }
 
+/** Version 2 describes logical removal only and never returns deletion paths. */
+function logicalRemoval(value: Record<string, unknown>, submissionId: string, fileId: string): boolean {
+  return Object.keys(value).sort().join(',') === 'cleanup_pending,file_id,logical_removed,physical_deleted,protocol,status,submission_id'
+    && value.protocol === 2 && value.status === 'logical_removed' && value.logical_removed === true
+    && value.submission_id === submissionId && value.file_id === fileId
+    && value.cleanup_pending === true && value.physical_deleted === false
+}
+
 async function cleanupPrepared(
   actor: Actor, submissionId: string, fileId: string,
   prepared: unknown,
 ): Promise<FileRemovalStatus> {
   const target = identity(prepared, actor, submissionId, fileId)
   if (!target) return 'retryable'
-  if (await retainDraftFileForUnresolvedWrites(submissionId, fileId,
-    [target.original_object_path, target.preview_object_path])) return 'retryable'
-  const admin = createAdminClient()
-  const paths = [target.original_object_path]
-  if (target.preview_object_path) paths.push(target.preview_object_path)
-  try {
-    const removed = await admin.storage.from('order-files').remove(paths)
-    if (removed.error) return 'retryable'
-  } catch {
-    return 'retryable'
-  }
+  if (await retainDraftFileForUnresolvedWrites(submissionId, fileId, [target.original_object_path, target.preview_object_path])) return 'retryable'
+  // prepare already recorded logical removal. Keep all identity metadata for
+  // the trusted exact-version authority; no flag or catalog absence authorizes
+  // physical deletion or legacy metadata finalization.
+  return 'removed'
 
-  const rpc = actor.kind === 'registered'
-    ? 'finalize_registered_customer_draft_file_removal'
-    : 'finalize_guest_draft_file_removal'
-  let finalized
-  try {
-    finalized = await admin.rpc(rpc, argumentsFor(actor, submissionId, fileId))
-  } catch {
-    return 'retryable'
-  }
-  if (finalized.error || !record(finalized.data)) return 'retryable'
-  return finalized.data.status === 'removed' || finalized.data.status === 'already_removed'
-    ? 'removed' : 'retryable'
 }
 
 export async function removeCustomerDraftFile(
@@ -109,6 +100,7 @@ export async function removeCustomerDraftFile(
   }
   if (prepared.error) return prepared.error.code === '28000' ? 'unavailable' : 'retryable'
   if (!record(prepared.data)) return 'retryable'
+  if (logicalRemoval(prepared.data, submissionId, fileId)) return 'removed'
   if (prepared.data.status === 'already_removed') return 'already_removed'
   if (prepared.data.status === 'protected') return 'protected'
   if (prepared.data.status !== 'prepared') return 'retryable'
@@ -139,8 +131,9 @@ export async function cleanupGuestStagedUpload(
   }
   if (claimed.error || !record(claimed.data)) return 'retryable'
   const data = claimed.data
+  if (typeof data.file_id === 'string' && uuid.test(data.file_id) && logicalRemoval(data, submissionId, data.file_id)) return 'removed'
   if (data.status === 'protected') return 'protected'
-  if (data.status === 'already_absent') return 'already_removed'
+  if (data.status === 'already_absent') return 'retryable'
   if (data.status === 'registered') {
     if (typeof data.file_id !== 'string' || !uuid.test(data.file_id)) return 'retryable'
     return explicitCancel

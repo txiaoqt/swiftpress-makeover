@@ -1,9 +1,14 @@
 import type { CatalogObject } from './abandoned-draft-storage-discovery'
 import type { RemovalResult } from './abandoned-draft-eventual-cleanup'
 
-// Qualified against Storage v1.80.2 route, version-predicated database DELETE,
-// and version-specific backend keys. Never fall back to SDK remove([path]).
-// A different provider version requires a new reviewed compatibility check.
+// Explicit API contracts verified for exact-generation operational removal.
+// An HTTP acknowledgement plus catalog NoSuchKey is NOT proof of S3-byte erasure.
+// Keep future Storage versions fail-closed; never fall back to SDK remove([path]).
+const SUPPORTED_STORAGE_VERSION_LENGTHS: Readonly<Record<string, number>> = {
+  '1.80.2': 6,
+  '1.84.25': 7,
+}
+
 export function versionedStorageRemoval(url: string, key: string, request: typeof fetch) {
   const origin = new URL(url)
   if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash || !key) {
@@ -36,8 +41,13 @@ export function versionedStorageRemoval(url: string, key: string, request: typeo
     async available() {
       qualified = false
       const version = await request(base + '/version', { method: 'GET', redirect: 'error', cache: 'no-store' })
-      // Bound even the version response; no new version is implicitly trusted.
-      if (!version.ok || version.headers.get('content-length') !== '6' || await text(version, 6) !== '1.80.2') return false
+      // Bound the response and require an exact known provider version and size.
+      if (!version.ok) return false
+      const versionHeader = version.headers.get('content-length')
+      if (versionHeader !== '6' && versionHeader !== '7') return false
+      const actualVersion = await text(version, 7)
+      if (SUPPORTED_STORAGE_VERSION_LENGTHS[actualVersion] !== actualVersion.length ||
+        versionHeader !== String(actualVersion.length)) return false
       const response = await request(base + '/bucket/order-files', { method: 'GET', headers, redirect: 'error', cache: 'no-store' })
       if (!response.ok) return false
       const bucket = await body(response) as { id?: unknown; public?: unknown }
@@ -51,8 +61,8 @@ export function versionedStorageRemoval(url: string, key: string, request: typeo
         method: 'GET', headers, redirect: 'error', cache: 'no-store',
       })
       const data = await body(response) as { statusCode?: unknown; code?: unknown }
-      // v1.80.2's legacy envelope may carry HTTP 400/provider 404. Retain
-      // both statuses and the explicit code; the pinned SDK loses this code.
+      // API catalog absence, not independently verified S3-byte erasure.
+      // Retain both legacy HTTP envelopes and the explicit provider code.
       if ((response.status !== 400 && response.status !== 404) || data?.code !== 'NoSuchKey'
         || data.statusCode !== '404') return null
       return { http_status: response.status, status: 404, code: 'NoSuchKey' }

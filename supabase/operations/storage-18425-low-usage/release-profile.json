@@ -1,0 +1,24 @@
+{
+  "status": "PROPOSED_LOCAL_REVIEW_ONLY_NOT_APPLIED",
+  "requires_separate_human_release_authorization": true,
+  "production_environment": {
+    "SWIFTPRESS_ABANDONED_DRAFT_FILE_LIMIT": "1",
+    "SWIFTPRESS_ABANDONED_DRAFT_OBJECT_LIMIT": "1",
+    "SWIFTPRESS_ABANDONED_DRAFT_DURATION_MS": "30000",
+    "SWIFTPRESS_FILE_RETENTION_MAINTENANCE_ENABLED": "true",
+    "SWIFTPRESS_FILE_RETENTION_CLEANUP_ENABLED": "true",
+    "SWIFTPRESS_ABANDONED_DRAFT_CLEANUP_ENABLED": "true",
+    "SWIFTPRESS_ABANDONED_DRAFT_EVENTUAL_CLEANUP_ENABLED": "false"
+  },
+  "existing_cp03a_database_gates": "Preserve all seven observed enabled settings; do not reset or extend their authority.",
+  "other_destructive_gates": "Preserve existing state; no new historical or unrelated cleanup activation.",
+  "trusted_database_controls": "Enable maintenance_enabled and deletion_enabled only after all eight migrations and the matching application and worker serve production under separately approved release controls.",
+  "scheduler": {
+    "existing_job": "swiftpress-cp03a-coordinator",
+    "preserve_schedule": "*/15 * * * *",
+    "new_recurring_jobs": 0,
+    "first_invocation": "One authenticated bounded invocation at separately authorized activation, then verify the existing 15-minute job."
+  },
+  "success_standard": "Exact-generation acknowledgement plus independent authenticated NoSuchKey; operational absence only, physical_erasure=false.",
+  "rollback": "Stop additional retention dispatch by disabling the new cleanup application gate and trusted deletion control under release authority. Preserve claims, evidence, uncertainty and existing CP03A gates. Do not re-enable legacy EVENTUAL automatically; database rollback and coordinated writer recovery require the approved runbook."
+}

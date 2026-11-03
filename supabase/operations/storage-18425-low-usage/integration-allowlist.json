@@ -1,8 +1,8 @@
 {
-  "status": "LOCAL_INSTALLATION_CONTEXT_DELTA_VERIFIED_PENDING_ARCHITECTURE_APPROVAL",
+  "status": "LOCALLY_VERIFIED_165100_EXACT_ACL_VARIANTS_AUTHORIZED_FOR_HOSTED_CONTINUATION",
   "base_head": "59791fc8cad3000d087b81c273f60371c7f632fb",
   "target_branch": "database-architecture",
-  "generated_utc": "2026-11-03T21:15:39.033927+00:00",
+  "generated_utc": "2026-11-03T22:07:48.399953+00:00",
   "original_file_count": 76,
   "integration_file_count": 90,
   "additions": [
@@ -392,9 +392,9 @@
     },
     {
       "path": "supabase/migrations/20261201165100_retention_cancellation_worker_retirement.sql",
-      "sha256_raw": "85874a8c5418f639b9b5afc3073ce43c6aaa2fd06fc48f4047dd547fef1d1cef",
-      "sha256_lf": "85874a8c5418f639b9b5afc3073ce43c6aaa2fd06fc48f4047dd547fef1d1cef",
-      "bytes": 8846,
+      "sha256_raw": "17caba94e26010694f60b7e886aecc9e933d97fe690db141e35c8faf0027e280",
+      "sha256_lf": "17caba94e26010694f60b7e886aecc9e933d97fe690db141e35c8faf0027e280",
+      "bytes": 8889,
       "scope": "original-76",
       "original_frozen_sha256": "a0633daa966114ac5c07cbaae8a22099474a44bea741f4cea5babb5956f2bb95"
     },
@@ -803,5 +803,20 @@
     "hosted_write_performed": false,
     "retry_requires_new_human_approval": true,
     "audit_directory": "C:\\Users\\NICOLE~1\\AppData\\Local\\Temp\\SwiftPress-160000-Context-Correction-20261104"
+  },
+  "165100_acl_guard_correction": {
+    "parent_commit": "da8df275f95de5789ac8a366fec5c7150a71a848",
+    "kit_sha256": "ce46170744be5a5387584509b5f8bbb341d6a6582350fcd89fa5a818c6367d09",
+    "source_sha256_lf": "17caba94e26010694f60b7e886aecc9e933d97fe690db141e35c8faf0027e280",
+    "accepted_complete_fingerprints": [
+      "abb69652ae16bff0e22b46f724c8162c",
+      "fd511e07443dd0bf5d283cb2be80719b"
+    ],
+    "focused_checks_passed": 32,
+    "postgres": "17.6",
+    "both_variants_and_165200_verified": true,
+    "six_installed_migrations_reapplied": false,
+    "hosted_permissions_changed": false,
+    "completed_suites_repeated": false
   }
 }

@@ -1,8 +1,8 @@
 {
-  "status": "LOCALLY_VERIFIED_PENDING_ARCHITECTURE_MERGE_REVIEW",
+  "status": "LOCAL_INSTALLATION_CONTEXT_DELTA_VERIFIED_PENDING_ARCHITECTURE_APPROVAL",
   "base_head": "59791fc8cad3000d087b81c273f60371c7f632fb",
   "target_branch": "database-architecture",
-  "generated_utc": "2026-11-03T18:41:32.998468+00:00",
+  "generated_utc": "2026-11-03T21:15:39.033927+00:00",
   "original_file_count": 76,
   "integration_file_count": 90,
   "additions": [
@@ -344,9 +344,9 @@
     },
     {
       "path": "supabase/migrations/20261201160000_trusted_file_retention.sql",
-      "sha256_raw": "16ea968235518567729b0f9fff805893e7a955a35309c1f79250410f53d835c2",
-      "sha256_lf": "88e6ce9e903bc55ebd703916354f93ea34217a0d074ef5b99f55ac40b4cb0ab0",
-      "bytes": 50973,
+      "sha256_raw": "46802a0d541ce7c318d8f6e0b0ebe24a5fef8321a451e1be8f530d08db361eb7",
+      "sha256_lf": "7f2edaf1ab168221896b7c2a96949c6021cb5bf0a37e0b231223e1f531ef592a",
+      "bytes": 52637,
       "scope": "original-76",
       "original_frozen_sha256": "ad2b6831c195da7d91761233c9ea04f102cd576b3ec7ab9630132cce5baf158e"
     },
@@ -504,9 +504,9 @@
     },
     {
       "path": "supabase/tests/database/256_trusted_file_retention.test.sql",
-      "sha256_raw": "deb85cea3f612c15ee9561a564bd8968b8e8a5f245a1535a4307ce2980815ce6",
-      "sha256_lf": "94d8242edd9e063be9dcddb379349f4341b10cde2fdfa7a84a79d691011ec3e2",
-      "bytes": 34902,
+      "sha256_raw": "ef9e89fd051696436e533c50989627cf0a265c75c8a15a050221b10a2c5fa431",
+      "sha256_lf": "0c02621d998be6a186d8c698c937e6eb999d5eca7fd7d449c4c0e573d361162f",
+      "bytes": 34912,
       "scope": "original-76",
       "original_frozen_sha256": "deb85cea3f612c15ee9561a564bd8968b8e8a5f245a1535a4307ce2980815ce6"
     },
@@ -656,9 +656,9 @@
     },
     {
       "path": "supabase/tests/replay/256_file_retention.mjs",
-      "sha256_raw": "31e2e96577d4df7fb09e1159ef6e58affecab8d92ab2a6328ade0b149176eebb",
-      "sha256_lf": "31e2e96577d4df7fb09e1159ef6e58affecab8d92ab2a6328ade0b149176eebb",
-      "bytes": 6328,
+      "sha256_raw": "96631fef633438a4d40ca850ed763a4de5b59fc7a56409a3a5ff42cae351946c",
+      "sha256_lf": "96631fef633438a4d40ca850ed763a4de5b59fc7a56409a3a5ff42cae351946c",
+      "bytes": 6325,
       "scope": "original-76",
       "original_frozen_sha256": "31e2e96577d4df7fb09e1159ef6e58affecab8d92ab2a6328ade0b149176eebb"
     },
@@ -783,5 +783,25 @@
     "excluded_files_unchanged": 326,
     "production_actions_performed": false,
     "architecture_approval": "PENDING"
+  },
+  "installation_context_correction": {
+    "parent_local_commit": "a9e4fc278f398888d828a872fc438cbb3e7b4e69",
+    "source_paths_changed": [
+      "supabase/migrations/20261201160000_trusted_file_retention.sql",
+      "supabase/tests/database/256_trusted_file_retention.test.sql",
+      "supabase/tests/replay/256_file_retention.mjs"
+    ],
+    "focused_checks_passed": 44,
+    "explicit_unauthenticated_receipt_invisibility_passed": true,
+    "remaining_seven_migrations_hashes_preserved": true,
+    "existing_historical_281_replay_reused": true,
+    "full_replay_repeated": false,
+    "existing_completed_test_suites_repeated": false,
+    "new_schema_and_authenticated_backfill_verified_on": "PostgreSQL 17.6",
+    "existing_image_digest_preserved": "sha256:b085b56cedb0be3c70c674fb89d4652be9f29a2787185da29abf5977acf914b7",
+    "cleanup_activated": false,
+    "hosted_write_performed": false,
+    "retry_requires_new_human_approval": true,
+    "audit_directory": "C:\\Users\\NICOLE~1\\AppData\\Local\\Temp\\SwiftPress-160000-Context-Correction-20261104"
   }
 }

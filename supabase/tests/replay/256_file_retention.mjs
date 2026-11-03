@@ -40,8 +40,8 @@ assert.ok(Object.hasOwn(tests, selected), 'Only explicitly focused local tests a
 assert.ok(process.argv.length <= 4 && (!process.argv[3] || process.argv[3] === '--baseline'), 'Invalid replay mode')
 const baselineOnly = process.argv[3] === '--baseline'
 const test = readFileSync(new URL(`../database/${tests[selected]}`, import.meta.url), 'utf8')
-// Existing completed data must be normalized during installation, before any
-// service request exists. All identities here are local rollback-only doubles.
+// Existing completed metadata stays unchanged during unauthenticated installation.
+// The explicit authenticated service backfill is verified separately.
 const historicalFixture = selected === '256' && !baselineOnly ? `
 SET LOCAL request.jwt.claims='{"role":"service_role"}';
 INSERT INTO public.branches(id,name,address) VALUES('00000000-0000-4000-8000-000000256601','Pre-migration retention','Synthetic');

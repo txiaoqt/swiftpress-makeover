@@ -10,7 +10,7 @@ SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT no_plan();
 -- The focused replay supplies this row before installing the migration.
 -- Ordinary post-install Test 256 runs omit this migration-phase-only assertion.
-SELECT is(f.retention_delete_at,o.completed_at+interval '1 hour','installation normalizes an existing 30-day completed-file deadline')
+SELECT isnt(f.retention_delete_at,o.completed_at+interval '1 hour','installation defers historical deadlines to authenticated service backfill')
  FROM public.order_files f JOIN public.orders o ON o.submission_id=f.submission_id
  WHERE f.id='00000000-0000-4000-8000-000000256604';
 CREATE TEMP TABLE retention256_fixture(label text PRIMARY KEY,submission_id uuid,order_id uuid,path text);

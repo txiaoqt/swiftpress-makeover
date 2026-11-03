@@ -616,11 +616,37 @@ CREATE POLICY retention_discovered_identity ON storage.objects FOR SELECT TO swi
  USING(public.swiftpress_is_service_role_request() AND bucket_id='order-files' AND
   EXISTS(SELECT 1 FROM swiftpress_abandoned_draft_discovery.discovered_objects d WHERE d.path=objects.name));
 
--- Idempotent historical deadline normalization only; never Storage removal.
-UPDATE public.order_files f SET retention_delete_at=o.completed_at+interval '1 hour' FROM public.orders o
- WHERE o.submission_id=f.submission_id AND o.status='completed' AND o.completed_at IS NOT NULL AND isfinite(o.completed_at)
- AND f.deleted_at IS NULL AND f.retention_delete_at IS DISTINCT FROM o.completed_at+interval '1 hour';
+-- Installation has no authenticated request. Defer historical metadata updates
+-- to this explicit service operation after all eight release migrations install.
+-- Existing managed-receipt triggers must validate every updated file normally.
 SET LOCAL ROLE swiftpress_function_owner;
+CREATE FUNCTION public.backfill_completed_file_retention() RETURNS jsonb
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
+ SET statement_timeout='30s' SET lock_timeout='3s' AS $f$
+DECLARE active boolean; updated integer; remaining boolean;
+BEGIN
+ PERFORM swiftpress_abandoned_drafts.require_service();
+ -- Serialize with activation; missing controls or either enabled gate fail closed.
+ SELECT maintenance_enabled OR deletion_enabled INTO active
+  FROM swiftpress_file_retention.control WHERE singleton FOR UPDATE;
+ IF active IS DISTINCT FROM false THEN
+  RAISE EXCEPTION 'Deadline backfill requires disabled retention controls' USING ERRCODE='55000'; END IF;
+ WITH candidate AS (
+  SELECT f.id,o.completed_at FROM public.order_files f JOIN public.orders o ON o.submission_id=f.submission_id
+   WHERE o.status='completed' AND o.completed_at IS NOT NULL AND isfinite(o.completed_at)
+    AND f.deleted_at IS NULL AND f.retention_delete_at IS DISTINCT FROM o.completed_at+interval '1 hour'
+   ORDER BY f.id LIMIT 1 FOR UPDATE OF f
+ )
+ UPDATE public.order_files f SET retention_delete_at=c.completed_at+interval '1 hour'
+  FROM candidate c WHERE f.id=c.id;
+ GET DIAGNOSTICS updated=ROW_COUNT;
+ SELECT EXISTS(SELECT 1 FROM public.order_files f JOIN public.orders o ON o.submission_id=f.submission_id
+  WHERE o.status='completed' AND o.completed_at IS NOT NULL AND isfinite(o.completed_at)
+   AND f.deleted_at IS NULL AND f.retention_delete_at IS DISTINCT FROM o.completed_at+interval '1 hour') INTO remaining;
+ RETURN jsonb_build_object('protocol',1,'updated',updated,'remaining',remaining);
+END $f$;
+REVOKE ALL ON FUNCTION public.backfill_completed_file_retention() FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.backfill_completed_file_retention() TO service_role;
 REVOKE EXECUTE ON FUNCTION public.guard_absolute_draft_deadline(),public.enforce_completed_file_deadline(),public.guard_retention_object_references() FROM postgres;
 DO $disabled$ BEGIN
  IF EXISTS(SELECT 1 FROM swiftpress_file_retention.control WHERE maintenance_enabled OR deletion_enabled) THEN

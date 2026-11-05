@@ -25,10 +25,25 @@ export default async function AnalysisPage({ params }: AnalysisPageProps) {
   if (!submissionId) notFound()
   const { supabase } = await requireRegisteredCustomer()
   const service = await supabase.rpc('get_registered_customer_review_service', { p_submission_id: submissionId })
+  if (service.error) {
+    logRegisteredOrderRpcDiagnostic({ rpc: 'get_registered_customer_review_service', stage: 'rpc_error', error: { code: service.error.code }, data: null })
+    if (['P0002', '42501'].includes(service.error.code)) notFound()
+    throw new Error('SwiftPress could not load the order service. Please try again.')
+  }
   if (!service.error && service.data === 'tarpaulin_printing') redirect(registeredCustomerConfigurationPath(submissionId))
   const { data, error } = await supabase.rpc('get_registered_customer_file_analysis_results', { p_submission_id: submissionId })
-  const results = error ? null : parseRegisteredCustomerAnalysisResults(data)
-  if (!results || results.submission_id !== submissionId) notFound()
+  if (error) {
+    // These existing read-contract codes conceal missing, inaccessible and
+    // no-longer-editable drafts equally. Dependency failures are never absence.
+    logRegisteredOrderRpcDiagnostic({ rpc: 'get_registered_customer_file_analysis_results', stage: 'rpc_error', error: { code: error.code }, data: null })
+    if (['P0002', '42501'].includes(error.code)) notFound()
+    throw new Error('SwiftPress could not load the analysis. Please try again.')
+  }
+  const results = parseRegisteredCustomerAnalysisResults(data)
+  if (!results || results.submission_id !== submissionId) {
+    logRegisteredOrderRpcDiagnostic({ rpc: 'get_registered_customer_file_analysis_results', stage: 'parser_rejection', error: null, data })
+    throw new Error('SwiftPress rejected an invalid analysis response')
+  }
 
   const isBwPrint = results.service_code === 'bw_print'
   const isColoredPrint = results.service_code === 'colored_print'
@@ -44,8 +59,8 @@ export default async function AnalysisPage({ params }: AnalysisPageProps) {
     logRegisteredOrderRpcDiagnostic({
       rpc: 'get_registered_customer_bw_print_analysis_results',
       stage: 'rpc_error',
-      error: bwResult.error,
-      data: bwResult.data,
+      error: { code: bwResult.error.code },
+      data: null,
       serviceCode: 'bw_print',
     })
     throw new Error('SwiftPress could not load the B&W Print analysis')
@@ -64,9 +79,15 @@ export default async function AnalysisPage({ params }: AnalysisPageProps) {
   const coloredResult = isColoredPrint
     ? await supabase.rpc('get_registered_customer_colored_print_analysis_results', { p_submission_id: submissionId })
     : null
-  if (coloredResult?.error) throw new Error('SwiftPress could not load the Colored Print analysis')
+  if (coloredResult?.error) {
+    logRegisteredOrderRpcDiagnostic({ rpc: 'get_registered_customer_colored_print_analysis_results', stage: 'rpc_error', error: { code: coloredResult.error.code }, data: null, serviceCode: 'colored_print' })
+    throw new Error('SwiftPress could not load the Colored Print analysis')
+  }
   const coloredAnalysis = coloredResult && !coloredResult.error ? parseColoredAnalysisResults(coloredResult.data) : null
-  if (isColoredPrint && !coloredAnalysis) throw new Error('SwiftPress rejected an invalid Colored Print analysis response')
+  if (isColoredPrint && !coloredAnalysis) {
+    logRegisteredOrderRpcDiagnostic({ rpc: 'get_registered_customer_colored_print_analysis_results', stage: 'parser_rejection', error: null, data: coloredResult?.data, serviceCode: 'colored_print' })
+    throw new Error('SwiftPress rejected an invalid Colored Print analysis response')
+  }
 
   const allCompleted = results.files.length > 0 && results.files.every((file) => file.analysis?.status === 'completed')
   const totalPages = allCompleted ? results.files.reduce((total, file) => total + (file.analysis?.total_pages ?? 0), 0) : null

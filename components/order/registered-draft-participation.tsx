@@ -21,6 +21,7 @@ export function RegisteredDraftParticipation({ submissionId, children, trackWrit
     let generation: string | null = null
     let stopped = false
     let pending = false
+    const lifetime = new AbortController()
     async function notify(action: 'join' | 'renew' | 'close', keepalive = false) {
       if (stopped || pending || (action !== 'join' && generation === null)) return
       pending = true
@@ -29,8 +30,15 @@ export function RegisteredDraftParticipation({ submissionId, children, trackWrit
           method: 'POST', credentials: 'same-origin', keepalive,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ submissionId, participantId, generation, action }),
-          signal: AbortSignal.timeout(5_000),
+          signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(5_000)]),
         })
+        // A terminal rejection cannot be repaired by another heartbeat from
+        // this mounted participant. A fresh document gets its own identity.
+        if ([401, 403, 404, 409].includes(response.status)) {
+          stopped = true
+          window.clearInterval(timer)
+          return
+        }
         if (response.ok) {
           const value: unknown = await response.json()
           if (!stopped && value && typeof value === 'object' && 'generation' in value &&
@@ -51,6 +59,7 @@ export function RegisteredDraftParticipation({ submissionId, children, trackWrit
     window.addEventListener('pageshow', onPageShow)
     return () => {
       stopped = true
+      lifetime.abort()
       window.clearInterval(timer)
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('pageshow', onPageShow)

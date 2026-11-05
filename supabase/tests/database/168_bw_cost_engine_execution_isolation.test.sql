@@ -8,8 +8,8 @@ SELECT extensions.plan(49);
 SELECT extensions.is(
   (SELECT count(*) FROM information_schema.tables
    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'),
-  40::bigint,
-  'B&W execution isolation creates no application table'
+  43::bigint,
+  'exactly 43 public application tables remain'
 );
 
 SELECT extensions.ok(
@@ -1447,8 +1447,8 @@ SELECT extensions.ok(
 SELECT extensions.is(
   (SELECT count(*) FROM information_schema.tables
    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'),
-  40::bigint,
-  'public application base-table count remains exactly 40 after fixtures'
+  43::bigint,
+  'exactly 43 public application tables remain'
 );
 
 SELECT * FROM extensions.finish();

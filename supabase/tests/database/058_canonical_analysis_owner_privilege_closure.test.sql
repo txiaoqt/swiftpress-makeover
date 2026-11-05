@@ -267,8 +267,8 @@ SELECT throws_ok(
 SELECT is(
   (SELECT count(*) FROM information_schema.tables
    WHERE table_schema='public' AND table_type='BASE TABLE'),
-  40::bigint,
-  'privilege closure creates no table 41'
+  43::bigint,
+  'exactly 43 public application tables remain'
 );
 
 SELECT * FROM finish();

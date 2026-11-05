@@ -120,6 +120,7 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
   )
 
   if (mutationError) {
+    logRegisteredOrderRpcDiagnostic({ rpc: 'set_registered_customer_book_binding_configuration', stage: 'rpc_error', error: { code: mutationError.code }, data: null })
     return {
       status: 'unavailable',
       message: 'Configuration could not be saved. Please try again.',
@@ -201,6 +202,7 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     p_submission_id: normalized, p_paper_size: submitted.paper_size, p_quantity: quantity,
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
+  if (error) logRegisteredOrderRpcDiagnostic({ rpc: 'set_registered_customer_bw_print_configuration', stage: 'rpc_error', error: { code: error.code }, data: null, serviceCode: 'bw_print' })
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
   if (error?.message.includes('Lamination quantity is invalid')) return { status: 'error', message: 'Lamination quantity must be a whole number from 1 through Copies.' }
   if (error?.message.includes('Lamination target analysis is unavailable') || error?.message.includes('Lamination targets are invalid')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
@@ -273,6 +275,7 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
     p_submission_id: normalized, p_paper_size: submitted.paper_size, p_paper_stock: submitted.paper_stock, p_quantity: quantity,
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
+  if (error) logRegisteredOrderRpcDiagnostic({ rpc: 'set_registered_customer_colored_print_configuration', stage: 'rpc_error', error: { code: error.code }, data: null, serviceCode: 'colored_print' })
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
   if (error || !parseColoredPrintConfiguration(data)) return { status: 'error', message: 'Colored Print preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_colored_print_cost', { p_submission_id: normalized })

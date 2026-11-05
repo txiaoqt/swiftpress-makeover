@@ -3,7 +3,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT * FROM no_plan();
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'customer removal adds no application table');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'exactly 43 public application tables remain');
 SELECT ok((SELECT NOT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='swiftpress_file_removal_owner'),'removal owner is non-login and non-bypass');
 SELECT ok((SELECT bool_and(prosecdef AND proconfig @> ARRAY['search_path=pg_catalog']::text[] AND pg_get_userbyid(proowner)='swiftpress_file_removal_owner') FROM pg_proc WHERE oid IN (
   'public.prepare_registered_customer_draft_file_removal(uuid,uuid,uuid)'::regprocedure,

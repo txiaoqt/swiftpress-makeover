@@ -12,6 +12,13 @@ const privateFileNamePattern = /\b[^\s"'<>\\/]+\.(?:pdf|docx)\b/gi
 const windowsPathPattern = /\b[A-Z]:\\[^\r\n"'<>]+/gi
 
 type RpcName =
+  | 'get_registered_customer_review_service'
+  | 'get_registered_customer_file_analysis_results'
+  | 'get_registered_customer_colored_print_analysis_results'
+  | 'registered_draft_participation'
+  | 'set_registered_customer_book_binding_configuration'
+  | 'set_registered_customer_bw_print_configuration'
+  | 'set_registered_customer_colored_print_configuration'
   | 'get_registered_customer_bw_print_analysis_results'
   | 'calculate_registered_customer_bw_print_cost'
   | 'calculate_registered_customer_colored_print_cost'

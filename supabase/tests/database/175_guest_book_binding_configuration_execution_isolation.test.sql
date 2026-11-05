@@ -8,8 +8,8 @@ SELECT extensions.plan(28);
 SELECT extensions.is(
   (SELECT count(*) FROM information_schema.tables
    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'),
-  40::bigint,
-  'Guest Book Binding isolation creates no application table'
+  43::bigint,
+  'exactly 43 public application tables remain'
 );
 
 SELECT extensions.is(

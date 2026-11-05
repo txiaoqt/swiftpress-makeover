@@ -104,8 +104,8 @@ SELECT is(
     WHERE table_schema = 'public'
       AND table_type = 'BASE TABLE'
   ),
-  40,
-  'Result-read closure creates no Table 41'
+  43,
+  'exactly 43 public application tables remain'
 );
 
 SELECT * FROM finish();

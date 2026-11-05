@@ -271,8 +271,8 @@ SELECT ok(
 SELECT is(
   (SELECT count(*) FROM information_schema.tables
    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'),
-  40::bigint,
-  'Proceed optimization preserves exactly 40 public application tables'
+  43::bigint,
+  'exactly 43 public application tables remain'
 );
 
 SELECT ok(

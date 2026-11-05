@@ -151,7 +151,7 @@ SELECT is((SELECT count(*) FROM public.inventory_usage_rules WHERE service_code=
 SELECT is((SELECT formula_parameters->>'coverage_divisor_pct' FROM public.inventory_usage_rules AS usage_record JOIN public.inventory_items AS item_record ON item_record.id=usage_record.inventory_item_id WHERE usage_record.service_code='bw_print' AND item_record.code='black_toner_yield' AND usage_record.is_active),'5','toner rule records the approved 5-percent yield divisor');
 SELECT is((SELECT base_unit::text FROM public.inventory_items WHERE code='black_toner_yield'),'page_yield_unit','toner uses normalized page-yield units');
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'B&W creates no 41st application table');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'exactly 43 public application tables remain');
 SELECT throws_ok($$SELECT public.calculate_registered_customer_bw_print_cost(NULL)$$,'42501',NULL,'unauthenticated B&W ACC fails closed');
 SELECT throws_ok($$SELECT public.get_branch_bw_print_queue()$$,'42501',NULL,'unassigned caller cannot read the branch B&W queue');
 

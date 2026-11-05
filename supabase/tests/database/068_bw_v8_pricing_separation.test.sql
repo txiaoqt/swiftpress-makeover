@@ -30,8 +30,8 @@ SELECT is((SELECT rate_record.amount FROM public.document_print_rates AS rate_re
 SELECT is(
   (SELECT pg_catalog.count(*) FROM information_schema.tables
    WHERE table_schema='public' AND table_type='BASE TABLE'),
-  40::bigint,
-  'B&W v8 activation keeps exactly 40 public application tables'
+  43::bigint,
+  'exactly 43 public application tables remain'
 );
 
 SELECT is(

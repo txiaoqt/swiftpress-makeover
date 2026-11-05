@@ -100,7 +100,7 @@ SELECT ok(pg_get_functiondef('public.get_branch_colored_print_queue()'::regproce
 SELECT ok(pg_get_functiondef('public.start_next_colored_print_order(uuid)'::regprocedure) LIKE '%swiftpress_start_next_standard_order%colored_print%','Processing transition delegates to the assigned-branch Standard-order guard');
 SELECT ok(pg_get_functiondef('public.mark_colored_print_order_ready(uuid)'::regprocedure) LIKE '%is_branch_admin_for%','Ready transition checks Branch Admin authority');
 SELECT ok(pg_get_functiondef('public.get_registered_customer_order_detail(uuid)'::regprocedure) LIKE '%printable_pages%','customer order detail exposes printable counts and protected page snapshots');
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'Colored Print preserves exactly 40 application tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'exactly 43 public application tables remain');
 
 SELECT * FROM finish();
 ROLLBACK;

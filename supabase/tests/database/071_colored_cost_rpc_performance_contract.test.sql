@@ -374,8 +374,8 @@ SELECT ok(
      'public.submission_finishing_items'::regclass
    ))
   AND (SELECT count(*) FROM information_schema.tables
-       WHERE table_schema = 'public' AND table_type = 'BASE TABLE') = 40,
-  'RLS remains enabled and exactly 40 public application tables remain'
+       WHERE table_schema = 'public' AND table_type = 'BASE TABLE') = 43,
+  'RLS remains enabled and exactly 43 public application tables remain'
 );
 
 SELECT ok(

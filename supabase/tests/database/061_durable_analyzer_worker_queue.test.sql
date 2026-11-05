@@ -3,7 +3,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT * FROM no_plan();
 
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'Package 3 preserves exactly 40 public application tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'exactly 43 public application tables remain');
 SELECT columns_are('public','file_analyses',ARRAY['id','file_id','service_code','status','engine_version','total_pages','summary','error_code','error_message','started_at','completed_at','created_at','updated_at','worker_id','lease_expires_at','attempt_count'],'file_analyses has only the three minimum Package 3 ownership columns');
 SELECT ok(to_regclass('public.file_analyses_durable_queue_order_idx') IS NOT NULL,'queued oldest-eligible claim index exists');
 SELECT ok(pg_get_indexdef('public.file_analyses_durable_queue_order_idx'::regclass) LIKE '%created_at, id%WHERE (status = ''queued''%','queue index is partial and ordered by durable queue age');

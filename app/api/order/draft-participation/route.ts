@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '../../../../lib/supabase/server'
+import { logRegisteredOrderRpcDiagnostic } from '../../../../lib/order/registered-order-rpc-diagnostic'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -43,8 +44,11 @@ export async function POST(request: Request) {
     p_submission_id: value.submissionId, p_participant_id: value.participantId,
     p_generation: value.action === 'join' ? null : value.generation, p_action: value.action,
   }).abortSignal(AbortSignal.timeout(5_000))
-  if (error) return reply({}, error.code === '42501' ? 403 :
-    ['PGRST202', '42883'].includes(error.code) ? 503 : 409)
+  if (error) {
+    logRegisteredOrderRpcDiagnostic({ rpc: 'registered_draft_participation', stage: 'rpc_error', error: { code: error.code }, data: null })
+    return reply({}, error.code === '42501' ? 403 :
+      ['55000', 'PT409'].includes(error.code) ? 409 : 503)
+  }
   if (!data || data.protocol !== 1 || typeof data.generation !== 'string' || !uuid.test(data.generation)) return reply({}, 503)
   return reply({ protocol: 1, generation: data.generation }, 200)
 }

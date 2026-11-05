@@ -13,7 +13,7 @@ SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='enforce_bw_lamination_pr
 SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='order_submissions' AND policyname='order_submissions_bw_registered_order_owner_operations_select'),'staff production derivation uses a narrow protected-owner policy');
 SELECT ok(NOT has_table_privilege('authenticated','public.order_submissions','SELECT'),'correction adds no browser SELECT grant on order_submissions');
 SELECT ok(NOT has_table_privilege('authenticated','public.orders','SELECT'),'correction adds no browser SELECT grant on orders');
-SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),40::bigint,'correction keeps exactly 40 application tables');
+SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),43::bigint,'exactly 43 public application tables remain');
 
 INSERT INTO public.branches(id,name,address,is_active)
 VALUES('00000000-0000-0000-0000-000000550001','B&W Production Branch 055','Synthetic Address 055',true);

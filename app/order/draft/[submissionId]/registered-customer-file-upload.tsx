@@ -9,6 +9,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from 'react'
+import { useAnalysisDispatchRecovery } from '../../../../lib/order/use-analysis-dispatch-recovery'
 import { useRouter } from 'next/navigation'
 
 import { createClient } from '../../../../lib/supabase/client'
@@ -40,6 +41,7 @@ import { removeRegisteredCustomerDraftFile } from './file-removal-actions'
 import {
   checkRegisteredCustomerAnalysisServiceReadiness,
   proceedToRegisteredCustomerAnalysis,
+  recoverRegisteredCustomerAnalysis,
 } from './analysis-actions'
 
 type RegisteredCustomerFileUploadProps = {
@@ -151,6 +153,9 @@ export function RegisteredCustomerFileUpload({
     useState<RegisteredCustomerAnalysisObservationState>('idle')
   const [analysisObservationCycle, setAnalysisObservationCycle] =
     useState(0)
+  useAnalysisDispatchRecovery(context.submission_id,
+    analysisObservationState === 'queued' || analysisObservationState === 'processing',
+    analysisObservationCycle, recoverRegisteredCustomerAnalysis)
   const [reconciledTarpaulinImageIds, setReconciledTarpaulinImageIds] =
     useState<Set<string>>(() => new Set())
 

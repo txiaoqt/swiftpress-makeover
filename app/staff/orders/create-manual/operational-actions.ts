@@ -4,7 +4,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
 import { isManualDraftId } from '../../../../lib/staff/manual-drafts'
 import { manualRecord, type ManualActionResult, type ManualDocumentPage } from '../../../../lib/staff/manual-contract'
-import { manualRpc, manualFileContractsForStaff, readManualFiles, validateManualFile, proceedManualAnalysis, readManualConfiguration, manualCost, manualPaymentReview, requireManualOutcome } from '../../../../lib/staff/manual-operations'
+import { manualRpc, manualFileContractsForStaff, readManualFiles, validateManualFile, proceedManualAnalysis,recoverManualAnalysis, readManualConfiguration, manualCost, manualPaymentReview, requireManualOutcome } from '../../../../lib/staff/manual-operations'
 import { manualLinkForStaff } from '../../../../lib/staff/manual-link-server'
 
 async function staff<T>(operation:()=>Promise<T>):Promise<ManualActionResult<T>> {
@@ -80,3 +80,5 @@ export async function closeManualDraftAction(id:string,requestId:string) {
     return {closedAt:r.closed_at}
   })
 }
+
+export async function recoverManualAnalysisAction(id:string, queuedOnly = false) { return staff(()=>recoverManualAnalysis(id, queuedOnly)) }

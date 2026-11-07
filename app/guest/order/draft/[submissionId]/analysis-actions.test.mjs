@@ -217,3 +217,17 @@ test('57014 and malformed present overview never use expensive fallback', async 
     assert.equal(action.analyzerCalls.length, 0)
   }
 })
+
+for (const status of [null, 'queued', 'processing', 'completed', 'failed']) {
+  test(`Guest return/one-shot recovery respects persisted analysis state: ${status}`, async () => {
+    const initial = results('bw_print', 'valid', status === null ? null : {
+      status, total_pages: status === 'completed' ? 1 : null,
+    })
+    const returned = loadAction({ initial })
+    await returned.exports.recoverGuestAnalysis(submissionId)
+    assert.equal(returned.analyzerCalls.length, status === 'queued' || status === 'processing' ? 1 : 0)
+    const retry = loadAction({ initial })
+    await retry.exports.recoverGuestAnalysis(submissionId, true)
+    assert.equal(retry.analyzerCalls.length, status === 'queued' ? 1 : 0)
+  })
+}

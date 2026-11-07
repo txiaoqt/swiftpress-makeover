@@ -29,7 +29,7 @@ def test_current_gateway_rpc_identities_are_exact() -> None:
         identities.update(item.value for item in ast.walk(argument) if isinstance(item, ast.Constant) and isinstance(item.value, str))
     assert transport_count == 1
     assert identities == {
-        'claim_next_file_analysis_lane',
+        'claim_next_file_analysis_lane', 'prepare_file_analysis_dispatch', 'claim_file_analysis_event', 'continue_file_analysis_dispatch',
         'queue_registered_customer_file_analysis', 'queue_guest_file_analysis',
         'get_registered_customer_file_analysis_state', 'get_guest_file_analysis_state',
         'claim_next_registered_customer_file_analysis', 'claim_next_registered_customer_file_analysis_lane', 'claim_next_guest_file_analysis_lane',

@@ -198,3 +198,18 @@ export async function proceedToRegisteredCustomerAnalysis(
     status: 'ready',
   }
 }
+
+// Return-time / one-shot recovery never admits a previously unrequested file.
+export async function recoverRegisteredCustomerAnalysis(submissionId: unknown, queuedOnly = false): Promise<void> {
+  const id = normalizeRegisteredCustomerSubmissionId(submissionId)
+  if (!id) return
+  const { supabase } = await requireRegisteredCustomer()
+  const response = await supabase.rpc('get_registered_customer_upload_context', { p_submission_id: id })
+  const context = response.error ? null : parseRegisteredCustomerUploadContext(response.data, id)
+  if (!context || context.pending_removals.length > 0) return
+  const results = await readResults(id)
+  if (!results || results.submission_id !== id || results.files.length === 0 ||
+      results.files.some(file => file.validation_status !== 'valid' || file.analysis?.status === 'failed')) return
+  await Promise.all(results.files.filter(file => file.analysis?.status === 'queued' ||
+    (!queuedOnly && file.analysis?.status === 'processing')).map(file => analyzeRegisteredCustomerFile(file.file_id)))
+}

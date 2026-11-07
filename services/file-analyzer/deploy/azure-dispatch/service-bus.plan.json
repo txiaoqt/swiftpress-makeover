@@ -1,0 +1,32 @@
+{
+  "reviewOnly": true,
+  "provisionAllowed": false,
+  "namespace": "HUMAN_SELECTED_EXISTING_OR_SEPARATELY_APPROVED_NAMESPACE",
+  "queues": [
+    {
+      "name": "afa-general",
+      "properties": {
+        "lockDuration": "PT1M",
+        "defaultMessageTimeToLive": "P1D",
+        "deadLetteringOnMessageExpiration": true,
+        "maxDeliveryCount": 20,
+        "requiresSession": false,
+        "requiresDuplicateDetection": false
+      }
+    }
+  ],
+  "message": {
+    "version": 1,
+    "analysis_id": "UUID",
+    "event_id": "UUID",
+    "lane": "general"
+  },
+  "receiveMode": "PeekLock",
+  "prefetchCount": 0,
+  "maxMessageCount": 1,
+  "lockRenewalMaximumSeconds": 3600,
+  "noScheduledMessages": true,
+  "noRecoveryScheduler": true,
+  "uploadedSourceMaximumBytes": 50000000,
+  "submissionContinuation": "Only the authoritative eligible head is published; known blocked siblings park durably and complete their old notification. Verified completion/release publishes the next exact head before predecessor settlement."
+}

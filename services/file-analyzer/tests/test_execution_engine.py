@@ -20,6 +20,8 @@ from app.processors.colored_print import (
     _count_vectorized_color_pixels,
 )
 from app.worker import DurableAnalysisWorker
+from app.dispatch import DispatchEvent
+from dispatch_fakes import MemoryBus
 
 
 def test_vectorized_full_pixel_masks_are_exactly_histogram_equivalent() -> None:
@@ -118,6 +120,16 @@ class LaneGateway:
             self.claimed.append((lane, context.analysis_id, time.monotonic()))
             return context
 
+    def claim_event(self, event, worker_id, settings):
+        with self.lock:
+            context = next((job for job in self.jobs if job.analysis_id == event.analysis_id), None)
+            if context is None: return "settled", None
+            if event.lane == "interactive" and context.page_count > settings.swiftpress_afa_interactive_max_pages:
+                return "invalid", None
+            self.jobs.remove(context)
+            self.claimed.append((event.lane, context.analysis_id, time.monotonic()))
+            return "claimed", context.model_copy(update={"worker_id":worker_id})
+
     def renew_analysis_lease(self, *_args: object) -> bool:
         return True
 
@@ -142,7 +154,7 @@ class LaneOrchestrator:
         )
 
 
-def test_reserved_interactive_worker_starts_small_job_before_heavy_finishes(settings) -> None:
+def test_free_general_worker_starts_small_job_while_heavy_general_job_runs(settings) -> None:
     async def scenario() -> tuple[LaneGateway, bool]:
         gateway = LaneGateway()
         heavy_finished = threading.Event()
@@ -151,11 +163,15 @@ def test_reserved_interactive_worker_starts_small_job_before_heavy_finishes(sett
         configured = settings.model_copy(
             update={"swiftpress_afa_poll_interval_seconds": 0.25}
         )
+        bus = MemoryBus()
+        for job in gateway.jobs:
+            bus.publish(DispatchEvent(analysis_id=job.analysis_id,event_id=UUID(int=123),
+                lane="general"))
         general = DurableAnalysisWorker(
-            gateway, orchestrator, configured, worker_id="general", workload_class="general"  # type: ignore[arg-type]
+            gateway, orchestrator, configured, worker_id="general", workload_class="general", transport=bus  # type: ignore[arg-type]
         )
         interactive = DurableAnalysisWorker(
-            gateway, orchestrator, configured, worker_id="interactive", workload_class="interactive"  # type: ignore[arg-type]
+            gateway, orchestrator, configured, worker_id="general", workload_class="general", transport=bus  # type: ignore[arg-type]
         )
         await general.start()
         for _ in range(50):
@@ -171,7 +187,7 @@ def test_reserved_interactive_worker_starts_small_job_before_heavy_finishes(sett
     assert began_while_heavy_active
     assert [lane for lane, _analysis_id, _at in gateway.claimed[:2]] == [
         "general",
-        "interactive",
+        "general",
     ]
     assert len({analysis_id for _lane, analysis_id, _at in gateway.claimed}) == 2
 

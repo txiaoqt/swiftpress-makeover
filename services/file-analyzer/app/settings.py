@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     swiftpress_afa_engine_version: str = Field(
         validation_alias="SWIFTPRESS_AFA_ENGINE_VERSION"
     )
+    swiftpress_afa_bus_namespace: str | None = Field(default=None, validation_alias="SWIFTPRESS_AFA_BUS_NAMESPACE")
+    swiftpress_afa_bus_identity_client_id: str | None = Field(default=None, validation_alias="SWIFTPRESS_AFA_BUS_IDENTITY_CLIENT_ID")
+    swiftpress_afa_bus_connection_string: SecretStr | None = Field(default=None, validation_alias="SWIFTPRESS_AFA_BUS_CONNECTION_STRING")
+    swiftpress_afa_bus_interactive_queue: str = Field(default="afa-interactive", min_length=1, validation_alias="SWIFTPRESS_AFA_BUS_INTERACTIVE_QUEUE")
+    swiftpress_afa_bus_general_queue: str = Field(default="afa-general", min_length=1, validation_alias="SWIFTPRESS_AFA_BUS_GENERAL_QUEUE")
     swiftpress_afa_max_active_analyses: int = Field(
         default=1,
         ge=1,
@@ -105,6 +110,14 @@ class Settings(BaseSettings):
         ):
             raise ValueError("analysis engine version must be safe and nonblank")
         return cleaned
+
+    @model_validator(mode="after")
+    def validate_bus_routing(self) -> Self:
+        if self.swiftpress_afa_bus_interactive_queue == self.swiftpress_afa_bus_general_queue:
+            raise ValueError("Interactive and General require distinct Service Bus queues")
+        if self.swiftpress_afa_bus_connection_string is not None and not self.swiftpress_afa_bus_connection_string.get_secret_value().strip():
+            raise ValueError("Service Bus connection string is blank")
+        return self
 
     @model_validator(mode="after")
     def validate_lease_heartbeat_ratio(self) -> Self:

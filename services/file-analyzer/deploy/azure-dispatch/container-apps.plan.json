@@ -1,0 +1,134 @@
+{
+  "reviewOnly": true,
+  "deployAllowed": false,
+  "resourceGroup": "rg-swiftpress-sheila-staging",
+  "environment": "cae-swiftpress-sheila-stg",
+  "retainExistingSecretReferences": true,
+  "retainAllOtherEnvironmentVariables": true,
+  "engineVersion": "swiftpress-afa-v1",
+  "image": "REPLACE_WITH_REVIEWED_NEW_IMAGE_DIGEST",
+  "existingRollbackImage": "swiftpresssh59067848.azurecr.io/swiftpress-file-analyzer@sha256:b085b56cedb0be3c70c674fb89d4652be9f29a2787185da29abf5977acf914b7",
+  "applicationPatches": [
+    {
+      "name": "ca-swiftpress-afa-api-stg",
+      "retainExistingTemplate": true,
+      "appendOrReplaceEnvironmentByName": [
+        {
+          "name": "SWIFTPRESS_AFA_BUS_NAMESPACE",
+          "value": "REPLACE_WITH_APPROVED_NAMESPACE.servicebus.windows.net"
+        },
+        {
+          "name": "SWIFTPRESS_AFA_BUS_IDENTITY_CLIENT_ID",
+          "value": "REPLACE_WITH_APPROVED_MANAGED_IDENTITY_CLIENT_ID"
+        },
+        {
+          "name": "SWIFTPRESS_AFA_BUS_GENERAL_QUEUE",
+          "value": "afa-general"
+        }
+      ],
+      "managedIdentityRoles": [
+        {
+          "role": "Azure Service Bus Data Sender",
+          "queue": "afa-general"
+        }
+      ]
+    },
+    {
+      "name": "ca-swiftpress-afa-gen-stg",
+      "retainUnspecifiedConfiguration": true,
+      "activeRevisionsMode": "Single",
+      "template": {
+        "scale": {
+          "minReplicas": 1,
+          "maxReplicas": 5,
+          "pollingInterval": 30,
+          "cooldownPeriod": 300,
+          "rules": [
+            {
+              "name": "afa-general-servicebus",
+              "custom": {
+                "type": "azure-servicebus",
+                "metadata": {
+                  "queueName": "afa-general",
+                  "namespace": "REPLACE_WITH_APPROVED_NAMESPACE",
+                  "messageCount": "1"
+                },
+                "identity": "REPLACE_WITH_APPROVED_GENERAL_MANAGED_IDENTITY_RESOURCE_ID"
+              }
+            }
+          ]
+        },
+        "containers": [
+          {
+            "name": "RETAIN_EXISTING_CONTAINER_NAME",
+            "image": "REPLACE_WITH_REVIEWED_NEW_IMAGE_DIGEST",
+            "command": [
+              "python"
+            ],
+            "args": [
+              "-m",
+              "app.worker_process",
+              "--lane",
+              "general"
+            ],
+            "resources": {
+              "cpu": 1,
+              "memory": "2Gi"
+            },
+            "appendOrReplaceEnvironmentByName": [
+              {
+                "name": "SWIFTPRESS_AFA_BUS_NAMESPACE",
+                "value": "REPLACE_WITH_APPROVED_NAMESPACE.servicebus.windows.net"
+              },
+              {
+                "name": "SWIFTPRESS_AFA_BUS_IDENTITY_CLIENT_ID",
+                "value": "REPLACE_WITH_APPROVED_MANAGED_IDENTITY_CLIENT_ID"
+              },
+              {
+                "name": "SWIFTPRESS_AFA_BUS_GENERAL_QUEUE",
+                "value": "afa-general"
+              }
+            ]
+          }
+        ],
+        "terminationGracePeriodSeconds": 120
+      },
+      "managedIdentityRoles": [
+        {
+          "role": "Azure Service Bus Data Receiver",
+          "queue": "afa-general"
+        },
+        {
+          "role": "Azure Service Bus Data Sender",
+          "queue": "afa-general"
+        }
+      ],
+      "processConcurrency": 1,
+      "heartbeatThreads": 1
+    }
+  ],
+  "inactiveRollbackApplication": {
+    "name": "ca-swiftpress-afa-int-stg",
+    "retainAppAndRevisions": true,
+    "humanCutoverAction": "stop existing Interactive app after quiescing its active document; do not delete it",
+    "reason": "one to five total General consumers; no additional Interactive consumer"
+  },
+  "generalPoolTotals": {
+    "minimumReplicas": 1,
+    "maximumReplicas": 5,
+    "minimumCpu": 1,
+    "maximumCpu": 5,
+    "minimumMemoryGiB": 2,
+    "maximumMemoryGiB": 10,
+    "uploadedSourceMaximumBytes": 50000000,
+    "perWorkerDocumentConcurrency": 1
+  },
+  "targetResourceApiVersion": "2025-07-01",
+  "autoscalingVerification": {
+    "fiveReadyReplicas": false,
+    "lockedMessageMetric": false,
+    "activeWorkScaleIn": false,
+    "scalerQueueReadAuthorization": false,
+    "liveValidationRequired": true
+  }
+}

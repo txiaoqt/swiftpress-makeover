@@ -95,3 +95,12 @@ export function requireManualOutcome(value: unknown): {orderId:string;paymentId:
   if (!manualRecord(value) || typeof value.order_id!=='string' || !isManualDraftId(value.order_id) || typeof value.payment_id!=='string' || !isManualDraftId(value.payment_id) || typeof value.already_confirmed!=='boolean') throw new Error('Confirmation outcome is uncertain. Reconcile the existing receipt before retrying.')
   return {orderId:value.order_id,paymentId:value.payment_id}
 }
+
+export async function recoverManualAnalysis(submissionId: string, queuedOnly = false) {
+  const { draft } = await getManualDraft(submissionId)
+  if (!draft || draft.status !== 'draft' || draft.configurationLockedAt || draft.serviceCode === 'photo_print') return
+  const files = await readManualFiles(submissionId)
+  if (!manualFilesValidated(files) || files.some(file => file.analysisStatus === 'failed')) return
+  await Promise.all(files.filter(file => file.analysisStatus === 'queued' || (!queuedOnly && file.analysisStatus === 'processing'))
+    .map(file => analyzeRegisteredCustomerFile(file.id)))
+}

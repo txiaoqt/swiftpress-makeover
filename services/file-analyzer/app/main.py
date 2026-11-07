@@ -14,6 +14,8 @@ from .orchestrator import AnalysisOrchestrator
 from .settings import Settings
 from .supabase_gateway import SupabaseGateway
 from .worker import DurableAnalysisWorker
+from .dispatch import AnalysisDispatcher
+from .service_bus import ServiceBusTransport
 
 
 def constant_time_secret_matches(supplied: str, expected: str) -> bool:
@@ -25,10 +27,12 @@ def create_app(
     gateway: SupabaseGateway | None = None,
     *,
     start_worker: bool = False,
+    publisher=None,
 ) -> FastAPI:
     configured_settings = settings or Settings()  # type: ignore[call-arg]
     configured_gateway = gateway or SupabaseGateway(configured_settings)
     orchestrator = AnalysisOrchestrator(configured_gateway, configured_settings)
+    dispatcher = AnalysisDispatcher(configured_gateway, publisher or ServiceBusTransport(configured_settings), configured_settings)
     durable_worker = (
         DurableAnalysisWorker(configured_gateway, orchestrator, configured_settings)
         if start_worker
@@ -84,7 +88,7 @@ def create_app(
         include_in_schema=False,
     )
     async def analyze_file(request: AnalyzeRequest) -> AnalyzeResponse | JSONResponse:
-        response = await run_in_threadpool(orchestrator.enqueue, request.file_id)
+        response = await run_in_threadpool(dispatcher.request, request.file_id)
         http_status = {
             AnalyzeOutcome.QUEUED: status.HTTP_202_ACCEPTED,
             AnalyzeOutcome.COMPLETED: status.HTTP_200_OK,

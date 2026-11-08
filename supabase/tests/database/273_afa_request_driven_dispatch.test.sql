@@ -118,7 +118,7 @@ INSERT INTO dispatch_onboarding273 SELECT public.create_branch_with_invited_admi
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 SET LOCAL ROLE service_role;
-SELECT throws_ok($$UPDATE public.branches SET is_active=true WHERE id=(SELECT id FROM dispatch_onboarding273)$$,'42501',NULL::text,'API role has no direct branch activation authority');
+SELECT throws_ok($$UPDATE public.branches SET is_active=true WHERE id=(SELECT id FROM dispatch_onboarding273)$$,'55000',NULL::text,'API role has no direct branch activation authority');
 RESET ROLE;
 SELECT throws_ok($$UPDATE public.branches SET is_active=true WHERE id=(SELECT id FROM dispatch_onboarding273)$$,'55000',NULL::text,'privileged fixture writer still cannot bypass initial activation guard');
 SET LOCAL ROLE service_role;

@@ -316,3 +316,18 @@ test('Proceed preserves a completed file while admitting only a newly added vali
     1,
   )
 })
+
+for (const status of [null, 'queued', 'processing', 'completed', 'failed']) {
+  test(`request-driven Registered recovery admits only existing unfinished identity: ${status}`, async () => {
+    const payload = { submission_id: submissionId, service_code: 'bw_print', files: [{
+      file_id: fileId, file_sequence: 1, original_file_name: 'test.pdf', validation_status: 'valid',
+      analysis: status === null ? null : { status, total_pages: status === 'completed' ? 1 : null, pages: [] },
+    }] }
+    const returned = loadActionForPayload(payload)
+    await returned.action.recoverRegisteredCustomerAnalysis(submissionId)
+    assert.equal(returned.getAnalyzerCalls(), status === 'queued' || status === 'processing' ? 1 : 0)
+    const retry = loadActionForPayload(payload)
+    await retry.action.recoverRegisteredCustomerAnalysis(submissionId, true)
+    assert.equal(retry.getAnalyzerCalls(), status === 'queued' ? 1 : 0)
+  })
+}

@@ -1,4 +1,5 @@
 'use client'
+import { useAnalysisDispatchRecovery } from '../../../../../lib/order/use-analysis-dispatch-recovery'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -15,6 +16,7 @@ import { guestDisplayLabel, readGuestJson, safeGuestMessage } from '../../../../
 import {
   checkGuestAnalysisServiceReadiness,
   proceedToGuestAnalysis,
+  recoverGuestAnalysis,
 } from './analysis-actions'
 
 type UploadContext = {
@@ -151,6 +153,9 @@ export function GuestFileUpload({
     observer.start()
     return () => observer.stop()
   }, [analysisCycle, canProceedToAnalysis, context.submission_id, router, serviceCode])
+
+  useAnalysisDispatchRecovery(context.submission_id,
+    analysisState === 'queued' || analysisState === 'processing', analysisCycle, recoverGuestAnalysis)
 
   async function proceedToAnalysis() {
     if (analysisBusy || busy || !canProceedToAnalysis || context.pending_removals.length > 0) return

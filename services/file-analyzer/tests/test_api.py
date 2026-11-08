@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.main import constant_time_secret_matches, create_app
 from app.settings import Settings
+from app.dispatch import DispatchState
 
 
 FILE_ID = UUID("00000000-0000-0000-0000-000000000701")
@@ -16,14 +17,15 @@ class ApiGateway:
     def __init__(self) -> None:
         self.calls: list[str] = []
 
-    def queue_analysis(self, _file_id: UUID) -> UUID:
+    def prepare_dispatch(self, file_id, _settings):
         self.calls.append("queue")
-        return ANALYSIS_ID
+        return DispatchState(file_id=file_id, analysis_id=ANALYSIS_ID,
+            state="queued", event_id=UUID(int=703), lanes=["general"])
 
 def client(settings: Settings, gateway: ApiGateway | None = None) -> tuple[TestClient, ApiGateway]:
     configured_gateway = gateway or ApiGateway()
     application = create_app(
-        settings, configured_gateway, start_worker=False  # type: ignore[arg-type]
+        settings, configured_gateway, start_worker=False, publisher=type("Publisher", (), {"publish": lambda self, event: None})()  # type: ignore[arg-type]
     )
     return TestClient(application), configured_gateway
 

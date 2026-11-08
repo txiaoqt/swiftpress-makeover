@@ -1,4 +1,5 @@
 'use client'
+import { useAnalysisDispatchRecovery } from '../../lib/order/use-analysis-dispatch-recovery'
 import Link from 'next/link'
 import { useId,useRef,useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -9,7 +10,7 @@ import { ManualCostSummary,ManualPaymentConfirmation } from './manual-payment-co
 import type { ManualDraft } from '../../lib/staff/manual-drafts'
 import { manualUuid,type ManualFileState,type ManualConfiguration,type ManualDocumentPage,type ManualCost,type ManualPaymentReview } from '../../lib/staff/manual-contract'
 import { manualAnalysisComplete,manualFilesValidated,manualFileStateKey,manualWorkflowSteps,type ManualWorkflowStage } from '../../lib/staff/manual-workflow'
-import { readManualConfigurationAction,requestManualAnalysisAction,lockManualQuoteAction,readManualPaymentAction,closeManualDraftAction } from '../../app/staff/orders/create-manual/operational-actions'
+import { readManualConfigurationAction,requestManualAnalysisAction,recoverManualAnalysisAction,lockManualQuoteAction,readManualPaymentAction,closeManualDraftAction } from '../../app/staff/orders/create-manual/operational-actions'
 
 const button='min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50'
 const primary='min-h-11 rounded-lg bg-[#315fdc] px-5 py-2.5 font-semibold text-white focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50'
@@ -30,6 +31,10 @@ export function ManualOperationalWorkspace({draft,files,initialCost,initialRevie
   const setReview=(value:ManualPaymentReview)=>setReviewRead({source:initialReview,value})
   const [requestedStage,setStage]=useState<ManualWorkflowStage>(!photo&&files.some(file=>file.analysisStatus!==null)?'analysis':'files')
   const [config,setConfig]=useState<{configuration:ManualConfiguration;pages:ManualDocumentPage[]}|null>(null),[busy,setBusy]=useState(false)
+  const [analysisRequestCycle,setAnalysisRequestCycle]=useState(0)
+  useAnalysisDispatchRecovery(draft.id,
+    currentFiles.some(file=>file.analysisStatus==='queued'||file.analysisStatus==='processing'),
+    analysisRequestCycle, recoverManualAnalysisAction)
   const stateKey=manualFileStateKey(currentFiles)
   const [feedback,setFeedback]=useState({source:stateKey,text:''})
   const message=feedback.source===stateKey?feedback.text:''
@@ -43,6 +48,7 @@ export function ManualOperationalWorkspace({draft,files,initialCost,initialRevie
   function configure(){void run(async()=>{const r=await readManualConfigurationAction(draft.id);if(!r.ok)throw new Error(r.message);setConfig(r.value);setStage('configuration')})}
   function proceed(){if(photo){configure();return}void run(async()=>{
     const r=await requestManualAnalysisAction(draft.id);if(!r.ok)throw new Error(r.message)
+    setAnalysisRequestCycle(cycle=>cycle+1)
     setFiles(r.value.files);setStage('analysis');setMessage(r.value.notice??'',manualFileStateKey(r.value.files))
   })}
   async function saved(value:ManualCost){

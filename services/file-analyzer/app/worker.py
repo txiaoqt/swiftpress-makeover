@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import random
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -13,7 +12,10 @@ from uuid import UUID, uuid4
 from .models import ClaimContext
 from .orchestrator import AnalysisOrchestrator, WorkerStopping
 from .settings import Settings
-from .polling import IdleBackoff
+from .dispatch import DispatchEvent
+from .service_bus import ServiceBusTransport
+from .models import AnalyzeOutcome
+from pydantic import ValidationError
 from .supabase_gateway import GatewayUnavailable, SupabaseGateway
 
 
@@ -21,7 +23,7 @@ LOGGER = logging.getLogger("swiftpress.file_analyzer.worker")
 
 
 class DurableAnalysisWorker:
-    """Bounded process-local consumers backed by the durable PostgreSQL queue."""
+    """One event-consuming document execution per independent process."""
 
     def __init__(
         self,
@@ -29,12 +31,14 @@ class DurableAnalysisWorker:
         orchestrator: AnalysisOrchestrator,
         settings: Settings,
         worker_id: str | None = None,
-        workload_class: str = "document",
+        workload_class: str = "general",
+        transport=None,
     ) -> None:
-        if workload_class not in {"document", "interactive", "general"}:
+        if workload_class not in {"interactive", "general"}:
             raise ValueError("unsupported analyzer workload class")
         self.worker_id = worker_id or f"worker-{uuid4()}"
         self.workload_class = workload_class
+        self._transport = transport or ServiceBusTransport(settings)
         self._gateway = gateway
         self._orchestrator = orchestrator
         self._settings = settings
@@ -74,106 +78,100 @@ class DurableAnalysisWorker:
         LOGGER.info("analyzer worker stopped", extra={"worker_id": self.worker_id})
 
     async def _run(self) -> None:
-        next_recovery = 0.0
-        next_claim = 0.0
-        backoff = IdleBackoff(
-            self._settings.swiftpress_afa_poll_interval_seconds,
-            self._settings.swiftpress_afa_idle_max_seconds,
-        )
+        # Only Service Bus reconnects while idle. Never discover database jobs
+        # or stale leases here. Request-driven reconciliation owns recovery.
         while not self._stop.is_set():
-            self._capacity_available.clear()
-            now = time.monotonic()
-            if now >= next_recovery:
-                if await self._recover_stale():
-                    backoff.reset()
-                    next_claim = 0.0
-                # Separate from both heartbeat and idle polling. Completion-based
-                # deadlines prevent catch-up storms after a slow/outage response.
-                next_recovery = time.monotonic() + random.uniform(
-                    self._settings.swiftpress_afa_recovery_seconds * 0.8,
-                    self._settings.swiftpress_afa_recovery_seconds,
-                )
-
-            if not self._active and time.monotonic() >= next_claim:
-                if await self._fill_capacity(self.workload_class, 1):
-                    backoff.reset()
-                next_claim = time.monotonic() + backoff.delay()
-            deadlines = [next_recovery]
-            if not self._active:
-                deadlines.append(next_claim)
             try:
-                await asyncio.wait_for(
-                    self._capacity_available.wait(),
-                    timeout=max(0.001, min(deadlines) - time.monotonic()),
-                )
-                # A completed attempt makes capacity available immediately.
-                backoff.reset()
-                next_claim = 0.0
-            except TimeoutError:
-                pass
+                async with self._transport.receiver(self.workload_class) as receiver:
+                    while not self._stop.is_set():
+                        message = await receiver.receive()
+                        if message is not None:
+                            await self._handle_message(receiver, message)
+            except Exception:
+                LOGGER.warning("Service Bus receiver unavailable", extra={"worker_id": self.worker_id})
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=5)
+                except TimeoutError:
+                    pass
 
-        active = [entry[1] for entry in self._active.values()]
-        if active:
-            await asyncio.gather(*active, return_exceptions=True)
-
-    async def _fill_capacity(self, workload_class: str, limit: int) -> bool:
-        claimed = False
-        while not self._stop.is_set() and self._active_count(workload_class) < limit:
-            try:
-                claim_arguments: tuple[object, ...] = (
-                    self.worker_id,
-                    self._settings.swiftpress_afa_engine_version,
-                    workload_class,
-                    self._settings.swiftpress_afa_lease_seconds,
-                    self._settings.swiftpress_afa_max_attempts,
-                )
-                if workload_class in {"interactive", "general"}:
-                    claim_arguments += (
-                        self._settings.swiftpress_afa_interactive_max_pages,
-                        self._settings.swiftpress_afa_interactive_max_bytes,
-                    )
-                context = await asyncio.to_thread(
-                    self._gateway.claim_next_analysis,
-                    *claim_arguments,
-                )
-            except GatewayUnavailable:
-                LOGGER.warning(
-                    "durable analysis claim unavailable",
-                    extra={"worker_id": self.worker_id, "workload_class": workload_class},
-                )
-                return claimed
+    async def _handle_message(self, receiver, message) -> None:
+        try:
+            body = message if isinstance(message, str) else b"".join(message.body)
+            if len(body) > 1024:
+                raise ValueError("dispatch message exceeds bound")
+            event = DispatchEvent.model_validate_json(body)
+            if event.lane != self.workload_class:
+                raise ValueError("wrong dispatch lane")
+        except (ValidationError, ValueError, TypeError):
+            await receiver.dead_letter(message)
+            return
+        lock_lost = threading.Event()
+        async def lost(_message, _error):
+            lock_lost.set()
+        receiver.renew(message, lost)
+        try:
+            claim_state, context = await asyncio.to_thread(
+                self._gateway.claim_event, event, self.worker_id, self._settings)
+            if lock_lost.is_set():
+                # A claim may already have committed. Its lease remains final
+                # authority; request-driven recovery reconciles any stale owner.
+                return
+            if claim_state == "invalid":
+                await receiver.dead_letter(message)
+                return
+            if claim_state == "parked":
+                await receiver.complete(message)
+                return
+            if claim_state == "settled":
+                await self._dispatch_continuation(event)
+                await receiver.complete(message)
+                return
             if context is None:
-                return claimed
-            claimed = True
-            task = asyncio.create_task(
-                self._consume(context), name=f"analysis-{context.analysis_id}"
-            )
-            self._active[context.analysis_id] = (workload_class, task)
-            task.add_done_callback(
-                lambda completed, analysis_id=context.analysis_id: self._task_done(
-                    analysis_id, completed
-                )
-            )
-        return claimed
+                # Only short database transaction contention reaches this path.
+                # Known sibling/live ownership is durably parked above.
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=5)
+                except TimeoutError:
+                    pass
+                await receiver.abandon(message)
+                return
+            task = asyncio.create_task(self._consume(context, lock_lost))
+            self._active[context.analysis_id] = (self.workload_class, task)
+            try:
+                outcome = await task
+            finally:
+                self._active.pop(context.analysis_id, None)
+            continued = False
+            if outcome is None or outcome.status is AnalyzeOutcome.COMPLETED:
+                continued = await self._dispatch_continuation(event)
+            if lock_lost.is_set():
+                return
+            if continued or (outcome is not None and outcome.status in {
+                AnalyzeOutcome.COMPLETED, AnalyzeOutcome.FAILED, AnalyzeOutcome.CANCELED,
+            }):
+                await receiver.complete(message)
+            else:
+                await receiver.abandon(message)
+        except GatewayUnavailable:
+            LOGGER.warning("event claim unavailable", extra={"worker_id": self.worker_id})
+            if not lock_lost.is_set():
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=5)
+                except TimeoutError:
+                    pass
+                await receiver.abandon(message)
 
-    def _active_count(self, workload_class: str) -> int:
-        return sum(1 for value in self._active.values() if value[0] == workload_class)
+    async def _dispatch_continuation(self, event) -> bool:
+        # One bounded database operation after verified completion/release (or
+        # terminal redelivery). Publication precedes predecessor settlement.
+        state = await asyncio.to_thread(self._gateway.continue_dispatch, event, self._settings)
+        if state is None:
+            return False
+        await asyncio.to_thread(self._transport.publish, DispatchEvent(
+            analysis_id=state.analysis_id, event_id=state.event_id, lane="general"))
+        return True
 
-    def _task_done(self, analysis_id: UUID, completed: asyncio.Task[None]) -> None:
-        self._active.pop(analysis_id, None)
-        self._capacity_available.set()
-        error = None if completed.cancelled() else completed.exception()
-        if error is not None:
-            LOGGER.error(
-                "analysis attempt crashed",
-                extra={
-                    "worker_id": self.worker_id,
-                    "analysis_id": str(analysis_id),
-                },
-                exc_info=(type(error), error, error.__traceback__),
-            )
-
-    async def _consume(self, context: ClaimContext) -> None:
+    async def _consume(self, context: ClaimContext, message_lock_lost=None):
         started = time.monotonic()
         lease_lost = threading.Event()
         heartbeat_stop = threading.Event()
@@ -217,7 +215,7 @@ class DurableAnalysisWorker:
                 partial(
                     self._orchestrator.execute_claimed,
                     context,
-                    lambda: self._thread_stop.is_set() or lease_lost.is_set(),
+                    lambda: self._thread_stop.is_set() or lease_lost.is_set() or (message_lock_lost is not None and message_lock_lost.is_set()),
                 ),
             )
             LOGGER.info(
@@ -230,6 +228,7 @@ class DurableAnalysisWorker:
                     "duration_seconds": round(time.monotonic() - started, 3),
                 },
             )
+            return result
         except WorkerStopping:
             try:
                 release = await asyncio.to_thread(
@@ -311,39 +310,3 @@ class DurableAnalysisWorker:
                     },
                 )
                 return
-
-    async def _recover_stale(self) -> bool:
-        try:
-            recovered = await asyncio.to_thread(
-                self._gateway.recover_stale_analyses,
-                self._settings.swiftpress_afa_max_attempts,
-            )
-        except GatewayUnavailable:
-            LOGGER.warning(
-                "stale analysis recovery unavailable",
-                extra={"worker_id": self.worker_id},
-            )
-            return False
-        for submission_id in recovered.canceled_submission_ids:
-            try:
-                await asyncio.to_thread(
-                    self._gateway.finalize_canceled_submission, submission_id
-                )
-            except GatewayUnavailable:
-                LOGGER.warning(
-                    "canceled analysis cleanup remains pending",
-                    extra={
-                        "worker_id": self.worker_id,
-                        "submission_id": str(submission_id),
-                    },
-                )
-        if recovered.requeued or recovered.failed:
-            LOGGER.warning(
-                "stale analysis ownership recovered",
-                extra={
-                    "worker_id": self.worker_id,
-                    "requeued": recovered.requeued,
-                    "failed": recovered.failed,
-                },
-            )
-        return bool(recovered.requeued)

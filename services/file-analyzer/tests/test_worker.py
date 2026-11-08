@@ -21,6 +21,8 @@ from app.models import (
 )
 from app.orchestrator import AnalysisOrchestrator
 from app.worker import DurableAnalysisWorker
+from dispatch_fakes import MemoryBus
+from app.dispatch import DispatchEvent
 from test_gateway import ANALYSIS_ID
 from test_mr02_policy_capability import POLICY, setup_claim
 
@@ -71,6 +73,20 @@ class QueueGateway:
             self.claimed.append(context.analysis_id)
             self.owners[context.analysis_id] = worker_id
             return context
+
+    def claim_event(self, event, worker_id, settings):
+        with self.lock:
+            self.claim_calls += 1
+            selected = next((c for c in self.jobs if c.analysis_id == event.analysis_id), None)
+            if selected is None: return "settled", None
+            self.jobs.remove(selected)
+            context = selected.model_copy(update={"worker_id": worker_id})
+            self.claimed.append(context.analysis_id)
+            self.owners[context.analysis_id] = worker_id
+            return "claimed", context
+
+    def continue_dispatch(self, _event, _settings):
+        return None
 
     def renew_analysis_lease(self, _analysis_id: UUID, _worker_id: str, _lease: int) -> bool:
         self.renewals += 1
@@ -146,6 +162,11 @@ class LeaseAwareGateway(QueueGateway):
             self.initial_lease_deadline = self.lease_deadline
         return context
 
+    def claim_event(self, event, worker_id, settings):
+        context = self.claim_next_analysis(worker_id, settings.swiftpress_afa_engine_version,
+            "document", settings.swiftpress_afa_lease_seconds, settings.swiftpress_afa_max_attempts)
+        return ("claimed", context) if context is not None else ("settled", None)
+
     def renew_analysis_lease(
         self, analysis_id: UUID, worker_id: str, _lease: int
     ) -> bool:
@@ -214,7 +235,7 @@ def test_one_hundred_durable_jobs_drain_with_four_bounded_consumers(settings) ->
             }
         )
         worker = DurableAnalysisWorker(
-            gateway, orchestrator, configured, worker_id="worker-structural-test"  # type: ignore[arg-type]
+            gateway, orchestrator, configured, worker_id="worker-structural-test", transport=MemoryBus(gateway.jobs)  # type: ignore[arg-type]
         )
         await worker.start()
         drained = await asyncio.to_thread(orchestrator.drained.wait, 10.0)
@@ -231,14 +252,14 @@ def test_one_hundred_durable_jobs_drain_with_four_bounded_consumers(settings) ->
     assert orchestrator.maximum_active <= 4
 
 
-def test_idle_worker_polls_modestly_instead_of_busy_looping(settings) -> None:
+def test_idle_worker_never_calls_supabase_for_job_discovery(settings) -> None:
     async def scenario() -> QueueGateway:
         gateway = QueueGateway([])
         worker = DurableAnalysisWorker(
             gateway,
             BoundedOrchestrator(),
             settings.model_copy(update={"swiftpress_afa_poll_interval_seconds": 0.25}),
-            worker_id="worker-idle-test",
+            worker_id="worker-idle-test", transport=MemoryBus(),
         )  # type: ignore[arg-type]
         await worker.start()
         await asyncio.sleep(0.55)
@@ -246,7 +267,7 @@ def test_idle_worker_polls_modestly_instead_of_busy_looping(settings) -> None:
         return gateway
 
     gateway = asyncio.run(scenario())
-    assert gateway.claim_calls <= 8
+    assert gateway.claim_calls == 0
 
 
 def test_two_worker_identities_consume_independent_claims(settings) -> None:
@@ -259,11 +280,12 @@ def test_two_worker_identities_consume_independent_claims(settings) -> None:
                 "swiftpress_afa_poll_interval_seconds": 0.25,
             }
         )
+        bus = MemoryBus(gateway.jobs)
         first = DurableAnalysisWorker(
-            gateway, BoundedOrchestrator(), configured, worker_id="worker-a"  # type: ignore[arg-type]
+            gateway, BoundedOrchestrator(), configured, worker_id="worker-a", transport=bus  # type: ignore[arg-type]
         )
         second = DurableAnalysisWorker(
-            gateway, BoundedOrchestrator(), configured, worker_id="worker-b"  # type: ignore[arg-type]
+            gateway, BoundedOrchestrator(), configured, worker_id="worker-b", transport=bus  # type: ignore[arg-type]
         )
         await first.start()
         await second.start()
@@ -326,7 +348,7 @@ def test_blocking_analysis_keeps_lease_valid_until_completion(settings) -> None:
             gateway,
             orchestrator,
             configured,
-            worker_id="worker-blocking-heartbeat-test",
+            worker_id="worker-blocking-heartbeat-test", transport=MemoryBus([claim(1)]),
         )  # type: ignore[arg-type]
         await worker.start()
         assert await asyncio.to_thread(processor.started.wait, 1.0)
@@ -471,18 +493,23 @@ def test_heartbeat_terminal_stop_wins_in_flight_renewal() -> None:
 def test_policy_blocked_claim_is_released_once_without_processing_or_fill_loop(settings, guest, release_available, caplog):
     async def scenario():
         subject, client, release_rpc = setup_claim(settings, guest=guest)
+        payload = client.responses["claim_next_guest_file_analysis_lane" if guest else "claim_next_registered_customer_file_analysis_lane"]
+        client.responses["claim_file_analysis_event"] = {"state": "claimed", "audience": "guest" if guest else "registered", "claim": payload}
         client.responses["get_file_analyzer_colored_commercial_policy"] = None
         if not release_available:
             client.errors[release_rpc] = RuntimeError("backend offline")
         orchestrator = BoundedOrchestrator()
-        worker = DurableAnalysisWorker(subject, orchestrator, settings, worker_id="worker-test", workload_class="interactive")
+        worker = DurableAnalysisWorker(subject, orchestrator, settings, worker_id="worker-test", workload_class="general")
         try:
-            await worker._fill_capacity("interactive", 1)
+            bus = MemoryBus()
+            event = DispatchEvent(analysis_id=ANALYSIS_ID, event_id=UUID(int=500), lane="general")
+            async with bus.receiver("general") as receiver:
+                await worker._handle_message(receiver, event.model_dump_json())
             assert not worker._active
             assert not orchestrator.processed
             assert sum(name == release_rpc for name, _ in client.calls) == 1
             assert sum(name == "get_file_analyzer_colored_commercial_policy" for name, _ in client.calls) == 1
-            assert sum(name == "claim_next_registered_customer_file_analysis_lane" for name, _ in client.calls) == 1
+            assert sum(name == "claim_file_analysis_event" for name, _ in client.calls) == 1
             assert not subject._guest_analysis_ids
         finally:
             await worker.stop()
@@ -498,6 +525,8 @@ def test_policy_blocked_claim_is_released_once_without_processing_or_fill_loop(s
 def test_valid_colored_policy_claim_keeps_normal_heartbeat_and_owned_completion(settings, guest):
     async def scenario():
         subject, client, release_rpc = setup_claim(settings, guest=guest)
+        payload = client.responses["claim_next_guest_file_analysis_lane" if guest else "claim_next_registered_customer_file_analysis_lane"]
+        client.responses["claim_file_analysis_event"] = {"state": "claimed", "audience": "guest" if guest else "registered", "claim": payload}
         client.responses["get_file_analyzer_colored_commercial_policy"] = POLICY
         client.responses["renew_registered_customer_file_analysis_lease"] = True
         client.responses["is_registered_customer_analysis_cancellation_requested"] = False
@@ -525,10 +554,13 @@ def test_valid_colored_policy_claim_keeps_normal_heartbeat_and_owned_completion(
         processor = Processor()
         orchestrator = AnalysisOrchestrator(subject, settings, {"colored_print": processor})
         configured = settings.model_copy(update={"swiftpress_afa_heartbeat_seconds": 0.01})
-        worker = DurableAnalysisWorker(subject, orchestrator, configured, worker_id="worker-test", workload_class="interactive")
+        worker = DurableAnalysisWorker(subject, orchestrator, configured, worker_id="worker-test", workload_class="general")
         try:
-            await worker._fill_capacity("interactive", 1)
-            await asyncio.wait_for(asyncio.gather(*(entry[1] for entry in worker._active.values())), 2.0)
+            bus = MemoryBus()
+            event = DispatchEvent(analysis_id=ANALYSIS_ID, event_id=UUID(int=500), lane="general")
+            async with bus.receiver("general") as receiver:
+                await worker._handle_message(receiver, event.model_dump_json())
+            assert bus.completed
             assert processor.calls == 1
             owned = [(name, params) for name, params in client.calls if name in ("renew_registered_customer_file_analysis_lease", completion)]
             assert {name for name, _ in owned} == {"renew_registered_customer_file_analysis_lease", completion}

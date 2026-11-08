@@ -1,0 +1,725 @@
+{
+  "limitations": "Local Windows processes, representative native-text PDF fixtures with metadata padding, instrumented broker/database; Azure CPU/memory limits not enforced. No universal raster or DOCX capacity claim.",
+  "scenarios": [
+    {
+      "scenario": "five-exact-50MB",
+      "entries": [
+        {
+          "pid": 6652,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "submission": "00000000-0000-0000-0000-0000000007d5",
+          "owner": "general-capacity-4",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "book_binding"
+        },
+        {
+          "pid": 15288,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "submission": "00000000-0000-0000-0000-0000000007d2",
+          "owner": "general-capacity-1",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "book_binding"
+        },
+        {
+          "pid": 24180,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "submission": "00000000-0000-0000-0000-0000000007d1",
+          "owner": "general-capacity-0",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "book_binding"
+        },
+        {
+          "pid": 2580,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "submission": "00000000-0000-0000-0000-0000000007d3",
+          "owner": "general-capacity-2",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "book_binding"
+        },
+        {
+          "pid": 18932,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "submission": "00000000-0000-0000-0000-0000000007d4",
+          "owner": "general-capacity-3",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "book_binding"
+        }
+      ],
+      "completed": [
+        {
+          "pid": 6652,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "service": "book_binding",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0156,
+          "engineWallSeconds": 0.1436,
+          "peakWorkingSetBytes": 347734016,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        },
+        {
+          "pid": 15288,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "service": "book_binding",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.1447,
+          "peakWorkingSetBytes": 348274688,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        },
+        {
+          "pid": 18932,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "service": "book_binding",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0156,
+          "engineWallSeconds": 0.1451,
+          "peakWorkingSetBytes": 340205568,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        },
+        {
+          "pid": 24180,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "service": "book_binding",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.1461,
+          "peakWorkingSetBytes": 341626880,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        },
+        {
+          "pid": 2580,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "service": "book_binding",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.145,
+          "peakWorkingSetBytes": 340791296,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        }
+      ],
+      "peakWorkingSetSumBytes": 1718632448,
+      "azureResourceLimitsEnforced": false,
+      "brokerAndDatabase": "instrumented local doubles"
+    },
+    {
+      "scenario": "five-heavy-binding",
+      "entries": [
+        {
+          "pid": 12448,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "submission": "00000000-0000-0000-0000-0000000007d5",
+          "owner": "general-capacity-4",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "service": "book_binding"
+        },
+        {
+          "pid": 12412,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "submission": "00000000-0000-0000-0000-0000000007d1",
+          "owner": "general-capacity-0",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "service": "book_binding"
+        },
+        {
+          "pid": 17752,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "submission": "00000000-0000-0000-0000-0000000007d4",
+          "owner": "general-capacity-3",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "service": "book_binding"
+        },
+        {
+          "pid": 20272,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "submission": "00000000-0000-0000-0000-0000000007d3",
+          "owner": "general-capacity-2",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "service": "book_binding"
+        },
+        {
+          "pid": 11616,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "submission": "00000000-0000-0000-0000-0000000007d2",
+          "owner": "general-capacity-1",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "service": "book_binding"
+        }
+      ],
+      "completed": [
+        {
+          "pid": 11616,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "service": "book_binding",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.001,
+          "peakWorkingSetBytes": 161259520,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        },
+        {
+          "pid": 20272,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "service": "book_binding",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.001,
+          "peakWorkingSetBytes": 161320960,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        },
+        {
+          "pid": 12448,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "service": "book_binding",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.0011,
+          "peakWorkingSetBytes": 161370112,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        },
+        {
+          "pid": 17752,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "service": "book_binding",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.0013,
+          "peakWorkingSetBytes": 161325056,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        },
+        {
+          "pid": 12412,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "service": "book_binding",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.0014,
+          "peakWorkingSetBytes": 161443840,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        }
+      ],
+      "peakWorkingSetSumBytes": 806719488,
+      "azureResourceLimitsEnforced": false,
+      "brokerAndDatabase": "instrumented local doubles"
+    },
+    {
+      "scenario": "five-heavy-bw",
+      "entries": [
+        {
+          "pid": 7588,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "submission": "00000000-0000-0000-0000-0000000007d4",
+          "owner": "general-capacity-3",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "bw_print"
+        },
+        {
+          "pid": 1856,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "submission": "00000000-0000-0000-0000-0000000007d2",
+          "owner": "general-capacity-1",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "bw_print"
+        },
+        {
+          "pid": 14796,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "submission": "00000000-0000-0000-0000-0000000007d5",
+          "owner": "general-capacity-4",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "bw_print"
+        },
+        {
+          "pid": 21204,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "submission": "00000000-0000-0000-0000-0000000007d3",
+          "owner": "general-capacity-2",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "bw_print"
+        },
+        {
+          "pid": 22560,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "submission": "00000000-0000-0000-0000-0000000007d1",
+          "owner": "general-capacity-0",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "bw_print"
+        }
+      ],
+      "completed": [
+        {
+          "pid": 22560,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "service": "bw_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0781,
+          "engineWallSeconds": 0.3461,
+          "peakWorkingSetBytes": 349782016,
+          "claimCalls": 1,
+          "cancellationReads": 37,
+          "resultPages": 11
+        },
+        {
+          "pid": 21204,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "service": "bw_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0469,
+          "engineWallSeconds": 0.346,
+          "peakWorkingSetBytes": 348536832,
+          "claimCalls": 1,
+          "cancellationReads": 37,
+          "resultPages": 11
+        },
+        {
+          "pid": 1856,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "service": "bw_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0781,
+          "engineWallSeconds": 0.3506,
+          "peakWorkingSetBytes": 351449088,
+          "claimCalls": 1,
+          "cancellationReads": 37,
+          "resultPages": 11
+        },
+        {
+          "pid": 14796,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "service": "bw_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0938,
+          "engineWallSeconds": 0.3542,
+          "peakWorkingSetBytes": 351236096,
+          "claimCalls": 1,
+          "cancellationReads": 37,
+          "resultPages": 11
+        },
+        {
+          "pid": 7588,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "service": "bw_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0781,
+          "engineWallSeconds": 0.357,
+          "peakWorkingSetBytes": 351109120,
+          "claimCalls": 1,
+          "cancellationReads": 37,
+          "resultPages": 11
+        }
+      ],
+      "peakWorkingSetSumBytes": 1752113152,
+      "azureResourceLimitsEnforced": false,
+      "brokerAndDatabase": "instrumented local doubles"
+    },
+    {
+      "scenario": "five-heavy-colored",
+      "entries": [
+        {
+          "pid": 6048,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "submission": "00000000-0000-0000-0000-0000000007d3",
+          "owner": "general-capacity-2",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "colored_print"
+        },
+        {
+          "pid": 4192,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "submission": "00000000-0000-0000-0000-0000000007d5",
+          "owner": "general-capacity-4",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "colored_print"
+        },
+        {
+          "pid": 12600,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "submission": "00000000-0000-0000-0000-0000000007d1",
+          "owner": "general-capacity-0",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "colored_print"
+        },
+        {
+          "pid": 16936,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "submission": "00000000-0000-0000-0000-0000000007d2",
+          "owner": "general-capacity-1",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "colored_print"
+        },
+        {
+          "pid": 608,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "submission": "00000000-0000-0000-0000-0000000007d4",
+          "owner": "general-capacity-3",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "colored_print"
+        }
+      ],
+      "completed": [
+        {
+          "pid": 16936,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "service": "colored_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.7656,
+          "engineWallSeconds": 1.2736,
+          "peakWorkingSetBytes": 347103232,
+          "claimCalls": 1,
+          "cancellationReads": 47,
+          "resultPages": 11
+        },
+        {
+          "pid": 12600,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "service": "colored_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.7656,
+          "engineWallSeconds": 1.2754,
+          "peakWorkingSetBytes": 341463040,
+          "claimCalls": 1,
+          "cancellationReads": 47,
+          "resultPages": 11
+        },
+        {
+          "pid": 6048,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "service": "colored_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.7812,
+          "engineWallSeconds": 1.3124,
+          "peakWorkingSetBytes": 341377024,
+          "claimCalls": 1,
+          "cancellationReads": 47,
+          "resultPages": 11
+        },
+        {
+          "pid": 608,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "service": "colored_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.875,
+          "engineWallSeconds": 1.3376,
+          "peakWorkingSetBytes": 317505536,
+          "claimCalls": 1,
+          "cancellationReads": 47,
+          "resultPages": 11
+        },
+        {
+          "pid": 4192,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "service": "colored_print",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.8594,
+          "engineWallSeconds": 1.3449,
+          "peakWorkingSetBytes": 326365184,
+          "claimCalls": 1,
+          "cancellationReads": 47,
+          "resultPages": 11
+        }
+      ],
+      "peakWorkingSetSumBytes": 1673814016,
+      "azureResourceLimitsEnforced": false,
+      "brokerAndDatabase": "instrumented local doubles"
+    },
+    {
+      "scenario": "five-light",
+      "entries": [
+        {
+          "pid": 24740,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "submission": "00000000-0000-0000-0000-0000000007d3",
+          "owner": "general-capacity-2",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "service": "book_binding"
+        },
+        {
+          "pid": 6172,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "submission": "00000000-0000-0000-0000-0000000007d5",
+          "owner": "general-capacity-4",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "service": "book_binding"
+        },
+        {
+          "pid": 23720,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "submission": "00000000-0000-0000-0000-0000000007d2",
+          "owner": "general-capacity-1",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "service": "book_binding"
+        },
+        {
+          "pid": 1988,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "submission": "00000000-0000-0000-0000-0000000007d4",
+          "owner": "general-capacity-3",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "service": "book_binding"
+        },
+        {
+          "pid": 16560,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "submission": "00000000-0000-0000-0000-0000000007d1",
+          "owner": "general-capacity-0",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "service": "book_binding"
+        }
+      ],
+      "completed": [
+        {
+          "pid": 24740,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "service": "book_binding",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.1278,
+          "peakWorkingSetBytes": 94969856,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 1
+        },
+        {
+          "pid": 23720,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "service": "book_binding",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.1277,
+          "peakWorkingSetBytes": 98566144,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 1
+        },
+        {
+          "pid": 1988,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "service": "book_binding",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.1278,
+          "peakWorkingSetBytes": 99299328,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 1
+        },
+        {
+          "pid": 6172,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "service": "book_binding",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.128,
+          "peakWorkingSetBytes": 97378304,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 1
+        },
+        {
+          "pid": 16560,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "service": "book_binding",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.1295,
+          "peakWorkingSetBytes": 98406400,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 1
+        }
+      ],
+      "peakWorkingSetSumBytes": 488620032,
+      "azureResourceLimitsEnforced": false,
+      "brokerAndDatabase": "instrumented local doubles"
+    },
+    {
+      "scenario": "mixed",
+      "entries": [
+        {
+          "pid": 7212,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "submission": "00000000-0000-0000-0000-0000000007d2",
+          "owner": "general-capacity-1",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "service": "colored_print"
+        },
+        {
+          "pid": 13908,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "submission": "00000000-0000-0000-0000-0000000007d1",
+          "owner": "general-capacity-0",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "service": "bw_print"
+        },
+        {
+          "pid": 18032,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "submission": "00000000-0000-0000-0000-0000000007d5",
+          "owner": "general-capacity-4",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "service": "colored_print"
+        },
+        {
+          "pid": 22756,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "submission": "00000000-0000-0000-0000-0000000007d4",
+          "owner": "general-capacity-3",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "service": "bw_print"
+        },
+        {
+          "pid": 25552,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "submission": "00000000-0000-0000-0000-0000000007d3",
+          "owner": "general-capacity-2",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "service": "book_binding"
+        }
+      ],
+      "completed": [
+        {
+          "pid": 25552,
+          "analysis": "00000000-0000-0000-0000-000000000003",
+          "service": "book_binding",
+          "sourceBytes": 50000000,
+          "pages": 11,
+          "cpuSeconds": 0.0,
+          "engineWallSeconds": 0.001,
+          "peakWorkingSetBytes": 351408128,
+          "claimCalls": 1,
+          "cancellationReads": 5,
+          "resultPages": 11
+        },
+        {
+          "pid": 13908,
+          "analysis": "00000000-0000-0000-0000-000000000001",
+          "service": "bw_print",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "cpuSeconds": 0.0156,
+          "engineWallSeconds": 0.0231,
+          "peakWorkingSetBytes": 103636992,
+          "claimCalls": 1,
+          "cancellationReads": 7,
+          "resultPages": 1
+        },
+        {
+          "pid": 18032,
+          "analysis": "00000000-0000-0000-0000-000000000005",
+          "service": "colored_print",
+          "sourceBytes": 12000,
+          "pages": 1,
+          "cpuSeconds": 0.0938,
+          "engineWallSeconds": 0.1045,
+          "peakWorkingSetBytes": 106242048,
+          "claimCalls": 1,
+          "cancellationReads": 7,
+          "resultPages": 1
+        },
+        {
+          "pid": 22756,
+          "analysis": "00000000-0000-0000-0000-000000000004",
+          "service": "bw_print",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "cpuSeconds": 0.0781,
+          "engineWallSeconds": 0.1152,
+          "peakWorkingSetBytes": 161484800,
+          "claimCalls": 1,
+          "cancellationReads": 37,
+          "resultPages": 11
+        },
+        {
+          "pid": 7212,
+          "analysis": "00000000-0000-0000-0000-000000000002",
+          "service": "colored_print",
+          "sourceBytes": 12000000,
+          "pages": 11,
+          "cpuSeconds": 0.9062,
+          "engineWallSeconds": 0.9654,
+          "peakWorkingSetBytes": 161542144,
+          "claimCalls": 1,
+          "cancellationReads": 47,
+          "resultPages": 11
+        }
+      ],
+      "peakWorkingSetSumBytes": 884314112,
+      "azureResourceLimitsEnforced": false,
+      "brokerAndDatabase": "instrumented local doubles"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
--- Local-only continuation of 171000. Never relabel or replace a legacy manifest.
+-- Local-only continuation of 171500. Never relabel or replace a legacy manifest.
 BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='30s';
@@ -9,7 +9,7 @@ DO $guard$ BEGIN
  IF current_user<>'postgres' OR has_schema_privilege('swiftpress_function_owner','public','CREATE')
  OR to_regprocedure('public.prepare_automatic_file_cleanup()') IS NULL
  OR to_regprocedure('swiftpress_abandoned_draft_discovery.delete_was_dispatched(uuid)') IS NULL THEN
-  RAISE EXCEPTION 'Orphan handoff requires accepted 171000 predecessor' USING ERRCODE='55000'; END IF;
+  RAISE EXCEPTION 'Orphan handoff requires accepted 171500 predecessor' USING ERRCODE='55000'; END IF;
 END $guard$;
 GRANT swiftpress_function_owner TO postgres WITH ADMIN FALSE,INHERIT FALSE,SET TRUE GRANTED BY postgres;
 SET LOCAL ROLE swiftpress_function_owner;

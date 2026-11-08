@@ -99,3 +99,23 @@ export async function proceedToGuestAnalysis(
   if (reconciled.files.some((file) => file.analysis === null)) return { status: 'unavailable' }
   return { status: 'ready' }
 }
+
+export async function recoverGuestAnalysis(submissionId: unknown, queuedOnly = false): Promise<void> {
+  const id = normalizeSubmissionId(submissionId)
+  if (!id) return
+  const credentials = await readGuestCredentials()
+  if (!credentials) return
+  const read = await createAdminClient().rpc('get_guest_upload_context', {
+    p_session_id: credentials.sessionId, p_access_token: credentials.token, p_submission_id: id,
+  })
+  if (read.error || !read.data || typeof read.data !== 'object') return
+  const context = read.data as Record<string, unknown>
+  if (!Array.isArray(context.pending_removals) || context.pending_removals.length > 0 ||
+      !['bw_print', 'colored_print', 'book_binding'].includes(String(context.service_code))) return
+  const overview = await readGuestAnalysisOverview(credentials, id)
+  const results = overview.results
+  if (overview.errorCode || !results || results.submission_id !== id || results.service_code !== context.service_code || results.files.length === 0 ||
+      results.files.some(file => file.validation_status !== 'valid' || file.analysis?.status === 'failed')) return
+  await Promise.all(results.files.filter(file => file.analysis?.status === 'queued' ||
+    (!queuedOnly && file.analysis?.status === 'processing')).map(file => analyzeRegisteredCustomerFile(file.file_id)))
+}

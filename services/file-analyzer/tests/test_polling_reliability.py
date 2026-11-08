@@ -71,99 +71,44 @@ def test_absent_claim_contract_is_bounded_and_reprobed(settings, monkeypatch):
     assert sum(name=='claim_next_file_analysis_lane' for name,_ in client.calls) == 2
 
 
-def simulate(monkeypatch, worker_class, base, horizon, seed, *, outage=False):
-    clock = [0.0]
-    random.seed(seed)
-    class Gateway:
-        claims = []
-        recoveries = []
-        def claim_next_analysis(self, *_):
-            self.claims.append(clock[0])
-            if outage:
-                raise GatewayUnavailable('synthetic outage')
-            return None
-        def recover_stale_analyses(self, *_):
-            self.recoveries.append(clock[0])
-            if outage:
-                raise GatewayUnavailable('synthetic outage')
-            return RecoveryResult(requeued=0, failed=0, canceled_submission_ids=[])
-    gateway = Gateway()
-    configured = SimpleNamespace(swiftpress_afa_poll_interval_seconds=base, swiftpress_afa_idle_max_seconds=30,
-        swiftpress_afa_heartbeat_seconds=30, swiftpress_afa_recovery_seconds=60,
-        swiftpress_afa_engine_version='synthetic', swiftpress_afa_lease_seconds=120,
-        swiftpress_afa_max_attempts=3, swiftpress_afa_interactive_max_pages=10,
-        swiftpress_afa_interactive_max_bytes=10485760)
-    worker = worker_class(gateway, BoundedOrchestrator(), configured, workload_class='interactive')
-    async def direct(fn, *args):
-        return fn(*args)
-    async def wait(awaitable, timeout):
-        awaitable.close()
-        clock[0] += timeout
-        if clock[0] >= horizon:
-            worker._stop.set()
-        raise TimeoutError
-    with monkeypatch.context() as patch:
-        patch.setattr(module.time, 'monotonic', lambda: clock[0])
-        patch.setattr(module.asyncio, 'to_thread', direct)
-        patch.setattr(module.asyncio, 'wait_for', wait)
-        asyncio.run(worker._run())
-    worker._processor_executor.shutdown()
-    worker._heartbeat_executor.shutdown()
-    return gateway
+def test_idle_and_outage_never_trigger_database_discovery(settings):
+    from dispatch_fakes import MemoryBus
+    async def scenario():
+        gateway = QueueGateway([])
+        recovery_calls = []
+        gateway.recover_stale_analyses = lambda *_: recovery_calls.append(True)
+        bus = MemoryBus()
+        worker = module.DurableAnalysisWorker(gateway, BoundedOrchestrator(), settings, transport=bus)
+        await worker.start()
+        await asyncio.sleep(0.1)
+        await worker.stop()
+        assert bus.receives > 0
+        assert gateway.claim_calls == 0
+        assert recovery_calls == []
+    asyncio.run(scenario())
 
 
-def test_day_long_actual_schedulers_reduce_requests_and_bound_latencies(monkeypatch):
-    # Run both real scheduler implementations with a virtual monotonic clock.
-    baseline = Path('/evidence/worker-before.py')
-    if not baseline.exists():
-        pytest.skip('baseline source mount needed for measured before/after replay')
-    spec = importlib.util.spec_from_file_location('app.worker_before', baseline)
-    previous = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(previous)
-    results = []
-    for base in [15, 30]:
-        old = simulate(monkeypatch, previous.DurableAnalysisWorker, base, 86400, 1)
-        for seed in [1, 2, 3, 4, 5]:
-            new = simulate(monkeypatch, module.DurableAnalysisWorker, base, 86400, seed)
-            gaps = [b-a for a,b in zip(new.claims, new.claims[1:])]
-            recovery_gaps = [b-a for a,b in zip(new.recoveries,new.recoveries[1:])]
-            # Arrival uniformly distributed in each gap: E(wait)=sum(gap²)/(2*sum(gap)).
-            mean_wait = sum(g*g for g in gaps)/(2*sum(gaps))
-            before = len(old.claims)*2+len(old.recoveries)
-            after = len(new.claims)+len(new.recoveries)
-            assert after < before*0.6
-            assert max(gaps) <= 30.00001
-            assert max(recovery_gaps) <= 60.00001
-            results.append(dict(base=base,seed=seed,beforeRequests=before,afterRequests=after,
-                claims=len(new.claims),recoveries=len(new.recoveries),maxPickupSeconds=max(gaps),
-                meanPickupSeconds=mean_wait,maxRecoveryAfterLeaseExpirySeconds=max(recovery_gaps)))
-    Path('/evidence/polling-metrics.json').write_text(json.dumps(results,indent=2)+'\n')
-
-
-def test_outage_retry_jitter_remains_bounded(monkeypatch):
-    first = simulate(monkeypatch,module.DurableAnalysisWorker,15,300,1,outage=True)
-    second = simulate(monkeypatch,module.DurableAnalysisWorker,15,300,2,outage=True)
-    assert len(first.claims) < 15
-    assert len(first.recoveries) < 8
-    assert first.claims[1:] != second.claims[1:]
-
-
-def test_arrival_without_notification_is_picked_up_and_completion_drains_promptly(settings):
+def test_arrival_without_notification_waits_until_request_redispatch(settings):
+    from dispatch_fakes import MemoryBus
     async def scenario():
         gateway = QueueGateway([])
         orchestrator = BoundedOrchestrator(expected_jobs=3)
-        configured = settings.model_copy(update={
-            'swiftpress_afa_poll_interval_seconds':0.01,
-            'swiftpress_afa_idle_max_seconds':0.05,
-        })
-        worker = module.DurableAnalysisWorker(gateway,orchestrator,configured)
+        bus = MemoryBus()
+        worker = module.DurableAnalysisWorker(gateway, orchestrator, settings, transport=bus)
         await worker.start()
-        await asyncio.sleep(0.15)  # Already at maximum idle backoff.
+        await asyncio.sleep(0.05)
+        jobs = [claim(1), claim(2), claim(3)]
+        gateway.jobs.extend(jobs)
+        await asyncio.sleep(0.05)
+        assert not gateway.claimed
+        # An explicit authorized request now publishes exact notifications.
+        for job in jobs:
+            from app.dispatch import DispatchEvent
+            from uuid import UUID
+            bus.publish(DispatchEvent(analysis_id=job.analysis_id,event_id=UUID(int=123),lane="general"))
         arrived = module.time.monotonic()
-        gateway.jobs.extend([claim(1),claim(2),claim(3)])
-        assert await asyncio.to_thread(orchestrator.drained.wait,0.5)
-        elapsed = module.time.monotonic()-arrived
+        assert await asyncio.to_thread(orchestrator.drained.wait, 1)
         await worker.stop()
-        assert elapsed < 0.15  # Includes all three 5ms document operations.
+        assert module.time.monotonic()-arrived < 0.5
         assert len(set(gateway.claimed)) == 3
     asyncio.run(scenario())

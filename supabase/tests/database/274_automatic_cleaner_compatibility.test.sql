@@ -1,5 +1,5 @@
 -- Focused rollback-only checks. Requires the accepted local predecessor plus
--- 20261201171000. No provider I/O, deletion or activation, even in this test.
+-- 20261201171500. No provider I/O, deletion or activation, even in this test.
 BEGIN;
 DO $guard$ BEGIN
  IF current_user<>'postgres' OR current_setting('swiftpress.cp03a_isolated_tests',true) IS DISTINCT FROM 'on' THEN

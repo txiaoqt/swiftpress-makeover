@@ -1,0 +1,27 @@
+name: swiftpress-afa-dispatch-local
+x-worker: &worker
+  image: swiftpress-afa-dispatch-local
+  build:
+    context: ../..
+    dockerfile: Dockerfile
+  environment:
+    SUPABASE_URL: ${SUPABASE_URL:?local isolated Supabase endpoint required}
+    SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?local test credential required}
+    SWIFTPRESS_AFA_SHARED_SECRET: ${SWIFTPRESS_AFA_SHARED_SECRET:?local test secret required}
+    SWIFTPRESS_AFA_ENGINE_VERSION: ${SWIFTPRESS_AFA_ENGINE_VERSION:-swiftpress-afa-v1}
+    SWIFTPRESS_AFA_BUS_CONNECTION_STRING: ${SWIFTPRESS_AFA_BUS_CONNECTION_STRING:?local emulator connection required}
+    SWIFTPRESS_AFA_BUS_GENERAL_QUEUE: afa-general
+  stop_grace_period: 120s
+  init: true
+services:
+  api:
+    <<: *worker
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, "8000", --no-access-log]
+    ports: ["127.0.0.1:8011:8000"]
+  general:
+    <<: *worker
+    command: [python, -m, app.worker_process, --lane, general]
+    deploy:
+      replicas: 5
+      resources:
+        limits: {cpus: "1", memory: 2G}

@@ -101,6 +101,62 @@ class SupabaseGateway:
         except ValidationError as error:
             raise GatewayUnavailable("analysis state returned an invalid response") from error
 
+    def prepare_dispatch(self, file_id: UUID, settings: Settings):
+        from .dispatch import DispatchState
+        data = self._execute("prepare_file_analysis_dispatch", {
+            "p_file_id": str(file_id), "p_engine_version": settings.swiftpress_afa_engine_version,
+            "p_max_attempts": settings.swiftpress_afa_max_attempts,
+            "p_interactive_max_pages": settings.swiftpress_afa_interactive_max_pages,
+            "p_interactive_max_bytes": settings.swiftpress_afa_interactive_max_bytes,
+        })
+        try:
+            state = DispatchState.model_validate(data)
+        except ValidationError as error:
+            raise GatewayUnavailable("dispatch state returned an invalid response") from error
+        if state.file_id != file_id:
+            raise GatewayUnavailable("dispatch file identity mismatch")
+        return state
+
+    def claim_event(self, event, worker_id: str, settings: Settings):
+        data = self._execute("claim_file_analysis_event", {
+            "p_analysis_id": str(event.analysis_id), "p_event_id": str(event.event_id),
+            "p_worker_id": worker_id, "p_engine_version": settings.swiftpress_afa_engine_version,
+            "p_workload_class": event.lane, "p_lease_seconds": settings.swiftpress_afa_lease_seconds,
+            "p_max_attempts": settings.swiftpress_afa_max_attempts,
+        })
+        if (not isinstance(data, dict) or set(data) != {"state", "audience", "claim"}
+                or data["state"] not in {"claimed", "busy", "parked", "settled", "invalid"}
+                or data["audience"] not in {None, "registered", "guest"}):
+            raise GatewayUnavailable("exact analysis claim envelope is invalid")
+        if data["state"] != "claimed":
+            if data["claim"] is not None or data["audience"] is not None:
+                raise GatewayUnavailable("unclaimed analysis contains ownership")
+            return data["state"], None
+        if data["audience"] not in {"registered", "guest"} or data["claim"] is None:
+            raise GatewayUnavailable("exact analysis claim route is invalid")
+        context = self._validate_claim(data["claim"], data["audience"] == "guest", worker_id)
+        if (context.analysis_id != event.analysis_id or context.worker_id != worker_id
+                or context.engine_version != settings.swiftpress_afa_engine_version):
+            raise GatewayUnavailable("exact analysis claim identity mismatch")
+        return "claimed", context
+
+    def continue_dispatch(self, event, settings: Settings):
+        from .dispatch import DispatchState
+        data = self._execute("continue_file_analysis_dispatch", {
+            "p_analysis_id": str(event.analysis_id), "p_event_id": str(event.event_id),
+            "p_engine_version": settings.swiftpress_afa_engine_version,
+            "p_max_attempts": settings.swiftpress_afa_max_attempts,
+        })
+        if data is None:
+            return None
+        try:
+            state = DispatchState.model_validate(data)
+        except ValidationError as error:
+            raise GatewayUnavailable("continuation state is invalid") from error
+        if state.state != "queued" or state.lanes != ["general"]:
+            raise GatewayUnavailable("continuation is not an eligible wakeup")
+        return state
+
     def claim_next_analysis(
         self,
         worker_id: str,
@@ -161,6 +217,9 @@ class SupabaseGateway:
                 "claim_next_registered_customer_file_analysis",
                 parameters,
             )
+        return self._validate_claim(data, guest_claim, worker_id)
+
+    def _validate_claim(self, data, guest_claim: bool, worker_id: str):
         if data is None:
             return None
         try:

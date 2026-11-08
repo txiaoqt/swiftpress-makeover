@@ -3,6 +3,9 @@ SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='30s';
 CREATE TEMP TABLE tarpaulin_retention_controls ON COMMIT DROP AS
  SELECT to_jsonb(c) AS value FROM swiftpress_file_retention.control c;
+-- Snapshot the exact public schema ACL so the migration cannot persist elevated authority.
+CREATE TEMP TABLE tarpaulin_public_acl_before ON COMMIT DROP AS
+ SELECT nspacl FROM pg_namespace WHERE nspname='public';
 DO $preflight$ BEGIN
  IF current_user<>'postgres'
  OR has_schema_privilege('swiftpress_function_owner','public','CREATE')
@@ -13,6 +16,9 @@ END $preflight$;
 GRANT SELECT(tarpaulin_layout_revision_approved_at,tarpaulin_layout_revision_version)
  ON public.order_files TO swiftpress_function_owner;
 GRANT swiftpress_function_owner TO postgres WITH ADMIN FALSE,INHERIT FALSE,SET TRUE GRANTED BY postgres;
+-- The owner needs transient CREATE privilege to replace the existing public
+-- coordinator. REVOKE and verify ACL restoration before COMMIT.
+GRANT CREATE ON SCHEMA public TO swiftpress_function_owner;
 SET LOCAL ROLE swiftpress_function_owner;
 CREATE FUNCTION swiftpress_file_retention.tarpaulin_revision_safe_after(
  p_status text,p_completed_at timestamptz,p_approved_at timestamptz,
@@ -69,10 +75,16 @@ BEGIN
       AND objects.submission_id=excluded.submission_id;$new$);
 END $patch_rescan$;
 RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_function_owner;
 REVOKE swiftpress_function_owner FROM postgres GRANTED BY postgres;
 DO $postflight$ BEGIN
  IF (SELECT value FROM tarpaulin_retention_controls) IS DISTINCT FROM
   (SELECT to_jsonb(c) FROM swiftpress_file_retention.control c)
  THEN RAISE EXCEPTION 'Tarpaulin patch changed cleanup controls' USING ERRCODE='55000'; END IF;
+ IF has_schema_privilege('swiftpress_function_owner','public','CREATE')
+ OR (SELECT nspacl FROM pg_namespace WHERE nspname='public')
+    IS DISTINCT FROM (SELECT nspacl FROM tarpaulin_public_acl_before)
+ THEN RAISE EXCEPTION 'Tarpaulin patch failed to restore public schema authority'
+  USING ERRCODE='55000'; END IF;
 END $postflight$;
 COMMIT;

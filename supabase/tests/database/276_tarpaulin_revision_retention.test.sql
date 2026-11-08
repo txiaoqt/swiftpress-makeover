@@ -28,5 +28,6 @@ SELECT ok((SELECT position('revision_upload_window_or_approval_unproven' IN pros
 SELECT ok((SELECT position('has_unresolved_draft_writes' IN prosrc)<position('tarpaulin_revision_safe_after' IN prosrc) FROM pg_proc WHERE oid='swiftpress_file_retention.classify(text)'::regprocedure),'writer safety check precedes revision eligibility');
 SELECT ok((SELECT position('objects.object_id=excluded.object_id' IN prosrc)>0 AND position('objects.storage_version=excluded.storage_version' IN prosrc)>0 AND position('objects.bytes=excluded.bytes' IN prosrc)>0 FROM pg_proc WHERE oid='public.coordinate_file_retention(integer)'::regprocedure),'deferred rescan retains object identity');
 SELECT ok(NOT has_function_privilege('service_role','swiftpress_file_retention.tarpaulin_revision_safe_after(text,timestamptz,timestamptz,integer,timestamptz)','EXECUTE'),'helper not exposed as RPC');
+SELECT ok(NOT has_schema_privilege('swiftpress_function_owner','public','CREATE'),'migration restores public schema CREATE lockdown');
 SELECT * FROM finish();
 ROLLBACK;

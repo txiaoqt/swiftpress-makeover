@@ -18,7 +18,8 @@ export function NotificationList({ snapshot, role, compact = false, onNavigate, 
   const inFlight = useRef(false)
   const [feedback, setFeedback] = useState('')
   const [readIds, setReadIds] = useState<Set<string>>(new Set())
-  const [allRead, setAllRead] = useState(false)
+  const [markedSnapshot, setMarkedSnapshot] = useState<NotificationSnapshot | null>(null)
+  const allRead = markedSnapshot === snapshot
   const viewAll = role === 'customer' ? '/notifications' : role === 'branch_admin' ? '/staff/notifications' : '/super-admin/notifications'
   function markRead(id: string) {
     if (inFlight.current) return
@@ -39,7 +40,7 @@ export function NotificationList({ snapshot, role, compact = false, onNavigate, 
         const result = await markAllNotificationsReadAction(role)
         setFeedback(result.status === 'success' ? 'All notifications marked as read.' : result.status === 'missing' ? 'Notifications are temporarily unavailable.' : 'Unable to mark all notifications as read.')
         if (result.status === 'success') {
-          setAllRead(true)
+          setMarkedSnapshot(snapshot)
           onMarkedAll?.()
           router.refresh()
         }

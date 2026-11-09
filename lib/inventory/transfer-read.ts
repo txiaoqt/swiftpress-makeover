@@ -16,8 +16,12 @@ export function parseTransferCatalog(value: unknown): Catalog {
     if (!record(entry) || !str(entry.id) || !str(entry.name) || !str(entry.base_unit)
       || (entry.reporting_unit !== null && !str(entry.reporting_unit)) || !nonnegative(entry.conversion)
       || entry.conversion <= 0) throw new Error('Invalid transfer item.')
+    if (entry.min_request_quantity !== undefined &&
+      (!Number.isSafeInteger(entry.min_request_quantity) || Number(entry.min_request_quantity) < 1 ||
+        Number(entry.min_request_quantity) > 9999999999)) throw new Error('Invalid global minimum request quantity.')
     return { id: entry.id, name: entry.name, base_unit: entry.base_unit,
-      reporting_unit: entry.reporting_unit, conversion: entry.conversion }
+      reporting_unit: entry.reporting_unit, conversion: entry.conversion,
+      ...(entry.min_request_quantity === undefined ? {} : { min_request_quantity: Number(entry.min_request_quantity) }) }
   })
   return { branches, items }
 }

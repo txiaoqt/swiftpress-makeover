@@ -1,0 +1,134 @@
+-- Permanent disposable regression for controlled Corrections #1 and #3.
+-- All fixture writes are rolled back. Do not run against hosted production.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=extensions,public,pg_catalog;
+SELECT * FROM no_plan();
+
+SELECT is((SELECT count(*)::int FROM information_schema.tables
+  WHERE table_schema='public' AND table_type='BASE TABLE'),43,
+  'controlled corrections do not change the 43-table public application contract');
+SELECT ok((SELECT relrowsecurity FROM pg_class
+  WHERE oid='swiftpress_transfer_batches.requests'::regclass),
+  'private batch identity table enables RLS');
+SELECT ok(NOT has_table_privilege('authenticated','swiftpress_transfer_batches.requests','SELECT')
+  AND NOT has_table_privilege('service_role','swiftpress_transfer_batches.requests','UPDATE'),
+  'browser and service roles cannot mutate private batch rows');
+SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_transfer_owner' AND prosecdef
+  AND proconfig=ARRAY['search_path=pg_catalog']::text[]
+  FROM pg_proc WHERE oid='public.request_interbranch_stock_batch(uuid,jsonb,uuid,text)'::regprocedure),
+  'batch RPC uses the existing protected transfer owner and fixed search path');
+SELECT ok(NOT has_function_privilege('anon','public.request_interbranch_stock_batch(uuid,jsonb,uuid,text)','EXECUTE')
+  AND has_function_privilege('authenticated','public.request_interbranch_stock_batch(uuid,jsonb,uuid,text)','EXECUTE'),
+  'batch RPC is authenticated-only');
+SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_registered_order_owner' AND prosecdef
+  AND provolatile='s' AND proconfig=ARRAY['search_path=pg_catalog']::text[]
+  FROM pg_proc WHERE oid='public.get_branch_tarpaulin_queue()'::regprocedure),
+  'Tarpaulin queue owner/security/volatility/search-path are preserved');
+SELECT ok((SELECT position('public.swiftpress_tarpaulin_inventory_preview(o.id)' in prosrc)>0
+  FROM pg_proc WHERE oid='public.get_branch_tarpaulin_queue()'::regprocedure),
+  'Tarpaulin queue calls only the read-only legacy-compatible inventory preview');
+SELECT ok(NOT has_function_privilege('authenticated',
+  'public.swiftpress_tarpaulin_inventory_preview(uuid)','EXECUTE'),
+  'Tarpaulin private projection cannot be called directly by a customer');
+
+INSERT INTO public.branches(id,name,address,is_active) VALUES
+ ('00000000-0000-4000-8000-000000278001','Correction 278 Source','Source',true),
+ ('00000000-0000-4000-8000-000000278002','Correction 278 Destination','Destination',true);
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
+ raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
+ ('00000000-0000-4000-8000-000000278011','authenticated','authenticated',
+  'corr278-source@example.invalid','',now(),'{}','{}',now(),now()),
+ ('00000000-0000-4000-8000-000000278012','authenticated','authenticated',
+  'corr278-destination@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES
+ ('00000000-0000-4000-8000-000000278011','Correction 278 Source Admin',
+  'branch_admin','00000000-0000-4000-8000-000000278001',true),
+ ('00000000-0000-4000-8000-000000278012','Correction 278 Destination Admin',
+  'branch_admin','00000000-0000-4000-8000-000000278002',true);
+INSERT INTO public.inventory_items(id,code,display_name,category,base_unit,reporting_unit,
+ units_per_reporting_unit,default_minimum_threshold,is_active,is_provisional)
+VALUES
+ ('00000000-0000-4000-8000-000000278021','corr278_a4_bond','Correction 278 A4 Bond','paper',
+  'sheet','ream',500,1500,true,false),
+ ('00000000-0000-4000-8000-000000278022','corr278_vinyl','Correction 278 Vinyl',
+  'tarpaulin','square_foot',NULL,1,8,true,false);
+INSERT INTO public.branch_inventory(branch_id,inventory_item_id,quantity_on_hand,minimum_threshold)
+SELECT b.id,i.id,0,i.default_minimum_threshold
+FROM public.branches b CROSS JOIN public.inventory_items i
+WHERE b.id IN ('00000000-0000-4000-8000-000000278001','00000000-0000-4000-8000-000000278002')
+ AND i.id IN ('00000000-0000-4000-8000-000000278021','00000000-0000-4000-8000-000000278022')
+ON CONFLICT(branch_id,inventory_item_id) DO NOTHING;
+-- Branches deliberately have differing balances/thresholds; only the request
+-- minimum is shared, using the largest active branch threshold.
+UPDATE public.branch_inventory SET minimum_threshold=500
+WHERE branch_id='00000000-0000-4000-8000-000000278002'
+ AND inventory_item_id='00000000-0000-4000-8000-000000278021';
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000278012',true);
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT (x->>'min_request_quantity')::numeric FROM
+  jsonb_array_elements(public.get_interbranch_stock_request_catalog()->'items') x
+  WHERE x->>'id'='00000000-0000-4000-8000-000000278021'),3::numeric,
+  'A4 bond paper has the same three-ream request minimum despite branch-local differences');
+SELECT is((SELECT (x->>'min_request_quantity')::numeric FROM
+  jsonb_array_elements(public.get_interbranch_stock_request_catalog()->'items') x
+  WHERE x->>'id'='00000000-0000-4000-8000-000000278022'),8::numeric,
+  'Vinyl minimum is in its selected square-foot unit');
+SELECT throws_ok($$SELECT public.request_interbranch_stock(
+  '00000000-0000-4000-8000-000000278001',
+  '00000000-0000-4000-8000-000000278021','ream',2,
+  '00000000-0000-4000-8000-000000278101','Below global minimum')$$,
+  '22023',NULL::text,'legacy single-item RPC also enforces the new global request minimum');
+SELECT throws_ok($$SELECT public.request_interbranch_stock_batch(
+  '00000000-0000-4000-8000-000000278001',
+  '[{"item_id":"00000000-0000-4000-8000-000000278021","unit":"ream","quantity":"3"},
+    {"item_id":"00000000-0000-4000-8000-000000278022","unit":"square_foot","quantity":"7"}]'::jsonb,
+  '00000000-0000-4000-8000-000000278102','Should rollback')$$,
+  '22023',NULL::text,'invalid second item rolls back first item atomically');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM public.interbranch_stock_requests
+  WHERE id=extensions.uuid_generate_v5('00000000-0000-4000-8000-000000278102',
+    '00000000-0000-4000-8000-000000278021')),0::bigint,
+  'failed batch leaves no successful first child');
+SELECT is((SELECT count(*) FROM swiftpress_transfer_batches.requests
+  WHERE id='00000000-0000-4000-8000-000000278102'),0::bigint,
+  'failed batch leaves no parent identity');
+
+SET LOCAL ROLE authenticated;
+SELECT is(jsonb_array_length(public.request_interbranch_stock_batch(
+  '00000000-0000-4000-8000-000000278001',
+  '[{"item_id":"00000000-0000-4000-8000-000000278021","unit":"ream","quantity":"3"},
+    {"item_id":"00000000-0000-4000-8000-000000278022","unit":"square_foot","quantity":"8"}]'::jsonb,
+  '00000000-0000-4000-8000-000000278103','One shared reason')->'items'),2,
+  'two valid items are created in one batch');
+SELECT is(jsonb_array_length(public.request_interbranch_stock_batch(
+  '00000000-0000-4000-8000-000000278001',
+  '[{"item_id":"00000000-0000-4000-8000-000000278021","unit":"ream","quantity":"3"},
+    {"item_id":"00000000-0000-4000-8000-000000278022","unit":"square_foot","quantity":"8"}]'::jsonb,
+  '00000000-0000-4000-8000-000000278103','One shared reason')->'items'),2,
+  'retry of same batch returns prior result');
+SELECT throws_ok($$SELECT public.request_interbranch_stock_batch(
+  '00000000-0000-4000-8000-000000278001',
+  '[{"item_id":"00000000-0000-4000-8000-000000278021","unit":"ream","quantity":"4"}]'::jsonb,
+  '00000000-0000-4000-8000-000000278103','One shared reason')$$,
+  '23505',NULL::text,'same batch identifier cannot be reused with changed items');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM public.interbranch_stock_requests WHERE id IN (
+  extensions.uuid_generate_v5('00000000-0000-4000-8000-000000278103',
+    '00000000-0000-4000-8000-000000278021'),
+  extensions.uuid_generate_v5('00000000-0000-4000-8000-000000278103',
+    '00000000-0000-4000-8000-000000278022'))),2::bigint,
+  'successful batch creates exactly two immutable child requests');
+SELECT is((SELECT count(*) FROM public.interbranch_stock_events WHERE transfer_id IN (
+  extensions.uuid_generate_v5('00000000-0000-4000-8000-000000278103',
+    '00000000-0000-4000-8000-000000278021'),
+  extensions.uuid_generate_v5('00000000-0000-4000-8000-000000278103',
+    '00000000-0000-4000-8000-000000278022'))),2::bigint,
+  'batch replay creates no duplicate request events');
+SELECT is((SELECT sum(quantity_on_hand) FROM public.branch_inventory WHERE
+ branch_id IN ('00000000-0000-4000-8000-000000278001','00000000-0000-4000-8000-000000278002')
+ AND inventory_item_id IN ('00000000-0000-4000-8000-000000278021','00000000-0000-4000-8000-000000278022')),0::numeric,
+ 'request creation does not alter physical inventory');
+SELECT * FROM finish();
+ROLLBACK;

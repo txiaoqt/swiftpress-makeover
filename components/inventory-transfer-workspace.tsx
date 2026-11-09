@@ -6,6 +6,7 @@ import { useActionState, useState } from 'react'
 import { branchTransferAction } from '../app/staff/inventory/transfers/actions'
 import { superTransferAction } from '../app/super-admin/inventory/transfers/actions'
 import type { TransferActionState } from '../lib/inventory/transfer-actions'
+import { MultiItemStockRequestForm } from './multi-item-stock-request-form'
 
 export type Transfer = {
   id: string; source_branch_id: string; source_branch_name: string
@@ -19,7 +20,7 @@ export type Transfer = {
 }
 export type Catalog = {
   branches: { id: string; name: string }[]
-  items: { id: string; name: string; base_unit: string; reporting_unit: string | null; conversion: number }[]
+  items: { id: string; name: string; base_unit: string; reporting_unit: string | null; conversion: number; min_request_quantity?: number }[]
 }
 type Role = 'branch' | 'super'
 type Props = { role: Role; branchId?: string; transfers: Transfer[]; catalog: Catalog
@@ -94,7 +95,7 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
         <h1 className="text-3xl font-extrabold text-[#19285f]">Interbranch Stock Requests</h1>
         <p className="mt-2 text-slate-600">Track requests, atomic stock decisions, and immutable movement history.</p></header>
       {role === 'branch' && requestKey && <section aria-label="Request stock" className="max-w-2xl">
-        <Form role={role} operation="request" operationKey={requestKey} catalog={catalog} branchId={branchId} />
+        <MultiItemStockRequestForm operationKey={requestKey} catalog={catalog} branchId={branchId ?? ''} />
       </section>}
       <section aria-label="Transfer history" className="space-y-4">
         <h2 className="text-xl font-bold text-[#19285f]">Requests and transfers</h2>

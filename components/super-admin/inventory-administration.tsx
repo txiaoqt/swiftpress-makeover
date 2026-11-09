@@ -17,6 +17,7 @@ import { InventoryOnHand, InventoryOnHandProvider, InventoryOnHandDetails } from
 import { PaginationControls } from './pagination-controls'
 import { PackageReconciliationForm, PackageReconciliationProvider } from './package-reconciliation-form'
 import { SUPER_ADMIN_STAT_CARD_SURFACE, SUPER_ADMIN_STAT_ICON } from './stat-card-styles'
+import { SupplierProcurement } from './supplier-procurement'
 import { StatusBadge } from './status-badge'
 
 const control = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700'
@@ -274,19 +275,24 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
   const [operation, setOperation] = useState<'restock' | 'adjustment' | 'threshold' | 'packages'>('restock')
   const [feedback, setFeedback] = useState<string | null>(null)
   const [balancesPage, setBalancesPage] = useState(1)
+  const [stockFilter, setStockFilter] = useState<'low_stock' | 'out_of_stock' | null>(null)
+  const [procurementOpen, setProcurementOpen] = useState(false)
   useEffect(() => {
     if (!feedback) return
     const timeout = window.setTimeout(() => setFeedback(null), 5000)
     return () => window.clearTimeout(timeout)
   }, [feedback])
   const selectedBranchName = inventory.branches.find(branch => branch.id === selectedBranch)?.name
-  const balancesPageCount = Math.max(1, Math.ceil(inventory.items.length / CURRENT_BALANCES_PAGE_SIZE))
+  const allItems = groupInventoryBalances(inventory.items).flatMap(group => group.items)
+  const filteredItems = stockFilter ? allItems.filter(item => item.item_is_active &&
+    item.stock_status === stockFilter) : allItems
+  const balancesPageCount = Math.max(1, Math.ceil(filteredItems.length / CURRENT_BALANCES_PAGE_SIZE))
   const currentBalancesPage = Math.min(balancesPage, balancesPageCount)
-  const balanceGroups = groupInventoryBalances(inventory.items)
-  const orderedItems = balanceGroups.flatMap(group => group.items)
-  const visibleItems = orderedItems.slice((currentBalancesPage - 1) * CURRENT_BALANCES_PAGE_SIZE, currentBalancesPage * CURRENT_BALANCES_PAGE_SIZE)
-  const visibleSet = new Set(visibleItems)
-  const visibleGroups = balanceGroups.map(group => ({ ...group, items: group.items.filter(item => visibleSet.has(item)) })).filter(group => group.items.length > 0)
+  const visibleItems = filteredItems.slice((currentBalancesPage - 1) * CURRENT_BALANCES_PAGE_SIZE, currentBalancesPage * CURRENT_BALANCES_PAGE_SIZE)
+  const visibleGroups = groupInventoryBalances(visibleItems)
+  const procurementItems = inventory.items.filter(item => item.item_is_active &&
+    (item.stock_status === 'low_stock' || item.stock_status === 'out_of_stock'))
+  const lowStockCount = inventory.items.filter(item => item.item_is_active && item.stock_status === 'low_stock').length
   const complete = (message: string) => { setSelectedItemId(null); setFeedback(message) }
   const manage = (item: InventoryBalance, panelId: string) => item.item_is_active ? <button type="button" aria-expanded={selectedItemId === item.inventory_item_id} aria-controls={panelId} className="min-h-9 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-teal-700 outline-none transition-colors hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2" onClick={() => { setFeedback(null); setSelectedItemId(item.inventory_item_id); setOperation('restock') }}>Manage</button> : <span className="text-xs text-slate-400">Unavailable</span>
   return <main className="min-w-0 px-4 py-7 sm:px-8 sm:py-8"><div className="mx-auto max-w-7xl space-y-6">
@@ -294,20 +300,41 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
       <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">View current stock, record branch inventory changes, and inspect movement integrity.</p></header>
     {feedback ? <StatusNotice tone="success" className="font-medium">{feedback}</StatusNotice> : null}
     <section className="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-5" aria-labelledby="branch-heading"><div className="grid gap-3 md:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)] md:items-end md:gap-6"><div><h2 id="branch-heading" className="text-sm font-bold text-[#17365d]">Branch scope</h2>
-      <label htmlFor="inventory-branch" className="sr-only">Inventory branch</label><span className="relative mt-2 block"><select id="inventory-branch" className={`${control} appearance-none pr-10`} value={selectedBranch ?? ''} onChange={e => { setSelectedItemId(null); setFeedback(null); setBalancesPage(1); router.push(url(e.target.value || null)) }}>
+      <label htmlFor="inventory-branch" className="sr-only">Inventory branch</label><span className="relative mt-2 block"><select id="inventory-branch" className={`${control} appearance-none pr-10`} value={selectedBranch ?? ''} onChange={e => { setSelectedItemId(null); setFeedback(null); setBalancesPage(1); setStockFilter(null); setProcurementOpen(false); router.push(url(e.target.value || null)) }}>
         <option value="">All branches</option>{inventory.branches.map(b => <option key={b.id} value={b.id}>{b.name} ({b.is_active ? 'active' : 'inactive'})</option>)}</select><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500"><svg viewBox="0 0 20 20" fill="currentColor" className="size-4"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" /></svg></span></span></div>
       <div className="flex min-w-0 items-start gap-3 rounded-lg border border-sky-100 bg-sky-50/70 px-3.5 py-3 text-slate-700"><span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-800">i</span><div className="min-w-0"><p className="text-sm font-semibold text-[#17365d]">{selectedBranch ? 'Branch selected' : 'All branches selected'}</p><p className="mt-0.5 text-sm leading-5 text-slate-600">{selectedBranch ? `Inventory management is enabled for ${selectedBranchName ?? 'the selected branch'}.` : 'Inventory data is displayed across all branches. Select a specific branch to manage inventory.'}</p></div></div></div>
     </section>
     <section aria-label="Current inventory summary" className="grid gap-3 sm:grid-cols-3">
       {[
         { label: 'Inventory Items', value: inventory.summary.balance_row_count, detail: 'Inventory records', kind: 'inventory' as const, rail: 'bg-teal-600', iconClass: 'bg-teal-50 text-teal-700 ring-teal-100 group-hover:bg-teal-100 group-hover:ring-teal-200' },
-        { label: 'Low Stock', value: inventory.summary.low_stock_count, detail: 'Items requiring attention', kind: 'warning' as const, rail: 'bg-amber-500', iconClass: 'bg-amber-50 text-amber-800 ring-amber-200 group-hover:bg-amber-100 group-hover:ring-amber-300' },
+        { label: 'Low Stock', value: lowStockCount, detail: 'Items requiring attention', kind: 'warning' as const, rail: 'bg-amber-500', iconClass: 'bg-amber-50 text-amber-800 ring-amber-200 group-hover:bg-amber-100 group-hover:ring-amber-300' },
         { label: 'Out of Stock', value: inventory.summary.out_of_stock_count, detail: 'Items currently unavailable', kind: 'critical' as const, rail: 'bg-red-500', iconClass: 'bg-red-50 text-red-700 ring-red-200 group-hover:bg-red-100 group-hover:ring-red-300' },
-      ].map(card => <article key={card.label} className={`${SUPER_ADMIN_STAT_CARD_SURFACE} min-h-32 px-5 py-4`}><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className={`h-6 w-1 shrink-0 rounded-full ${card.rail}`}/><h2 className="text-sm font-semibold text-slate-700">{card.label}</h2></div><span className={`flex size-9 items-center justify-center rounded-lg ${SUPER_ADMIN_STAT_ICON} ${card.iconClass}`}><SummaryIcon kind={card.kind} /></span></div>
-        <p className="mt-3 text-3xl font-extrabold tabular-nums text-[#17365d]">{card.value}</p><p className="mt-auto pt-1 text-xs font-medium text-slate-600">{card.detail}</p></article>)}
+      ].map(card => {
+        const content = <><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className={`h-6 w-1 shrink-0 rounded-full ${card.rail}`}/><h2 className="text-sm font-semibold text-slate-700">{card.label}</h2></div><span className={`flex size-9 items-center justify-center rounded-lg ${SUPER_ADMIN_STAT_ICON} ${card.iconClass}`}><SummaryIcon kind={card.kind} /></span></div>
+          <p className="mt-3 text-3xl font-extrabold tabular-nums text-[#17365d]">{card.value}</p><p className="mt-auto pt-1 text-xs font-medium text-slate-600">{card.detail}</p></>
+        if (card.kind === 'inventory') return <article key={card.label} className={`${SUPER_ADMIN_STAT_CARD_SURFACE} min-h-32 px-5 py-4`}>{content}</article>
+        const filter = card.kind === 'warning' ? 'low_stock' : 'out_of_stock'
+        return <button key={card.label} type="button" aria-pressed={stockFilter === filter}
+          onClick={() => { setStockFilter(current => current === filter ? null : filter); setBalancesPage(1); setSelectedItemId(null) }}
+          className={`${SUPER_ADMIN_STAT_CARD_SURFACE} group min-h-32 px-5 py-4 text-left transition hover:border-teal-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${stockFilter === filter ? 'ring-2 ring-teal-700' : ''}`}>
+          {content}
+        </button>
+      })}
     </section>
+    <div className="flex flex-wrap items-center gap-3">
+      {selectedBranch && <button type="button" onClick={() => setProcurementOpen(previous => !previous)}
+        aria-expanded={procurementOpen} className={button}>Contact Supplier</button>}
+      {stockFilter && <button type="button" onClick={() => { setStockFilter(null); setBalancesPage(1) }}
+        className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-teal-800 hover:bg-slate-50">
+        Clear {stockFilter === 'low_stock' ? 'Low Stock' : 'Out of Stock'} filter
+      </button>}
+    </div>
+    {selectedBranch && procurementOpen && <div className="max-w-2xl">
+      <SupplierProcurement branchName={selectedBranchName ?? 'Selected branch'} items={procurementItems}
+        onClose={() => setProcurementOpen(false)} />
+    </div>}
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="balances-heading"><div className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 id="balances-heading" className="text-xl font-bold text-[#17365d]">Current balances</h2><p className="mt-1 text-sm text-slate-500">{selectedBranchName ? `${selectedBranchName} inventory balances and stock status.` : 'Consolidated inventory balances and stock status across all branches.'}</p></div>
-      {inventory.items.length === 0 ? <div className="px-5 py-10 text-center"><p className="font-semibold text-slate-700">No inventory balances are available for this selection.</p></div> : <>{visibleGroups.map(group => <details key={group.key} open={group.key !== 'history'} className="border-t border-slate-200 first:border-t-0"><summary className="cursor-pointer rounded px-4 py-4 text-sm font-bold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 sm:px-5">{group.label}</summary><div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[58rem] table-fixed text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>
+      {filteredItems.length === 0 ? <div className="px-5 py-10 text-center"><p className="font-semibold text-slate-700">No inventory balances match this selection.</p></div> : <>{visibleGroups.map(group => <details key={group.key} open={group.key !== 'history'} className="border-t border-slate-200 first:border-t-0"><summary className="cursor-pointer rounded px-4 py-4 text-sm font-bold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 sm:px-5">{group.label}</summary><div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[58rem] table-fixed text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>
           {!selectedBranch && <th scope="col" className="w-[16%] px-5 py-3 font-semibold">Branch</th>}<th scope="col" className={`${selectedBranch ? 'w-[32%]' : 'w-[28%]'} px-5 py-3 font-semibold`}>Item</th>
           <th scope="col" className={`${selectedBranch ? 'w-[26%]' : 'w-[24%]'} px-5 py-3 font-semibold`}>On Hand</th><th scope="col" className={`${selectedBranch ? 'w-[14%]' : 'w-[16%]'} px-5 py-3 font-semibold`}>Minimum</th><th scope="col" className={`${selectedBranch ? 'w-[14%]' : 'w-[16%]'} px-5 py-3 font-semibold`}>Status</th>
           {selectedBranch && <th scope="col" className="w-[14%] px-5 py-3 font-semibold">Action</th>}</tr></thead><tbody className="divide-y divide-slate-200">{group.items.map(item => <InventoryOnHandProvider key={`${item.branch_id}:${item.inventory_item_id}`}><tr className="align-middle transition-colors hover:bg-slate-50/60">
@@ -316,7 +343,7 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
             <td className="px-5 py-3.5"><InventoryOnHand item={onHandItem(item)} /></td><td className="px-5 py-3.5"><span className="break-words font-semibold tabular-nums text-slate-700">{thresholdPresentation(item)}</span></td>
             <td className="px-5 py-3.5">{item.item_is_active ? <StockStatusBadge status={item.stock_status} /> : <span className="text-xs text-slate-500">History</span>}</td>{selectedBranch && <td className="px-5 py-3.5">{manage(item, `inventory-management-desktop-${item.inventory_item_id}`)}</td>}
           </tr><InventoryOnHandDetails item={onHandItem(item)} tableColumns={5} />{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <tr><td colSpan={5} className="p-0"><ManagementPanel item={item} panelId={`inventory-management-desktop-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /></td></tr> : null}</InventoryOnHandProvider>)}</tbody></table></div><div className="divide-y divide-slate-200 lg:hidden">{group.items.map(item => <InventoryOnHandProvider key={`${item.branch_id}:${item.inventory_item_id}`}><article><div className="px-4 py-4 sm:px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-bold text-[#17365d]">{item.display_name}</p><ItemState item={item} /></div>{item.item_is_active ? <StockStatusBadge status={item.stock_status} /> : <span className="text-xs text-slate-500">History</span>}</div>{!selectedBranch ? <p className="mt-3 text-sm font-medium text-slate-700">{item.branch_name}{!item.branch_is_active ? <span className="ml-2 text-xs font-normal text-slate-500">Inactive branch</span> : null}</p> : null}<dl className="mt-3 grid min-w-0 gap-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]"><div><dt className="text-xs text-slate-500">Category</dt><dd className="mt-1 font-medium text-slate-700">{humanLabel(item.category)}</dd></div><div><dt className="text-xs text-slate-500">On Hand</dt><dd className="mt-1 whitespace-pre-line break-words font-semibold leading-6 tabular-nums text-slate-900"><InventoryOnHand item={onHandItem(item)} /></dd></div><div><dt className="text-xs text-slate-500">Minimum</dt><dd className="mt-1 break-words font-semibold tabular-nums text-slate-700">{thresholdPresentation(item)}</dd></div></dl><InventoryOnHandDetails item={onHandItem(item)} />{selectedBranch ? <div className="mt-3">{manage(item, `inventory-management-mobile-${item.inventory_item_id}`)}</div> : null}</div>{selectedBranch && selectedItemId === item.inventory_item_id && requestKeys[item.inventory_item_id] ? <ManagementPanel item={item} panelId={`inventory-management-mobile-${item.inventory_item_id}`} operation={operation} requestKeys={requestKeys[item.inventory_item_id]} onOperationChange={setOperation} onClose={() => setSelectedItemId(null)} onSuccess={complete} /> : null}</article></InventoryOnHandProvider>)}</div></details>)}</>}
-      <PaginationControls page={currentBalancesPage} pageSize={CURRENT_BALANCES_PAGE_SIZE} total={inventory.items.length} label="Current balances" onChange={(nextPage) => { setSelectedItemId(null); setBalancesPage(nextPage) }} />
+      <PaginationControls page={currentBalancesPage} pageSize={CURRENT_BALANCES_PAGE_SIZE} total={filteredItems.length} label="Current balances" onChange={(nextPage) => { setSelectedItemId(null); setBalancesPage(nextPage) }} />
     </section>
     <section className={panel} aria-labelledby="ledger-heading"><h2 id="ledger-heading" className="text-xl font-bold text-[#17365d]">Movement History</h2>
       {transactions.items.length === 0 ? <div className="mt-3 rounded-lg bg-slate-50 px-4 py-4"><p className="text-sm font-medium text-slate-600">No inventory movements yet.</p></div> : <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>

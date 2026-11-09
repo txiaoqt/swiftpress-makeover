@@ -6,9 +6,11 @@ import { parseTransferCatalog, parseTransfers } from '../../../../lib/inventory/
 
 export async function readBranchTransfers() {
   const { supabase } = await requireBranchAdmin()
-  const [list, catalog] = await Promise.all([
-    supabase.rpc('get_interbranch_stock_requests'), supabase.rpc('get_interbranch_stock_catalog'),
+  const [list, requestCatalog] = await Promise.all([
+    supabase.rpc('get_interbranch_stock_requests'), supabase.rpc('get_interbranch_stock_request_catalog'),
   ])
+  const catalog = requestCatalog.error && ['PGRST202', '42883'].includes(requestCatalog.error.code)
+    ? await supabase.rpc('get_interbranch_stock_catalog') : requestCatalog
   if (list.error || catalog.error) throw new Error('SwiftPress could not load stock transfers.')
   return { transfers: parseTransfers(list.data), catalog: parseTransferCatalog(catalog.data) }
 }

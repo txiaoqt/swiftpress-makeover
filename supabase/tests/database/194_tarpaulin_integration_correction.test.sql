@@ -113,7 +113,6 @@ DECLARE visible_rows integer;
 BEGIN
   SELECT count(*) INTO visible_rows
   FROM (SELECT s.id FROM public.order_submissions s
-    JOIN public.profiles p ON p.id=s.customer_id
     WHERE s.id IN (
       '00000000-0000-4000-8000-000000194101'::uuid,
       '00000000-0000-4000-8000-000000194102'::uuid,

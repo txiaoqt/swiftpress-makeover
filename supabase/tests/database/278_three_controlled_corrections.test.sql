@@ -11,6 +11,17 @@ SELECT is((SELECT count(*)::int FROM information_schema.tables
 SELECT ok((SELECT relrowsecurity FROM pg_class
   WHERE oid='swiftpress_transfer_batches.requests'::regclass),
   'private batch identity table enables RLS');
+SELECT ok(NOT has_schema_privilege('anon','swiftpress_transfer_batches','USAGE')
+  AND NOT has_schema_privilege('authenticated','swiftpress_transfer_batches','USAGE'),
+  'private mapping schema is not exposed to browser roles');
+SELECT ok(NOT has_function_privilege('authenticated',
+  'swiftpress_transfer_batches.minimum_quantity(uuid)','EXECUTE'),
+  'global threshold helper is not callable by browser roles');
+SELECT is((SELECT count(*) FROM pg_auth_members m
+  WHERE m.member='postgres'::regrole AND m.grantor='postgres'::regrole
+    AND m.roleid IN ('swiftpress_transfer_owner'::regrole,
+                     'swiftpress_registered_order_owner'::regrole)),0::bigint,
+  'installer owner-role SET grants were revoked');
 SELECT ok(NOT has_table_privilege('authenticated','swiftpress_transfer_batches.requests','SELECT')
   AND NOT has_table_privilege('service_role','swiftpress_transfer_batches.requests','UPDATE'),
   'browser and service roles cannot mutate private batch rows');
@@ -75,16 +86,16 @@ SELECT is((SELECT (x->>'min_request_quantity')::numeric FROM
   jsonb_array_elements(public.get_interbranch_stock_request_catalog()->'items') x
   WHERE x->>'id'='00000000-0000-4000-8000-000000278022'),8::numeric,
   'Vinyl minimum is in its selected square-foot unit');
-SELECT throws_ok($SELECT public.request_interbranch_stock(
+SELECT throws_ok($$SELECT public.request_interbranch_stock(
   '00000000-0000-4000-8000-000000278001',
   '00000000-0000-4000-8000-000000278021','ream',2,
-  '00000000-0000-4000-8000-000000278101','Below global minimum')$,
+  '00000000-0000-4000-8000-000000278101','Below global minimum')$$,
   '22023',NULL::text,'legacy single-item RPC also enforces the new global request minimum');
 -- Selecting sheets instead of reams must not bypass the three-ream minimum.
-SELECT throws_ok($SELECT public.request_interbranch_stock(
+SELECT throws_ok($$SELECT public.request_interbranch_stock(
   '00000000-0000-4000-8000-000000278001',
   '00000000-0000-4000-8000-000000278021','sheet',3,
-  '00000000-0000-4000-8000-000000278104','Below minimum as sheets')$,
+  '00000000-0000-4000-8000-000000278104','Below minimum as sheets')$$,
   '22023',NULL::text,'base-unit stock requests cannot bypass the global minimum');
 SELECT throws_ok($$SELECT public.request_interbranch_stock_batch(
   '00000000-0000-4000-8000-000000278001',

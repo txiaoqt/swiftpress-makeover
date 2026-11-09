@@ -346,4 +346,7 @@ BEGIN
       'public.swiftpress_tarpaulin_inventory_preview(uuid)','EXECUTE')
  THEN RAISE EXCEPTION 'Correction postflight contract mismatch' USING ERRCODE='55000'; END IF;
 END $postflight$;
+-- Explicitly refresh the PostgREST function signature cache after adding RPCs.
+-- PostgreSQL delivers this notification only if the migration commits.
+NOTIFY pgrst, 'reload schema';
 COMMIT;

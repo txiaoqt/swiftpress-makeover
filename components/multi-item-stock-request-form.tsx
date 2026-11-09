@@ -8,8 +8,14 @@ import type { Catalog } from './inventory-transfer-workspace'
 type Line = { id: number; itemId: string; quantity: string }
 const positiveWhole = /^[1-9]\d{0,9}$/
 const control = 'mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-200'
-const label = (value: string) => value === 'square_foot' ? 'Square Feet' :
-  value === 'pack' ? 'Packages' : value.replaceAll('_',' ').replace(/\b\w/g, x => x.toUpperCase())
+const label = (value: string) => {
+  const names: Record<string, string> = {
+    ream: 'Reams', sheet: 'Sheets', piece: 'Pieces', bottle: 'Bottles',
+    pack: 'Packages', cartridge: 'Cartridges', square_foot: 'Square Feet',
+    meter: 'Meters', linear_foot: 'Linear Feet', milliliter: 'Milliliters',
+  }
+  return names[value] ?? value.replaceAll('_', ' ').replace(/\b\w/g, x => x.toUpperCase())
+}
 
 export function MultiItemStockRequestForm({ operationKey, catalog, branchId }: {
   operationKey: string; catalog: Catalog; branchId: string

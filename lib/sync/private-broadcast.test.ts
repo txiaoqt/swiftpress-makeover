@@ -317,3 +317,16 @@ test('switched browser session cannot join channels using stale server scope', a
   assert.deepEqual(fake.authTokens, [])
   manager.dispose()
 })
+
+test('repeated denied joins are bounded and do not retry forever', async () => {
+  const fake = fakeClient()
+  let errors = 0
+  const manager = subscription(fake.client, scope(), { error: () => { errors += 1 } })
+  await manager.start()
+  const channel = fake.channels.get(`swiftpress:branch:${branchA}`)!
+  for (let i = 0; i < 25; i++) channel.status('CHANNEL_ERROR')
+  assert.equal(errors, 5)
+  assert.equal(fake.removed.length, 1)
+  assert.equal(fake.authUnsubscribed, true)
+  manager.dispose()
+})

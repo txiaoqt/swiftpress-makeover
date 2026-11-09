@@ -134,11 +134,12 @@ BEGIN
       ORDER BY i.display_name,i.id) FROM public.inventory_items i WHERE i.is_active),'[]'::jsonb));
 END $catalog$;
 REVOKE ALL ON FUNCTION public.get_interbranch_stock_request_catalog() FROM PUBLIC,anon,authenticated,service_role;
+-- Authorize the public RPC while postgres still owns the function.
+GRANT EXECUTE ON FUNCTION public.get_interbranch_stock_request_catalog() TO authenticated;
 GRANT CREATE ON SCHEMA public TO swiftpress_registered_order_owner;
 ALTER FUNCTION public.get_interbranch_stock_request_catalog()
   OWNER TO swiftpress_registered_order_owner;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_registered_order_owner;
-GRANT EXECUTE ON FUNCTION public.get_interbranch_stock_request_catalog() TO authenticated;
 
 -- One atomic SQL transaction for all items. Every child uses the existing
 -- protected single-item request RPC so per-item events, units and authority
@@ -226,11 +227,11 @@ BEGIN
 END $batch$;
 REVOKE ALL ON FUNCTION public.request_interbranch_stock_batch(uuid,jsonb,uuid,text)
   FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.request_interbranch_stock_batch(uuid,jsonb,uuid,text) TO authenticated;
 GRANT CREATE ON SCHEMA public TO swiftpress_transfer_owner;
 ALTER FUNCTION public.request_interbranch_stock_batch(uuid,jsonb,uuid,text)
   OWNER TO swiftpress_transfer_owner;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_transfer_owner;
-GRANT EXECUTE ON FUNCTION public.request_interbranch_stock_batch(uuid,jsonb,uuid,text) TO authenticated;
 
 -- Append nullable grouping metadata to the existing transfer history RPC.
 -- Replace an existing protected function only as its original owner.
@@ -329,12 +330,11 @@ BEGIN
 END $preview$;
 REVOKE ALL ON FUNCTION public.swiftpress_tarpaulin_inventory_preview(uuid)
   FROM PUBLIC,anon,authenticated,service_role;
+-- The function's new owner automatically retains EXECUTE after the transfer.
 GRANT CREATE ON SCHEMA public TO swiftpress_registered_order_owner;
 ALTER FUNCTION public.swiftpress_tarpaulin_inventory_preview(uuid)
   OWNER TO swiftpress_registered_order_owner;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_registered_order_owner;
-GRANT EXECUTE ON FUNCTION public.swiftpress_tarpaulin_inventory_preview(uuid)
-  TO swiftpress_registered_order_owner;
 
 -- Replace only the obsolete queue inventory read. Preserve function owner,
 -- security mode, search_path, return type, grants and every other body statement.
@@ -375,6 +375,12 @@ BEGIN
  OR has_schema_privilege('swiftpress_transfer_owner','public','CREATE')
  OR has_schema_privilege('swiftpress_registered_order_owner','public','CREATE')
  OR has_function_privilege('authenticated',
+      'public.swiftpress_tarpaulin_inventory_preview(uuid)','EXECUTE')
+ OR NOT has_function_privilege('authenticated',
+      'public.get_interbranch_stock_request_catalog()','EXECUTE')
+ OR NOT has_function_privilege('authenticated',
+      'public.request_interbranch_stock_batch(uuid,jsonb,uuid,text)','EXECUTE')
+ OR NOT has_function_privilege('swiftpress_registered_order_owner',
       'public.swiftpress_tarpaulin_inventory_preview(uuid)','EXECUTE')
  OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
     WHERE oid='swiftpress_transfer_batches.minimum_quantity(uuid)'::regprocedure)

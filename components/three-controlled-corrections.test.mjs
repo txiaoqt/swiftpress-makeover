@@ -77,3 +77,19 @@ test('three-corrections migration preserves installer role boundaries and minimu
   assert.match(sql, /SET LOCAL ROLE swiftpress_registered_order_owner;\s*DO \$queue_patch\$/)
   assert.doesNotMatch(sql, /ALTER TABLE swiftpress_transfer_batches\.(requests|lines) OWNER/)
 })
+
+test('grants RPC execute before owner transfer and checks protected RPC privileges', () => {
+  const sql = read('supabase/migrations/20261201175000_three_controlled_corrections.sql')
+  const grantBeforeOwner = [
+    ['GRANT EXECUTE ON FUNCTION public.get_interbranch_stock_request_catalog() TO authenticated;',
+      'ALTER FUNCTION public.get_interbranch_stock_request_catalog()'],
+    ['GRANT EXECUTE ON FUNCTION public.request_interbranch_stock_batch(uuid,jsonb,uuid,text) TO authenticated;',
+      'ALTER FUNCTION public.request_interbranch_stock_batch(uuid,jsonb,uuid,text)'],
+  ]
+  for (const [grant, ownerChange] of grantBeforeOwner) {
+    assert.ok(sql.includes(grant), grant)
+    assert.ok(sql.indexOf(grant) < sql.indexOf(ownerChange), ownerChange)
+  }
+  assert.ok(sql.includes("NOT has_function_privilege('authenticated'"))
+  assert.ok(sql.includes("NOT has_function_privilege('swiftpress_registered_order_owner'"))
+})

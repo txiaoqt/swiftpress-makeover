@@ -23,9 +23,19 @@ SELECT is((SELECT count(*)::int FROM pg_enum WHERE enumtypid='public.inventory_t
 -- Isolated fixture and all calls roll back with this file.
 ALTER TABLE public.profiles DISABLE TRIGGER USER;
 UPDATE public.profiles SET is_active=false WHERE role='super_admin'::public.user_role AND is_active;
+-- This regression tests stock/queue behavior, not initial staff onboarding.
+-- The later protected onboarding guard intentionally forces newly inserted
+-- real branches inactive. Bootstrap only the synthetic fixture rows with the
+-- trigger disabled within this ROLLBACK-only transaction, then immediately
+-- restore it BEFORE any application RPC is exercised.
+ALTER TABLE public.branches DISABLE TRIGGER six_initial_branch_onboarding;
 INSERT INTO public.branches(id,name,address,is_active) VALUES
  ('00000000-0000-4000-8000-000000207001','MR04 Source','Source',true),
  ('00000000-0000-4000-8000-000000207002','MR04 Destination','Destination',true);
+ALTER TABLE public.branches ENABLE TRIGGER six_initial_branch_onboarding;
+SELECT ok((SELECT tgenabled='O' FROM pg_trigger
+  WHERE tgrelid='public.branches'::regclass AND tgname='six_initial_branch_onboarding'),
+  'protected branch onboarding trigger restored before behavior checks');
 INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
  ('00000000-0000-4000-8000-000000207011','authenticated','authenticated','mr04-source@example.invalid','',now(),'{}','{}',now(),now()),
  ('00000000-0000-4000-8000-000000207012','authenticated','authenticated','mr04-dest@example.invalid','',now(),'{}','{}',now(),now()),
@@ -51,6 +61,7 @@ VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207
  'system_adjustment',20,0,20,NULL,'mr04-207-opening','Isolated MR04 fixture opening',
  '{"source":"mr04_test_207"}'::jsonb);
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.request_interbranch_stock(
@@ -59,6 +70,7 @@ SELECT throws_ok($$SELECT public.request_interbranch_stock(
  '22023',NULL::text,'source and receiving branch cannot be the same');
 RESET ROLE;
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.request_interbranch_stock('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',1,gen_random_uuid())$$,'42501',NULL::text,'obsolete request cannot bypass mandatory remarks');
@@ -101,6 +113,7 @@ SELECT throws_ok($$SELECT public.decide_interbranch_stock(
  '42501',NULL::text,'requesting Branch Admin cannot decide');
 RESET ROLE;
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207013","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207013',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.decide_interbranch_stock(
@@ -122,6 +135,7 @@ INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transactio
 VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
  'system_adjustment',-5,20,15,NULL,'mr04-207-stock-fifteen','Isolated sufficient-stock fixture',
  '{"source":"mr04_test_231"}'::jsonb);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.decide_interbranch_stock(
@@ -196,6 +210,7 @@ INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transactio
 VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
  'system_adjustment',5,5,10,NULL,'mr04-207-stock-exact','Isolated exact-stock fixture',
  '{"source":"mr04_test_231"}'::jsonb);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
@@ -203,6 +218,7 @@ SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207111', 'QA request reason 207111')->>'status'),'requested',
  'requesting branch creates exact-stock request');
 RESET ROLE;
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.decide_interbranch_stock(
@@ -216,6 +232,7 @@ SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id=
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE metadata->>'transfer_id'=
  '00000000-0000-4000-8000-000000207111'),2::bigint,'exact-stock approval records two ledger movements');
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
@@ -223,6 +240,7 @@ SELECT is((public.request_interbranch_stock(
  '00000000-0000-4000-8000-000000207201', 'QA request reason 207201')->>'status'),'requested',
  'requesting branch creates rejection-path request');
 RESET ROLE;
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.decide_interbranch_stock(
@@ -244,6 +262,7 @@ SELECT is((SELECT recipient_profile_id FROM public.staff_notifications WHERE eve
  '00000000-0000-4000-8000-000000207012'::uuid,
  'the requesting branch active Branch Admin receives rejection notification');
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
@@ -259,6 +278,7 @@ INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transactio
 VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
  'system_adjustment',6,0,6,NULL,'mr04-207-stock-six','Isolated insufficient-stock fixture',
  '{"source":"mr04_test_231"}'::jsonb);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.decide_interbranch_stock(
@@ -287,6 +307,7 @@ SELECT is((SELECT count(*) FROM public.interbranch_stock_events WHERE transfer_i
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id=
  '00000000-0000-4000-8000-000000207302'),2::bigint,
  'automatic rejection notifies requester and Super Admin once each');
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.decide_interbranch_stock(
@@ -303,6 +324,7 @@ SELECT throws_ok($$SELECT public.decide_interbranch_stock(
  '23505',NULL::text,'operation identifier rejects a changed requested action');
 RESET ROLE;
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
@@ -318,6 +340,7 @@ INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transactio
 VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
  'system_adjustment',-6,6,0,NULL,'mr04-207-stock-zero','Isolated zero-stock fixture',
  '{"source":"mr04_test_231"}'::jsonb);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.decide_interbranch_stock(
@@ -328,6 +351,7 @@ RESET ROLE;
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE metadata->>'transfer_id'=
  '00000000-0000-4000-8000-000000207311'),0::bigint,'zero-stock rejection creates no transfer ledger movement');
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
@@ -346,6 +370,7 @@ BEGIN
 END $f$;
 CREATE TRIGGER mr04_test_reject_notification BEFORE INSERT ON public.staff_notifications
 FOR EACH ROW EXECUTE FUNCTION public.mr04_test_reject_notification();
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.decide_interbranch_stock(
@@ -353,6 +378,7 @@ SELECT throws_ok($$SELECT public.decide_interbranch_stock(
  '00000000-0000-4000-8000-000000207303',NULL)$$,
  'P0001',NULL::text,'required notification failure rolls back rejection');
 RESET ROLE;
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
@@ -368,6 +394,7 @@ INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transactio
 VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
  'system_adjustment',1,0,1,NULL,'mr04-207-stock-one','Isolated notification rollback fixture',
  '{"source":"mr04_test_231"}'::jsonb);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.decide_interbranch_stock(
@@ -398,17 +425,20 @@ SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id=
  '00000000-0000-4000-8000-000000207021'),20::numeric,
  'notification failure preserves destination balance');
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.cancel_interbranch_stock(
  '00000000-0000-4000-8000-000000207306','00000000-0000-4000-8000-000000207304',NULL)->>'status'),
  'cancelled','requesting Branch Admin may cancel a pending request');
 RESET ROLE;
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SELECT is((SELECT sum(transfer_dispatch) FROM public.vw_inventory_movement WHERE branch_id=
  '00000000-0000-4000-8000-000000207001' AND inventory_item_id=
  '00000000-0000-4000-8000-000000207021'),20::numeric,
  'source movement report classifies the atomic debit');
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SELECT is((SELECT sum(transfer_receipt) FROM public.vw_inventory_movement WHERE branch_id=
  '00000000-0000-4000-8000-000000207002' AND inventory_item_id=
@@ -424,6 +454,7 @@ SELECT is((SELECT branch_id FROM public.staff_notifications WHERE event_id='0000
 SELECT ok((SELECT data ?& ARRAY['request_id','decision','requesting_branch_id','fulfilling_branch_id','inventory_item_id','quantity_base','selected_quantity','decision_selected_quantity','selected_unit','deciding_actor_id','requesting_branch_name','fulfilling_branch_name','item_display_name','status','reason','rejection_code','rejection_reason'] FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106' AND recipient_profile_id='00000000-0000-4000-8000-000000207013'),'all rich decision payload fields retained');
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106'),2::bigint,'retries preserve one notification per eligible recipient');
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT lives_ok(format('SELECT public.request_interbranch_stock(%L,%L,%L,1,gen_random_uuid(),%L)',

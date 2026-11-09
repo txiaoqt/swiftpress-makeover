@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useState, type ReactNode } from 'react'
+import { Suspense, useRef, useState, type ReactNode } from 'react'
 
 import { verifyStaffBroadcastScope } from '../app/staff/broadcast-scope-action'
 import { verifySuperBroadcastScope } from '../app/super-admin/configuration/broadcast-scope-action'
@@ -20,6 +20,7 @@ function ActiveB3Route({ accountId, branchId, role, path, query, topics, childre
   const [client] = useState(createClient)
   const [scopeError, setScopeError] = useState(false)
   const [deliveryError, setDeliveryError] = useState(false)
+  const lastReportRefreshAt = useRef(0)
   const scope: PrivateBroadcastScope = {
     accountId, authRole: 'authenticated', profileRole: role, profileActive: true,
     branchId: role === 'branch_admin' ? branchId ?? null : null,
@@ -27,6 +28,22 @@ function ActiveB3Route({ accountId, branchId, role, path, query, topics, childre
   }
   const status = usePrivateBroadcastRefresh(client, scope, async signal => {
     try {
+      // Reporting aggregates are expensive. Collapse bursts into bounded, trailing
+      // refreshes rather than issuing a new report RPC for every queue/order hint.
+      // Do not throttle other routes, and never publish a refresh after scope loss.
+      if (path === '/staff/reports') {
+        const wait = Math.max(0, lastReportRefreshAt.current + 15_000 - Date.now())
+        if (wait > 0) {
+          await new Promise<void>(resolve => {
+            const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', finish); resolve() }
+            const timer = setTimeout(finish, wait)
+            signal.addEventListener('abort', finish, { once: true })
+            if (signal.aborted) finish()
+          })
+        }
+        if (signal.aborted) return
+        lastReportRefreshAt.current = Date.now()
+      }
       await publishProtectedRead(signal,
         () => role === 'branch_admin' ? verifyStaffBroadcastScope(accountId, branchId!) : verifySuperBroadcastScope(accountId),
         authorized => {

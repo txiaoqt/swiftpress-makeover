@@ -3,6 +3,13 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT no_plan();
 
+-- The isolated SQL-only QA clone lacks Storage API provisioning. Create only
+-- the private bucket needed by the frozen Tarpaulin fixtures. Everything is
+-- rolled back with this test. Existing buckets are never overwritten.
+INSERT INTO storage.buckets(id,name,public)
+VALUES ('order-files','order-files',false)
+ON CONFLICT (id) DO NOTHING;
+
 SELECT is((SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20261001122000'),1::bigint,'Tarpaulin correction migration applied once');
 SELECT is((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'),(CASE WHEN to_regclass('public.interbranch_stock_requests') IS NOT NULL AND to_regclass('public.interbranch_stock_events') IS NOT NULL
  AND EXISTS(SELECT 1 FROM pg_catalog.pg_class WHERE oid=to_regclass('public.interbranch_stock_requests') AND relkind='r')
@@ -19,9 +26,19 @@ SELECT ok(NOT has_function_privilege('anon','public.get_tarpaulin_revision_recor
 SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_registered_order_owner' AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[] FROM pg_proc WHERE oid='public.get_tarpaulin_revision_recording_state(uuid,text)'::regprocedure),'revision-state reader uses the protected order owner');
 SELECT ok((SELECT NOT public FROM storage.buckets WHERE id='order-files'),'order-files Storage bucket remains private');
 
+-- This regression tests stock/queue behavior, not initial staff onboarding.
+-- The later protected onboarding guard intentionally forces newly inserted
+-- real branches inactive. Bootstrap only the synthetic fixture rows with the
+-- trigger disabled within this ROLLBACK-only transaction, then immediately
+-- restore it BEFORE any application RPC is exercised.
+ALTER TABLE public.branches DISABLE TRIGGER six_initial_branch_onboarding;
 INSERT INTO public.branches(id,name,address,is_active) VALUES
 ('00000000-0000-4000-8000-000000194001','Tarpaulin Branch 194','Branch 194',true),
 ('00000000-0000-4000-8000-000000194002','Other Branch 194','Other 194',true);
+ALTER TABLE public.branches ENABLE TRIGGER six_initial_branch_onboarding;
+SELECT ok((SELECT tgenabled='O' FROM pg_trigger
+  WHERE tgrelid='public.branches'::regclass AND tgname='six_initial_branch_onboarding'),
+  'protected branch onboarding trigger restored before behavior checks');
 INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
 ('00000000-0000-4000-8000-000000194011','authenticated','authenticated','customer-194@example.invalid','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000194012','authenticated','authenticated','admin-194@example.invalid','',now(),'{}','{}',now(),now()),

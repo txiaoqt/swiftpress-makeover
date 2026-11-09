@@ -66,3 +66,14 @@ test('Tarpaulin compatibility migration is additive and does not rewrite histori
   assert.doesNotMatch(sql, /UPDATE\s+public\.branch_inventory\s+SET\s+quantity_on_hand/i)
   assert.doesNotMatch(sql, /ERRCODE='40001'/)
 })
+
+test('three-corrections migration preserves installer role boundaries and minimum unit safety', () => {
+  const sql = read('supabase/migrations/20261201175000_three_controlled_corrections.sql')
+  assert.match(sql, /GRANT REFERENCES\(id\) ON public\.interbranch_stock_requests TO swiftpress_transfer_owner/)
+  assert.match(sql, /REVOKE REFERENCES\(id\) ON public\.interbranch_stock_requests FROM swiftpress_transfer_owner/)
+  assert.match(sql, /REVOKE USAGE, CREATE ON SCHEMA swiftpress_transfer_batches FROM postgres/)
+  assert.match(sql, /IF NEW\.requested_base<v_required\*v_reporting_conversion THEN/)
+  assert.match(sql, /FROM public\.interbranch_stock_requests r\$before\$/)
+  assert.match(sql, /SET LOCAL ROLE swiftpress_registered_order_owner;\s*DO \$queue_patch\$/)
+  assert.doesNotMatch(sql, /ALTER TABLE swiftpress_transfer_batches\.(requests|lines) OWNER/)
+})

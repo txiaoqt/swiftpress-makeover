@@ -18,7 +18,13 @@ BEGIN
   END IF;
 END $preflight$;
 
+-- PostgreSQL 17 requires reviewed SET privilege on the assigned schema owner.
+-- All owner role switches below are transaction-scoped and reset explicitly.
 CREATE SCHEMA swiftpress_transfer_batches AUTHORIZATION swiftpress_transfer_owner;
+-- The private line mapping needs a foreign key to the existing postgres-owned
+-- transfer table. The temporary REFERENCES grant is revoked after creation.
+GRANT REFERENCES(id) ON public.interbranch_stock_requests TO swiftpress_transfer_owner;
+SET LOCAL ROLE swiftpress_transfer_owner;
 REVOKE ALL ON SCHEMA swiftpress_transfer_batches FROM PUBLIC;
 CREATE TABLE swiftpress_transfer_batches.requests (
   id uuid PRIMARY KEY,
@@ -32,7 +38,6 @@ CREATE TABLE swiftpress_transfer_batches.requests (
   CONSTRAINT batch_items_array CHECK (jsonb_typeof(items)='array' AND jsonb_array_length(items) BETWEEN 1 AND 100),
   CONSTRAINT batch_reason_length CHECK (char_length(reason) BETWEEN 1 AND 200)
 );
-ALTER TABLE swiftpress_transfer_batches.requests OWNER TO swiftpress_transfer_owner;
 ALTER TABLE swiftpress_transfer_batches.requests ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON swiftpress_transfer_batches.requests FROM PUBLIC, anon, authenticated, service_role;
 CREATE TABLE swiftpress_transfer_batches.lines (
@@ -41,9 +46,14 @@ CREATE TABLE swiftpress_transfer_batches.lines (
  item_position smallint NOT NULL CHECK(item_position BETWEEN 1 AND 100),
  UNIQUE(batch_id,item_position)
 );
-ALTER TABLE swiftpress_transfer_batches.lines OWNER TO swiftpress_transfer_owner;
 ALTER TABLE swiftpress_transfer_batches.lines ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON swiftpress_transfer_batches.lines FROM PUBLIC,anon,authenticated,service_role;
+-- Global minimums must see every active branch, not the caller's RLS-limited
+-- branch. Temporarily allow postgres to create a single fixed-path, narrowly
+-- callable threshold reader. USAGE is needed to attach its INSERT trigger.
+GRANT USAGE, CREATE ON SCHEMA swiftpress_transfer_batches TO postgres;
+RESET ROLE;
+REVOKE REFERENCES(id) ON public.interbranch_stock_requests FROM swiftpress_transfer_owner;
 
 -- The authoritative request minimum is the maximum configured base-unit stock
 -- threshold across active branches, converted exactly to the item's selected
@@ -67,30 +77,44 @@ BEGIN
   RETURN greatest(1,ceil(v_min/v_unit));
 END $min$;
 REVOKE ALL ON FUNCTION swiftpress_transfer_batches.minimum_quantity(uuid) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION swiftpress_transfer_batches.minimum_quantity(uuid) TO swiftpress_transfer_owner;
--- Restricted catalogue functions use the existing registered-order owner, not
--- PostgreSQL's all-access role. Only this role may resolve global thresholds.
-GRANT USAGE ON SCHEMA swiftpress_transfer_batches TO swiftpress_registered_order_owner;
+-- No direct customer, staff or service-role access to the privileged reader.
+-- Only the two protected SECURITY DEFINER owners may resolve global thresholds.
 GRANT EXECUTE ON FUNCTION swiftpress_transfer_batches.minimum_quantity(uuid)
-  TO swiftpress_registered_order_owner;
+  TO swiftpress_transfer_owner,swiftpress_registered_order_owner;
+SET LOCAL ROLE swiftpress_transfer_owner;
+GRANT USAGE ON SCHEMA swiftpress_transfer_batches TO swiftpress_registered_order_owner;
 
 -- Covers legacy single-item RPC callers as well as the new multi-item API;
 -- only future inserts are checked. No historical request is modified.
 CREATE FUNCTION swiftpress_transfer_batches.enforce_minimum()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $check$
-DECLARE v_required numeric;
+DECLARE v_required numeric; v_reporting_conversion numeric;
 BEGIN
   v_required:=swiftpress_transfer_batches.minimum_quantity(NEW.inventory_item_id);
-  IF NEW.selected_quantity<v_required THEN
+  -- Requests can use either reporting units (ream) or base units (sheet).
+  -- Compare normalized base quantities, never quantities in unlike units.
+  SELECT CASE WHEN i.reporting_unit IS NULL OR i.reporting_unit=i.base_unit
+    THEN 1 ELSE i.units_per_reporting_unit END INTO v_reporting_conversion
+  FROM public.inventory_items i WHERE i.id=NEW.inventory_item_id AND i.is_active;
+  IF v_reporting_conversion IS NULL OR v_reporting_conversion<=0 THEN
+    RAISE EXCEPTION 'Inventory request unit conversion unavailable' USING ERRCODE='22023';
+  END IF;
+  IF NEW.requested_base<v_required*v_reporting_conversion THEN
     RAISE EXCEPTION 'Requested quantity is below the globally consistent item minimum'
       USING ERRCODE='22023';
   END IF;
   RETURN NEW;
 END $check$;
 REVOKE ALL ON FUNCTION swiftpress_transfer_batches.enforce_minimum() FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION swiftpress_transfer_batches.enforce_minimum() TO postgres;
+RESET ROLE;
 CREATE TRIGGER swiftpress_interbranch_minimum_insert
   BEFORE INSERT ON public.interbranch_stock_requests
   FOR EACH ROW EXECUTE FUNCTION swiftpress_transfer_batches.enforce_minimum();
+-- Remove all temporary postgres grants on the private schema.
+SET LOCAL ROLE swiftpress_transfer_owner;
+REVOKE USAGE, CREATE ON SCHEMA swiftpress_transfer_batches FROM postgres;
+RESET ROLE;
 
 -- Branch-only catalog, retaining the legacy catalog contract for existing
 -- Super Admin and other readers. This is a read-only additive RPC.
@@ -209,6 +233,9 @@ REVOKE CREATE ON SCHEMA public FROM swiftpress_transfer_owner;
 GRANT EXECUTE ON FUNCTION public.request_interbranch_stock_batch(uuid,jsonb,uuid,text) TO authenticated;
 
 -- Append nullable grouping metadata to the existing transfer history RPC.
+-- Replace an existing protected function only as its original owner.
+GRANT CREATE ON SCHEMA public TO swiftpress_transfer_owner;
+SET LOCAL ROLE swiftpress_transfer_owner;
 DO $transfer_history$
 DECLARE def text; before_text text; after_text text; occurrences integer;
 BEGIN
@@ -218,15 +245,16 @@ BEGIN
   occurrences:=(length(def)-length(replace(def,before_text,'')))/length(before_text);
   IF occurrences<>1 THEN RAISE EXCEPTION 'Transfer history ID anchor mismatch' USING ERRCODE='55000'; END IF;
   def:=replace(def,before_text,after_text);
-  before_text:=$before$FROM public.interbranch_stock_requests r
- JOIN public.branches s$before$;
+  -- Match the stable FROM relation, not editor-dependent JOIN whitespace.
+  before_text:=$before$FROM public.interbranch_stock_requests r$before$;
   after_text:=$after$FROM public.interbranch_stock_requests r
- LEFT JOIN swiftpress_transfer_batches.lines bl ON bl.transfer_id=r.id
- JOIN public.branches s$after$;
+ LEFT JOIN swiftpress_transfer_batches.lines bl ON bl.transfer_id=r.id$after$;
   occurrences:=(length(def)-length(replace(def,before_text,'')))/length(before_text);
   IF occurrences<>1 THEN RAISE EXCEPTION 'Transfer history FROM anchor mismatch' USING ERRCODE='55000'; END IF;
   EXECUTE replace(def,before_text,after_text);
 END $transfer_history$;
+RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_transfer_owner;
 
 -- Correction #3: read-only projection matching the existing authoritative
 -- release-time legacy Hem Tape conversion and physical-ink requirements.
@@ -310,6 +338,8 @@ GRANT EXECUTE ON FUNCTION public.swiftpress_tarpaulin_inventory_preview(uuid)
 
 -- Replace only the obsolete queue inventory read. Preserve function owner,
 -- security mode, search_path, return type, grants and every other body statement.
+GRANT CREATE ON SCHEMA public TO swiftpress_registered_order_owner;
+SET LOCAL ROLE swiftpress_registered_order_owner;
 DO $queue_patch$
 DECLARE def text; old_body text; new_body text; occurrences integer;
 BEGIN
@@ -323,6 +353,8 @@ BEGIN
   IF occurrences<>1 THEN RAISE EXCEPTION 'Tarpaulin queue source anchor mismatch' USING ERRCODE='55000'; END IF;
   EXECUTE replace(def,old_body,new_body);
 END $queue_patch$;
+RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_registered_order_owner;
 
 DO $postflight$
 BEGIN
@@ -344,6 +376,18 @@ BEGIN
  OR has_schema_privilege('swiftpress_registered_order_owner','public','CREATE')
  OR has_function_privilege('authenticated',
       'public.swiftpress_tarpaulin_inventory_preview(uuid)','EXECUTE')
+ OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
+    WHERE oid='swiftpress_transfer_batches.minimum_quantity(uuid)'::regprocedure)
+    IS DISTINCT FROM 'postgres'
+ OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
+    WHERE oid='swiftpress_transfer_batches.enforce_minimum()'::regprocedure)
+    IS DISTINCT FROM 'swiftpress_transfer_owner'
+ OR has_function_privilege('authenticated',
+      'swiftpress_transfer_batches.minimum_quantity(uuid)','EXECUTE')
+ OR EXISTS(SELECT 1 FROM pg_namespace n CROSS JOIN LATERAL
+      aclexplode(coalesce(n.nspacl,'{}'::aclitem[])) a
+      WHERE n.nspname='swiftpress_transfer_batches'
+        AND a.grantee='postgres'::regrole AND a.privilege_type IN ('CREATE','USAGE'))
  THEN RAISE EXCEPTION 'Correction postflight contract mismatch' USING ERRCODE='55000'; END IF;
 END $postflight$;
 -- Explicitly refresh the PostgREST function signature cache after adding RPCs.

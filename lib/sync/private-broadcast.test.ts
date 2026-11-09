@@ -52,9 +52,15 @@ function fakeClient(accountId = accountA) {
   const removed: FakeChannel[] = []
   let authChange: ((event: string, session: { user: { id: string } } | null) => void) | null = null
   let authUnsubscribed = false
+  let sessionAccountId = accountId
+  const authTokens: string[] = []
   const client = {
+    realtime: {
+      async setAuth(token: string) { authTokens.push(token) },
+    },
     auth: {
       async getUser() { return { data: { user: { id: accountId } }, error: null } },
+      async getSession() { return { data: { session: { user: { id: sessionAccountId }, access_token: 'test-token-' + sessionAccountId } }, error: null } },
       onAuthStateChange(callback: typeof authChange) {
         authChange = callback
         return { data: { subscription: { unsubscribe() { authUnsubscribed = true } } } }
@@ -71,6 +77,8 @@ function fakeClient(accountId = accountA) {
   return {
     client: client as unknown as PrivateBroadcastClient, channels, removed,
     authEvent(event: string, id: string | null) { authChange?.(event, id ? { user: { id } } : null) },
+    setSessionAccountId(id: string) { sessionAccountId = id },
+    get authTokens() { return authTokens },
     get authUnsubscribed() { return authUnsubscribed },
   }
 }
@@ -286,5 +294,26 @@ test('Super Admin order hints refresh once and reject unrelated payload features
   channel.emit(invalidation('orders'))
   channel.emit(invalidation('notifications', 'f5019132-6fae-403a-b9b2-701ff54a2b0c'))
   assert.equal(refreshes, 1)
+  manager.dispose()
+})
+
+test('private channels receive the current account token before join', async () => {
+  const fake = fakeClient()
+  const manager = subscription(fake.client)
+  await manager.start()
+  assert.deepEqual(fake.authTokens, ['test-token-' + accountA])
+  assert.equal(fake.channels.size, 1)
+  manager.dispose()
+})
+
+test('switched browser session cannot join channels using stale server scope', async () => {
+  const fake = fakeClient()
+  fake.setSessionAccountId(branchB)
+  let lost = 0
+  const manager = subscription(fake.client, scope(), { lost: () => { lost += 1 } })
+  await manager.start()
+  assert.equal(lost, 1)
+  assert.equal(fake.channels.size, 0)
+  assert.deepEqual(fake.authTokens, [])
   manager.dispose()
 })

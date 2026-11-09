@@ -122,12 +122,12 @@ BEGIN
   -- MATERIALIZED snapshot. Keep unmatched receipt rows in overall counts,
   -- but exclude them from the order-type partition (as the original JOIN did).
   WITH scoped_receipts AS MATERIALIZED (
-    SELECT order_id, amount, method FROM public.vw_mr08_verified_receipts
+    SELECT id, order_id, amount, method FROM public.vw_mr08_verified_receipts
     WHERE branch_id = v_branch_id AND category = 'operating'
       AND paid_at >= v_start_at AND paid_at < v_end_at
   )
   SELECT COALESCE(pg_catalog.sum(receipt.amount),0::numeric),
-    pg_catalog.count(*),
+    pg_catalog.count(receipt.id),
     pg_catalog.jsonb_build_object(
       'cash', COALESCE(pg_catalog.sum(receipt.amount) FILTER (WHERE receipt.method='cash'),0::numeric),
       'gcash_counter', COALESCE(pg_catalog.sum(receipt.amount) FILTER (WHERE receipt.method='gcash_counter'),0::numeric),

@@ -93,8 +93,15 @@ BEGIN
        'swiftpress_transfer_batches.child_id(uuid,uuid)','EXECUTE')
     OR has_schema_privilege('swiftpress_transfer_owner','extensions','USAGE')
     OR has_schema_privilege('swiftpress_transfer_owner','public','CREATE')
-    OR has_schema_privilege('postgres','swiftpress_transfer_batches','CREATE')
-    OR has_schema_privilege('postgres','swiftpress_transfer_batches','USAGE')
+    -- postgres inherits pg_read_all_data (schema USAGE without direct ACL).
+    -- Inspect the explicit grants instead of effective privileges so a
+    -- system-level read privilege is not misclassified as leaked installer
+    -- authority. This is the same check as the installed 175000 migration.
+    OR EXISTS(SELECT 1 FROM pg_namespace n CROSS JOIN LATERAL
+        aclexplode(coalesce(n.nspacl,'{}'::aclitem[])) a
+        WHERE n.nspname='swiftpress_transfer_batches'
+          AND a.grantee='postgres'::regrole
+          AND a.privilege_type IN ('CREATE','USAGE'))
     OR EXISTS(SELECT 1 FROM pg_auth_members m WHERE m.member='postgres'::regrole
         AND m.grantor='postgres'::regrole
         AND m.roleid='swiftpress_transfer_owner'::regrole)

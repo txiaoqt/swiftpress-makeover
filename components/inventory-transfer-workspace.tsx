@@ -9,7 +9,7 @@ import type { TransferActionState } from '../lib/inventory/transfer-actions'
 import { MultiItemStockRequestForm } from './multi-item-stock-request-form'
 
 export type Transfer = {
-  id: string; source_branch_id: string; source_branch_name: string
+  id: string; batch_id: string | null; source_branch_id: string; source_branch_name: string
   destination_branch_id: string; destination_branch_name: string
   inventory_item_id: string; item_name: string; selected_unit: string; selected_quantity: number
   base_unit: string; conversion: number; requested_base: number; approved_base: number
@@ -89,6 +89,13 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
 }
 
 export function InventoryTransferWorkspace({ role, branchId, transfers, catalog, requestKey, operationKeys }: Props) {
+  const groups = new Map<string, { id: string; batch: boolean; items: Transfer[] }>()
+  for (const transfer of transfers) {
+    const id = transfer.batch_id ?? transfer.id
+    const group = groups.get(id) ?? { id, batch: transfer.batch_id !== null, items: [] }
+    group.items.push(transfer)
+    groups.set(id, group)
+  }
   return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
     <div className="mx-auto max-w-6xl space-y-6">
       <header><Link href={role === 'branch' ? '/staff/inventory' : '/super-admin/inventory'} className="mb-4 inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">Back to Inventory</Link>
@@ -100,7 +107,11 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
       <section aria-label="Transfer history" className="space-y-4">
         <h2 className="text-xl font-bold text-[#19285f]">Requests and transfers</h2>
         {transfers.length === 0 && <p className="rounded-xl bg-white p-5 text-slate-600">No transfer requests are available.</p>}
-        {transfers.map(transfer => {
+        {[...groups.values()].map(group => <section key={group.id} className="space-y-3">
+          {group.batch && <h3 className="rounded-lg bg-teal-50 p-3 font-bold text-[#123f5b]">
+            Stock request · {group.items.length} inventory {group.items.length === 1 ? 'item' : 'items'}
+          </h3>}
+          {group.items.map(transfer => {
           const operations = role === 'super' ? []
             : transfer.status === 'requested' && transfer.source_branch_id === branchId ? ['decide']
               : transfer.status === 'requested' && transfer.destination_branch_id === branchId ? ['cancel'] : []
@@ -121,7 +132,8 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
                   {event.reason && ` · ${event.reason}`}{event.evidence_reference && ` · Reference: ${event.evidence_reference}`}</li>)}</ol>
             </details>
           </article>
-        })}
+          })}
+        </section>)}
       </section>
     </div>
   </main>

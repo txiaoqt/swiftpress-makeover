@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import ts from 'typescript'
+
+const files = [
+  'components/multi-item-stock-request-form.tsx',
+  'components/inventory-transfer-workspace.tsx',
+  'components/super-admin/supplier-procurement.tsx',
+  'components/super-admin/inventory-administration.tsx',
+  'lib/inventory/transfer-read.ts',
+  'lib/inventory/transfer-actions.ts',
+  'app/staff/inventory/transfers/page.tsx',
+  'app/staff/inventory/transfers/actions.ts',
+]
+const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
+
+test('controlled corrections TypeScript/TSX parses without syntax diagnostics', () => {
+  for (const file of files) {
+    const output = ts.transpileModule(read(file), {
+      fileName: file,
+      reportDiagnostics: true,
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
+        jsx: ts.JsxEmit.Preserve },
+    })
+    const errors = (output.diagnostics ?? []).filter(d => d.category === ts.DiagnosticCategory.Error)
+    assert.deepEqual(errors.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')), [], file)
+  }
+})
+
+test('multi-item requests use a single batch RPC with per-item unit and minimum validation', () => {
+  const ui = read('components/multi-item-stock-request-form.tsx')
+  const server = read('lib/inventory/transfer-actions.ts')
+  assert.match(ui, /Add Another Item/)
+  assert.match(ui, /Minimum request:/)
+  assert.match(ui, /Reason \/ Remarks \(required\)/)
+  assert.match(ui, /Request Stock/)
+  assert.match(ui, /new Set\(lines\.map\(line => line\.itemId\)\)/)
+  assert.match(server, /request_interbranch_stock_batch/)
+  assert.match(server, /const seen = new Set<string>/)
+  assert.match(server, /The multi-item request result could not be confirmed/)
+})
+
+test('supplier procurement remains manual, editable, and branch scoped', () => {
+  const form = read('components/super-admin/supplier-procurement.tsx')
+  const inventory = read('components/super-admin/inventory-administration.tsx')
+  assert.match(form, /Contact Supplier/)
+  assert.match(form, /Open in Gmail/)
+  assert.match(form, /https:\/\/mail\.google\.com\/mail\//)
+  assert.match(form, /const requested = items\.filter/)
+  assert.doesNotMatch(form, /&to=/)
+  assert.doesNotMatch(form, /fetch\(|supabase\.rpc\(/)
+  assert.match(inventory, /stockFilter/)
+  assert.match(inventory, /scrollIntoView/)
+  assert.match(inventory, /selectedBranch && procurementOpen/)
+})
+
+test('Tarpaulin compatibility migration is additive and does not rewrite historical snapshots', () => {
+  const sql = read('supabase/migrations/20261201175000_three_controlled_corrections.sql')
+  assert.match(sql, /swiftpress_tarpaulin_inventory_preview/)
+  assert.match(sql, /tarpaulin_physical_provisional/)
+  assert.match(sql, /tarpaulin_hem_tape_meter/)
+  assert.match(sql, /0\.3048/)
+  assert.match(sql, /swiftpress_transfer_batches\\.lines/)
+  assert.doesNotMatch(sql, /UPDATE\s+public\.orders\s+SET\s+pricing_snapshot/i)
+  assert.doesNotMatch(sql, /UPDATE\s+public\.branch_inventory\s+SET\s+quantity_on_hand/i)
+  assert.doesNotMatch(sql, /ERRCODE='40001'/)
+})

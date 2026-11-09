@@ -48,7 +48,9 @@ export function parseTransfers(value: unknown): Transfer[] {
         quantity_base: event.quantity_base, reason: event.reason,
         evidence_reference: event.evidence_reference, created_at: event.created_at } as Transfer['events'][number]
     })
-    return { id: entry.id, source_branch_id: entry.source_branch_id, source_branch_name: entry.source_branch_name,
+    if (entry.batch_id !== undefined && entry.batch_id !== null && !str(entry.batch_id))
+      throw new Error('Invalid batch grouping identifier.')
+    return { id: entry.id, batch_id: entry.batch_id ?? null, source_branch_id: entry.source_branch_id, source_branch_name: entry.source_branch_name,
       destination_branch_id: entry.destination_branch_id, destination_branch_name: entry.destination_branch_name,
       inventory_item_id: entry.inventory_item_id, item_name: entry.item_name, selected_unit: entry.selected_unit,
       selected_quantity: entry.selected_quantity, base_unit: entry.base_unit, conversion: entry.conversion,

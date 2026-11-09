@@ -35,6 +35,15 @@ CREATE TABLE swiftpress_transfer_batches.requests (
 ALTER TABLE swiftpress_transfer_batches.requests OWNER TO swiftpress_transfer_owner;
 ALTER TABLE swiftpress_transfer_batches.requests ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON swiftpress_transfer_batches.requests FROM PUBLIC, anon, authenticated, service_role;
+CREATE TABLE swiftpress_transfer_batches.lines (
+ transfer_id uuid PRIMARY KEY REFERENCES public.interbranch_stock_requests(id) ON DELETE RESTRICT,
+ batch_id uuid NOT NULL REFERENCES swiftpress_transfer_batches.requests(id) ON DELETE RESTRICT,
+ item_position smallint NOT NULL CHECK(item_position BETWEEN 1 AND 100),
+ UNIQUE(batch_id,item_position)
+);
+ALTER TABLE swiftpress_transfer_batches.lines OWNER TO swiftpress_transfer_owner;
+ALTER TABLE swiftpress_transfer_batches.lines ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON swiftpress_transfer_batches.lines FROM PUBLIC,anon,authenticated,service_role;
 
 -- The authoritative request minimum is the maximum configured base-unit stock
 -- threshold across active branches, converted exactly to the item's selected
@@ -59,6 +68,11 @@ BEGIN
 END $min$;
 REVOKE ALL ON FUNCTION swiftpress_transfer_batches.minimum_quantity(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION swiftpress_transfer_batches.minimum_quantity(uuid) TO swiftpress_transfer_owner;
+-- Restricted catalogue functions use the existing registered-order owner, not
+-- PostgreSQL's all-access role. Only this role may resolve global thresholds.
+GRANT USAGE ON SCHEMA swiftpress_transfer_batches TO swiftpress_registered_order_owner;
+GRANT EXECUTE ON FUNCTION swiftpress_transfer_batches.minimum_quantity(uuid)
+  TO swiftpress_registered_order_owner;
 
 -- Covers legacy single-item RPC callers as well as the new multi-item API;
 -- only future inserts are checked. No historical request is modified.
@@ -96,6 +110,10 @@ BEGIN
       ORDER BY i.display_name,i.id) FROM public.inventory_items i WHERE i.is_active),'[]'::jsonb));
 END $catalog$;
 REVOKE ALL ON FUNCTION public.get_interbranch_stock_request_catalog() FROM PUBLIC,anon,authenticated,service_role;
+GRANT CREATE ON SCHEMA public TO swiftpress_registered_order_owner;
+ALTER FUNCTION public.get_interbranch_stock_request_catalog()
+  OWNER TO swiftpress_registered_order_owner;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_registered_order_owner;
 GRANT EXECUTE ON FUNCTION public.get_interbranch_stock_request_catalog() TO authenticated;
 
 -- One atomic SQL transaction for all items. Every child uses the existing
@@ -111,7 +129,7 @@ DECLARE
   v_seen uuid[]:='{}'::uuid[]; v_id uuid; v_item_id uuid;
   v_item_text text; v_unit text; v_qty text; v_reason text;
   v_row swiftpress_transfer_batches.requests%ROWTYPE;
-  v_child_result jsonb; v_items jsonb:='[]'::jsonb; v_result jsonb;
+  v_child_result jsonb; v_items jsonb:='[]'::jsonb; v_result jsonb; v_position integer:=0;
 BEGIN
   IF p_request_id IS NULL OR p_source_branch_id IS NULL OR v_actor IS NULL
      OR NOT public.is_branch_admin_for(v_destination) THEN
@@ -171,6 +189,9 @@ BEGIN
     IF v_child_result->>'id' IS DISTINCT FROM v_id::text
        OR v_child_result->>'status' IS DISTINCT FROM 'requested' THEN
       RAISE EXCEPTION 'Child stock request outcome not confirmed' USING ERRCODE='55000'; END IF;
+    v_position:=v_position+1;
+    INSERT INTO swiftpress_transfer_batches.lines(transfer_id,batch_id,item_position)
+      VALUES(v_id,p_request_id,v_position);
     v_items:=v_items||jsonb_build_array(jsonb_build_object(
       'id',v_id,'inventory_item_id',v_item_id,'status','requested'));
   END LOOP;
@@ -186,6 +207,26 @@ ALTER FUNCTION public.request_interbranch_stock_batch(uuid,jsonb,uuid,text)
   OWNER TO swiftpress_transfer_owner;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_transfer_owner;
 GRANT EXECUTE ON FUNCTION public.request_interbranch_stock_batch(uuid,jsonb,uuid,text) TO authenticated;
+
+-- Append nullable grouping metadata to the existing transfer history RPC.
+DO $transfer_history$
+DECLARE def text; before_text text; after_text text; occurrences integer;
+BEGIN
+  def:=replace(pg_get_functiondef('public.get_interbranch_stock_requests()'::regprocedure),chr(13),'');
+  before_text:=$before$'id',r.id,'source_branch_id'$before$;
+  after_text:=$after$'id',r.id,'batch_id',bl.batch_id,'source_branch_id'$after$;
+  occurrences:=(length(def)-length(replace(def,before_text,'')))/length(before_text);
+  IF occurrences<>1 THEN RAISE EXCEPTION 'Transfer history ID anchor mismatch' USING ERRCODE='55000'; END IF;
+  def:=replace(def,before_text,after_text);
+  before_text:=$before$FROM public.interbranch_stock_requests r
+ JOIN public.branches s$before$;
+  after_text:=$after$FROM public.interbranch_stock_requests r
+ LEFT JOIN swiftpress_transfer_batches.lines bl ON bl.transfer_id=r.id
+ JOIN public.branches s$after$;
+  occurrences:=(length(def)-length(replace(def,before_text,'')))/length(before_text);
+  IF occurrences<>1 THEN RAISE EXCEPTION 'Transfer history FROM anchor mismatch' USING ERRCODE='55000'; END IF;
+  EXECUTE replace(def,before_text,after_text);
+END $transfer_history$;
 
 -- Correction #3: read-only projection matching the existing authoritative
 -- release-time legacy Hem Tape conversion and physical-ink requirements.
@@ -260,6 +301,10 @@ BEGIN
 END $preview$;
 REVOKE ALL ON FUNCTION public.swiftpress_tarpaulin_inventory_preview(uuid)
   FROM PUBLIC,anon,authenticated,service_role;
+GRANT CREATE ON SCHEMA public TO swiftpress_registered_order_owner;
+ALTER FUNCTION public.swiftpress_tarpaulin_inventory_preview(uuid)
+  OWNER TO swiftpress_registered_order_owner;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_registered_order_owner;
 GRANT EXECUTE ON FUNCTION public.swiftpress_tarpaulin_inventory_preview(uuid)
   TO swiftpress_registered_order_owner;
 
@@ -287,9 +332,18 @@ BEGIN
      WHERE oid='public.request_interbranch_stock_batch(uuid,jsonb,uuid,text)'::regprocedure)
      IS DISTINCT FROM 'swiftpress_transfer_owner'
  OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
+     WHERE oid='public.get_interbranch_stock_request_catalog()'::regprocedure)
+     IS DISTINCT FROM 'swiftpress_registered_order_owner'
+ OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
+     WHERE oid='public.swiftpress_tarpaulin_inventory_preview(uuid)'::regprocedure)
+     IS DISTINCT FROM 'swiftpress_registered_order_owner'
+ OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
      WHERE oid='public.get_branch_tarpaulin_queue()'::regprocedure)
      IS DISTINCT FROM 'swiftpress_registered_order_owner'
  OR has_schema_privilege('swiftpress_transfer_owner','public','CREATE')
+ OR has_schema_privilege('swiftpress_registered_order_owner','public','CREATE')
+ OR has_function_privilege('authenticated',
+      'public.swiftpress_tarpaulin_inventory_preview(uuid)','EXECUTE')
  THEN RAISE EXCEPTION 'Correction postflight contract mismatch' USING ERRCODE='55000'; END IF;
 END $postflight$;
 COMMIT;

@@ -130,5 +130,33 @@ SELECT is((SELECT sum(quantity_on_hand) FROM public.branch_inventory WHERE
  branch_id IN ('00000000-0000-4000-8000-000000278001','00000000-0000-4000-8000-000000278002')
  AND inventory_item_id IN ('00000000-0000-4000-8000-000000278021','00000000-0000-4000-8000-000000278022')),0::numeric,
  'request creation does not alter physical inventory');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000278012',true);
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM jsonb_array_elements(public.get_interbranch_stock_requests()) record
+  WHERE record->>'batch_id'='00000000-0000-4000-8000-000000278103'),2::bigint,
+  'branch history displays two inventory lines under one request group');
+RESET ROLE;
+SELECT ok((SELECT relrowsecurity FROM pg_class
+  WHERE oid='swiftpress_transfer_batches.lines'::regclass),
+  'private grouped transfer mapping enforces RLS');
+SELECT ok(NOT has_table_privilege('authenticated','swiftpress_transfer_batches.lines','SELECT')
+  AND NOT has_table_privilege('service_role','swiftpress_transfer_batches.lines','SELECT'),
+  'group mapping is not directly exposed to browser or service role');
+SELECT is((SELECT count(*) FROM swiftpress_transfer_batches.lines WHERE
+  batch_id='00000000-0000-4000-8000-000000278103'),2::bigint,
+  'multi-item request records two immutable lines for one request');
+SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_registered_order_owner'
+  FROM pg_proc WHERE oid='public.get_interbranch_stock_request_catalog()'::regprocedure),
+  'new stock catalog runs under existing registered-order owner');
+SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_registered_order_owner'
+  FROM pg_proc WHERE oid='public.swiftpress_tarpaulin_inventory_preview(uuid)'::regprocedure),
+  'Tarpaulin preview uses the existing restricted order owner');
+SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_transfer_owner'
+  AND position('swiftpress_transfer_batches.lines' IN prosrc)>0
+  FROM pg_proc WHERE oid='public.get_interbranch_stock_requests()'::regprocedure),
+  'transfer history exposes grouped line mapping under existing transfer role');
+SELECT ok(NOT has_schema_privilege('swiftpress_transfer_owner','public','CREATE')
+  AND NOT has_schema_privilege('swiftpress_registered_order_owner','public','CREATE'),
+  'temporary schema creation grants are not retained');
 SELECT * FROM finish();
 ROLLBACK;

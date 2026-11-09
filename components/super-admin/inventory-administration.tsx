@@ -277,6 +277,7 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
   const [balancesPage, setBalancesPage] = useState(1)
   const [stockFilter, setStockFilter] = useState<'low_stock' | 'out_of_stock' | null>(null)
   const [procurementOpen, setProcurementOpen] = useState(false)
+  const balancesRef = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!feedback) return
     const timeout = window.setTimeout(() => setFeedback(null), 5000)
@@ -310,12 +311,12 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
         { label: 'Low Stock', value: lowStockCount, detail: 'Items requiring attention', kind: 'warning' as const, rail: 'bg-amber-500', iconClass: 'bg-amber-50 text-amber-800 ring-amber-200 group-hover:bg-amber-100 group-hover:ring-amber-300' },
         { label: 'Out of Stock', value: inventory.summary.out_of_stock_count, detail: 'Items currently unavailable', kind: 'critical' as const, rail: 'bg-red-500', iconClass: 'bg-red-50 text-red-700 ring-red-200 group-hover:bg-red-100 group-hover:ring-red-300' },
       ].map(card => {
-        const content = <><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className={`h-6 w-1 shrink-0 rounded-full ${card.rail}`}/><h2 className="text-sm font-semibold text-slate-700">{card.label}</h2></div><span className={`flex size-9 items-center justify-center rounded-lg ${SUPER_ADMIN_STAT_ICON} ${card.iconClass}`}><SummaryIcon kind={card.kind} /></span></div>
-          <p className="mt-3 text-3xl font-extrabold tabular-nums text-[#17365d]">{card.value}</p><p className="mt-auto pt-1 text-xs font-medium text-slate-600">{card.detail}</p></>
+        const content = <><span className="flex items-center justify-between gap-3"><span className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className={`h-6 w-1 shrink-0 rounded-full ${card.rail}`}/><span className="text-sm font-semibold text-slate-700">{card.label}</span></span><span className={`flex size-9 items-center justify-center rounded-lg ${SUPER_ADMIN_STAT_ICON} ${card.iconClass}`}><SummaryIcon kind={card.kind} /></span></span>
+          <span className="mt-3 block text-3xl font-extrabold tabular-nums text-[#17365d]">{card.value}</span><span className="mt-auto block pt-1 text-xs font-medium text-slate-600">{card.detail}</span></>
         if (card.kind === 'inventory') return <article key={card.label} className={`${SUPER_ADMIN_STAT_CARD_SURFACE} min-h-32 px-5 py-4`}>{content}</article>
         const filter = card.kind === 'warning' ? 'low_stock' : 'out_of_stock'
         return <button key={card.label} type="button" aria-pressed={stockFilter === filter}
-          onClick={() => { setStockFilter(current => current === filter ? null : filter); setBalancesPage(1); setSelectedItemId(null) }}
+          onClick={() => { setStockFilter(current => current === filter ? null : filter); setBalancesPage(1); setSelectedItemId(null); balancesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
           className={`${SUPER_ADMIN_STAT_CARD_SURFACE} group min-h-32 px-5 py-4 text-left transition hover:border-teal-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${stockFilter === filter ? 'ring-2 ring-teal-700' : ''}`}>
           {content}
         </button>
@@ -333,7 +334,7 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
       <SupplierProcurement branchName={selectedBranchName ?? 'Selected branch'} items={procurementItems}
         onClose={() => setProcurementOpen(false)} />
     </div>}
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="balances-heading"><div className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 id="balances-heading" className="text-xl font-bold text-[#17365d]">Current balances</h2><p className="mt-1 text-sm text-slate-500">{selectedBranchName ? `${selectedBranchName} inventory balances and stock status.` : 'Consolidated inventory balances and stock status across all branches.'}</p></div>
+    <section ref={balancesRef} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="balances-heading"><div className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 id="balances-heading" className="text-xl font-bold text-[#17365d]">Current balances</h2><p className="mt-1 text-sm text-slate-500">{selectedBranchName ? `${selectedBranchName} inventory balances and stock status.` : 'Consolidated inventory balances and stock status across all branches.'}</p></div>
       {filteredItems.length === 0 ? <div className="px-5 py-10 text-center"><p className="font-semibold text-slate-700">No inventory balances match this selection.</p></div> : <>{visibleGroups.map(group => <details key={group.key} open={group.key !== 'history'} className="border-t border-slate-200 first:border-t-0"><summary className="cursor-pointer rounded px-4 py-4 text-sm font-bold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 sm:px-5">{group.label}</summary><div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[58rem] table-fixed text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>
           {!selectedBranch && <th scope="col" className="w-[16%] px-5 py-3 font-semibold">Branch</th>}<th scope="col" className={`${selectedBranch ? 'w-[32%]' : 'w-[28%]'} px-5 py-3 font-semibold`}>Item</th>
           <th scope="col" className={`${selectedBranch ? 'w-[26%]' : 'w-[24%]'} px-5 py-3 font-semibold`}>On Hand</th><th scope="col" className={`${selectedBranch ? 'w-[14%]' : 'w-[16%]'} px-5 py-3 font-semibold`}>Minimum</th><th scope="col" className={`${selectedBranch ? 'w-[14%]' : 'w-[16%]'} px-5 py-3 font-semibold`}>Status</th>

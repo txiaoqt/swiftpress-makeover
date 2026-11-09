@@ -93,3 +93,18 @@ test('grants RPC execute before owner transfer and checks protected RPC privileg
   assert.ok(sql.includes("NOT has_function_privilege('authenticated'"))
   assert.ok(sql.includes("NOT has_function_privilege('swiftpress_registered_order_owner'"))
 })
+
+test('migration installer grants and queue predecessor guard remain protected', () => {
+  const sql = read('supabase/migrations/20261201175000_three_controlled_corrections.sql')
+  const tap = read('supabase/tests/database/278_three_controlled_corrections.test.sql')
+  assert.ok(sql.indexOf('GRANT swiftpress_transfer_owner TO postgres') >= 0)
+  assert.ok(sql.indexOf('GRANT swiftpress_transfer_owner TO postgres') <
+    sql.indexOf('CREATE SCHEMA swiftpress_transfer_batches'))
+  assert.match(sql, /REVOKE swiftpress_transfer_owner FROM postgres GRANTED BY postgres/)
+  assert.match(sql, /REVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres/)
+  assert.match(sql, /Tarpaulin queue predecessor differs semantically/)
+  assert.match(sql, /regexp_replace\(candidate,'\[\[:space:\]\]\+','','g'\)/)
+  assert.match(sql, /i\.units_per_reporting_unit=trunc\(i\.units_per_reporting_unit\)/)
+  assert.doesNotMatch(tap, /throws_ok\(\$SELECT\b/)
+  assert.equal((tap.match(/throws_ok\(\$\$SELECT/g) ?? []).length, 4)
+})

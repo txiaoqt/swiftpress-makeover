@@ -61,7 +61,7 @@ test('Tarpaulin compatibility migration is additive and does not rewrite histori
   assert.match(sql, /tarpaulin_physical_provisional/)
   assert.match(sql, /tarpaulin_hem_tape_meter/)
   assert.match(sql, /0\.3048/)
-  assert.match(sql, /swiftpress_transfer_batches\\.lines/)
+  assert.match(sql, /swiftpress_transfer_batches\.lines/)
   assert.doesNotMatch(sql, /UPDATE\s+public\.orders\s+SET\s+pricing_snapshot/i)
   assert.doesNotMatch(sql, /UPDATE\s+public\.branch_inventory\s+SET\s+quantity_on_hand/i)
   assert.doesNotMatch(sql, /ERRCODE='40001'/)

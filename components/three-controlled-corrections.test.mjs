@@ -110,3 +110,18 @@ test('migration installer grants and queue predecessor guard remain protected', 
   assert.equal((tap.match(/throws_ok\(\$\$SELECT/g) ?? []).length, 4)
   assert.equal((tap.match(/\)\$\$,\s*'(?:22023|PT409|23505)'/g) ?? []).length, 4)
 })
+
+test('Tarpaulin QA Vault prerequisite is guarded and creates a real encrypted PIN', () => {
+  const tap = read('supabase/tests/database/194_tarpaulin_integration_correction.test.sql')
+  assert.match(tap, /DO \$qa194_vault\$/)
+  assert.match(tap, /EXCEPTION WHEN SQLSTATE '22000'/)
+  assert.match(tap, /pgsodium_crypto_aead_det_decrypt_by_id/)
+  assert.match(tap, /IF v_repair THEN[\s\S]*EXISTS\(SELECT 1 FROM public\.claim_tokens/)
+  assert.match(tap, /extensions\.gen_random_bytes\(32\)/)
+  assert.match(tap, /PERFORM vault\.create_secret\(/)
+  assert.match(tap, /GET DIAGNOSTICS v_deleted = ROW_COUNT/)
+  assert.match(tap, /Ready transition creates one active encrypted customer PIN/)
+  assert.match(tap, /ROLLBACK;\s*$/)
+  assert.doesNotMatch(tap, /ALTER FUNCTION public\.swiftpress_claim_token_encryption_key|DISABLE TRIGGER retention_absolute|SET row_security=off/)
+})
+

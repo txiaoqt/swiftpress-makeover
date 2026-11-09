@@ -80,6 +80,53 @@ SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.set_registered_customer_tarpaulin_configuration(submission_id,(SELECT size_id FROM config_194),(SELECT material_id FROM config_194),false,1,'four_corner_eyelets',false,n>1) FROM tarpaulin_194 ORDER BY n$$,'canonical Tarpaulin configuration accepts print-ready and layout orders');
 SELECT lives_ok($$SELECT public.calculate_registered_customer_tarpaulin_cost(submission_id) FROM tarpaulin_194 ORDER BY n$$,'canonical Tarpaulin cost succeeds');
 SELECT lives_ok($$SELECT public.proceed_registered_customer_tarpaulin_submission(submission_id) FROM tarpaulin_194 ORDER BY n$$,'canonical Tarpaulin Proceed locks source artifacts');
+-- A lives_ok() result alone does not prove the correct state was persisted.
+-- Verify that all three synthetic parents entered the locked payment state.
+RESET ROLE;
+SELECT is((SELECT count(*) FROM public.order_submissions s
+  JOIN tarpaulin_194 t ON t.submission_id=s.id
+  WHERE s.status='payment_pending' AND s.configuration_locked_at IS NOT NULL),3::bigint,
+  'three Tarpaulin parents are locked and payment-pending after Proceed');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policy p
+  WHERE p.polrelid='public.order_submissions'::regclass
+    AND p.polname='retention_registered_locked_parent_lock'
+    AND p.polcmd='w' AND p.polpermissive
+    AND 'swiftpress_function_owner'::regrole=ANY(p.polroles)
+    AND pg_get_expr(p.polwithcheck,p.polrelid)='false'),
+  'approved locked-parent retention RLS policy is present in QA clone');
+
+-- The payment trigger runs as swiftpress_function_owner and takes a row
+-- lock (SELECT ... FOR UPDATE). Probe exactly that protected-owner operation
+-- under the same customer JWT, without widening application permissions.
+-- All transient membership changes are contained in this test transaction,
+-- revoked before payment, and ultimately rolled back.
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000194011","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000194011',true);
+SELECT is(public.current_profile_id(),'00000000-0000-4000-8000-000000194011'::uuid,
+  'customer JWT remains valid before payment creation');
+GRANT swiftpress_function_owner TO postgres
+  WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
+SET LOCAL ROLE swiftpress_function_owner;
+DO $qa_194_lock$
+DECLARE visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM (SELECT s.id FROM public.order_submissions s
+    JOIN public.profiles p ON p.id=s.customer_id
+    WHERE s.id IN (
+      '00000000-0000-4000-8000-000000194101'::uuid,
+      '00000000-0000-4000-8000-000000194102'::uuid,
+      '00000000-0000-4000-8000-000000194103'::uuid)
+    FOR UPDATE OF s) locked;
+  IF visible_rows<>3 THEN
+    RAISE EXCEPTION 'QA clone payment guard cannot lock registered submissions: % of 3 visible to swiftpress_function_owner; inspect protected parent-lock RLS baseline',
+      visible_rows USING ERRCODE='55000';
+  END IF;
+END $qa_194_lock$;
+RESET ROLE;
+REVOKE swiftpress_function_owner FROM postgres GRANTED BY postgres;
+SET LOCAL ROLE authenticated;
 UPDATE tarpaulin_194 SET payment_id=(public.get_or_create_registered_customer_paymongo_payment(submission_id)->>'payment_id')::uuid;
 SELECT lives_ok($$SELECT public.attach_registered_customer_paymongo_checkout(payment_id,'cs_tarp194'||n,'https://checkout.paymongo.com/cs_tarp194'||n) FROM tarpaulin_194 ORDER BY n$$,'existing checkout attachment succeeds');
 RESET ROLE;

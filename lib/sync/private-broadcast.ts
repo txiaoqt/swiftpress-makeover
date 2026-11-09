@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-export type PrivateBroadcastClient = Pick<SupabaseClient, 'auth' | 'channel' | 'removeChannel'>
+export type PrivateBroadcastClient = Pick<SupabaseClient, 'auth' | 'realtime' | 'channel' | 'removeChannel'>
 export type PrivateBroadcastRole = 'customer' | 'branch_admin' | 'super_admin'
 export type PrivateBroadcastFeature = 'inventory' | 'transfer' | 'orders' | 'configuration' | 'notifications'
 export type PrivateBroadcastStatus = 'connecting' | 'ready' | 'unavailable' | 'inactive'

@@ -14,9 +14,27 @@ BEGIN
      OR to_regrole('swiftpress_registered_order_owner') IS NULL
      OR has_schema_privilege('swiftpress_transfer_owner','public','CREATE')
      OR to_regnamespace('swiftpress_transfer_batches') IS NOT NULL
+     OR (SELECT count(*) FROM pg_auth_members m
+          WHERE m.member='postgres'::regrole AND m.grantor='supabase_admin'::regrole
+            AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option
+            AND m.roleid IN ('swiftpress_transfer_owner'::regrole,
+                             'swiftpress_registered_order_owner'::regrole))<>2
+     OR EXISTS(SELECT 1 FROM pg_auth_members m
+          WHERE m.member='postgres'::regrole AND m.grantor='postgres'::regrole
+            AND m.roleid IN ('swiftpress_transfer_owner'::regrole,
+                             'swiftpress_registered_order_owner'::regrole))
   THEN RAISE EXCEPTION 'Three-correction prerequisite mismatch; stop for Architecture review' USING ERRCODE='55000';
   END IF;
 END $preflight$;
+
+-- The verified baseline gives postgres ADMIN-only membership in the two
+-- protected owner roles. Self-granted SET membership is transaction-scoped:
+-- the postgres-issued grants are explicitly revoked before commit, leaving
+-- both original supabase_admin memberships untouched.
+GRANT swiftpress_transfer_owner TO postgres
+  WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
+GRANT swiftpress_registered_order_owner TO postgres
+  WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
 
 -- PostgreSQL 17 requires reviewed SET privilege on the assigned schema owner.
 -- All owner role switches below are transaction-scoped and reset explicitly.
@@ -113,6 +131,7 @@ CREATE TRIGGER swiftpress_interbranch_minimum_insert
   FOR EACH ROW EXECUTE FUNCTION swiftpress_transfer_batches.enforce_minimum();
 -- Remove all temporary postgres grants on the private schema.
 SET LOCAL ROLE swiftpress_transfer_owner;
+REVOKE EXECUTE ON FUNCTION swiftpress_transfer_batches.enforce_minimum() FROM postgres;
 REVOKE USAGE, CREATE ON SCHEMA swiftpress_transfer_batches FROM postgres;
 RESET ROLE;
 
@@ -276,6 +295,7 @@ BEGIN
     AND r.service_code='tarpaulin_printing' AND r.consumption_basis='per_square_foot'
     AND i.base_unit='milliliter' AND i.reporting_unit IN ('bottle','pack','cartridge')
     AND i.units_per_reporting_unit>0
+    AND i.units_per_reporting_unit=trunc(i.units_per_reporting_unit)
     AND r.formula_parameters->>'model'='tarpaulin_physical_provisional'
     AND r.formula_parameters->>'physical_model_version'='5'
     AND CASE WHEN (r.formula_parameters->>'ml_per_square_foot') ~ '^[0-9]+(\.[0-9]{1,4})?$'
@@ -320,7 +340,8 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'code',g.code,'required_units',g.required,
     'available_units',coalesce(b.quantity_on_hand,0),
-    'sufficient',g.required IS NOT NULL AND g.required>0 AND coalesce(i.is_active,false)
+    'sufficient',g.required IS NOT NULL AND g.required>0
+      AND g.required<=9999999999.9999 AND coalesce(i.is_active,false)
       AND coalesce(b.quantity_on_hand,0)>=g.required)
     ORDER BY g.code),'[]'::jsonb)
   INTO v_result FROM grouped g
@@ -341,7 +362,11 @@ REVOKE CREATE ON SCHEMA public FROM swiftpress_registered_order_owner;
 GRANT CREATE ON SCHEMA public TO swiftpress_registered_order_owner;
 SET LOCAL ROLE swiftpress_registered_order_owner;
 DO $queue_patch$
-DECLARE def text; old_body text; new_body text; occurrences integer;
+DECLARE
+  def text; old_body text; new_body text; candidate text;
+  start_marker text:=$start$'inventory',(SELECT$start$;
+  end_marker text:=$end$ON i.branch_id=o.branch_id AND i.inventory_item_id=(x->>'inventory_item_id')::uuid)$end$;
+  start_at integer; end_at integer; occurrences integer;
 BEGIN
   def:=replace(pg_get_functiondef('public.get_branch_tarpaulin_queue()'::regprocedure),chr(13),'');
   old_body:=$old$'inventory',(SELECT coalesce(jsonb_agg(jsonb_build_object('code',x->>'inventory_item_code','required_units',x->'required_units',
@@ -349,12 +374,36 @@ BEGIN
    FROM jsonb_array_elements(o.pricing_snapshot->'inventory_usage') x LEFT JOIN public.branch_inventory i
     ON i.branch_id=o.branch_id AND i.inventory_item_id=(x->>'inventory_item_id')::uuid)$old$;
   new_body:=$new$'inventory',public.swiftpress_tarpaulin_inventory_preview(o.id)$new$;
-  occurrences:=(length(def)-length(replace(def,old_body,'')))/greatest(length(old_body),1);
-  IF occurrences<>1 THEN RAISE EXCEPTION 'Tarpaulin queue source anchor mismatch' USING ERRCODE='55000'; END IF;
-  EXECUTE replace(def,old_body,new_body);
+  -- The queue reader must match the approved predecessor except for SQL
+  -- whitespace; reject semantic drift and preserve all unrelated queue code.
+  occurrences:=(length(def)-length(replace(def,start_marker,'')))/length(start_marker);
+  IF occurrences<>1 THEN
+    RAISE EXCEPTION 'Tarpaulin queue inventory start anchor mismatch' USING ERRCODE='55000';
+  END IF;
+  start_at:=strpos(def,start_marker);
+  end_at:=strpos(substr(def,start_at),end_marker);
+  IF end_at=0 THEN
+    RAISE EXCEPTION 'Tarpaulin queue inventory end anchor mismatch' USING ERRCODE='55000';
+  END IF;
+  candidate:=substr(def,start_at,end_at-1+length(end_marker));
+  IF regexp_replace(candidate,'[[:space:]]+','','g')
+       IS DISTINCT FROM regexp_replace(old_body,'[[:space:]]+','','g') THEN
+    RAISE EXCEPTION 'Tarpaulin queue predecessor differs semantically; Architecture review required'
+      USING ERRCODE='55000';
+  END IF;
+  occurrences:=(length(def)-length(replace(def,candidate,'')))/length(candidate);
+  IF occurrences<>1 THEN
+    RAISE EXCEPTION 'Tarpaulin queue candidate not unique' USING ERRCODE='55000';
+  END IF;
+  EXECUTE replace(def,candidate,new_body);
 END $queue_patch$;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_registered_order_owner;
+
+-- Remove only temporary postgres-issued SET memberships. Original
+-- supabase_admin-issued grants remain unchanged and never need repair.
+REVOKE swiftpress_transfer_owner FROM postgres GRANTED BY postgres;
+REVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres;
 
 DO $postflight$
 BEGIN
@@ -374,6 +423,15 @@ BEGIN
      IS DISTINCT FROM 'swiftpress_registered_order_owner'
  OR has_schema_privilege('swiftpress_transfer_owner','public','CREATE')
  OR has_schema_privilege('swiftpress_registered_order_owner','public','CREATE')
+ OR EXISTS(SELECT 1 FROM pg_auth_members m WHERE m.member='postgres'::regrole
+       AND m.grantor='postgres'::regrole
+       AND m.roleid IN ('swiftpress_transfer_owner'::regrole,
+                        'swiftpress_registered_order_owner'::regrole))
+ OR (SELECT count(*) FROM pg_auth_members m WHERE m.member='postgres'::regrole
+       AND m.grantor='supabase_admin'::regrole AND m.admin_option
+       AND NOT m.inherit_option AND NOT m.set_option
+       AND m.roleid IN ('swiftpress_transfer_owner'::regrole,
+                        'swiftpress_registered_order_owner'::regrole))<>2
  OR has_function_privilege('authenticated',
       'public.swiftpress_tarpaulin_inventory_preview(uuid)','EXECUTE')
  OR NOT has_function_privilege('authenticated',

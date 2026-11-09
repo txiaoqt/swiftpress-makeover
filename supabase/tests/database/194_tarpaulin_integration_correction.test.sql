@@ -26,6 +26,68 @@ SELECT ok(NOT has_function_privilege('anon','public.get_tarpaulin_revision_recor
 SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_registered_order_owner' AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[] FROM pg_proc WHERE oid='public.get_tarpaulin_revision_recording_state(uuid,text)'::regprocedure),'revision-state reader uses the protected order owner');
 SELECT ok((SELECT NOT public FROM storage.buckets WHERE id='order-files'),'order-files Storage bucket remains private');
 
+-- In a database copied without its original pgsodium root key, the restored
+-- Vault ciphertext is undecryptable. Never bypass the production encryption
+-- helper. This test may instead create a random QA key ONLY inside BEGIN/
+-- ROLLBACK, ONLY after the specific invalid-ciphertext error, and only when
+-- there are no pre-existing active encrypted claim credentials.
+DO $qa194_vault$
+DECLARE v_key_count bigint; v_existing text; v_fresh text;
+  v_error text; v_repair boolean:=false; v_deleted bigint;
+BEGIN
+  IF current_user IS DISTINCT FROM 'postgres'
+    OR to_regprocedure('vault.create_secret(text,text,text,uuid)') IS NULL
+    OR (SELECT pg_get_userbyid(proowner)='swiftpress_claim_secret_owner'
+        AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[]
+        FROM pg_proc WHERE oid='public.swiftpress_claim_token_encryption_key()'::regprocedure)
+        IS DISTINCT FROM true
+    OR NOT has_table_privilege('postgres','vault.secrets','DELETE')
+  THEN RAISE EXCEPTION 'QA Vault prerequisite mismatch; refuse secret fixture'
+    USING ERRCODE='55000'; END IF;
+  SELECT count(*) INTO v_key_count FROM vault.secrets
+    WHERE name='swiftpress_claim_token_encryption_key';
+  IF v_key_count<>1 THEN RAISE EXCEPTION 'QA Vault requires exactly one claim key'
+    USING ERRCODE='55000'; END IF;
+  BEGIN
+    SELECT min(decrypted_secret) INTO v_existing FROM vault.decrypted_secrets
+      WHERE name='swiftpress_claim_token_encryption_key';
+  EXCEPTION WHEN SQLSTATE '22000' THEN
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+    IF position('invalid ciphertext' IN v_error)=0
+      OR position('pgsodium_crypto_aead_det_decrypt_by_id' IN v_error)=0
+    THEN RAISE; END IF;
+    v_repair:=true;
+  END;
+  IF v_repair THEN
+    IF EXISTS(SELECT 1 FROM public.claim_tokens
+      WHERE status='active' AND encrypted_token IS NOT NULL)
+    THEN RAISE EXCEPTION 'QA Vault active claim credential exists; no key replacement'
+      USING ERRCODE='55000'; END IF;
+    DELETE FROM vault.secrets WHERE name='swiftpress_claim_token_encryption_key';
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+    IF v_deleted<>1 THEN RAISE EXCEPTION 'QA Vault key deletion was not exactly one row'
+      USING ERRCODE='55000'; END IF;
+    v_fresh:=encode(extensions.gen_random_bytes(32),'hex');
+    PERFORM vault.create_secret(v_fresh,'swiftpress_claim_token_encryption_key',
+      'Random local QA-only key; discarded by transaction ROLLBACK',NULL);
+    SELECT count(*),min(decrypted_secret) INTO v_key_count,v_existing
+      FROM vault.decrypted_secrets WHERE name='swiftpress_claim_token_encryption_key';
+    IF v_key_count<>1 OR v_existing IS DISTINCT FROM v_fresh THEN
+      RAISE EXCEPTION 'QA Vault fresh ciphertext is not decryptable'
+        USING ERRCODE='55000'; END IF;
+    RAISE NOTICE 'QA-VAULT: repaired invalid cloned ciphertext within rollback-only test';
+  ELSE
+    IF v_existing IS NULL OR btrim(v_existing)='' OR length(v_existing)<32
+    THEN RAISE EXCEPTION 'QA Vault existing key content invalid; no replacement'
+      USING ERRCODE='55000'; END IF;
+    RAISE NOTICE 'QA-VAULT: existing key decrypted, no replacement performed';
+  END IF;
+END $qa194_vault$;
+SELECT is((SELECT count(*) FROM vault.secrets
+    WHERE name='swiftpress_claim_token_encryption_key'),1::bigint,
+  'one valid protected claim key identity exists before Ready');
+
+
 -- The disposable SQL-only QA clone may predate the separately approved
 -- retention payment parent-lock migration 20261201163000. The hosted DB has
 -- this policy. Test-only parity is allowed ONLY if the migration ledger says
@@ -235,6 +297,13 @@ SELECT lives_ok($$SELECT public.start_next_tarpaulin_order(order_id) FROM tarpau
 SELECT is((SELECT row->'position' FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE (row->>'id')::uuid=(SELECT order_id FROM tarpaulin_194 WHERE n=1)),'null'::jsonb,'Processing order has no waiting queue number');
 SELECT is((SELECT array_agg((row->>'position')::integer ORDER BY (row->>'position')::integer) FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE row->>'status'='confirmed'),ARRAY[1,2],'remaining waiting orders rerank contiguously');
 SELECT lives_ok($$SELECT public.mark_tarpaulin_order_ready(order_id) FROM tarpaulin_194 WHERE n=1$$,'print-ready order reaches Ready without changing Tarpaulin FIFO history');
+SELECT is((SELECT o.status::text FROM public.orders o
+  WHERE o.id=(SELECT order_id FROM tarpaulin_194 WHERE n=1)),
+  'ready_for_claiming','Ready transition stores ready-for-claiming state');
+SELECT is((SELECT count(*) FROM public.claim_tokens
+  WHERE order_id=(SELECT order_id FROM tarpaulin_194 WHERE n=1)
+    AND status='active' AND encrypted_token IS NOT NULL),1::bigint,
+  'Ready transition creates one active encrypted customer PIN');
 SELECT is((SELECT row->'position' FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE (row->>'id')::uuid=(SELECT order_id FROM tarpaulin_194 WHERE n=1)),'null'::jsonb,'Ready order has no waiting queue number');
 RESET ROLE;
 SELECT is((SELECT array_agg(position ORDER BY position) FROM public.queue_entries WHERE order_id IN(SELECT order_id FROM tarpaulin_194)),ARRAY[2,5,9],'display reads do not renumber persisted positions');

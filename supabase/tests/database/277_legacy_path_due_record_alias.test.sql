@@ -24,6 +24,7 @@ SELECT ok(NOT has_function_privilege('service_role','swiftpress_abandoned_draft_
 SELECT ok(NOT has_schema_privilege('swiftpress_function_owner','public','CREATE'),'public schema CREATE remains locked');
 -- Exercise actual function's first expression without creating fake orders.
 GRANT swiftpress_function_owner TO postgres WITH ADMIN FALSE,INHERIT FALSE,SET TRUE GRANTED BY postgres;
+CREATE TEMP TABLE legacy277_temp_init(n integer);
 DO $temp$ DECLARE ns name; BEGIN
  SELECT nspname INTO ns FROM pg_namespace WHERE oid=pg_my_temp_schema();
  EXECUTE format('GRANT USAGE,CREATE ON SCHEMA %I TO swiftpress_function_owner',ns);

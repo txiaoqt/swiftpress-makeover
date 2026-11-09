@@ -122,17 +122,39 @@ export class PrivateBroadcastSubscription {
       this.fail()
       return
     }
+    // Supabase browser auth may change while SSR-derived scope is still mounted.
+    // Validate the current user AND the session used by Realtime before joining.
+    // The database's private-channel RLS remains the final authority.
     let userId: string | undefined
+    let sessionId: string | undefined
     try {
       const { data, error } = await client.auth.getUser()
       if (error) throw error
       userId = data.user?.id
+      if (this.disposed) return
+      const { data: current, error: sessionError } = await client.auth.getSession()
+      if (sessionError) throw sessionError
+      sessionId = current.session?.user.id
+      if (!current.session?.access_token) {
+        this.loseScope()
+        return
+      }
+      if (userId !== scope.accountId || sessionId !== scope.accountId) {
+        this.loseScope()
+        return
+      }
+      // Synchronize the exact currently selected account JWT with channel joins.
+      // Otherwise the socket can retain a previous user's token after account switch.
+      await client.realtime.setAuth(current.session.access_token)
     } catch {
       if (!this.disposed) this.fail()
       return
     }
     if (this.disposed) return
-    if (userId !== scope.accountId) { this.loseScope(); return }
+    if (userId !== scope.accountId || sessionId !== scope.accountId) {
+      this.loseScope()
+      return
+    }
     try {
       for (const topic of topics) {
         if (this.disposed) return

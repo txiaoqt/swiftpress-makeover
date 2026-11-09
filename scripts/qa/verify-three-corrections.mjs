@@ -53,6 +53,39 @@ function preflight() {
     '-At', '-v', 'ON_ERROR_STOP=1', '-c', q,
   ])
   if (state !== 't') throw new Error('Corrected migration or privilege cleanup missing; do not reinstall')
+  // Explicitly opt in to the one additive follow-up migration in the disposable
+  // offline database. Never re-run the already-installed primary migration.
+  if (process.argv.includes('--install-followup')) {
+    const followup = [
+      "SELECT to_regprocedure('swiftpress_transfer_batches.child_id(uuid,uuid)') IS NOT NULL",
+    ].join(' ')
+    const already = checked('docker', [
+      'exec', container, 'psql', '-X', '-U', 'postgres', '-d', db,
+      '-At', '-v', 'ON_ERROR_STOP=1', '-c', followup,
+    ])
+    if (already !== 't') {
+      const filename = join(root,'supabase','migrations',
+        '20261201175100_three_corrections_private_uuid_v5_adapter.sql')
+      const sql = readFileSync(filename,'utf8')
+      if (!sql.includes('BEGIN;') || !sql.trimEnd().endsWith('COMMIT;'))
+        throw new Error('Unreviewed additive migration transaction boundary')
+      const apply = execute('docker', [
+        'exec', '-i', container, 'psql', '-X', '-U', 'postgres', '-d', db,
+        '-v', 'ON_ERROR_STOP=1', '-At', '-f', '-',
+      ], sql)
+      writeFileSync(join(logDir, 'followup-install.stdout.log'), apply.stdout ?? '')
+      writeFileSync(join(logDir, 'followup-install.stderr.log'), apply.stderr ?? '')
+      if (apply.status !== 0) throw new Error('Follow-up migration failed in offline Docker: '
+        + (apply.stderr ?? '').split(/\r?\n/).slice(-20).join('\n'))
+      console.log('PASS: Additive offline UUID adapter migration committed')
+    } else console.log('PASS: Additive offline UUID adapter already installed')
+  }
+  // The new batch test intentionally requires its fixed-purpose UUID helper.
+  if (checked('docker', [
+    'exec', container, 'psql', '-X', '-U', 'postgres', '-d', db,
+    '-At', '-v', 'ON_ERROR_STOP=1', '-c',
+    "SELECT to_regprocedure('swiftpress_transfer_batches.child_id(uuid,uuid)') IS NOT NULL",
+  ]) !== 't') throw new Error('Offline UUID follow-up not installed; rerun with --install-followup')
   console.log('PASS: Git branch and isolated installed database')
   console.log('HEAD: ' + checked('git', ['rev-parse', 'HEAD']) + '\n')
 }

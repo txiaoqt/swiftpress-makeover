@@ -43,9 +43,19 @@ SELECT ok(NOT has_function_privilege('authenticated',
   'public.swiftpress_tarpaulin_inventory_preview(uuid)','EXECUTE'),
   'Tarpaulin private projection cannot be called directly by a customer');
 
+-- This regression tests stock/queue behavior, not initial staff onboarding.
+-- The later protected onboarding guard intentionally forces newly inserted
+-- real branches inactive. Bootstrap only the synthetic fixture rows with the
+-- trigger disabled within this ROLLBACK-only transaction, then immediately
+-- restore it BEFORE any application RPC is exercised.
+ALTER TABLE public.branches DISABLE TRIGGER six_initial_branch_onboarding;
 INSERT INTO public.branches(id,name,address,is_active) VALUES
  ('00000000-0000-4000-8000-000000278001','Correction 278 Source','Source',true),
  ('00000000-0000-4000-8000-000000278002','Correction 278 Destination','Destination',true);
+ALTER TABLE public.branches ENABLE TRIGGER six_initial_branch_onboarding;
+SELECT ok((SELECT tgenabled='O' FROM pg_trigger
+  WHERE tgrelid='public.branches'::regclass AND tgname='six_initial_branch_onboarding'),
+  'protected branch onboarding trigger restored before behavior checks');
 INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
  raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
  ('00000000-0000-4000-8000-000000278011','authenticated','authenticated',
@@ -76,8 +86,13 @@ UPDATE public.branch_inventory SET minimum_threshold=500
 WHERE branch_id='00000000-0000-4000-8000-000000278002'
  AND inventory_item_id='00000000-0000-4000-8000-000000278021';
 
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000278012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000278012',true);
 SET LOCAL ROLE authenticated;
+SELECT is(public.current_branch_id(),'00000000-0000-4000-8000-000000278002'::uuid,
+  'receiving admin resolves to active synthetic branch under current staff authority');
+SELECT ok(public.is_branch_admin_for('00000000-0000-4000-8000-000000278002'::uuid),
+  'receiving admin authorization uses the protected operational-status function');
 SELECT is((SELECT (x->>'min_request_quantity')::numeric FROM
   jsonb_array_elements(public.get_interbranch_stock_request_catalog()->'items') x
   WHERE x->>'id'='00000000-0000-4000-8000-000000278021'),3::numeric,
@@ -147,6 +162,7 @@ SELECT is((SELECT sum(quantity_on_hand) FROM public.branch_inventory WHERE
  branch_id IN ('00000000-0000-4000-8000-000000278001','00000000-0000-4000-8000-000000278002')
  AND inventory_item_id IN ('00000000-0000-4000-8000-000000278021','00000000-0000-4000-8000-000000278022')),0::numeric,
  'request creation does not alter physical inventory');
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000278012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000278012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((SELECT count(*) FROM jsonb_array_elements(public.get_interbranch_stock_requests()) record

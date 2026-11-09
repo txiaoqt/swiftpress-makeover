@@ -7,6 +7,8 @@ import type { RemovalResult } from './abandoned-draft-eventual-cleanup'
 const SUPPORTED_STORAGE_VERSION_LENGTHS: Readonly<Record<string, number>> = {
   '1.80.2': 6,
   '1.84.25': 7,
+  // v1.89.13: exact { path, versionId } DELETE verified against tagged Supabase Storage source.
+  '1.89.13': 7,
 }
 
 export function versionedStorageRemoval(url: string, key: string, request: typeof fetch) {

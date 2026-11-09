@@ -26,6 +26,88 @@ SELECT ok(NOT has_function_privilege('anon','public.get_tarpaulin_revision_recor
 SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_registered_order_owner' AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[] FROM pg_proc WHERE oid='public.get_tarpaulin_revision_recording_state(uuid,text)'::regprocedure),'revision-state reader uses the protected order owner');
 SELECT ok((SELECT NOT public FROM storage.buckets WHERE id='order-files'),'order-files Storage bucket remains private');
 
+-- The disposable SQL-only QA clone may predate the separately approved
+-- retention payment parent-lock migration 20261201163000. The hosted DB has
+-- this policy. Test-only parity is allowed ONLY if the migration ledger says
+-- that prerequisite was never installed in the isolated clone. A ledger entry
+-- without the policy is corruption, never silently repaired.
+-- This compatibility DDL lives inside this test's BEGIN/ROLLBACK transaction.
+SELECT diag(CASE
+  WHEN EXISTS(SELECT 1 FROM pg_policy
+       WHERE polrelid='public.order_submissions'::regclass
+         AND polname='retention_registered_locked_parent_lock')
+    THEN 'QA-BASELINE: approved retention parent-lock policy already exists'
+  ELSE 'QA-BASELINE: checking retention predecessor before temporary rollback-only policy fixture'
+END);
+
+DO $qa194_retention_predecessor$
+DECLARE
+  v_migration_recorded boolean;
+  v_policy_exists boolean;
+BEGIN
+  SELECT EXISTS(SELECT 1 FROM supabase_migrations.schema_migrations
+    WHERE version='20261201163000') INTO v_migration_recorded;
+  SELECT EXISTS(SELECT 1 FROM pg_policy
+    WHERE polrelid='public.order_submissions'::regclass
+      AND polname='retention_registered_locked_parent_lock') INTO v_policy_exists;
+
+  IF v_migration_recorded AND NOT v_policy_exists THEN
+    RAISE EXCEPTION 'QA clone drift: migration 20261201163000 recorded but its locked-parent RLS policy missing'
+      USING ERRCODE='55000';
+  END IF;
+
+  IF NOT v_policy_exists THEN
+    IF CURRENT_USER<>'postgres'
+      OR to_regnamespace('swiftpress_file_retention') IS NULL
+      OR (SELECT relrowsecurity AND NOT relforcerowsecurity
+          FROM pg_class WHERE oid='public.order_submissions'::regclass)
+          IS DISTINCT FROM true
+      OR (SELECT pg_get_userbyid(proowner)='swiftpress_function_owner' AND prosecdef
+          FROM pg_proc WHERE oid='public.guard_absolute_draft_deadline()'::regprocedure)
+          IS DISTINCT FROM true
+      OR NOT EXISTS(SELECT 1 FROM swiftpress_file_retention.control
+         WHERE singleton AND NOT maintenance_enabled AND NOT deletion_enabled)
+      OR EXISTS(SELECT 1 FROM swiftpress_file_retention.control
+         WHERE maintenance_enabled OR deletion_enabled)
+    THEN RAISE EXCEPTION 'QA clone retention baseline not compatible; do not create test policy'
+      USING ERRCODE='55000'; END IF;
+
+    -- Exact approved policy definition from migration 20261201163000.
+    -- No application grants, table changes, payment behavior, or hosted writes.
+    CREATE POLICY retention_registered_locked_parent_lock
+      ON public.order_submissions FOR UPDATE TO swiftpress_function_owner
+      USING (
+        order_type='registered'::public.order_type
+        AND customer_id IS NOT NULL AND guest_session_id IS NULL
+        AND origin IS DISTINCT FROM 'staff_initiated'
+        AND configuration_locked_at IS NOT NULL
+        AND (
+          (public.current_user_role()='customer'::public.user_role
+            AND customer_id=public.current_profile_id())
+          OR public.is_branch_admin_for(branch_id)
+          OR public.is_super_admin()
+        )
+      ) WITH CHECK (false);
+    RAISE NOTICE 'QA-BASELINE: temporary exact approved parent-lock policy created; test ROLLBACK will remove it';
+  END IF;
+
+  IF NOT EXISTS(SELECT 1 FROM pg_policy p
+    WHERE p.polrelid='public.order_submissions'::regclass
+      AND p.polname='retention_registered_locked_parent_lock'
+      AND p.polcmd='w' AND p.polpermissive
+      AND p.polroles=ARRAY['swiftpress_function_owner'::regrole]::oid[]
+      AND pg_get_expr(p.polwithcheck,p.polrelid)='false'
+      AND position('configuration_locked_at IS NOT NULL' IN
+        pg_get_expr(p.polqual,p.polrelid))>0
+      AND position('current_profile_id()' IN
+        pg_get_expr(p.polqual,p.polrelid))>0
+      AND position('is_branch_admin_for' IN
+        pg_get_expr(p.polqual,p.polrelid))>0)
+  THEN RAISE EXCEPTION 'QA parent-lock RLS policy differs from reviewed approved contract'
+    USING ERRCODE='55000'; END IF;
+END $qa194_retention_predecessor$;
+
+
 -- This regression tests stock/queue behavior, not initial staff onboarding.
 -- The later protected onboarding guard intentionally forces newly inserted
 -- real branches inactive. Bootstrap only the synthetic fixture rows with the

@@ -105,6 +105,8 @@ test('migration installer grants and queue predecessor guard remain protected', 
   assert.match(sql, /Tarpaulin queue predecessor differs semantically/)
   assert.match(sql, /regexp_replace\(candidate,'\[\[:space:\]\]\+','','g'\)/)
   assert.match(sql, /i\.units_per_reporting_unit=trunc\(i\.units_per_reporting_unit\)/)
+  // Catch both the malformed opener and a mismatched closer in source.
   assert.doesNotMatch(tap, /throws_ok\(\$SELECT\b/)
   assert.equal((tap.match(/throws_ok\(\$\$SELECT/g) ?? []).length, 4)
+  assert.equal((tap.match(/\)\$\$,\s*'(?:22023|PT409|23505)'/g) ?? []).length, 4)
 })

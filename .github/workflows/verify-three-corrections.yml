@@ -1,0 +1,83 @@
+name: Verify Three Approved Corrections
+
+on:
+  push:
+    branches:
+      - module-three-approved-corrections-20261110
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swiftpress-three-corrections-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    name: Application / Unit Tests / Types / Lint / Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: offline-verification-placeholder
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: offline-verification-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        id: dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Existing and new transfer unit tests
+        if: always() && steps.dependencies.outcome == 'success'
+        run: node --test lib/inventory/transfer-actions.test.mjs components/three-controlled-corrections.test.mjs
+      - name: TypeScript strict project type-check
+        if: always() && steps.dependencies.outcome == 'success'
+        run: npx tsc --noEmit
+      - name: ESLint project check
+        if: always() && steps.dependencies.outcome == 'success'
+        run: npm run lint -- --max-warnings 0
+      - name: Production build using inert compile-time placeholders
+        if: always() && steps.dependencies.outcome == 'success'
+        run: npm run build
+
+  database:
+    name: Disposable Local Supabase / pgTAP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CI: "true"
+      SUPABASE_TELEMETRY_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install pinned Supabase CLI
+        run: npm ci --no-audit --no-fund
+      - name: Verify Docker isolation
+        run: docker info --format '{{.ServerVersion}}'
+      - name: Start disposable local PostgreSQL
+        run: npx supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Reset local schema and apply all repository migrations
+        run: npx supabase db reset --local
+      - name: Controlled correction database regressions
+        run: npx supabase test db supabase/tests/database/278_three_controlled_corrections.test.sql --local
+      - name: Existing atomic interbranch stock regressions
+        run: npx supabase test db supabase/tests/database/240_interbranch_stock_requests_and_transfers.test.sql --local
+      - name: Existing Tarpaulin integration regressions
+        run: npx supabase test db supabase/tests/database/194_tarpaulin_integration_correction.test.sql --local
+      - name: Stop disposable stack
+        if: always()
+        run: npx supabase stop --no-backup || true

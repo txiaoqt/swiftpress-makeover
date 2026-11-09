@@ -58,6 +58,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
       orderId, actorId, expectedVersion: Number(expectedVersion), objectPath,
       fileName: file.fileName, mimeType: file.mimeType, sizeBytes: file.sizeBytes,
     }, secret)
+    // Recheck order state after signing and before returning the Storage token.
+    const finalStateResult = await admin.rpc('get_tarpaulin_revision_recording_state', {
+      p_order_id: orderId, p_object_path: objectPath,
+    })
+    const finalState = finalStateResult.error ? null : parseRevisionRecordingState(finalStateResult.data)
+    if (!finalState) return failure('Revision upload status is temporarily unavailable. Please try again.', 503)
+    if (!finalState.recordingEligible || finalState.version !== expectedVersion) {
+      return failure('The revision state changed. Refresh this order and try again.', 409)
+    }
     return Response.json({ status: 'ready', path: objectPath, token: signed.data.token, intent })
   } catch {
     return failure('The private upload could not be prepared. Refresh and try again.', 503)

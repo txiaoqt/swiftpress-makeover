@@ -1,7 +1,7 @@
 import { catalogIdentity } from './abandoned-draft-storage-discovery'
 import { parseEventualClaim, type EventualClaim, type RemovalResult } from './abandoned-draft-eventual-cleanup'
 
-type RetryClaim = EventualClaim & { protocol: 3; dispatch_before: string; probe_only: boolean; policy?: string; bucket?: string; source_type?: 'legacy'; submission_id?: string }
+type RetryClaim = EventualClaim & { protocol: 3; dispatch_before: string; probe_only: boolean; policy?: string; bucket?: string; source_type?: 'legacy' | 'managed_handoff'; submission_id?: string; writer_attempt_id?: string; handoff_source_queue?: string; handoff_source_digest?: string }
 type Outcome = 'absent' | 'acknowledged' | 'rejected' | 'uncertain' | 'identity_mismatch' | 'protected'
 export type RetryEvidence = { protocol: 3; physical_erasure: false; response: unknown; absent: boolean; absence_response: unknown }
 export interface EventualRetryPort {
@@ -45,7 +45,15 @@ export async function executeEventualRetry(port: EventualRetryPort, signal: Abor
     value.bucket === 'order-files' && typeof value.submission_id === 'string' && identity.test(value.submission_id) &&
     typeof value.storage_version === 'string' && !!value.storage_version.trim() && value.storage_version.length <= 128 &&
     Number.isSafeInteger(value.bytes) && (value.bytes as number) >= 0
-  const managedIdentity = !legacy && parseEventualClaim({ ...value, protocol: 2 })
+  const handoff = value.source_type === 'managed_handoff'
+  const handoffIdentity = handoff && typeof value.writer_attempt_id === 'string' && identity.test(value.writer_attempt_id)
+    && value.handoff_source_queue === value.writer_attempt_id && value.attempt_id !== value.writer_attempt_id
+    && typeof value.handoff_source_digest === 'string' && /^[0-9a-f]{64}$/.test(value.handoff_source_digest)
+    && typeof value.submission_id === 'string' && identity.test(value.submission_id) && parts[2] === value.submission_id
+    // Validate the original writer suffix on a copy, retaining the independent
+    // successor queue/claim identity for dispatch and immutable result recording.
+    && parseEventualClaim({ ...value, protocol: 2, attempt_id: value.writer_attempt_id })
+  const managedIdentity = handoffIdentity || (value.source_type === undefined && parseEventualClaim({ ...value, protocol: 2 }))
   if (value.protocol !== 3 || typeof value.probe_only !== 'boolean' || typeof value.dispatch_before !== 'string'
     || !Number.isFinite(Date.parse(value.dispatch_before)) || !(legacyIdentity || managedIdentity)) {
     throw new Error('Invalid eventual retry authorization')
@@ -98,10 +106,10 @@ export async function executeEventualRetry(port: EventualRetryPort, signal: Abor
       }
     }
   } catch {
-    // The permit and original outcome remain durable. A new worker must
-    // re-observe Storage after backoff; this invocation never repeats DELETE.
+    // The consumed permit remains durable. A dispatched uncertainty is review
+    // work; backoff or rediscovery cannot authorize another destructive request.
     outcome = 'uncertain'
   }
   if (!await port.observe(claim, outcome, evidence)) throw new Error('Cleanup observation pending lease recovery')
-  return { status: evidence.absent ? 'operationally_absent' : outcome === 'protected' ? 'protected' : 'retryable', objects: deleted }
+  return { status: evidence.absent ? 'operationally_absent' : outcome === 'protected' ? 'protected' : deleted > 0 ? 'review' : 'retryable', objects: deleted }
 }

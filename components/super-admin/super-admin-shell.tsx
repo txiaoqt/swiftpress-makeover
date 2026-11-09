@@ -258,7 +258,7 @@ export function SuperAdminShell({ shopName, displayName, signOutAction, children
     </header>
     {notificationsOpen ? <><div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-slate-950/15 backdrop-blur-[1px]"/><section ref={notificationPanelRef} id="super-admin-notifications" aria-labelledby="super-admin-notifications-title" aria-busy={staffNotifications.loading} className="fixed right-4 top-[4.75rem] z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl sm:right-40">
       <div className="flex items-center justify-between gap-3"><h2 id="super-admin-notifications-title" className="text-base font-extrabold text-[#19285f]">Notifications</h2><button type="button" onClick={closeNotifications} aria-label="Close notifications" className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 outline-none transition-colors hover:bg-slate-100 hover:text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><Icon name="close" /></button></div>
-      <NotificationList snapshot={staffNotifications.snapshot} role="super_admin" compact onNavigate={closeNotifications} />
+      <NotificationList snapshot={staffNotifications.snapshot} role="super_admin" compact onNavigate={closeNotifications} onMarkedAll={staffNotifications.invalidate} />
     </section></> : null}
     <div>{children}</div>
     <dialog ref={dialogRef} aria-labelledby="super-admin-logout-title" className="m-auto w-[min(22rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60">

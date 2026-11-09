@@ -108,10 +108,10 @@ SELECT throws_ok($$SELECT public.request_interbranch_stock(
   '22023',NULL::text,'legacy single-item RPC also enforces the new global request minimum');
 -- The existing protected single-item RPC accepts ONLY the configured request
 -- unit (ream here). Base-unit substitution is rejected before the minimum check.
-SELECT throws_ok($SELECT public.request_interbranch_stock(
+SELECT throws_ok($$SELECT public.request_interbranch_stock(
   '00000000-0000-4000-8000-000000278001',
   '00000000-0000-4000-8000-000000278021','sheet',3,
-  '00000000-0000-4000-8000-000000278104','Below minimum as sheets')$,
+  '00000000-0000-4000-8000-000000278104','Below minimum as sheets')$$,
   'PT409',NULL::text,'base-unit substitution cannot bypass the configured reporting unit');
 SELECT throws_ok($$SELECT public.request_interbranch_stock_batch(
   '00000000-0000-4000-8000-000000278001',

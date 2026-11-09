@@ -100,6 +100,7 @@ export class PrivateBroadcastSubscription {
   private wasReady = false
   private needsCatchup = false
   private catchupQueued = false
+  private consecutiveChannelFailures = 0
 
   constructor(options: SubscriptionOptions) { this.options = options }
 
@@ -164,6 +165,7 @@ export class PrivateBroadcastSubscription {
         channel.subscribe((status) => {
           if (this.disposed) return
           if (status === 'SUBSCRIBED') {
+            this.consecutiveChannelFailures = 0
             if (this.readyTopics.has(topic)) return
             this.readyTopics.add(topic)
             if (this.readyTopics.size === topics.length) {
@@ -176,6 +178,11 @@ export class PrivateBroadcastSubscription {
             this.readyTopics.delete(topic)
             this.needsCatchup = true
             this.fail()
+            // An RLS-denied/private-scope join can be retried indefinitely by
+            // Realtime. Bound failures per mounted scope; a fresh navigation
+            // must re-authorize rather than retry a stale identity forever.
+            this.consecutiveChannelFailures += 1
+            if (this.consecutiveChannelFailures >= 5) this.dispose()
           }
         })
       }

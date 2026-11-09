@@ -297,6 +297,9 @@ SELECT lives_ok($$SELECT public.start_next_tarpaulin_order(order_id) FROM tarpau
 SELECT is((SELECT row->'position' FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE (row->>'id')::uuid=(SELECT order_id FROM tarpaulin_194 WHERE n=1)),'null'::jsonb,'Processing order has no waiting queue number');
 SELECT is((SELECT array_agg((row->>'position')::integer ORDER BY (row->>'position')::integer) FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE row->>'status'='confirmed'),ARRAY[1,2],'remaining waiting orders rerank contiguously');
 SELECT lives_ok($$SELECT public.mark_tarpaulin_order_ready(order_id) FROM tarpaulin_194 WHERE n=1$$,'print-ready order reaches Ready without changing Tarpaulin FIFO history');
+-- Administrative assertions inspect protected tables as the test administrator,
+-- never as a browser user; restore the Branch Admin role before exercising queue RPCs.
+RESET ROLE;
 SELECT is((SELECT o.status::text FROM public.orders o
   WHERE o.id=(SELECT order_id FROM tarpaulin_194 WHERE n=1)),
   'ready_for_claiming','Ready transition stores ready-for-claiming state');
@@ -304,6 +307,7 @@ SELECT is((SELECT count(*) FROM public.claim_tokens
   WHERE order_id=(SELECT order_id FROM tarpaulin_194 WHERE n=1)
     AND status='active' AND encrypted_token IS NOT NULL),1::bigint,
   'Ready transition creates one active encrypted customer PIN');
+SET LOCAL ROLE authenticated;
 SELECT is((SELECT row->'position' FROM jsonb_array_elements(public.get_branch_tarpaulin_queue()) row WHERE (row->>'id')::uuid=(SELECT order_id FROM tarpaulin_194 WHERE n=1)),'null'::jsonb,'Ready order has no waiting queue number');
 RESET ROLE;
 SELECT is((SELECT array_agg(position ORDER BY position) FROM public.queue_entries WHERE order_id IN(SELECT order_id FROM tarpaulin_194)),ARRAY[2,5,9],'display reads do not renumber persisted positions');

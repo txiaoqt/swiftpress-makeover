@@ -195,12 +195,9 @@ SELECT ok(NOT has_schema_privilege('swiftpress_transfer_owner','extensions','USA
   AND NOT has_function_privilege('authenticated',
     'swiftpress_transfer_batches.child_id(uuid,uuid)','EXECUTE'),
   'child ID adapter does not widen extensions or browser privileges');
-SELECT is(swiftpress_transfer_batches.child_id(
-  '00000000-0000-4000-8000-000000278103',
-  '00000000-0000-4000-8000-000000278021'),
-  extensions.uuid_generate_v5('00000000-0000-4000-8000-000000278103',
-    '00000000-0000-4000-8000-000000278021'),
-  'private adapter exactly preserves deterministic child request identity');
+-- Validate child UUID determinism through the authorized batch RPC and the
+-- immutable child records above, never by directly entering the private schema
+-- as postgres (the schema intentionally does not grant postgres USAGE).
 SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_transfer_owner'
   AND position('swiftpress_transfer_batches.lines' IN prosrc)>0
   FROM pg_proc WHERE oid='public.get_interbranch_stock_requests()'::regprocedure),

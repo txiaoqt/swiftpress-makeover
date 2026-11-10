@@ -202,13 +202,13 @@ SELECT ok(NOT EXISTS(SELECT 1 FROM public.staff_notifications n JOIN public.prof
  OR (n.data->>'quantity_base')::numeric<>10)),
  'notification payload and branch attribution follow the protected decision');
 
-UPDATE public.branch_inventory SET quantity_on_hand=10 WHERE branch_id=
+UPDATE public.branch_inventory SET quantity_on_hand=20 WHERE branch_id=
  '00000000-0000-4000-8000-000000207001' AND inventory_item_id=
  '00000000-0000-4000-8000-000000207021';
 INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_delta,
  quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
 VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
- 'system_adjustment',5,5,10,NULL,'mr04-207-stock-exact','Isolated exact-stock fixture',
+ 'system_adjustment',15,5,20,NULL,'mr04-207-stock-exact','Isolated exact-stock fixture',
  '{"source":"mr04_test_231"}'::jsonb);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
@@ -224,11 +224,11 @@ SET LOCAL ROLE authenticated;
 SELECT is((public.decide_interbranch_stock(
  '00000000-0000-4000-8000-000000207111','approve',10,
  '00000000-0000-4000-8000-000000207112',NULL)->>'status'),'settled',
- 'approval succeeds when available stock exactly equals the full request');
+ 'approval transfers the full requested quantity while preserving safe source stock');
 RESET ROLE;
 SELECT is((SELECT quantity_on_hand FROM public.branch_inventory WHERE branch_id=
  '00000000-0000-4000-8000-000000207001' AND inventory_item_id=
- '00000000-0000-4000-8000-000000207021'),0::numeric,'exact-stock approval deducts the complete source balance');
+ '00000000-0000-4000-8000-000000207021'),10::numeric,'approval retains source minimum plus safety allowance');
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE metadata->>'transfer_id'=
  '00000000-0000-4000-8000-000000207111'),2::bigint,'exact-stock approval records two ledger movements');
 
@@ -266,7 +266,7 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000020
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
- '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',10,
+ '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',8,
  '00000000-0000-4000-8000-000000207301', 'QA request reason 207301')->>'status'),'requested',
  'requesting branch creates insufficient-stock request');
 RESET ROLE;
@@ -276,7 +276,7 @@ UPDATE public.branch_inventory SET quantity_on_hand=6 WHERE branch_id=
 INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_delta,
  quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
 VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
- 'system_adjustment',6,0,6,NULL,'mr04-207-stock-six','Isolated insufficient-stock fixture',
+ 'system_adjustment',-4,10,6,NULL,'mr04-207-stock-six','Isolated insufficient-stock fixture',
  '{"source":"mr04_test_231"}'::jsonb);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
@@ -286,7 +286,7 @@ SELECT throws_ok($$SELECT public.decide_interbranch_stock(
  '00000000-0000-4000-8000-000000207305',NULL)$$,
  '22023',NULL::text,'partial approval is rejected when only partial stock is available');
 SELECT is((public.decide_interbranch_stock(
- '00000000-0000-4000-8000-000000207301','approve',10,
+ '00000000-0000-4000-8000-000000207301','approve',8,
  '00000000-0000-4000-8000-000000207302',NULL)->>'status'),
  'rejected','insufficient stock commits an automatic rejection');
 RESET ROLE;
@@ -311,7 +311,7 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000020
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.decide_interbranch_stock(
- '00000000-0000-4000-8000-000000207301','approve',10,
+ '00000000-0000-4000-8000-000000207301','approve',8,
  '00000000-0000-4000-8000-000000207302',NULL)->>'rejection_code'),'INSUFFICIENT_STOCK',
  'automatic rejection replays the same result');
 SELECT throws_ok($$SELECT public.decide_interbranch_stock(
@@ -328,7 +328,7 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000020
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.request_interbranch_stock(
- '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',10,
+ '00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021','sheet',4,
  '00000000-0000-4000-8000-000000207311', 'QA request reason 207311')->>'status'),'requested',
  'requesting branch creates zero-stock request');
 RESET ROLE;
@@ -344,13 +344,23 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000020
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
 SET LOCAL ROLE authenticated;
 SELECT is((public.decide_interbranch_stock(
- '00000000-0000-4000-8000-000000207311','approve',10,
+ '00000000-0000-4000-8000-000000207311','approve',4,
  '00000000-0000-4000-8000-000000207312',NULL)->>'status'),'rejected',
  'zero available stock commits an automatic rejection');
 RESET ROLE;
 SELECT is((SELECT count(*) FROM public.inventory_transactions WHERE metadata->>'transfer_id'=
  '00000000-0000-4000-8000-000000207311'),0::bigint,'zero-stock rejection creates no transfer ledger movement');
 
+-- Restore source stock before the notification rollback cases. Requests
+-- from an empty source are no longer permitted.
+UPDATE public.branch_inventory SET quantity_on_hand=10 WHERE branch_id=
+ '00000000-0000-4000-8000-000000207001' AND inventory_item_id=
+ '00000000-0000-4000-8000-000000207021';
+INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,
+ quantity_delta,quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
+VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
+ 'system_adjustment',10,0,10,NULL,'mr04-207-stock-restore',
+ 'Isolated stock replenishment fixture','{"source":"mr04_test_231"}'::jsonb);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;
@@ -392,7 +402,7 @@ UPDATE public.branch_inventory SET quantity_on_hand=1 WHERE branch_id=
 INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_delta,
  quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
 VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
- 'system_adjustment',1,0,1,NULL,'mr04-207-stock-one','Isolated notification rollback fixture',
+ 'system_adjustment',-9,10,1,NULL,'mr04-207-stock-one','Isolated notification rollback fixture',
  '{"source":"mr04_test_231"}'::jsonb);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);
@@ -453,6 +463,19 @@ RESET ROLE;
 SELECT is((SELECT branch_id FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106' AND recipient_profile_id='00000000-0000-4000-8000-000000207013'),'00000000-0000-4000-8000-000000207002'::uuid,'Super Admin decision associates requesting branch');
 SELECT ok((SELECT data ?& ARRAY['request_id','decision','requesting_branch_id','fulfilling_branch_id','inventory_item_id','quantity_base','selected_quantity','decision_selected_quantity','selected_unit','deciding_actor_id','requesting_branch_name','fulfilling_branch_name','item_display_name','status','reason','rejection_code','rejection_reason'] FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106' AND recipient_profile_id='00000000-0000-4000-8000-000000207013'),'all rich decision payload fields retained');
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106'),2::bigint,'retries preserve one notification per eligible recipient');
+
+-- The rollback tests intentionally reduced source stock to its 1-sheet
+-- minimum. Restore safe requestable stock before testing reason lengths, so
+-- lives_ok verifies the reason boundary instead of failing for low stock.
+-- This remains inside the enclosing ROLLBACK-only test transaction.
+UPDATE public.branch_inventory SET quantity_on_hand=3 WHERE branch_id=
+ '00000000-0000-4000-8000-000000207001' AND inventory_item_id=
+ '00000000-0000-4000-8000-000000207021';
+INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,
+ quantity_delta,quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
+VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
+ 'system_adjustment',2,1,3,NULL,'mr04-207-reason-boundary-stock',
+ 'Isolated request reason-length fixture','{"source":"mr04_test_240"}'::jsonb);
 
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);

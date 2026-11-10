@@ -80,11 +80,23 @@ FROM public.branches b CROSS JOIN public.inventory_items i
 WHERE b.id IN ('00000000-0000-4000-8000-000000278001','00000000-0000-4000-8000-000000278002')
  AND i.id IN ('00000000-0000-4000-8000-000000278021','00000000-0000-4000-8000-000000278022')
 ON CONFLICT(branch_id,inventory_item_id) DO NOTHING;
--- Branches deliberately have differing balances/thresholds; only the request
--- minimum is shared, using the largest active branch threshold.
-UPDATE public.branch_inventory SET minimum_threshold=500
+-- Branch thresholds deliberately differ: requests use the receiving branch's threshold.
+UPDATE public.branch_inventory SET minimum_threshold=1000
 WHERE branch_id='00000000-0000-4000-8000-000000278002'
  AND inventory_item_id='00000000-0000-4000-8000-000000278021';
+UPDATE public.branch_inventory SET quantity_on_hand=CASE
+ WHEN inventory_item_id='00000000-0000-4000-8000-000000278021' THEN 5000 ELSE 100 END
+WHERE branch_id='00000000-0000-4000-8000-000000278001'
+ AND inventory_item_id IN ('00000000-0000-4000-8000-000000278021','00000000-0000-4000-8000-000000278022');
+INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_delta,
+ quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
+VALUES
+ ('00000000-0000-4000-8000-000000278001','00000000-0000-4000-8000-000000278021',
+  'system_adjustment',5000,0,5000,NULL,'corr278-source-stock-paper','Isolated test stock',
+  '{"source":"correction_278_fixture"}'::jsonb),
+ ('00000000-0000-4000-8000-000000278001','00000000-0000-4000-8000-000000278022',
+  'system_adjustment',100,0,100,NULL,'corr278-source-stock-vinyl','Isolated test stock',
+  '{"source":"correction_278_fixture"}'::jsonb);
 
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000278012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000278012',true);
@@ -95,17 +107,17 @@ SELECT ok(public.is_branch_admin_for('00000000-0000-4000-8000-000000278002'::uui
   'receiving admin authorization uses the protected operational-status function');
 SELECT is((SELECT (x->>'min_request_quantity')::numeric FROM
   jsonb_array_elements(public.get_interbranch_stock_request_catalog()->'items') x
-  WHERE x->>'id'='00000000-0000-4000-8000-000000278021'),3::numeric,
-  'A4 bond paper has the same three-ream request minimum despite branch-local differences');
+  WHERE x->>'id'='00000000-0000-4000-8000-000000278021'),2::numeric,
+  'A4 bond paper uses the requesting-branch minimum of two reams');
 SELECT is((SELECT (x->>'min_request_quantity')::numeric FROM
   jsonb_array_elements(public.get_interbranch_stock_request_catalog()->'items') x
   WHERE x->>'id'='00000000-0000-4000-8000-000000278022'),8::numeric,
   'Vinyl minimum is in its selected square-foot unit');
 SELECT throws_ok($$SELECT public.request_interbranch_stock(
   '00000000-0000-4000-8000-000000278001',
-  '00000000-0000-4000-8000-000000278021','ream',2,
-  '00000000-0000-4000-8000-000000278101','Below global minimum')$$,
-  '22023',NULL::text,'legacy single-item RPC also enforces the new global request minimum');
+  '00000000-0000-4000-8000-000000278021','ream',1,
+  '00000000-0000-4000-8000-000000278101','Below requesting-branch minimum')$$,
+  '22023',NULL::text,'legacy single-item RPC enforces requesting-branch minimum');
 -- The existing protected single-item RPC accepts ONLY the configured request
 -- unit (ream here). Base-unit substitution is rejected before the minimum check.
 SELECT throws_ok($$SELECT public.request_interbranch_stock(
@@ -161,8 +173,8 @@ SELECT is((SELECT count(*) FROM public.interbranch_stock_events WHERE transfer_i
   'batch replay creates no duplicate request events');
 SELECT is((SELECT sum(quantity_on_hand) FROM public.branch_inventory WHERE
  branch_id IN ('00000000-0000-4000-8000-000000278001','00000000-0000-4000-8000-000000278002')
- AND inventory_item_id IN ('00000000-0000-4000-8000-000000278021','00000000-0000-4000-8000-000000278022')),0::numeric,
- 'request creation does not alter physical inventory');
+ AND inventory_item_id IN ('00000000-0000-4000-8000-000000278021','00000000-0000-4000-8000-000000278022')),5100::numeric,
+ 'request creation leaves source and destination inventory unchanged');
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000278012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000278012',true);
 SET LOCAL ROLE authenticated;

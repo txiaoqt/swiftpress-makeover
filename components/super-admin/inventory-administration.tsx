@@ -291,14 +291,22 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
   const currentBalancesPage = Math.min(balancesPage, balancesPageCount)
   const visibleItems = filteredItems.slice((currentBalancesPage - 1) * CURRENT_BALANCES_PAGE_SIZE, currentBalancesPage * CURRENT_BALANCES_PAGE_SIZE)
   const visibleGroups = groupInventoryBalances(visibleItems)
-  const procurementItems = inventory.items.filter(item => item.item_is_active &&
-    (item.stock_status === 'low_stock' || item.stock_status === 'out_of_stock'))
+  const procurementItems = inventory.items.filter(item => item.item_is_active && item.branch_is_active)
   const lowStockCount = inventory.items.filter(item => item.item_is_active && item.stock_status === 'low_stock').length
   const complete = (message: string) => { setSelectedItemId(null); setFeedback(message) }
   const manage = (item: InventoryBalance, panelId: string) => item.item_is_active ? <button type="button" aria-expanded={selectedItemId === item.inventory_item_id} aria-controls={panelId} className="min-h-9 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-teal-700 outline-none transition-colors hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2" onClick={() => { setFeedback(null); setSelectedItemId(item.inventory_item_id); setOperation('restock') }}>Manage</button> : <span className="text-xs text-slate-400">Unavailable</span>
   return <main className="min-w-0 px-4 py-7 sm:px-8 sm:py-8"><div className="mx-auto max-w-7xl space-y-6">
-    <header><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl lg:text-[2.5rem]">Inventory Administration</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">View current stock, record branch inventory changes, and inspect movement integrity.</p></header>
+    <header className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl lg:text-[2.5rem]">Inventory Administration</h1>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">View current stock, record branch inventory changes, and inspect movement integrity.</p></div>
+      <button type="button" onClick={() => setProcurementOpen(previous => !previous)} aria-expanded={procurementOpen}
+        className="inline-flex min-h-11 items-center gap-2 rounded-md bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2">
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        Contact Supplier
+      </button></header>
+    {procurementOpen && <div className="max-w-2xl">
+      <SupplierProcurement key={selectedBranch ?? 'all-branches'} selectedBranchId={selectedBranch} branches={inventory.branches.filter(branch => branch.is_active)}
+        items={procurementItems} onClose={() => setProcurementOpen(false)} />
+    </div>}
     {feedback ? <StatusNotice tone="success" className="font-medium">{feedback}</StatusNotice> : null}
     <section className="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-5" aria-labelledby="branch-heading"><div className="grid gap-3 md:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)] md:items-end md:gap-6"><div><h2 id="branch-heading" className="text-sm font-bold text-[#17365d]">Branch scope</h2>
       <label htmlFor="inventory-branch" className="sr-only">Inventory branch</label><span className="relative mt-2 block"><select id="inventory-branch" className={`${control} appearance-none pr-10`} value={selectedBranch ?? ''} onChange={e => { setSelectedItemId(null); setFeedback(null); setBalancesPage(1); setStockFilter(null); setProcurementOpen(false); router.push(url(e.target.value || null)) }}>
@@ -313,7 +321,9 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
       ].map(card => {
         const content = <><span className="flex items-center justify-between gap-3"><span className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className={`h-6 w-1 shrink-0 rounded-full ${card.rail}`}/><span className="text-sm font-semibold text-slate-700">{card.label}</span></span><span className={`flex size-9 items-center justify-center rounded-lg ${SUPER_ADMIN_STAT_ICON} ${card.iconClass}`}><SummaryIcon kind={card.kind} /></span></span>
           <span className="mt-3 block text-3xl font-extrabold tabular-nums text-[#17365d]">{card.value}</span><span className="mt-auto block pt-1 text-xs font-medium text-slate-600">{card.detail}</span></>
-        if (card.kind === 'inventory') return <article key={card.label} className={`${SUPER_ADMIN_STAT_CARD_SURFACE} min-h-32 px-5 py-4`}>{content}</article>
+        if (card.kind === 'inventory') return <button key={card.label} type="button" aria-pressed={stockFilter === null}
+          onClick={() => { setStockFilter(null); setBalancesPage(1); setSelectedItemId(null); balancesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+          className={`${SUPER_ADMIN_STAT_CARD_SURFACE} group min-h-32 px-5 py-4 text-left transition hover:border-teal-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${stockFilter === null ? 'ring-2 ring-teal-700' : ''}`}>{content}</button>
         const filter = card.kind === 'warning' ? 'low_stock' : 'out_of_stock'
         return <button key={card.label} type="button" aria-pressed={stockFilter === filter}
           onClick={() => { setStockFilter(current => current === filter ? null : filter); setBalancesPage(1); setSelectedItemId(null); balancesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
@@ -322,18 +332,6 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
         </button>
       })}
     </section>
-    <div className="flex flex-wrap items-center gap-3">
-      {selectedBranch && <button type="button" onClick={() => setProcurementOpen(previous => !previous)}
-        aria-expanded={procurementOpen} className={button}>Contact Supplier</button>}
-      {stockFilter && <button type="button" onClick={() => { setStockFilter(null); setBalancesPage(1) }}
-        className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-teal-800 hover:bg-slate-50">
-        Clear {stockFilter === 'low_stock' ? 'Low Stock' : 'Out of Stock'} filter
-      </button>}
-    </div>
-    {selectedBranch && procurementOpen && <div className="max-w-2xl">
-      <SupplierProcurement branchName={selectedBranchName ?? 'Selected branch'} items={procurementItems}
-        onClose={() => setProcurementOpen(false)} />
-    </div>}
     <section ref={balancesRef} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="balances-heading"><div className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 id="balances-heading" className="text-xl font-bold text-[#17365d]">Current balances</h2><p className="mt-1 text-sm text-slate-500">{selectedBranchName ? `${selectedBranchName} inventory balances and stock status.` : 'Consolidated inventory balances and stock status across all branches.'}</p></div>
       {filteredItems.length === 0 ? <div className="px-5 py-10 text-center"><p className="font-semibold text-slate-700">No inventory balances match this selection.</p></div> : <>{visibleGroups.map(group => <details key={group.key} open={group.key !== 'history'} className="border-t border-slate-200 first:border-t-0"><summary className="cursor-pointer rounded px-4 py-4 text-sm font-bold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 sm:px-5">{group.label}</summary><div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[58rem] table-fixed text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>
           {!selectedBranch && <th scope="col" className="w-[16%] px-5 py-3 font-semibold">Branch</th>}<th scope="col" className={`${selectedBranch ? 'w-[32%]' : 'w-[28%]'} px-5 py-3 font-semibold`}>Item</th>

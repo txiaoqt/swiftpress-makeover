@@ -175,7 +175,7 @@ function AdjustmentForm({ item, instanceId, requestKey, onSuccess }: { item: Inv
         onChange={event => { setPackageEvidenceEnabled(event.target.checked); setPackageEvidenceValid(false) }} />
       I can provide the exact physical package contents after this adjustment.
     </label>}
-    {packageEvidenceEnabled && <AdjustmentPackageEvidence item={item}
+    {packageEvidenceEnabled && <AdjustmentPackageEvidence key={`${item.inventory_item_id}:${direction}:${adjustmentQuantity}:${adjustmentUnit}`} item={item}
       direction={direction} quantity={adjustmentQuantity} adjustmentUnit={adjustmentUnit}
       onValidityChange={setPackageEvidenceValid}/>}
     <button type="submit" disabled={pending || (packageEvidenceEnabled && !packageEvidenceValid)}

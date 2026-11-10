@@ -310,6 +310,6 @@ BEGIN
     'resource_utilization', v_inventory_movements, 'inventory_status', v_inventory_status,
     'queue_performance', v_queue, 'tarpaulin_production', v_tarpaulin);
 END;
-$function$
+$function$;
 
 COMMIT;

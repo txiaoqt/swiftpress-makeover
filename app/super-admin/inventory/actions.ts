@@ -220,3 +220,86 @@ export async function updateSuperAdminInventoryThresholdAction(_state: Threshold
   revalidatePath('/super-admin/inventory')
   return { status: 'success', message: 'Minimum threshold updated. Stock quantity was unchanged.' }
 }
+
+/**
+ * Correction #2 — one protected transaction for a physical adjustment and an
+ * explicitly counted replacement package breakdown. Without evidence the
+ * ordinary adjustment action remains unchanged and conservative.
+ */
+export async function adjustWithVerifiedPackagesAction(state: InventoryActionState, form: FormData): Promise<InventoryActionState> {
+  const { supabase } = await requireSuperAdmin()
+  const branchId = read(form, 'branch_id')
+  const itemId = read(form, 'inventory_item_id')
+  const key = read(form, 'idempotency_key')
+  const reconcileKey = read(form, 'package_reconciliation_id')
+  const direction = read(form, 'direction')
+  const unit = read(form, 'adjustment_unit')
+  const quantity = read(form, 'quantity')
+  const reason = read(form, 'reason')
+  const expectedBalance = decimal(read(form, 'expected_balance'))
+  const expectedVersionText = read(form, 'expected_version')
+  const expectedVersion = Number(expectedVersionText)
+  const evidence = read(form, 'package_evidence')
+  const rawPackages = read(form, 'package_groups')
+  if (!uuid.test(branchId) || !uuid.test(itemId) || !uuid.test(key) ||
+    key !== state.idempotencyKey || !uuid.test(reconcileKey) || reconcileKey === key ||
+    !['increase', 'decrease'].includes(direction) || whole(quantity) === null || Number(quantity) <= 0 ||
+    !reason || reason.length > 200 ||
+    !/^\d+$/.test(expectedVersionText) || !Number.isSafeInteger(expectedVersion) ||
+    expectedVersion < 0 || expectedBalance === null ||
+    evidence.length < 10 || evidence.length > 2000 || read(form, 'physically_verified') !== 'yes' ||
+    rawPackages.length > 15000) {
+    return fail('Enter the adjustment and confirm the exact physical package evidence.', key)
+  }
+  let packages: unknown
+  try { packages = JSON.parse(rawPackages) } catch { return fail('Invalid physical package groups.', key) }
+  if (!Array.isArray(packages) || packages.length > 100 ||
+    packages.some(entry => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
+    return fail('Invalid physical package groups.', key)
+  }
+  const { data, error } = await supabase.rpc('adjust_inventory_with_package_evidence', {
+    p_branch: branchId, p_item: itemId, p_unit: unit, p_quantity: quantity,
+    p_request: key, p_reason: reason, p_direction: direction,
+    p_expected_balance: asText(expectedBalance), p_expected_version: expectedVersion,
+    p_packages: packages, p_evidence: evidence, p_reconciliation_request: reconcileKey,
+  })
+  if (error) {
+    const message = ['PGRST202', '42883'].includes(error.code)
+      ? 'Verified package adjustments are unavailable until the reviewed database contract is installed.'
+      : error.code === 'PT409' ? 'The package balance or verification changed. Refresh inventory and check the physical count.'
+      : error.code === '22023' ? 'The package contents must exactly match the adjusted stock. Check your physical evidence.'
+      : error.code === '42501' ? 'Active Super Admin authorization is required.'
+      : error.code === '23505' ? 'This request ID was already used for different evidence.'
+      : 'The adjustment outcome is uncertain. Retry with the same request identifiers.'
+    return fail(message, key)
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      data.branch_id !== branchId || data.inventory_item_id !== itemId ||
+      typeof data.quantity_on_hand !== 'number' ||
+      typeof data.already_applied !== 'boolean' ||
+      typeof data.reconciliation_version !== 'number') {
+    return fail('The adjustment outcome could not be confirmed. Retry the same saved request.', key)
+  }
+  const refreshed = await supabase.rpc('get_super_admin_inventory', { p_branch_id: branchId })
+  try {
+    if (refreshed.error) throw new Error('Unreadable inventory')
+    const current = parseInventorySnapshot(refreshed.data, branchId).items.find(x => x.inventory_item_id === itemId)
+    if (!current || current.quantity_on_hand !== data.quantity_on_hand ||
+      current.logical_packages?.contract_version !== 1 ||
+      current.logical_packages?.status !== 'verified' ||
+      current.logical_packages.version !== data.reconciliation_version) {
+      throw new Error('Package evidence not current')
+    }
+  } catch {
+    return fail('The adjustment may have been recorded, but current package verification was not confirmed. Refresh inventory before retrying.', key)
+  }
+  revalidatePath('/super-admin/inventory')
+  revalidatePath('/staff/inventory')
+  return {
+    status: 'success',
+    idempotencyKey: randomUUID(),
+    message: data.already_applied
+      ? 'The prior adjustment and package reconciliation were confirmed; no duplicate stock movement.'
+      : 'Manual adjustment recorded and physical package verification preserved.',
+  }
+}

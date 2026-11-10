@@ -13,8 +13,8 @@ BEGIN
  OR to_regprocedure('public.reconcile_inventory_packages(uuid,uuid,numeric,bigint,jsonb,text,uuid)') IS NULL
  OR to_regrole('swiftpress_super_admin_inventory_owner') IS NULL
  OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
-      WHERE oid='public.reconcile_inventory_packages(uuid,uuid,numeric,bigint,jsonb,text,uuid)'::regprocedure)
-     <> 'swiftpress_super_admin_inventory_owner'
+      WHERE oid=to_regprocedure('public.reconcile_inventory_packages(uuid,uuid,numeric,bigint,jsonb,text,uuid)'))
+      IS DISTINCT FROM 'swiftpress_super_admin_inventory_owner'
  OR to_regprocedure('public.adjust_inventory_with_package_evidence(uuid,uuid,public.inventory_unit,numeric,uuid,text,text,numeric,bigint,jsonb,text,uuid)') IS NOT NULL
  OR NOT has_function_privilege('swiftpress_super_admin_inventory_owner',
    'public.reconcile_inventory_packages(uuid,uuid,numeric,bigint,jsonb,text,uuid)','EXECUTE')
@@ -117,8 +117,8 @@ BEGIN
  OR has_function_privilege('anon',
   'public.adjust_inventory_with_package_evidence(uuid,uuid,public.inventory_unit,numeric,uuid,text,text,numeric,bigint,jsonb,text,uuid)','EXECUTE')
  OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
-  WHERE oid='public.adjust_inventory_with_package_evidence(uuid,uuid,public.inventory_unit,numeric,uuid,text,text,numeric,bigint,jsonb,text,uuid)'::regprocedure)
-   <> 'swiftpress_super_admin_inventory_owner'
+  WHERE oid=to_regprocedure('public.adjust_inventory_with_package_evidence(uuid,uuid,public.inventory_unit,numeric,uuid,text,text,numeric,bigint,jsonb,text,uuid)'))
+    IS DISTINCT FROM 'swiftpress_super_admin_inventory_owner'
  THEN RAISE EXCEPTION 'Package adjustment postflight mismatch' USING ERRCODE='55000'; END IF;
 END $postflight$;
 NOTIFY pgrst,'reload schema';

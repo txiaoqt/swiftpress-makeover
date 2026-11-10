@@ -27,3 +27,13 @@ export async function markNotificationReadAction(role: NotificationRole, id: str
   if (error) return { status: error.code === 'PGRST202' || error.code === '42883' ? 'missing' : 'error' }
   return { status: data === true ? 'success' : 'error' }
 }
+
+export async function markAllNotificationsReadAction(role: NotificationRole): Promise<{ status: 'success' | 'missing' | 'error' }> {
+  if (!validRole(role)) return { status: 'error' }
+  const { supabase } = await notificationClient(role)
+  const { data, error } = await supabase.rpc(role === 'customer'
+    ? 'mark_all_my_notifications_read'
+    : 'mark_all_my_staff_notifications_read')
+  if (error) return { status: error.code === 'PGRST202' || error.code === '42883' ? 'missing' : 'error' }
+  return { status: data === true ? 'success' : 'error' }
+}

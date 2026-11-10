@@ -67,3 +67,28 @@ test('customer B1 and staff refresh exports remain callable without changing gen
   assert.equal((await actions.loadNotificationsAction('branch_admin')).status, 'loaded')
   assert.equal(calls[0].name, 'get_my_notifications')
 })
+
+test('mark-all action selects only the caller-scoped RPC for each existing inbox role', async () => {
+  for (const role of ['customer', 'branch_admin', 'super_admin']) {
+    const { actions, calls } = loadActions()
+    assert.deepEqual(await actions.markAllNotificationsReadAction(role), { status: 'success' })
+    assert.deepEqual(calls, [{
+      name: role === 'customer' ? 'mark_all_my_notifications_read' : 'mark_all_my_staff_notifications_read',
+      args: undefined,
+    }])
+  }
+})
+
+test('mark-all denies unsupported roles and fails closed on RPC errors', async () => {
+  const invalid = loadActions()
+  assert.deepEqual(await invalid.actions.markAllNotificationsReadAction('guest'), { status: 'error' })
+  assert.equal(invalid.calls.length, 0)
+  for (const [rpcResult, expected] of [
+    [{ data: null, error: { code: 'PGRST202' } }, 'missing'],
+    [{ data: null, error: { code: '42501' } }, 'error'],
+    [{ data: false, error: null }, 'error'],
+  ]) {
+    const { actions } = loadActions({ rpcResult })
+    assert.deepEqual(await actions.markAllNotificationsReadAction('customer'), { status: expected })
+  }
+})

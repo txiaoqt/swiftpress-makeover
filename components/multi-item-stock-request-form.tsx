@@ -49,7 +49,18 @@ export function MultiItemStockRequestForm({ operationKey, catalog, branchId }: {
     })
   }
   useEffect(() => {
-    refreshAvailability(sourceId)
+    const version = ++readVersion.current
+    if (sourceId) {
+      void readStockRequestAvailability(sourceId).then(result => {
+        if (version !== readVersion.current) return
+        setAvailability(result)
+        setStockMessage('')
+      }).catch(() => {
+        if (version !== readVersion.current) return
+        setAvailability(null)
+        setStockMessage('Source stock could not be confirmed. Refresh or choose the source branch again.')
+      })
+    }
     return () => { readVersion.current += 1 }
   }, [sourceId])
 
@@ -91,7 +102,12 @@ export function MultiItemStockRequestForm({ operationKey, catalog, branchId }: {
     <label className="block text-sm font-semibold">Source branch
       <select required className={control} name="source_branch_id" value={sourceId}
         onFocus={() => refreshAvailability(sourceId)}
-        onChange={event => setSourceId(event.target.value)}>
+        onChange={event => {
+          const nextSource = event.target.value
+          setSourceId(nextSource)
+          setAvailability(null)
+          setStockMessage(nextSource ? 'Checking source stock…' : 'Select an active source branch.')
+        }}>
         <option value="" disabled>Select source branch</option>
         {catalog.branches.filter(branch => branch.id !== branchId).map(branch =>
           <option key={branch.id} value={branch.id}>{branch.name}</option>)}

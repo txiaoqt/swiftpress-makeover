@@ -1,0 +1,47 @@
+name: Verify Package Evidence-Safe Adjustment Proposal
+
+on:
+  push:
+    branches:
+      - module-package-provenance-review-20261111
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swiftpress-package-provenance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package_adjustment:
+    name: Package proposal / Types / Lint / Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-verification-placeholder
+      NEXT_PUBLIC_SITE_URL: https://swiftpress.example.invalid
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: offline-verification-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Package evidence-safe adjustment proposals
+        run: node --test lib/inventory/package-adjustment-suggestion.test.mjs
+      - name: Existing supplier workflow regressions
+        run: node --test components/quick-supplier.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Focused lint
+        run: npx eslint --max-warnings 0 lib/inventory/package-adjustment-suggestion.ts lib/inventory/package-adjustment-suggestion.test.mjs components/super-admin/adjustment-package-evidence.tsx components/super-admin/inventory-administration.tsx
+      - name: Production build
+        run: npm run build

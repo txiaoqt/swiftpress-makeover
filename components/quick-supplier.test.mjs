@@ -8,8 +8,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 const require = createRequire(import.meta.url)
 const source = filename => readFileSync(new URL(filename, import.meta.url), 'utf8')
-const supplierSource = source('./supplier-procurement.tsx')
-const inventorySource = source('./inventory-administration.tsx')
+const supplierSource = source('./super-admin/supplier-procurement.tsx')
+const inventorySource = source('./super-admin/inventory-administration.tsx')
 const compiled = ts.transpileModule(supplierSource, {
   fileName: 'supplier-procurement.tsx',
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -33,7 +33,7 @@ const branches = [
 ]
 
 test('supplier form and inventory TSX syntax parses cleanly', () => {
-  for (const filename of ['./supplier-procurement.tsx', './inventory-administration.tsx']) {
+  for (const filename of ['./super-admin/supplier-procurement.tsx', './super-admin/inventory-administration.tsx']) {
     const parsed = ts.transpileModule(source(filename), {
       fileName: filename, reportDiagnostics: true,
       compilerOptions: { jsx: ts.JsxEmit.Preserve, module: ts.ModuleKind.ESNext,

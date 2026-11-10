@@ -14,9 +14,9 @@ BEGIN
    OR to_regprocedure('swiftpress_transfer_batches.enforce_minimum()') IS NULL
    OR to_regrole('swiftpress_transfer_owner') IS NULL
    OR to_regrole('swiftpress_registered_order_owner') IS NULL
-   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.decide_interbranch_stock(uuid,text,numeric,uuid,text)'::regprocedure)<>'swiftpress_transfer_owner'
-   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.get_interbranch_stock_request_catalog()'::regprocedure)<>'swiftpress_registered_order_owner'
-   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='swiftpress_transfer_batches.enforce_minimum()'::regprocedure)<>'swiftpress_transfer_owner'
+   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid=to_regprocedure('public.decide_interbranch_stock(uuid,text,numeric,uuid,text)')) IS DISTINCT FROM 'swiftpress_transfer_owner'
+   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid=to_regprocedure('public.get_interbranch_stock_request_catalog()')) IS DISTINCT FROM 'swiftpress_registered_order_owner'
+   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid=to_regprocedure('swiftpress_transfer_batches.enforce_minimum()')) IS DISTINCT FROM 'swiftpress_transfer_owner'
    OR to_regprocedure('swiftpress_transfer_batches.minimum_quantity_for_branch(uuid,uuid)') IS NOT NULL
    OR to_regprocedure('public.get_interbranch_stock_request_availability(uuid)') IS NOT NULL
   THEN RAISE EXCEPTION 'Safe transfer migration prerequisite mismatch; stop for architecture review' USING ERRCODE='55000';
@@ -279,8 +279,8 @@ BEGIN
    OR has_function_privilege('anon','public.get_interbranch_stock_request_availability(uuid)','EXECUTE')
    OR NOT has_function_privilege('authenticated','public.get_interbranch_stock_request_availability(uuid)','EXECUTE')
    OR has_function_privilege('authenticated','swiftpress_transfer_batches.minimum_quantity_for_branch(uuid,uuid)','EXECUTE')
-   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.decide_interbranch_stock(uuid,text,numeric,uuid,text)'::regprocedure)<>'swiftpress_transfer_owner'
-   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.get_interbranch_stock_request_catalog()'::regprocedure)<>'swiftpress_registered_order_owner'
+   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid=to_regprocedure('public.decide_interbranch_stock(uuid,text,numeric,uuid,text)')) IS DISTINCT FROM 'swiftpress_transfer_owner'
+   OR (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid=to_regprocedure('public.get_interbranch_stock_request_catalog()')) IS DISTINCT FROM 'swiftpress_registered_order_owner'
  THEN RAISE EXCEPTION 'Safe transfer postflight failed' USING ERRCODE='55000'; END IF;
 END $verify$;
 NOTIFY pgrst, 'reload schema';

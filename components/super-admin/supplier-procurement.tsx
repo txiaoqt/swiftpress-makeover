@@ -39,8 +39,8 @@ export function SupplierProcurement({ selectedBranchId, branches, items, onClose
     const lines = rows.map((row, index) => {
       const item = available.find(candidate => candidate.inventory_item_id === row.itemId)!
       return `${index + 1}. ${item.display_name} - ${row.quantity.trim()} ${unitLabel(item.reporting_unit ?? item.base_unit)}`
-    }).join('\\n')
-    const body = `Good day,\\n\\nWe would like to procure the following inventory items for ${selectedBranch.name}:\\n\\n${lines}\\n\\nPlease confirm availability and pricing.\\n\\nThank you.`
+    }).join('\n')
+    const body = `Good day,\n\nWe would like to procure the following inventory items for ${selectedBranch.name}:\n\n${lines}\n\nPlease confirm availability and pricing.\n\nThank you.`
     const url = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent('STOCKS REPLENISHMENT')}&body=${encodeURIComponent(body)}`
     window.open(url, '_blank', 'noopener,noreferrer')
   }

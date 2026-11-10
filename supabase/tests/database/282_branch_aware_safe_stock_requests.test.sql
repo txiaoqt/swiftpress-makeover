@@ -41,7 +41,9 @@ INSERT INTO public.branch_inventory(branch_id,inventory_item_id,quantity_on_hand
  ('00000000-0000-4000-8000-000000282001','00000000-0000-4000-8000-000000282021',5000,1000),
  ('00000000-0000-4000-8000-000000282002','00000000-0000-4000-8000-000000282021',0,1500),
  ('00000000-0000-4000-8000-000000282001','00000000-0000-4000-8000-000000282022',20,10),
- ('00000000-0000-4000-8000-000000282002','00000000-0000-4000-8000-000000282022',0,8);
+ ('00000000-0000-4000-8000-000000282002','00000000-0000-4000-8000-000000282022',0,8)
+ON CONFLICT(branch_id,inventory_item_id) DO UPDATE
+  SET quantity_on_hand=EXCLUDED.quantity_on_hand, minimum_threshold=EXCLUDED.minimum_threshold;
 INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,
  quantity_delta,quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
 VALUES

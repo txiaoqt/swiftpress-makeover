@@ -464,6 +464,19 @@ SELECT is((SELECT branch_id FROM public.staff_notifications WHERE event_id='0000
 SELECT ok((SELECT data ?& ARRAY['request_id','decision','requesting_branch_id','fulfilling_branch_id','inventory_item_id','quantity_base','selected_quantity','decision_selected_quantity','selected_unit','deciding_actor_id','requesting_branch_name','fulfilling_branch_name','item_display_name','status','reason','rejection_code','rejection_reason'] FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106' AND recipient_profile_id='00000000-0000-4000-8000-000000207013'),'all rich decision payload fields retained');
 SELECT is((SELECT count(*) FROM public.staff_notifications WHERE event_id='00000000-0000-4000-8000-000000207106'),2::bigint,'retries preserve one notification per eligible recipient');
 
+-- The rollback tests intentionally reduced source stock to its 1-sheet
+-- minimum. Restore safe requestable stock before testing reason lengths, so
+-- lives_ok verifies the reason boundary instead of failing for low stock.
+-- This remains inside the enclosing ROLLBACK-only test transaction.
+UPDATE public.branch_inventory SET quantity_on_hand=3 WHERE branch_id=
+ '00000000-0000-4000-8000-000000207001' AND inventory_item_id=
+ '00000000-0000-4000-8000-000000207021';
+INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,
+ quantity_delta,quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
+VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
+ 'system_adjustment',2,1,3,NULL,'mr04-207-reason-boundary-stock',
+ 'Isolated request reason-length fixture','{"source":"mr04_test_240"}'::jsonb);
+
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207012","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207012',true);
 SET LOCAL ROLE authenticated;

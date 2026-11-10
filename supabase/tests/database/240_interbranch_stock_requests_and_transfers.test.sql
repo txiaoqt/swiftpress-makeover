@@ -276,7 +276,7 @@ UPDATE public.branch_inventory SET quantity_on_hand=6 WHERE branch_id=
 INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_delta,
  quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
 VALUES('00000000-0000-4000-8000-000000207001','00000000-0000-4000-8000-000000207021',
- 'system_adjustment',6,0,6,NULL,'mr04-207-stock-six','Isolated insufficient-stock fixture',
+ 'system_adjustment',-4,10,6,NULL,'mr04-207-stock-six','Isolated insufficient-stock fixture',
  '{"source":"mr04_test_231"}'::jsonb);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000207011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000207011',true);

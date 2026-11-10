@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - name: Merge exact architecture baseline only in disposable runner
         run: |
-          git fetch --no-tags https://github.com/${{ github.repository }}.git database-architecture:refs/remotes/origin/database-architecture
+          git rev-parse --verify origin/database-architecture
           test "$(git rev-parse origin/database-architecture)" = "3c1b14861776f1cdfb4c9880fc70412a48da9506"
           git -c user.email=ci@example.invalid -c user.name=ReadOnlyAudit merge --no-commit --no-ff origin/database-architecture
           test -z "$(git diff --name-only --diff-filter=U)"
@@ -43,16 +43,12 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Full-project strict TypeScript
-        if: always()
         run: npx tsc --noEmit
       - name: Notification and broadcast application regressions
-        if: always()
         run: node --test app/notifications/actions.test.mjs components/notifications/notification-bell-lifecycle.test.mjs lib/notifications/staff-shell-callers.test.mjs lib/sync/private-broadcast.test.ts
       - name: Updated architecture component regressions
-        if: always()
         run: node --test lib/inventory/transfer-actions.test.mjs components/three-controlled-corrections.test.mjs
       - name: Lint integration changes (correction and architecture)
-        if: always()
         run: |
           npm run lint -- --max-warnings 0 \
             app/notifications/actions.ts \
@@ -71,7 +67,6 @@ jobs:
             lib/inventory/transfer-actions.ts \
             lib/inventory/transfer-read.ts
       - name: Full Next.js production build, no hosted credentials
-        if: always()
         run: npm run build
   combined-database:
     name: Disposable Docker migration replay and targeted pgTAP
@@ -84,7 +79,7 @@ jobs:
           persist-credentials: false
       - name: Merge architecture in CI workspace only
         run: |
-          git fetch --no-tags https://github.com/${{ github.repository }}.git database-architecture:refs/remotes/origin/database-architecture
+          git rev-parse --verify origin/database-architecture
           test "$(git rev-parse origin/database-architecture)" = "3c1b14861776f1cdfb4c9880fc70412a48da9506"
           git -c user.email=ci@example.invalid -c user.name=ReadOnlyAudit merge --no-commit --no-ff origin/database-architecture
           test -z "$(git diff --name-only --diff-filter=U)"
@@ -111,5 +106,4 @@ jobs:
       - name: Existing staff notification read contracts
         run: npx supabase test db supabase/tests/database/200_staff_notification_read_contract.test.sql --local
       - name: Cleanup disposable local Docker stack
-        if: always()
         run: npx supabase stop --no-backup || true

@@ -5,6 +5,27 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT * FROM no_plan();
 
+-- This standalone PostgreSQL QA runner does not start a Realtime WebSocket
+-- client; Supabase therefore has not created a current-day messages partition.
+-- Package-adjustment ledger triggers legitimately broadcast inventory changes.
+-- Supply a transaction-scoped DEFAULT partition to accept those broadcasts
+-- without weakening or suppressing any inventory/notification triggers.
+-- The test's final ROLLBACK removes this QA-only partition and its messages.
+DO $qa283_realtime_partition$
+BEGIN
+  IF to_regclass('realtime.messages') IS NULL THEN
+    RAISE EXCEPTION 'Realtime messages baseline missing from QA database' USING ERRCODE='42P01';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_inherits inheritance
+    JOIN pg_class child ON child.oid=inheritance.inhrelid
+    WHERE inheritance.inhparent='realtime.messages'::regclass
+      AND pg_get_expr(child.relpartbound,child.oid)='DEFAULT'
+  ) THEN
+    EXECUTE 'CREATE TABLE realtime.qa283_messages_fallback PARTITION OF realtime.messages DEFAULT';
+  END IF;
+END $qa283_realtime_partition$;
+
 SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_super_admin_inventory_owner'
  AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[]
  FROM pg_proc WHERE oid='public.adjust_inventory_with_package_evidence(uuid,uuid,public.inventory_unit,numeric,uuid,text,text,numeric,bigint,jsonb,text,uuid)'::regprocedure),

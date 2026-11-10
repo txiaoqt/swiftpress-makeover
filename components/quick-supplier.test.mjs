@@ -15,9 +15,9 @@ const compiled = ts.transpileModule(supplierSource, {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   reportDiagnostics: true,
 })
-const module = { exports: {} }
-new Function('module', 'exports', 'require', compiled.outputText)(module, module.exports, require)
-const { SupplierProcurement, QuickSupplierReplenishment } = module.exports
+const compiledModule = { exports: {} }
+new Function('module', 'exports', 'require', compiled.outputText)(compiledModule, compiledModule.exports, require)
+const { SupplierProcurement, QuickSupplierReplenishment } = compiledModule.exports
 const branchId = '00000000-0000-4000-8000-000000000001'
 const otherBranchId = '00000000-0000-4000-8000-000000000002'
 const branchName = 'JCM Printing - Santa Mesa'

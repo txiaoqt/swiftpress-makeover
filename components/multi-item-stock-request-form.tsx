@@ -104,7 +104,8 @@ export function MultiItemStockRequestForm({ operationKey, catalog, branchId }: {
     </div>
     {lines.map((line, index) => {
       const item = catalog.items.find(candidate => candidate.id === line.itemId)
-      const stock = availability?.items.find(candidate => candidate.item_id === line.itemId)
+      const stock = availability?.source_branch_id === sourceId
+        ? availability.items.find(candidate => candidate.item_id === line.itemId) : undefined
       const selectedUnit = item?.reporting_unit ?? item?.base_unit ?? ''
       const error = availability ? validate(line) : null
       return <div key={line.id} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
@@ -140,7 +141,7 @@ export function MultiItemStockRequestForm({ operationKey, catalog, branchId }: {
             <p className="mt-1 flex min-h-11 items-center rounded-lg bg-slate-50 px-3 text-sm text-slate-800">{label(selectedUnit)}</p>
           </div>
         </div>
-        <p className="text-xs text-slate-600">ⓘ Minimum request: {stock?.min_request_quantity ?? item?.min_request_quantity ?? 'Unavailable'} {label(selectedUnit)}</p>
+        <p className="text-xs text-slate-600">ⓘ Minimum request: {stock?.min_request_quantity ?? 'Unavailable'} {label(selectedUnit)}</p>
       </div>
     })}
     <button type="button" disabled={lines.length >= catalog.items.length}

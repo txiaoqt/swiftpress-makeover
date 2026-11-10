@@ -13,10 +13,31 @@ BEGIN
         AND prosecdef AND provolatile='s'
         AND proconfig=ARRAY['search_path=pg_catalog']::text[]
         AND md5(replace(prosrc,E'\r\n',E'\n'))='14ad9aec19f72f6da72087b9e8cbb499'
+    )
+    OR has_schema_privilege('swiftpress_registered_order_owner','public','CREATE')
+    OR NOT EXISTS (
+      SELECT 1 FROM pg_auth_members m
+      WHERE m.member='postgres'::regrole
+        AND m.roleid='swiftpress_registered_order_owner'::regrole
+        AND m.grantor='supabase_admin'::regrole
+        AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option
+    )
+    OR EXISTS (
+      SELECT 1 FROM pg_auth_members m
+      WHERE m.member='postgres'::regrole
+        AND m.roleid='swiftpress_registered_order_owner'::regrole
+        AND m.grantor='postgres'::regrole
     ) THEN
     RAISE EXCEPTION 'Reporting baseline changed: Architecture reconciliation required' USING ERRCODE='55000';
  END IF;
 END $baseline$;
+
+-- Existing protected-owner update protocol: acquire only transaction-scoped
+-- SET membership and CREATE privilege, then revoke both before commit.
+GRANT swiftpress_registered_order_owner TO postgres
+  WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
+GRANT CREATE ON SCHEMA public TO swiftpress_registered_order_owner;
+SET LOCAL ROLE swiftpress_registered_order_owner;
 
 CREATE OR REPLACE FUNCTION public.get_branch_admin_reports(p_start_date date, p_end_date date)
  RETURNS jsonb
@@ -312,4 +333,7 @@ BEGIN
 END;
 $function$;
 
+RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_registered_order_owner;
+REVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres;
 COMMIT;

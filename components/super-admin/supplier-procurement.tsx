@@ -24,7 +24,7 @@ export function SupplierProcurement({ selectedBranchId, branches, items, onClose
   items: ProcurementItem[]
   onClose: () => void
 }) {
-  const [branchId, setBranchId] = useState(selectedBranchId ?? branches[0]?.id ?? '')
+  const [branchId, setBranchId] = useState(selectedBranchId ?? '')
   const [rows, setRows] = useState<Row[]>([{ id: 1, itemId: '', quantity: '' }])
   const [nextId, setNextId] = useState(2)
   const available = items.filter(item => item.branch_id === branchId)
@@ -53,7 +53,7 @@ export function SupplierProcurement({ selectedBranchId, branches, items, onClose
     <label className="block text-sm font-semibold text-slate-700">Branch
       <select className={`${field} mt-1`} value={branchId} required
         onChange={event => { setBranchId(event.target.value); setRows([{ id: 1, itemId: '', quantity: '' }]); setNextId(2) }}>
-        {branches.length === 0 && <option value="">No active branches</option>}
+        <option value="" disabled>{branches.length === 0 ? 'No active branches' : 'Select branch'}</option>
         {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
       </select>
     </label>

@@ -1,0 +1,54 @@
+# Temporary, verification-only. No deployment, migrations or production credentials.
+name: Temporary SwiftPress TypeScript and Next Build Checks
+on:
+  push:
+    branches:
+      - fix/20261110-realtime-reports-retention
+    paths:
+      - .github/workflows/temp-verify-reliability-20261110.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-verification-placeholder
+      NEXT_PUBLIC_SITE_URL: https://swiftpress.example.invalid
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: offline-verification-placeholder
+    steps:
+      - name: Checkout private source read-only
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        id: dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Full strict TypeScript check
+        id: typecheck
+        if: always() && steps.dependencies.outcome == 'success'
+        run: npx tsc --noEmit
+      - name: Existing notification and Realtime regressions
+        id: regressions
+        if: always() && steps.dependencies.outcome == 'success'
+        run: |
+          node --test app/notifications/actions.test.mjs components/notifications/notification-bell-lifecycle.test.mjs lib/notifications/staff-shell-callers.test.mjs lib/sync/private-broadcast.test.ts
+      - name: Focused lint for approved changes
+        id: lint
+        if: always() && steps.dependencies.outcome == 'success'
+        run: |
+          npm run lint -- --max-warnings 0 app/notifications/actions.ts components/notifications/notification-list.tsx components/staff/branch-admin-shell.tsx components/super-admin/super-admin-shell.tsx components/b3-broadcast-route.tsx lib/sync/private-broadcast.ts lib/sync/private-broadcast.test.ts
+      - name: Full Next.js production build
+        id: build
+        if: always() && steps.dependencies.outcome == 'success'
+        run: npm run build

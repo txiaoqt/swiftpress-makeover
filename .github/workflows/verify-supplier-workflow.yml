@@ -1,0 +1,45 @@
+name: Verify Supplier Workflow Regression
+
+on:
+  push:
+    branches:
+      - fix/20261111-quick-replenishment-restore
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supplier-workflow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  supplier_workflow:
+    name: Supplier Forms / Types / Lint / Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-verification-placeholder
+      NEXT_PUBLIC_SITE_URL: https://swiftpress.example.invalid
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: offline-verification-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Supplier forms and wiring regression tests
+        run: node --test components/quick-supplier.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Focused lint
+        run: npx eslint --max-warnings 0 components/super-admin/supplier-procurement.tsx components/super-admin/inventory-administration.tsx components/quick-supplier.test.mjs
+      - name: Optimized production build
+        run: npm run build

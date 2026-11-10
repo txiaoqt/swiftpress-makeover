@@ -357,7 +357,8 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
         </button>
       })}
     </section>
-    {selectedBranch && stockFilter && <div className="space-y-3">
+    <section ref={balancesRef} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="balances-heading"><div className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 id="balances-heading" className="text-xl font-bold text-[#17365d]">Current balances</h2><p className="mt-1 text-sm text-slate-500">{selectedBranchName ? `${selectedBranchName} inventory balances and stock status.` : 'Consolidated inventory balances and stock status across all branches.'}</p></div>
+    {selectedBranch && stockFilter && <div className="space-y-3 border-b border-slate-200 px-4 py-3 sm:px-5">
       <button type="button" aria-expanded={quickReplenishmentOpen}
         onClick={() => setQuickReplenishmentOpen(previous => !previous)}
         className="inline-flex min-h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-teal-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
@@ -367,7 +368,6 @@ function InventoryAdministrationContent({ workspace, requestKeys }: {
         branchName={selectedBranchName ?? 'Selected branch'}
         items={quickReplenishmentItems} onClose={() => setQuickReplenishmentOpen(false)} />}
     </div>}
-    <section ref={balancesRef} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="balances-heading"><div className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 id="balances-heading" className="text-xl font-bold text-[#17365d]">Current balances</h2><p className="mt-1 text-sm text-slate-500">{selectedBranchName ? `${selectedBranchName} inventory balances and stock status.` : 'Consolidated inventory balances and stock status across all branches.'}</p></div>
       {filteredItems.length === 0 ? <div className="px-5 py-10 text-center"><p className="font-semibold text-slate-700">No inventory balances match this selection.</p></div> : <>{visibleGroups.map(group => <details key={group.key} open={group.key !== 'history'} className="border-t border-slate-200 first:border-t-0"><summary className="cursor-pointer rounded px-4 py-4 text-sm font-bold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 sm:px-5">{group.label}</summary><div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[58rem] table-fixed text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>
           {!selectedBranch && <th scope="col" className="w-[16%] px-5 py-3 font-semibold">Branch</th>}<th scope="col" className={`${selectedBranch ? 'w-[32%]' : 'w-[28%]'} px-5 py-3 font-semibold`}>Item</th>
           <th scope="col" className={`${selectedBranch ? 'w-[26%]' : 'w-[24%]'} px-5 py-3 font-semibold`}>On Hand</th><th scope="col" className={`${selectedBranch ? 'w-[14%]' : 'w-[16%]'} px-5 py-3 font-semibold`}>Minimum</th><th scope="col" className={`${selectedBranch ? 'w-[14%]' : 'w-[16%]'} px-5 py-3 font-semibold`}>Status</th>

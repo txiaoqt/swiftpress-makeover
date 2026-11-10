@@ -22,24 +22,27 @@ export function AdjustmentPackageEvidence({ item, direction, quantity, adjustmen
   const amount = numeric(quantity)
   const unitFactor = adjustmentUnit === item.base_unit ? 1 : Number(item.units_per_reporting_unit)
   const expected = item.quantity_on_hand + (direction === 'decrease' ? -1 : 1) * amount * unitFactor
-  let validGroups = Number.isFinite(expected) && expected >= 0 && expected <= 9999999999.9999 &&
-    groups.length <= 100
-  let total = 0
-  const packages = groups.map(group => {
+  const parsedGroups = groups.map(group => {
     const capacity = group.capacity.trim() === '' ? null : numeric(group.capacity)
     const remaining = group.kind === 'unopened' ? capacity : numeric(group.remaining)
     const count = group.kind === 'unopened' ? Number(group.count) : 1
-    if (!Number.isSafeInteger(count) || count <= 0 ||
-      capacity !== null && (!Number.isFinite(capacity) || capacity <= 0) ||
-      remaining === null || !Number.isFinite(remaining) || remaining <= 0 ||
-      capacity !== null && remaining > capacity ||
-      (group.kind === 'unopened' && capacity === null) ||
-      (item.base_unit === 'sheet' || item.base_unit === 'piece') &&
-        (!Number.isInteger(remaining) || capacity !== null && !Number.isInteger(capacity))) validGroups = false
-    total += count * (remaining ?? 0)
-    return { unit: packageUnit, capacity, count, remaining, unopened: group.kind === 'unopened' }
+    const groupValid = Number.isSafeInteger(count) && count > 0 &&
+      (capacity === null || (Number.isFinite(capacity) && capacity > 0)) &&
+      remaining !== null && Number.isFinite(remaining) && remaining > 0 &&
+      (capacity === null || remaining <= capacity) &&
+      (group.kind !== 'unopened' || capacity !== null) &&
+      ((item.base_unit !== 'sheet' && item.base_unit !== 'piece') ||
+        (Number.isInteger(remaining) && (capacity === null || Number.isInteger(capacity))))
+    return {
+      package: { unit: packageUnit, capacity, count, remaining, unopened: group.kind === 'unopened' },
+      groupValid,
+    }
   })
-  if (Math.abs(total - expected) > 0.00001 || !Number.isFinite(total)) validGroups = false
+  const packages = parsedGroups.map(group => group.package)
+  const total = packages.reduce((sum, group) => sum + group.count * (group.remaining ?? 0), 0)
+  const validGroups = Number.isFinite(expected) && expected >= 0 && expected <= 9999999999.9999 &&
+    groups.length <= 100 && parsedGroups.every(group => group.groupValid) &&
+    Number.isFinite(total) && Math.abs(total - expected) <= 0.00001
   const valid = validGroups && confirmed && notes.trim().length >= 10 && notes.trim().length <= 1800
   useEffect(() => { onValidityChange(valid) }, [valid, onValidityChange])
   const change = (id: number, fields: Partial<Group>) => {

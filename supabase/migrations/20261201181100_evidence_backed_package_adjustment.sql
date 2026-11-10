@@ -74,10 +74,11 @@ BEGIN
  OR target_balance<0 OR target_balance>9999999999.9999 THEN
    RAISE EXCEPTION 'Invalid exact adjustment conversion' USING ERRCODE='22023'; END IF;
 
- -- Lock the verified package version before the balance writer. The original
- -- physical writer and observer retain their established ledger semantics.
+ -- Read the verified package version without locking scope ahead of the balance.
+ -- The original writer takes balance then scope locks; reconciliation rechecks
+ -- the version after the write, and any mismatch rolls back the whole transaction.
  SELECT * INTO s FROM swiftpress_inventory_packages.scopes
-   WHERE branch_id=p_branch AND item_id=p_item FOR UPDATE;
+   WHERE branch_id=p_branch AND item_id=p_item;
  IF NOT already_done AND (NOT FOUND OR NOT s.verified OR
    s.base_balance IS DISTINCT FROM p_expected_balance OR
    s.version IS DISTINCT FROM p_expected_version) THEN

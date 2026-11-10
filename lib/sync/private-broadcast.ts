@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-export type PrivateBroadcastClient = Pick<SupabaseClient, 'auth' | 'channel' | 'removeChannel'>
+export type PrivateBroadcastClient = Pick<SupabaseClient, 'auth' | 'realtime' | 'channel' | 'removeChannel'>
 export type PrivateBroadcastRole = 'customer' | 'branch_admin' | 'super_admin'
 export type PrivateBroadcastFeature = 'inventory' | 'transfer' | 'orders' | 'configuration' | 'notifications'
 export type PrivateBroadcastStatus = 'connecting' | 'ready' | 'unavailable' | 'inactive'
@@ -100,6 +100,7 @@ export class PrivateBroadcastSubscription {
   private wasReady = false
   private needsCatchup = false
   private catchupQueued = false
+  private consecutiveChannelFailures = 0
 
   constructor(options: SubscriptionOptions) { this.options = options }
 
@@ -122,17 +123,39 @@ export class PrivateBroadcastSubscription {
       this.fail()
       return
     }
+    // Supabase browser auth may change while SSR-derived scope is still mounted.
+    // Validate the current user AND the session used by Realtime before joining.
+    // The database's private-channel RLS remains the final authority.
     let userId: string | undefined
+    let sessionId: string | undefined
     try {
       const { data, error } = await client.auth.getUser()
       if (error) throw error
       userId = data.user?.id
+      if (this.disposed) return
+      const { data: current, error: sessionError } = await client.auth.getSession()
+      if (sessionError) throw sessionError
+      sessionId = current.session?.user.id
+      if (!current.session?.access_token) {
+        this.loseScope()
+        return
+      }
+      if (userId !== scope.accountId || sessionId !== scope.accountId) {
+        this.loseScope()
+        return
+      }
+      // Synchronize the exact currently selected account JWT with channel joins.
+      // Otherwise the socket can retain a previous user's token after account switch.
+      await client.realtime.setAuth(current.session.access_token)
     } catch {
       if (!this.disposed) this.fail()
       return
     }
     if (this.disposed) return
-    if (userId !== scope.accountId) { this.loseScope(); return }
+    if (userId !== scope.accountId || sessionId !== scope.accountId) {
+      this.loseScope()
+      return
+    }
     try {
       for (const topic of topics) {
         if (this.disposed) return
@@ -142,6 +165,7 @@ export class PrivateBroadcastSubscription {
         channel.subscribe((status) => {
           if (this.disposed) return
           if (status === 'SUBSCRIBED') {
+            this.consecutiveChannelFailures = 0
             if (this.readyTopics.has(topic)) return
             this.readyTopics.add(topic)
             if (this.readyTopics.size === topics.length) {
@@ -154,6 +178,11 @@ export class PrivateBroadcastSubscription {
             this.readyTopics.delete(topic)
             this.needsCatchup = true
             this.fail()
+            // An RLS-denied/private-scope join can be retried indefinitely by
+            // Realtime. Bound failures per mounted scope; a fresh navigation
+            // must re-authorize rather than retry a stale identity forever.
+            this.consecutiveChannelFailures += 1
+            if (this.consecutiveChannelFailures >= 5) this.dispose()
           }
         })
       }

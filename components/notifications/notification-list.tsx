@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { startTransition, useCallback, useId, useMemo, useRef, useState, useEffect, useTransition } from 'react'
-import { loadCustomerNotificationRefreshAction, markNotificationReadAction } from '../../app/notifications/actions'
+import { loadCustomerNotificationRefreshAction, markAllNotificationsReadAction, markNotificationReadAction } from '../../app/notifications/actions'
 import { notificationHref, type JsonValue, type NotificationRole, type NotificationSnapshot } from '../../lib/notifications/types'
 import { customerOrderRefreshPath, customerRefreshSnapshot } from '../../lib/notifications/customer-refresh'
 import { useSyncRefresh } from '../../lib/sync/use-sync-refresh'
@@ -12,12 +12,14 @@ export function NotificationBadge({ count }: { count: number }) {
   return count > 0 ? <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white"><span className="sr-only">Unread: </span>{count > 99 ? '99+' : count}</span> : null
 }
 function display(value: JsonValue): string { return value === null ? '—' : typeof value === 'boolean' ? (value ? 'Yes' : 'No') : typeof value === 'object' ? JSON.stringify(value) : String(value) }
-export function NotificationList({ snapshot, role, compact = false, onNavigate }: { snapshot: NotificationSnapshot; role: NotificationRole; compact?: boolean; onNavigate?: () => void }) {
+export function NotificationList({ snapshot, role, compact = false, onNavigate, onMarkedAll }: { snapshot: NotificationSnapshot; role: NotificationRole; compact?: boolean; onNavigate?: () => void; onMarkedAll?: () => void }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const inFlight = useRef(false)
   const [feedback, setFeedback] = useState('')
   const [readIds, setReadIds] = useState<Set<string>>(new Set())
+  const [markedSnapshot, setMarkedSnapshot] = useState<NotificationSnapshot | null>(null)
+  const allRead = markedSnapshot === snapshot
   const viewAll = role === 'customer' ? '/notifications' : role === 'branch_admin' ? '/staff/notifications' : '/super-admin/notifications'
   function markRead(id: string) {
     if (inFlight.current) return
@@ -30,11 +32,27 @@ export function NotificationList({ snapshot, role, compact = false, onNavigate }
       } finally { inFlight.current = false }
     })
   }
+  function markAllRead() {
+    if (inFlight.current || snapshot.status !== 'loaded' || allRead || snapshot.unreadCount === 0) return
+    inFlight.current = true
+    startTransition(async () => {
+      try {
+        const result = await markAllNotificationsReadAction(role)
+        setFeedback(result.status === 'success' ? 'All notifications marked as read.' : result.status === 'missing' ? 'Notifications are temporarily unavailable.' : 'Unable to mark all notifications as read.')
+        if (result.status === 'success') {
+          setMarkedSnapshot(snapshot)
+          onMarkedAll?.()
+          router.refresh()
+        }
+      } finally { inFlight.current = false }
+    })
+  }
   return <div className="text-slate-800">
+    {snapshot.status === 'loaded' && snapshot.unreadCount > 0 && !allRead ? <div className="mb-3 flex justify-end"><button type="button" disabled={pending} onClick={markAllRead} className="rounded text-sm font-semibold text-blue-800 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Mark All as Read</button></div> : null}
     <p role="status" className="text-sm">{feedback}</p>
     {snapshot.status !== 'loaded' ? <p className="py-6 text-sm">{snapshot.status === 'missing' ? 'Notifications are temporarily unavailable.' : 'Unable to load notifications. Please try again on your next visit.'}</p> : snapshot.notifications.length === 0 ? <p className="py-6 text-sm">No notifications yet.</p> : <ul className={compact ? 'max-h-[55vh] divide-y divide-slate-200 overflow-y-auto' : 'space-y-4'}>
       {snapshot.notifications.slice(0, compact ? 5 : 50).map(item => {
-        const unread = item.readAt === null && !readIds.has(item.id)
+        const unread = !allRead && item.readAt === null && !readIds.has(item.id)
         const href = notificationHref(item, role)
         return <li key={item.id} className={`py-4 ${compact ? '' : 'rounded-xl border border-slate-200 px-5'} ${unread ? 'bg-blue-50/60' : 'bg-white'}`}>
           <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-bold">{item.title}</h3><span className="shrink-0 text-xs font-semibold">{unread ? 'Unread' : 'Read'}</span></div>
@@ -116,6 +134,6 @@ export function NotificationBell({ profileId, initial, subscribeInvalidations }:
   const current = refreshed?.scope === scope && refreshed.initial === initial ? refreshed.value : initial
   return <div ref={container} className="relative">
     <button ref={button} type="button" onClick={toggle} aria-label="Notifications" aria-expanded={open} aria-controls={panelId} className="relative grid size-11 place-items-center rounded-lg outline-none hover:bg-blue-100/20 focus-visible:ring-2 focus-visible:ring-current"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-5"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg><NotificationBadge count={current.unreadCount} /></button>
-    {open ? <section id={panelId} aria-label="Notifications" aria-busy={loadingScope === scope} className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl"><div className="flex justify-between"><h2 className="font-bold">Notifications</h2><button type="button" aria-label="Close notifications" onClick={() => { close(); button.current?.focus() }} className="rounded px-2 outline-none focus-visible:ring-2 focus-visible:ring-blue-600">×</button></div><NotificationList snapshot={current} role="customer" compact onNavigate={close} /></section> : null}
+    {open ? <section id={panelId} aria-label="Notifications" aria-busy={loadingScope === scope} className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl"><div className="flex justify-between"><h2 className="font-bold">Notifications</h2><button type="button" aria-label="Close notifications" onClick={() => { close(); button.current?.focus() }} className="rounded px-2 outline-none focus-visible:ring-2 focus-visible:ring-blue-600">×</button></div><NotificationList snapshot={current} role="customer" compact onNavigate={close} onMarkedAll={invalidate} /></section> : null}
   </div>
 }

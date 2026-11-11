@@ -146,4 +146,15 @@ try {
   ConvertFrom-Correction02ForensicRows -OutputLines @($invalidEmpty) -ExpectedCount 1 -Context 'inconsistent empty hash' | Out-Null
 } catch { $rejected=$true }
 if (-not $rejected) { throw 'An empty statement array with nonempty SQL hash must be rejected.' }
+# Mixed 284-row dataset: reproduce an actual null-history migration in the
+# middle of otherwise fully fingerprinted rows, retaining all 284 identities.
+$forensicRows[199].raw=$nullHash
+$forensicRows[199].lf=$emptyHash
+$forensicRows[199].sha=@()
+$mixedJson=ConvertTo-Json -InputObject @($forensicRows) -Depth 8 -Compress
+$mixed=@(ConvertFrom-Correction02ForensicRows -OutputLines @($mixedJson) -ExpectedCount 284 -Context 'mixed 284-row real-world fixture')
+if ($mixed.Count -ne 284 -or @($mixed[199].sha).Count -ne 0 -or
+    $mixed[198].sha.Count -ne 2 -or $mixed[200].sha.Count -ne 2) {
+  throw 'Mixed 284-row forensic dataset lost the NULL-statement migration identity.'
+}
 Write-Host 'PASS: missing/empty SQL provenance is diagnosed, never silently deemed equivalent.'

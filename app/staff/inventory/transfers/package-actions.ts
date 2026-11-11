@@ -124,7 +124,7 @@ export async function confirmPhysicalPackages(state: TransferActionState, form: 
   if (current.error) return failure(key, 'Physical manifest could not be rechecked.')
   const verifiedRead = readPackageReceipt(current.data)
   if (verifiedRead.state !== 'record' || verifiedRead.id !== transferId ||
-      verifiedRead.status !== 'awaiting_receipt' ||
+      !['awaiting_receipt','verified','recorded_unverified'].includes(verifiedRead.status) ||
       verifiedRead.expected_version !== Number(versionText)) {
     return failure(key, 'Physical receipt changed. Refresh before confirming.')
   }

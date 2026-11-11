@@ -83,6 +83,16 @@ jobs:
             $errors | ForEach-Object { Write-Host $_.Message }
             throw 'Regression runner has syntax errors.'
           }
+      - name: Parse isolated Test 250 wrapper runner on PowerShell 7
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-250-isolated.ps1'),
+            [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Host $_.Message }; throw 'Isolated Test 250 script does not parse.' }
       - name: Existing supplier workflow regressions
         run: node --test components/quick-supplier.test.mjs
       - name: TypeScript
@@ -116,3 +126,14 @@ jobs:
             $errors | ForEach-Object { Write-Host $_.Message }
             throw 'Regression runner has syntax errors.'
           }
+      - name: Parse isolated Test 250 runner in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $tokens=$null
+          $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-250-isolated.ps1'),
+            [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Host $_.Message }; throw 'Isolated Test 250 script does not parse.' }
+

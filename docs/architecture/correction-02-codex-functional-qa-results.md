@@ -6,6 +6,8 @@ Execution date: **November 12, 2026 (Asia/Manila)**.
 
 **Resumed recovery finding, November 12:** the shared Docker virtual disk was offlined after write errors; ext4 aborted its journal and entered `emergency_ro`. This is a shared-storage failure, not just an API-version issue. Recovery requiring a shared-engine maintenance window is outside the current non-disruption authorization. See the resumed-execution section below. Earlier passing results remain historical; present database durability/integrity cannot be re-established while storage is unavailable.
 
+**Latest owner-authorized Phase 1 outcome, November 12:** graceful shutdown and both cold VHDX backups are **VERIFIED** by exact sizes and independently read SHA-256 hashes. Docker Desktop and its dedicated WSL distribution remain **stopped**. No restart, repair or PostgreSQL QA was performed. Phase 2 remains separately unapproved; functional QA remains BLOCKED and release HOLD. Exact backup details and the Phase 2 proposal are recorded at the end of this report.
+
 ## Git and execution identity
 
 - Repository: `OVnicole/swiftpress`.
@@ -203,3 +205,74 @@ Fresh application results at resume HEAD:
 New local evidence directory: `D:\CAPSTONE\swiftpress-c02-db-qa\qa-local-evidence\recovery-20261112\`. It retains `vm-diagnostics.log`, `storage-context.log`, `backend-excerpt.log`, `host-disk-space.json`, `vhd-metadata.json`, `candidate-review.diff`, `runner-validator.log`, `application-tests.log`, `typescript.log`/`typescript.exit.txt`, `eslint.log`/`eslint.exit.txt`, `build.log`/`build.exit.txt` and `powershell-tests.log`. All previous evidence remains preserved. Only non-sensitive summaries are committed.
 
 **Architecture handoff:** genuine, specifically diagnosed **shared-storage environment blocker**. Consider **NOT VERIFIED — ENVIRONMENT BLOCKER**; release remains **HOLD**. No protected authorization/inventory-integrity regression was found in source or the completed earlier run, but a fresh database integrity/security verification cannot be claimed. Historical 22-provenance discrepancies, baseline CI replay failure and explicitly deferred features remain separate and unchanged. No push, merge, deployment, hosted Supabase, Azure or Vercel action was performed.
+
+## Owner-authorized Docker recovery Phase 1 — completed
+
+**Phase 1 status: VERIFIED. Phase 2: NOT EXECUTED / NOT AUTHORIZED.** Execution resumed from `83a5b3b0118b235bcd787d4afe5d6ab77af20ff5`, with a clean worktree on `module-package-provenance-review-20261111`. This continuation changes only this evidence report. All dates/times below use **Asia/Manila, November 12, 2026** unless marked UTC.
+
+### Recorded initial state and exact shutdown actions
+
+1. Recorded Windows Docker/WSL process IDs and command lines, WSL distribution states, source file metadata and C:/D: capacity. At this phase's start Docker Desktop was already running again and its inventory API responded; **this task did not start or restart it**. That newer initial state does not establish storage or PostgreSQL integrity.
+2. Captured the full existing inventory: **159 containers** — 122 exited, 35 running, two restarting — and **44 volumes**. `swiftpress-three-corrections-qa-20261110` was present as container `267fd90061bdd11b9a7955d258c5f1a9e12590fec74711c99e6a8e7fe67570b2`, already **exited with code 255**. Its only listed bind mounts are the existing migration/test directories; it has no named Docker data volume, so preserving the entire Docker data image also preserves its writable container storage. No container or volume was deleted or recreated.
+3. Executed the supported graceful command **`docker desktop stop --timeout 60`**, without `--force`. It returned **exit 0**. Docker Desktop and backend processes were confirmed absent, and `wsl --list --verbose` reported `docker-desktop` **Stopped**. Shutdown confirmation was recorded at **01:57:42 +08:00**.
+4. **No WSL termination was needed.** Neither `wsl --terminate` nor a system-wide WSL shutdown was executed. No unrelated distribution was stopped; the recorded WSL inventory contained only `docker-desktop`.
+5. Queried both source VHDX files with Windows `Get-DiskImage`: **Attached=false**, no query errors. Then successfully opened both with `FileMode.Open`, `FileAccess.Read`, **`FileShare.None`**. Those exclusive read-only handles were held for the entire copy/verification operation, preventing writers or VM reattachment during the cold backup.
+6. Created new timestamped destination directories on D:, using `FileMode.CreateNew` for each backup. Streamed each entire source into its destination while computing source SHA-256; flushed and closed each destination; independently reread the entire destination under an exclusive read handle and computed its SHA-256. Exact lengths and hashes matched. Original cold file lengths and last-write timestamps were unchanged after verification.
+7. Rechecked stopped Desktop/backend/WSL state, then released the source handles. A final audit at **02:14:58 +08:00** again confirmed **Attached=false** and successful exclusive read-only probes for both originals. Desktop remained stopped. **No restart followed.**
+
+The initial hot data file measured 49,936,334,848 bytes; the cold file after shutdown measured **49,977,229,312 bytes**, with last write **01:57:31.2808747 +08:00**. This change occurred in the pre-stop-to-cold interval, while Desktop was active until shutdown; the backup operation opened originals read-only and did not write, replace, relocate or compact them. The main image's cold last write was **01:57:28.7385382 +08:00**.
+
+### Verified backup details
+
+Backup root:
+
+```text
+D:\CAPSTONE\swiftpress-docker-cold-backups\phase1-20261112_015909-9b2df4
+```
+
+| Image | Preserved original | New cold backup | Source and backup bytes |
+| --- | --- | --- | ---: |
+| Docker data | `C:\Users\nicole osorio\AppData\Local\Docker\wsl\disk\docker_data.vhdx` | `data\docker_data.vhdx` under the backup root | **49,977,229,312** |
+| Docker main | `C:\Users\nicole osorio\AppData\Local\Docker\wsl\main\ext4.vhdx` | `main\ext4.vhdx` under the backup root | **100,663,296** |
+
+**Data image — source SHA-256 = independently reread backup SHA-256:**
+
+```text
+D061457EBA79C2802549E16B7D3CF0C88BD2D32084BD293063E159F6E18EF706
+```
+
+**Main image — source SHA-256 = independently reread backup SHA-256:**
+
+```text
+B4F7C5F92A66FC833BABCEE85AB0A1CD1196FDDC584333CB38E9BB4CC5BDDDF0
+```
+
+Copy/verification began at **01:59:09 +08:00** and completed at **02:13:53 +08:00**. The data image's copy plus independent verification took 877 seconds; the main image took two seconds. The cold-backup command exited **0**. Both manifest file results are `Verified=true`, with `OriginalColdMetadataUnchanged=true`.
+
+| Storage | Free bytes immediately before copying | Free bytes after verified copies |
+| --- | ---: | ---: |
+| C: | 8,567,795,712 | 8,657,014,784 |
+| D: | 637,103,697,920 | 587,025,752,064 |
+
+No space reclamation or cleanup was performed. Destination capacity was checked before copying with a five-GiB reserve beyond both source lengths. No lock, attachment, read/write I/O, size or checksum error occurred during shutdown/release/copy/verification. The previously diagnosed storage failure and target container exit 255 remain pre-existing recovery concerns; they were not repaired or treated as cleared by a successful file copy.
+
+### Retained evidence and preservation limits
+
+Local evidence directory:
+
+```text
+D:\CAPSTONE\swiftpress-c02-db-qa\qa-local-evidence\docker-phase1-20261112_015521
+```
+
+It contains `processes-before.json`, `storage-before.json`, `vhd-before.json`, initial Desktop/WSL status, complete `workloads-before.stdout.log` plus CSV, `volumes-before.stdout.log`, target state/mounts, Docker context, graceful stop stdout/stderr/exit, `desktop-stop-confirmed.json`, attachment/exclusive-handle probes, stopped-state checks, the exact maintenance scripts, `phase1-actions-summary.json`, **`backup-manifest.json`** and **`phase1-final-audit.json`**. Native calls have separate stdout/stderr/exit records. The backup root also contains copies of the final manifest and audit. Raw evidence and VHDX files are not committed to Git.
+
+The verified cold copies preserve the bytes of both released source images, including the existing Docker storage state. All originals, host bind-mount sources, prior QA evidence and previous disposable databases were left in place. **Matching hashes do not certify ext4 or PostgreSQL consistency after the earlier I/O failure.** No SQL, migration, database test, repair, remount, formatting, VHD compaction/replacement/relocation, factory reset, reinstall, deletion, push, merge or production action was performed.
+
+### Proposed Phase 2 — requires separate authorization
+
+1. Review these verified backups and host capacity; authorize a controlled **normal Docker Desktop start using the existing originals**, without restoring over them or changing filesystem/storage configuration. Phase 1 has stopped before this action.
+2. Observe startup/storage diagnostics and attachment state. Stop if I/O failures, emergency read-only state, missing storage or recovery errors recur. Do not force remount or run filesystem repair; those would require a separate, specific decision.
+3. If storage is healthy, compare existing container IDs, volumes and mounts with the captured inventory. Under an explicitly scoped database-integrity authorization, assess the preserved PostgreSQL container's startup/crash-recovery logs and perform read-only database/catalog/ledger checks, comparing available pre-failure evidence. No migration or pgTAP run should precede that assessment.
+4. Return the storage/database integrity evidence to Architecture. Only after recovery and integrity are established should the final guarded **310-assertion** disposable functional QA be resumed under its applicable approval.
+
+**Boundary reached:** Phase 1 backup preservation is verified; Docker Desktop and `docker-desktop` remain stopped. Storage recovery, database integrity and final functional QA remain unverified. The existing release **HOLD** and historical/deferred gates remain unchanged.

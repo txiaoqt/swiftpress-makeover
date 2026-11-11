@@ -162,7 +162,7 @@ SELECT throws_ok(format($bad$SELECT public.approve_interbranch_stock_with_packag
  '00000000-0000-4000-8000-000000292102',
  jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
     'unopened','1','opened_base','1'))::text),
- '22023',NULL::text,'mismatched source manifest cannot move stock');
+ 'PT409',NULL::text,'unavailable opened physical stock cannot move stock');
 
 SELECT throws_ok(format($stale$SELECT public.approve_interbranch_stock_with_packages(
  %L,1,%L,NULL,%L::jsonb,current_setting('qa292.sourcever')::bigint+1)$stale$,

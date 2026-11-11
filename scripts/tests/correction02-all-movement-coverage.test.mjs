@@ -58,3 +58,27 @@ test('direct legacy database transfer remains a release blocker until database e
   // authenticated callers can attempt the old RPC directly.
   // The final release must enforce package requirements in PostgreSQL.
 })
+
+test('direct physical adjustment and protected transfer RPCs require private transaction-scoped evidence', () => {
+  assert.match(migration, /CREATE TABLE swiftpress_inventory_packages\.adjustment_decision_authority/)
+  assert.match(migration, /CREATE TABLE swiftpress_inventory_packages\.transfer_decision_authority/)
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.adjust_physical_inventory_unit/)
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.decide_interbranch_stock/)
+  assert.match(migration, /Exact physical-package evidence required before manual adjustment/)
+  assert.match(migration, /Verified physical-package dispatch required before approving stock transfer/)
+  assert.match(migration, /DELETE FROM swiftpress_inventory_packages\.adjustment_decision_authority/)
+  assert.match(migration, /DELETE FROM swiftpress_inventory_packages\.transfer_decision_authority/)
+  assert.match(migration, /REVOKE CREATE ON SCHEMA public FROM swiftpress_inventory_finishing_owner/)
+  assert.match(migration, /REVOKE CREATE ON SCHEMA public FROM swiftpress_transfer_owner/)
+})
+
+test('discrepancy evidence is stored without adding a second stock movement', () => {
+  const start = migration.indexOf('CREATE FUNCTION public.report_interbranch_package_discrepancy(')
+  const end = migration.indexOf('END $mismatch$;', start)
+  assert.ok(start > -1 && end > start)
+  const sql = migration.slice(start, end)
+  assert.match(sql, /discrepancy_packages=p_observed/)
+  assert.match(sql, /receipt_status='discrepancy_reported'/)
+  assert.match(sql, /v_observed_normalized/)
+  assert.doesNotMatch(sql, /UPDATE public\.branch_inventory|INSERT INTO public\.inventory_transactions/i)
+})

@@ -1,10 +1,10 @@
-# Fast, protected Correction #2 QA: optionally clone the established QA
-# baseline into a NEW database inside the SAME local PostgreSQL Docker container.
-# Never modifies the original source database, drops databases, resets Docker,
-# links Supabase or updates hosted production. It stops if a source connection
-# prevents PostgreSQL template cloning; it never terminates those connections.
-# Example: .\scripts\verify-correction02-disposable.ps1 -ContainerName swiftpress-three-corrections-qa-20261110 -SourceDatabase swiftpress_reliability_qa_20261110 -DatabaseName swiftpress_pkg_c02_disposable_run1
-# Omitting SourceDatabase retains the original 'verify existing clone' behavior.
+# CORRECTION #2 — local-only, disposable database verification.
+# Assumes the established QA database has the exact first 284 canonical migrations.
+# NO hosted project access; NO drop/reset; NO modification of the source QA database.
+# Creates a NEW database in the SAME local Docker PostgreSQL container using
+# PostgreSQL TEMPLATE, replays only the 24 later migrations on that copy,
+# applies the DRAFT C02 SQL, and runs rollback-only pgTAP. On any failure,
+# the disposable database remains for inspection. Never auto-deletes it.
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true)]
@@ -13,99 +13,151 @@ param(
   [Parameter(Mandatory = $true)]
   [string]$DatabaseName,
 
-  [Parameter(Mandatory = $false)]
+  [Parameter(Mandatory = $true)]
   [string]$SourceDatabase
 )
 
 $ErrorActionPreference = 'Stop'
-if ($DatabaseName -notmatch '^swiftpress_pkg_c02_disposable_[a-z0-9_]{1,40}$') {
-  throw 'Only a separately prepared database named swiftpress_pkg_c02_disposable_* is allowed.'
+$expectedSource = 'swiftpress_reliability_qa_20261110'
+$latestSourceVersion = '20261201162000'
+$latestTargetVersion = '20261201181200'
+
+if ($ContainerName -ne 'swiftpress-three-corrections-qa-20261110') {
+  throw 'Unexpected Docker container. This script only targets the established local QA container.'
 }
-if ($ContainerName -notmatch '^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$') {
-  throw 'Invalid local QA Docker container name.'
+if ($SourceDatabase -ne $expectedSource) {
+  throw 'Unexpected QA source database. No changes have been made.'
+}
+if ($DatabaseName -notmatch '^swiftpress_pkg_c02_disposable_[a-z0-9_]{1,40}$') {
+  throw 'Target must be a NEW swiftpress_pkg_c02_disposable_* database.'
+}
+if ($DatabaseName -eq $SourceDatabase) {
+  throw 'The original QA database cannot be a disposable test target.'
 }
 if ($env:DOCKER_HOST -and $env:DOCKER_HOST -notmatch '^(npipe:|unix:|tcp://localhost:|tcp://127\.0\.0\.1:)') {
-  throw 'Remote Docker targets are prohibited.'
+  throw 'Remote Docker endpoints are not permitted.'
 }
+
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$migrationsDir = Join-Path $root 'supabase\migrations'
 $draft = Join-Path $root 'supabase\drafts\correction02_protected_transfer_provenance_REVIEW_ONLY.sql'
 $qa = Join-Path $root 'supabase\drafts\correction02_provenance_disposable_pgtap_REVIEW_ONLY.sql'
-foreach ($path in @($draft, $qa)) {
-  if (-not (Test-Path -LiteralPath $path)) { throw "Missing draft fixture: $path" }
+foreach ($p in @($migrationsDir, $draft, $qa)) {
+  if (-not (Test-Path -LiteralPath $p)) { throw "Required local file missing: $p" }
 }
-$which = (docker ps --format '{{.Names}}' | Where-Object { $_ -eq $ContainerName })
-if ($LASTEXITCODE -ne 0 -or @($which).Count -ne 1) {
-  throw 'The exact local QA Docker container must be running.'
+
+# The source must be an exact subset of the local canonical 308-file migration
+# history, not just a database with 284 rows and a matching max(version).
+$files = @(Get-ChildItem -LiteralPath $migrationsDir -File -Filter '*.sql' | Sort-Object Name)
+$canonical = @(
+  foreach ($file in $files) {
+    if ($file.Name -cnotmatch '^([0-9]{14})_([a-z0-9_]+)\.sql$') {
+      throw "Unexpected migration filename: $($file.Name)"
+    }
+    [pscustomobject]@{
+      Version = $Matches[1]
+      Name = $Matches[2]
+      FullName = $file.FullName
+    }
+  }
+)
+if ($canonical.Count -ne 308) {
+  throw "Expected exactly 308 canonical migration files, found $($canonical.Count). Use the latest approved review branch."
 }
-# A SourceDatabase parameter is deliberately restricted to the previously
-# established SwiftPress isolated QA baseline; do not clone hosted production.
-if ($SourceDatabase) {
-  if ($SourceDatabase -ne 'swiftpress_reliability_qa_20261110') {
-    throw 'Unexpected source database. Only the original isolated SwiftPress QA baseline is permitted.'
-  }
-  if ($SourceDatabase -eq $DatabaseName) {
-    throw 'Source and disposable target databases must never be identical.'
-  }
+$repoVersions = @($canonical | ForEach-Object { $_.Version })
+if (@($repoVersions | Select-Object -Unique).Count -ne 308 -or $repoVersions[-1] -cne $latestTargetVersion) {
+  throw 'Canonical migrations contain duplicates or a different latest version. STOP.'
+}
+$expectedExisting = @($canonical | Where-Object { $_.Version -cle $latestSourceVersion })
+$pending = @($canonical | Where-Object { $_.Version -cgt $latestSourceVersion })
+if ($expectedExisting.Count -ne 284 -or $pending.Count -ne 24 -or
+    $expectedExisting[-1].Version -cne $latestSourceVersion) {
+  throw 'Unexpected expected 284+24 migration split. STOP.'
+}
 
-  # Validate the source without making any changes to it.
-  $sourceCheck = docker exec $ContainerName psql -X -U postgres -d $SourceDatabase -Atqc @'
-SELECT CASE WHEN current_database() = 'swiftpress_reliability_qa_20261110'
- AND to_regclass('public.inventory_transactions') IS NOT NULL
- AND to_regclass('swiftpress_inventory_packages.scopes') IS NOT NULL
- AND to_regclass('swiftpress_inventory_packages.transfer_provenance') IS NULL
- AND (SELECT count(*) FROM supabase_migrations.schema_migrations) = 308
- AND (SELECT max(version) FROM supabase_migrations.schema_migrations) = '20261201181200'
- THEN 'VERIFIED_QA_SOURCE' ELSE 'STOP' END;
-'@
-  if ($LASTEXITCODE -ne 0 -or @($sourceCheck | Where-Object { $_ -eq 'VERIFIED_QA_SOURCE' }).Count -ne 1) {
-    throw 'Original QA source differs from expected 308-migration state. No clone created.'
-  }
+$running = @(docker ps --filter "name=^/$ContainerName$" --format '{{.Names}}')
+if ($LASTEXITCODE -ne 0 -or $running.Count -ne 1 -or $running[0] -cne $ContainerName) {
+  throw 'The exact previously verified QA container must be running.'
+}
+docker exec $ContainerName pg_isready -U postgres
+if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL is not ready.' }
 
-  # Do not overwrite or drop any existing database, even a previous failed run.
-  $targetExists = docker exec $ContainerName psql -X -U postgres -d postgres -Atqc "SELECT count(*) FROM pg_database WHERE datname='$DatabaseName';"
-  if ($LASTEXITCODE -ne 0 -or @($targetExists | Where-Object { $_ -eq '0' }).Count -ne 1) {
-    throw 'Disposable database already exists or could not be checked. Nothing will be overwritten.'
+function Read-MigrationVersions {
+  param([string]$DbName)
+  # All database names are already prevalidated; this is SELECT-only.
+  $versions = @(docker exec $ContainerName psql -X -U postgres -d $DbName -Atqc 'SELECT version FROM supabase_migrations.schema_migrations ORDER BY version;')
+  if ($LASTEXITCODE -ne 0) { throw "Unable to inspect migration history of $DbName." }
+  foreach ($version in $versions) {
+    if ($version -cnotmatch '^[0-9]{14}$') { throw "Invalid version in $DbName." }
   }
+  return ,$versions
+}
+$sourceVersions = @(Read-MigrationVersions -DbName $SourceDatabase)
+if ($sourceVersions.Count -ne 284 -or
+    [string]::Join(',', $sourceVersions) -cne [string]::Join(',', @($expectedExisting | ForEach-Object { $_.Version }))) {
+  throw 'Original QA history does NOT exactly match the first 284 canonical migration versions. STOP. Nothing cloned.'
+}
+Write-Host 'Original QA database: exact first 284 migrations verified. It will remain unchanged.' -ForegroundColor Green
 
-  Write-Host 'Creating isolated database by PostgreSQL TEMPLATE; no schema replay needed.' -ForegroundColor Yellow
-  docker exec $ContainerName createdb -U postgres -T $SourceDatabase $DatabaseName
+$targetRows = @(docker exec $ContainerName psql -X -U postgres -d postgres -Atqc "SELECT datname FROM pg_database WHERE datname = '$DatabaseName';")
+if ($LASTEXITCODE -ne 0) { throw 'Cannot verify that disposable target database does not exist.' }
+if ($targetRows.Count -ne 0) {
+  throw "Target database $DatabaseName already exists. Nothing will be overwritten."
+}
+Write-Host "Creating a NEW disposable database from the existing QA template: $DatabaseName" -ForegroundColor Yellow
+docker exec $ContainerName createdb -U postgres -T $SourceDatabase $DatabaseName
+if ($LASTEXITCODE -ne 0) {
+  throw 'Template clone failed (possibly due to source connections). No source connections were terminated.'
+}
+$copyVersions = @(Read-MigrationVersions -DbName $DatabaseName)
+if ([string]::Join(',', $copyVersions) -cne [string]::Join(',', $sourceVersions)) {
+  throw 'Cloned database history differs from source. Stop; inspect the disposable database.'
+}
+
+# Upgrade ONLY the disposable clone. Keep exact known-good migration ordering.
+# psql runs each canonical SQL file; a successful file is then recorded with
+# version+name in disposable migration history. statements=NULL is acceptable
+# ONLY here as a disposable test-history marker; do not use in production.
+foreach ($migration in $pending) {
+  Write-Host "Applying disposable-only migration $($migration.Version) $($migration.Name)" -ForegroundColor Cyan
+  Get-Content -LiteralPath $migration.FullName -Raw |
+    docker exec -i $ContainerName psql -X -q -U postgres -d $DatabaseName -v ON_ERROR_STOP=1
   if ($LASTEXITCODE -ne 0) {
-    throw 'Safe template clone failed. No active source connections were terminated. Check the source and try a separately prepared dump/restore.'
+    throw "Migration $($migration.Version) failed in disposable database. Original QA is unchanged."
   }
-  Write-Host 'Disposable clone created. Original QA source remains unchanged.' -ForegroundColor Green
+  $insert = "INSERT INTO supabase_migrations.schema_migrations(version,name,statements) VALUES('$($migration.Version)','$($migration.Name)',NULL);"
+  docker exec $ContainerName psql -X -q -U postgres -d $DatabaseName -v ON_ERROR_STOP=1 -c $insert
+  if ($LASTEXITCODE -ne 0) {
+    throw "Disposable migration history could not record $($migration.Version). Stop."
+  }
 }
-
-$testConnection = docker exec $ContainerName psql -X -U postgres -d $DatabaseName -Atqc @'
-SELECT CASE WHEN current_database() LIKE 'swiftpress_pkg_c02_disposable_%'
- AND to_regclass('public.inventory_transactions') IS NOT NULL
- AND to_regclass('swiftpress_inventory_packages.scopes') IS NOT NULL
- AND (SELECT count(*) FROM supabase_migrations.schema_migrations) = 308
- AND (SELECT max(version) FROM supabase_migrations.schema_migrations) = '20261201181200'
- AND to_regclass('swiftpress_inventory_packages.transfer_provenance') IS NULL
- THEN 'SAFE_DISPOSABLE_BASELINE' ELSE 'STOP' END;
-'@
-if ($LASTEXITCODE -ne 0 -or @($testConnection | Where-Object { $_ -eq 'SAFE_DISPOSABLE_BASELINE' }).Count -ne 1) {
-  throw 'Disposable baseline is absent, differs from hosted 308 migrations, or draft already loaded. STOP.'
+$finalVersions = @(Read-MigrationVersions -DbName $DatabaseName)
+if ($finalVersions.Count -ne 308 -or
+    [string]::Join(',', $finalVersions) -cne [string]::Join(',', $repoVersions)) {
+  throw 'Disposable 308-migration baseline validation failed. Do not run draft SQL.'
 }
-Write-Host 'Verified isolated 308-migration database. Applying review SQL ONLY to the named disposable database.' -ForegroundColor Yellow
+$sourceRecheck = @(Read-MigrationVersions -DbName $SourceDatabase)
+if ([string]::Join(',', $sourceRecheck) -cne [string]::Join(',', $sourceVersions)) {
+  throw 'Source history changed during testing. Stop and investigate.'
+}
+Write-Host 'Disposable database now matches all 308 canonical migration versions.' -ForegroundColor Green
 
-# Do not use the CLI --linked flag here. A standalone psql session connected
-# only to the explicitly verified disposable DB is the entire target.
+Write-Host 'Applying Correction #2 REVIEW-ONLY SQL to the disposable database.' -ForegroundColor Yellow
 Get-Content -LiteralPath $draft -Raw |
-  docker exec -i $ContainerName psql -X -U postgres -d $DatabaseName -v ON_ERROR_STOP=1
-if ($LASTEXITCODE -ne 0) { throw 'Draft PostgreSQL deployment failed. Do not continue.' }
+  docker exec -i $ContainerName psql -X -q -U postgres -d $DatabaseName -v ON_ERROR_STOP=1
+if ($LASTEXITCODE -ne 0) {
+  throw 'Correction #2 draft SQL failed. Retain disposable database for diagnosis; never change the original.'
+}
 
-Write-Host 'Running transaction-rollback pgTAP fixture against disposable DB.' -ForegroundColor Yellow
+Write-Host 'Running rollback-only Correction #2 pgTAP fixture.' -ForegroundColor Yellow
 $tapOutput = @(Get-Content -LiteralPath $qa -Raw |
-  docker exec -i $ContainerName psql -X -U postgres -d $DatabaseName -v ON_ERROR_STOP=1)
+  docker exec -i $ContainerName psql -X -q -A -t -U postgres -d $DatabaseName -v ON_ERROR_STOP=1)
 $tapExitCode = $LASTEXITCODE
 $tapOutput | ForEach-Object { Write-Output $_ }
-$tapFailed = @($tapOutput | Where-Object { $_ -match '^(?:not ok\s+\d+|#\s+Looks like you failed|#\s+Failed test)' }).Count -gt 0
-if ($tapExitCode -ne 0 -or $tapFailed) {
-  throw 'Correction #2 pgTAP returned SQL errors or failing assertions. Inspect output; original QA database is unchanged.'
+$failed = @($tapOutput | Where-Object { $_ -match '^\s*not ok\s+\d+' -or $_ -match '^\s*#\s*Looks like you failed' }).Count
+$passed = @($tapOutput | Where-Object { $_ -match '^\s*ok\s+\d+' }).Count
+if ($tapExitCode -ne 0 -or $failed -gt 0 -or $passed -lt 10) {
+  throw 'Correction #2 PostgreSQL assertions failed or did not execute. Original QA is unchanged.'
 }
-# finish() emits test-plan output; guard against an empty or silently skipped fixture.
-if (-not @($tapOutput | Where-Object { $_ -match '^\s*ok\s+\d+' }).Count) {
-  throw 'pgTAP produced no passing assertions. Do not treat the fixture as verified.'
-}
-Write-Host 'Review SQL executed and pgTAP reported no failing assertions on the isolated clone. This does NOT authorize production.' -ForegroundColor Green
+Write-Host "DRAFT pgTAP passed $passed assertions in disposable database only." -ForegroundColor Green
+Write-Host 'This is not a production migration or release authorization.' -ForegroundColor Yellow

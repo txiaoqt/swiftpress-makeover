@@ -191,8 +191,18 @@ function ConvertFrom-Correction02ForensicRows {
       }
       $statementCount++
     }
-    if ($statementCount -lt 1) {
-      throw "$($Context): empty statement fingerprint array at $version. STOP."
+    if ($statementCount -eq 0) {
+      # A local QA migration can have NULL or [] in schema_migrations.statements
+      # when it was applied and logged by an earlier manual QA replay. This is
+      # MISSING PROVENANCE, not permission to call it equivalent to production.
+      # Permit that specific fingerprint shape ONLY so all 284 rows can be
+      # audited and the missing SQL is reported as SQL_DRIFT below.
+      $nullSqlHash = '6c3e226b4d4795d518ab341b0824ec29' # md5('NULL')
+      $emptySqlHash = 'd41d8cd98f00b204e9800998ecf8427e' # md5('')
+      if (($record.raw -cne $nullSqlHash -and $record.raw -cne $emptySqlHash) -or
+          [string]$record.lf -cne [string]$record.raw) {
+        throw "$($Context): inconsistent empty statement evidence at $version. STOP."
+      }
     }
     $rows.Add($record)
   }

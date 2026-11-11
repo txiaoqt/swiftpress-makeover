@@ -64,12 +64,15 @@ INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
  ('00000000-0000-4000-8000-000000292011','authenticated','authenticated',
  'qa292-source@example.invalid','',now(),'{}','{}',now(),now()),
  ('00000000-0000-4000-8000-000000292012','authenticated','authenticated',
- 'qa292-dest@example.invalid','',now(),'{}','{}',now(),now());
+ 'qa292-dest@example.invalid','',now(),'{}','{}',now(),now()),
+ ('00000000-0000-4000-8000-000000292013','authenticated','authenticated',
+ 'qa292-super@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES
  ('00000000-0000-4000-8000-000000292011','QA Source Admin','branch_admin',
  '00000000-0000-4000-8000-000000292001',true),
  ('00000000-0000-4000-8000-000000292012','QA Destination Admin','branch_admin',
- '00000000-0000-4000-8000-000000292002',true);
+ '00000000-0000-4000-8000-000000292002',true),
+ ('00000000-0000-4000-8000-000000292013','QA Super Admin','super_admin',NULL,true);
 ALTER TABLE public.profiles ENABLE TRIGGER USER;
 
 -- Reuse actual supported physical Bond inventory identity. The real conversion
@@ -373,6 +376,94 @@ SELECT ok(NOT (SELECT verified FROM swiftpress_inventory_packages.scopes
  WHERE branch_id='00000000-0000-4000-8000-000000292002'
  AND item_id=current_setting('qa292.item')::uuid),
  'discrepancy leaves physical destination packages Unverified');
+
+
+-- Return from a legacy dispatched/in-transit transfer. The new protected
+-- wrapper must settle quantities exactly once and reconcile the physically
+-- counted entire source inventory, even when legacy dispatch made it unknown.
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292013","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292013',true);
+SET LOCAL ROLE authenticated;
+SELECT is((public.restock_physical_inventory_unit(
+ '00000000-0000-4000-8000-000000292001',current_setting('qa292.item')::uuid,
+ 'ream',1,'00000000-0000-4000-8000-000000292130',
+ 'Isolated actual physical return preparation')->>'quantity_on_hand')::numeric,
+ 1500::numeric,'trusted source stock restock permits the staged return fixture');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292012","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292012',true);
+SET LOCAL ROLE authenticated;
+SELECT is((public.request_interbranch_stock(
+ '00000000-0000-4000-8000-000000292001',current_setting('qa292.item')::uuid,
+ 'ream',1,'00000000-0000-4000-8000-000000292131',
+ 'Fixture request for physical return')->>'status'),'requested',
+ 'recipient creates return fixture request within safe stock bounds');
+RESET ROLE;
+-- Only the isolated postgres QA setup may prepare this legacy approved status;
+-- no live Branch Admin or browser path writes transfer state this way.
+UPDATE public.interbranch_stock_requests
+ SET status='approved',approved_base=500
+ WHERE id='00000000-0000-4000-8000-000000292131';
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292011","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292011',true);
+SELECT is((public.dispatch_interbranch_stock(
+ '00000000-0000-4000-8000-000000292131',
+ '00000000-0000-4000-8000-000000292132')->>'status'),
+ 'dispatched','legacy source dispatch creates in-transit stock with unknown package composition');
+SELECT ok(NOT (SELECT verified FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND item_id=current_setting('qa292.item')::uuid),
+ 'legacy dispatch remains Unverified until actual physical count');
+
+SELECT set_config('qa292.returnver',(SELECT version::text
+ FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND item_id=current_setting('qa292.item')::uuid),true);
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292013","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292013',true);
+SELECT throws_ok($direct$SELECT public.settle_interbranch_stock_exception(
+ '00000000-0000-4000-8000-000000292131','return',500,
+ '00000000-0000-4000-8000-000000292133',
+ 'Actual physical return needs package evidence','qa292:physical-return')$direct$,
+ 'PT409',NULL::text,'direct legacy physical return cannot bypass full post-return package count');
+SET LOCAL ROLE authenticated;
+SELECT ok((public.settle_interbranch_package_return(
+ '00000000-0000-4000-8000-000000292131',500,
+ '00000000-0000-4000-8000-000000292133',
+ 'Actual physical return needs package evidence','qa292:physical-return',
+ 1000,current_setting('qa292.returnver')::bigint,
+ '[{"unit":"ream","capacity":500,"count":3,"remaining":500,"unopened":true}]'::jsonb,
+ 'I physically counted three unopened 500-sheet reams after this authorized return.',
+ '00000000-0000-4000-8000-000000292134')->>'source_package_verified')::boolean,
+ 'protected physical return atomically reconciles all 1500 sheets as 3 actual unopened reams');
+SELECT ok((public.settle_interbranch_package_return(
+ '00000000-0000-4000-8000-000000292131',500,
+ '00000000-0000-4000-8000-000000292133',
+ 'Actual physical return needs package evidence','qa292:physical-return',
+ 1000,current_setting('qa292.returnver')::bigint,
+ '[{"unit":"ream","capacity":500,"count":3,"remaining":500,"unopened":true}]'::jsonb,
+ 'I physically counted three unopened 500-sheet reams after this authorized return.',
+ '00000000-0000-4000-8000-000000292134')->>'already_applied')::boolean,
+ 'identical physical return replay does not move stock or duplicate package reconciliation');
+RESET ROLE;
+SELECT ok((SELECT verified AND base_balance=1500 FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND item_id=current_setting('qa292.item')::uuid),
+ 'post-return physical count restores exact verified source package scope');
+SELECT is((SELECT count(*)::integer FROM public.inventory_transactions
+ WHERE metadata->>'transfer_id'='00000000-0000-4000-8000-000000292131'
+ AND transaction_type='transfer_return'),1,
+ 'physical return ledger is credited exactly once');
+SELECT is((SELECT count(*)::integer FROM swiftpress_inventory_packages.reconciliations
+ WHERE id='00000000-0000-4000-8000-000000292134'),1,
+ 'physical return writes one immutable reconciliation record');
+SELECT is((SELECT count(*)::integer FROM swiftpress_inventory_packages.transfer_return_authority),
+ 0,'temporary physical return authorization never persists after successful transaction');
 
 SELECT * FROM finish();
 ROLLBACK;

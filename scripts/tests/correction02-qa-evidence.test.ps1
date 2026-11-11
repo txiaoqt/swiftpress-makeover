@@ -129,7 +129,7 @@ Write-Host 'PASS: strict forensic 284-item JSON parser, single row, and negative
 # missing provenance but is NOT trusted as equivalent to production SQL.
 $emptyHash='d41d8cd98f00b204e9800998ecf8427e'
 $nullHash='6c3e226b4d4795d518ab341b0824ec29'
-$missingFixture='[{"version":"20261201130000","name":"seven_corrections_package_tracking","raw":"'+$nullHash+'","lf":"'+$nullHash+'","sha":[]"}]'
+$missingFixture='[{"version":"20261201130000","name":"seven_corrections_package_tracking","raw":"'+$nullHash+'","lf":"'+$emptyHash+'","sha":[]"}]'
 $missing=@(ConvertFrom-Correction02ForensicRows -OutputLines @($missingFixture) -ExpectedCount 1 -Context 'missing SQL history')
 if ($missing.Count -ne 1 -or @($missing[0].sha).Count -ne 0 -or
     $missing[0].raw -cne $nullHash) {

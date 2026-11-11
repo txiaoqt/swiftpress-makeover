@@ -1,5 +1,39 @@
 # Correction #2 — Implementation Handoff: Protected Transfer Package Provenance
 
+## Verified isolated CI replay blocker — November 11, 2026
+
+The fresh GitHub Actions disposable-Supabase runner did **not** reach the new
+Correction #2 SQL draft. Run:
+https://github.com/OVnicole/swiftpress/actions/runs/42959646412
+
+The pinned CLI v2.116.0 started a clean local Supabase stack and applied many
+canonical migrations, then failed on existing applied migration
+`20261026014455_extend_managed_guest_eventual_retry.sql` before testing our
+draft. That Oct 26 guard references
+`swiftpress_abandoned_drafts.executions`, which does not exist in a clean
+replay at that point. The corresponding abandoned-draft preparation migrations
+are versioned `20261130020000`, `20261130030000`,
+`20261130070000`, and `20261130190000` — chronologically later than the
+Oct 26 migration. **A fresh replay of the canonical migration directory is
+not currently reproducible.** This is independent of this Correction #2
+patch. Do not reorder, edit or backfill existing hosted migrations just to
+silence the failure.
+
+Next safe database proof: clone a known-good, already-verified local QA
+PostgreSQL baseline into a distinct `swiftpress_pkg_c02_disposable_*`
+database, preserving roles, schemas, extensions, Realtime and the exact 308
+migration records. The included
+`scripts/verify-correction02-disposable.ps1` refuses any database not
+matching that convention. It does not create or reset any database and must
+only be used AFTER the separate verified clone exists. Its SQL draft and
+pgTAP must then run against that disposable clone, followed by the existing
+240/250/278/282/283 tests. No production Supabase privileges, migrations or
+data may be changed as part of this verification.
+
+Do not call the draft PostgreSQL-verified or the full correction complete.
+Static CI, Next.js build and client tests are not database integration proof.
+
+
 ## Review-branch implementation update — November 11, 2026
 
 **Provisional review implementation only; NOT DEPLOYED.** Since the original requirements were written, this branch now contains:

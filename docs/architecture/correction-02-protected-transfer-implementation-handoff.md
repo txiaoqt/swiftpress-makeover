@@ -1,0 +1,82 @@
+# Correction #2 — Implementation Handoff: Protected Transfer Package Provenance
+
+**Status: NOT IMPLEMENTED — required protected database/application implementation.**
+**Review branch:** `module-package-provenance-review-20261111` (PR #28). Never merge or deploy this specification as if it solved the live discrepancy.
+
+## 1. Immutable baselines and source of truth
+
+1. Verify current `database-architecture`, expected branch divergence, all 308 existing migrations, applied schema, `AGENTS.md`, and the approved Correction #2 requirements.
+2. Do not edit previous migrations including `20261201181100` and `20261201181200`.
+3. Read the full current definitions and security metadata (owner, fixed search_path, privileges, policies) of:
+   - `public.decide_interbranch_stock(uuid,text,numeric,uuid,text)`
+   - `public.dispatch_interbranch_stock(uuid,uuid)`
+   - `public.receive_interbranch_stock(uuid,uuid)`
+   - `public.settle_interbranch_stock_exception(uuid,text,numeric,uuid,text,text)`
+   - `swiftpress_inventory_packages.observe_ledger()`
+   - `public.reconcile_inventory_packages(uuid,uuid,numeric,bigint,jsonb,text,uuid)`
+4. Inspect active RLS and existing `swiftpress_transfer_owner` / `swiftpress_super_admin_inventory_owner` / `swiftpress_inventory_finishing_owner` grants. Do not grant broad direct table writes to `authenticated`, `anon`, or `service_role`.
+
+## 2. Proven cause and nonnegotiable invariant
+
+- Main Branch A4 Bond Paper inventory: **4,343 sheets** while the current package epoch totals **3,843**; `verified=false`.
+- STALL 10 source: **499** recorded sheets, **1,999** in current package records; `verified=false`.
+- The 2026-11-10 500-sheet transfer moved exactly `1 ream`, but the request, transfer events and transaction metadata contain no physical sealed/partial package breakdown.
+- The existing trigger explicitly sets `verified=false` for `transfer_dispatch` and `transfer_receipt`.
+- Thus never infer that 500 transferred sheets were one unopened 500-sheet package. Never silently add package batches or flip `verified=true` on these historical scopes.
+
+## 3. Required new protected transfer/receipt contract
+
+Design a backwards-compatible, versioned contract with two distinct assertions:
+
+**Source manifest:** A source branch admin verifies actual dispatched packages. Capture immutable transfer ID, source and destination IDs, item, selected unit, base quantity, per-batch original capacity, unopened count, opened contents, source scope epoch/version and the actor/operation ID. Validate exact total against transfer base quantity and against the currently `Verified` source's locked package ledger. Mixed original capacities and partial contents must be supported. Unknown provenance means the stock remains Unverified.
+
+**Destination receipt:** A destination branch admin confirms the actual physical package composition received, with branch/item/transfer/operation identity and optimistic destination scope version. Match the immutable source manifest **exactly** (or explicitly escalate discrepancy); do not treat the source admin's unconfirmed approval as proof that the destination physically received those packages. `Verified` destination status requires BOTH verified destination pre-transfer stock AND confirmed incoming contents equalling current physical and ledger totals. Otherwise keep status Unverified. Audit mismatches.
+
+**Atomicity:** Existing `decide_interbranch_stock` is `atomic-v1`, updates both balances, emits ledger rows and marks transfer `settled` in one call. Do not replace it silently. Architecture must explicitly choose one of:
+- **Versioned two-stage state machine:** new `dispatched/awaiting_receipt` flow with package evidence, branch-confirmed receipt and exact stock timing; keep `atomic-v1` as legacy compatible branch; OR
+- **Versioned atomic quantity / pending evidence:** retain immediate settled quantity movement, separately record source-dispatched manifestation and require confirmed receiver evidence to certify package accounting later. User-visible status must not misrepresent physical handoff as complete before receipt confirmation.
+
+Both routes must ensure pending evidence does NOT double-book or move stock a second time; retries must preserve immutable event identity and return original result.
+
+## 4. Protected database implementation boundaries
+
+- Create any migration exclusively as an additive new numbered migration generated with the pinned local Supabase CLI, never mutate a historic file or apply experimental SQL to production.
+- Keep package provenance state in a **private schema**, RLS enabled and owned by an existing purpose-specific NOLOGIN protected role or a tightly scoped new owner. No browser direct writes.
+- If extending `swiftpress_inventory_packages.batches`, preserve existing `transaction_id` / `reconciliation_id` constraints and histories, and prove exclusive provenance type compatibility. Avoid many entries per unique transaction ID violating existing unique indexes.
+- Make **authorization part of the protected RPC**, not trusted from a client ID; source and recipient must be active assigned branch admins, Super Admin exception access remains strictly scoped.
+- Lock item identity and both branch balances in deterministic order, followed by package scopes and batches. Use version checks and throw `PT409` for stale state.
+- Record immutable physical manifest and recipient evidence linked to transfer and stock transaction identifiers. Never edit existing historical `inventory_transactions`.
+- Exact decimal arithmetic; no floating-point rounding, no assumed unopened packages, no implicit capacity equivalence when batches differ.
+- No manual SQLSTATE 40001; replay a valid operation ID returns the same result; mismatched payload ID reuse is rejected.
+- Preserve present notification, movement, threshold, shortage, report, realtime and role contracts. Existing automatic deduction/restock behavior must remain valid.
+
+## 5. Application implementation boundaries
+
+- Branch Admin transfer approval UI must make real physical package identification/manifest explicit; no automatic selection of sealed counts from a quantity.
+- Destination Branch Admin has a clear receipt confirmation or mismatch flow, with exact packed quantities.
+- Show `Verified`, `Unverified`, and `Awaiting physical receipt` distinctly, grounded in the protected database. Never display a calculated ream equivalent as confirmed sealed packages.
+- Super Admin retains `Verify Existing Packages` to record an actual counted breakdown of previously uncertain stock, without changing ledger quantity.
+- The existing verified-manual-adjustment pathway and the branch-free general/quick supplier workflows must not regress.
+- New client code should accept a missing additive RPC by showing an unavailable state, never calling a legacy path that silently certifies packages.
+
+## 6. Permanent disposable regression matrix (required before release)
+
+Build new permanent pgTAP tests on a **new isolated PostgreSQL/Supabase QA stack**, avoiding any reset of the user's existing QA container. Cover AT-01..AT-15 in the accompanying architecture acceptance document, including:
+1. Valid trusted sealed receipt/restock, printed-sheet deduction and exact opened stock.
+2. Verified source/destination with actual approved manifest + exact physically confirmed receipt.
+3. Source already Unverified, destination already Unverified, and previous broken package epochs.
+4. Multiple capacities, partial opened contents, zero balance, mixed batches, over-dispatch.
+5. Wrong branch actor, missing receipt attestation, stale versions, cross-branch mismatches and absent grants.
+6. Same-ID retry, conflicting replay, concurrent approvals, simultaneous print-release and inventory adjustment.
+7. Notification generation unchanged and source/destination quantity totals fully preserved.
+8. Existing tests `240`, `250`, `278`, `282`, `283` plus changed application lint, TypeScript and optimized build.
+
+All transaction fixtures must roll back. Explicitly verify **no historical source/destination inventory rewrite**, no silent verification, no public schema CREATE leftover and no widened role grants.
+
+## 7. Implementation and review checkpoints
+
+- The pure proposal helper `lib/inventory/package-transfer-provenance.ts` is **not** an authoritative database verifier, mutation path or proof of real handoff. Its receipt `confirmedBy` value is illustrative; it must be ignored as authorization until protected server-side actor checking is implemented.
+- Check new PR #28 CI for deterministic proposal tests; these cannot substitute for database lifecycle tests.
+- Produce a Codex handoff listing exact changed files, migration hashes, pgTAP assertion counts, isolated QA environment and pending risks.
+- Architecture reviews the implementation and proof before Git integration; Human QA remains post-deployment.
+- Do **not** merge PR #28 or deploy a partial feature solely because its app build is READY.

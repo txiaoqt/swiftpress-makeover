@@ -135,3 +135,63 @@ function Test-Correction02SourceHistory {
     RecognizedCount=$seenNames.Count
   }
 }
+
+
+# Decode SQL statement fingerprint evidence from PostgreSQL without wrapping the
+# entire top-level JSON array as ONE PowerShell object. ConvertFrom-Json emits an
+# object[] for a JSON array, and @(...ConvertFrom-Json...) can nest that array in
+# Windows PowerShell 5.1. Explicitly iterate and emit each record separately.
+function ConvertFrom-Correction02ForensicRows {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)][object[]]$OutputLines,
+    [Parameter(Mandatory=$true)][int]$ExpectedCount,
+    [Parameter(Mandatory=$true)][string]$Context
+  )
+  if ($OutputLines.Count -ne 1) {
+    throw "$($Context): expected one JSON line, received $($OutputLines.Count). STOP."
+  }
+  $json=[string]$OutputLines[0]
+  if ([string]::IsNullOrWhiteSpace($json) -or -not $json.TrimStart().StartsWith('[')) {
+    throw "$($Context): expected JSON array, not an object or empty value. STOP."
+  }
+  try { $parsed=ConvertFrom-Json -InputObject $json -ErrorAction Stop }
+  catch { throw "$($Context): malformed JSON from PostgreSQL. STOP." }
+  if ($parsed -isnot [array]) {
+    throw "$($Context): decoded JSON did not contain an array. STOP."
+  }
+  $rows=New-Object 'System.Collections.Generic.List[object]'
+  $seen=@{}
+  foreach ($record in $parsed) {
+    if ($null -eq $record -or $record -is [array] -or
+        [string]$record.version -cnotmatch '^[0-9]{14}$' -or
+        (-not [string]::IsNullOrWhiteSpace([string]$record.name) -and
+         [string]$record.name -cnotmatch '^[a-z0-9_]+$') -or
+        [string]$record.raw -cnotmatch '^[0-9a-f]{32}$' -or
+        [string]$record.lf -cnotmatch '^[0-9a-f]{32}$' -or
+        $record.sha -isnot [array]) {
+      throw "$($Context): malformed migration fingerprint record $($rows.Count+1). STOP."
+    }
+    $version=[string]$record.version
+    if ($seen.ContainsKey($version)) {
+      throw "$($Context): duplicate migration version $version. STOP."
+    }
+    $seen[$version]=$true
+    $statementCount=0
+    foreach ($digest in $record.sha) {
+      if ([string]$digest -cnotmatch '^[0-9a-f]{32}$') {
+        throw "$($Context): malformed statement hash in version $version. STOP."
+      }
+      $statementCount++
+    }
+    if ($statementCount -lt 1) {
+      throw "$($Context): empty statement fingerprint array at $version. STOP."
+    }
+    $rows.Add($record)
+  }
+  if ($rows.Count -ne $ExpectedCount) {
+    throw "$($Context): PostgreSQL returned $($rows.Count) records, expected $ExpectedCount. STOP."
+  }
+  # Emit actual records to the pipeline, never a single array containing them.
+  foreach ($row in $rows) { Write-Output $row }
+}

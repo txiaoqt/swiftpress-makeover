@@ -63,6 +63,8 @@ test('direct physical adjustment and protected transfer RPCs require private tra
   assert.match(migration, /CREATE TABLE swiftpress_inventory_packages\.adjustment_decision_authority/)
   assert.match(migration, /CREATE TABLE swiftpress_inventory_packages\.transfer_decision_authority/)
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.adjust_physical_inventory_unit/)
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.adjust_super_admin_branch_inventory/)
+  assert.match(migration, /Physical-package adjustment requires actual package evidence/)
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.decide_interbranch_stock/)
   assert.match(migration, /Exact physical-package evidence required before manual adjustment/)
   assert.match(migration, /Verified physical-package dispatch required before approving stock transfer/)

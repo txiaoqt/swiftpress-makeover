@@ -15,8 +15,12 @@ const body = s => {
   return s.slice(at);
 };
 
-test('candidate production SQL is byte-exact in behavior versus 33/33 proven draft',()=>{
+test('candidate SQL remains byte-exact with the UPDATED review draft; rerun changed database coverage',()=>{
   assert.equal(body(migration),body(review));
+  // Equality to the current review draft is NOT proof of PostgreSQL behavior.
+  // The capability flag was added after the former 33/33 fixture run.
+  assert.match(migration, /'package_tracked',true/);
+  assert.match(migration, /'package_tracked',false/);
   assert.match(migration,/COMMIT;\s*$/);
   assert.equal((migration.match(/\bBEGIN;/g)||[]).length,1);
   assert.equal((migration.match(/\bCOMMIT;/g)||[]).length,1);

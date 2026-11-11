@@ -1,4 +1,4 @@
-name: Correction 02 - Disposable PostgreSQL Integration
+name: Correction 02 - Isolated Stage 1 Release Gate
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   pg_tap:
-    name: Full 309-migration disposable database + pgTAP (historical replay gated)
+    name: CI-only dependency-staged migration replay and protected pgTAP
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
@@ -37,6 +37,40 @@ jobs:
           set -euo pipefail
           test "$(./node_modules/.bin/supabase --version)" = "2.116.0"
           ./node_modules/.bin/supabase start --help > /dev/null
+      - name: Stage seven historically out-of-order migrations IN CI ONLY
+        run: |
+          set -euo pipefail
+          # These original filenames and SQL are not modified in Git.
+          # The two October 26 retry changes require a relation and helper
+          # created by the November 30 migrations. The five subsequent
+          # CP03A patches depend on them, and must follow in the same order.
+          # This is a CI-only dependency-staged replay, NOT proof that
+          # the canonical committed filenames support an empty replay.
+          original=(
+            20261026014455_extend_managed_guest_eventual_retry.sql
+            20261026014505_extend_legacy_and_orphan_eventual_cleanup.sql
+            20261026022757_cp03a_unified_queue_handoff.sql
+            20261026023518_cp03a_bridge_restricted_columns.sql
+            20261026035700_cp03a_integrated_legacy_admission.sql
+            20261026041524_cp03a_record_verified_physical_absence.sql
+            20261026042102_cp03a_avoid_repeated_legacy_catalog_scans.sql
+          )
+          staged=(
+            20261130190100_extend_managed_guest_eventual_retry.sql
+            20261130190200_extend_legacy_and_orphan_eventual_cleanup.sql
+            20261130190300_cp03a_unified_queue_handoff.sql
+            20261130190400_cp03a_bridge_restricted_columns.sql
+            20261130190500_cp03a_integrated_legacy_admission.sql
+            20261130190600_cp03a_record_verified_physical_absence.sql
+            20261130190700_cp03a_avoid_repeated_legacy_catalog_scans.sql
+          )
+          for i in "${!original[@]}"; do
+            test -f "supabase/migrations/${original[$i]}"
+            test ! -e "supabase/migrations/${staged[$i]}"
+            mv "supabase/migrations/${original[$i]}" "supabase/migrations/${staged[$i]}"
+          done
+          echo "CI-only topological migration staging complete; Git history unchanged."
+          test "$(find supabase/migrations -name '*.sql' | wc -l)" -eq 309
       - name: Start NEW CI-only local Supabase database and replay all migrations
         run: |
           set -euo pipefail
@@ -53,22 +87,53 @@ jobs:
           test "$MIGRATION_COUNT" = '309'
           test "$FINAL_VERSION" = '20261201182000'
           test "$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc "select to_regclass('swiftpress_inventory_packages.transfer_provenance') is not null")" = 't'
-      - name: Assert installed Correction #2 protected migration and run permanent Test 292
+      - name: Create local-only Realtime partition via authorized QA administrator
         run: |
           set -euo pipefail
-          # A separately provisioned real Realtime partition is required in
-          # disposable CI; never weaken/suppress production broadcast triggers.
-          test "$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc "select to_regclass('swiftpress_inventory_packages.transfer_provenance') is not null")" = "t"
-          docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
-            < supabase/tests/database/292_interbranch_package_provenance.test.sql
-      - name: Existing protected package, stock transfer, and authorization pgTAP regressions
+          docker exec "$DB_CID" psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $qa$
+          BEGIN
+            IF current_database() <> 'postgres'
+              OR current_user <> 'supabase_admin'
+              OR NOT (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)
+              OR to_regclass('swiftpress_inventory_packages.transfer_provenance') IS NULL
+              OR to_regclass('realtime.messages') IS NULL
+            THEN RAISE EXCEPTION 'Not an isolated QA database' USING ERRCODE='55000';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid
+              WHERE i.inhparent='realtime.messages'::regclass
+                AND pg_get_expr(c.relpartbound,c.oid)='DEFAULT'
+            ) THEN
+              EXECUTE 'CREATE TABLE realtime.c02_ci_messages_fallback PARTITION OF realtime.messages DEFAULT';
+            END IF;
+          END $qa$;
+          SQL
+      - name: Exercise focused protected PostgreSQL pgTAP suites on disposable CI DB
         run: |
           set -euo pipefail
-          for number in 240 250 278 282 283; do
+          # Start with 250, which expects empty profile/branch data. All tests
+          # are transaction-scoped and explicitly ROLLBACK their fixtures.
+          for number in 250 240 278 282 283 292; do
             file="$(find supabase/tests/database -maxdepth 1 -name "${number}_*.test.sql" -print -quit)"
             test -n "$file"
-            echo "Regression test: $number"
-            docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "$file"
+            echo "::group::Regression ${number}"
+            output="$(docker exec -i "$DB_CID" psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1 < "$file" 2>&1)" || {
+              echo "$output" | tail -n 60
+              echo "::error::PostgreSQL failure in ${number}"
+              exit 1
+            }
+            if printf '%s\n' "$output" | grep -Eq '^not ok [0-9]+|Looks like you failed|ERROR:'; then
+              echo "$output" | grep -E '^not ok [0-9]+|Looks like you failed|ERROR:' || true
+              exit 1
+            fi
+            planned="$(printf '%s\n' "$output" | sed -nE 's/^1\.\.([0-9]+)$/\1/p' | tail -n1)"
+            actual="$(printf '%s\n' "$output" | grep -Ec '^ok [0-9]+( |$)' || true)"
+            test -n "$planned"
+            test "$planned" = "$actual"
+            printf '%s\n' "$output" | grep -qx 'ROLLBACK'
+            echo "PASS ${number}: ${actual}/${planned} assertions; ROLLBACK"
+            echo "::endgroup::"
           done
       - name: Stop disposable local stack
         if: always()

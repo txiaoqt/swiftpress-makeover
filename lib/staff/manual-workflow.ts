@@ -1,14 +1,12 @@
 import type { ManualFileState } from './manual-contract'
 
-export type ManualWorkflowStage = 'files' | 'analysis' | 'configuration' | 'summary' | 'payment'
+export type ManualWorkflowStage = 'upload' | 'payment'
 
 export function manualWorkflowSteps(photo: boolean): { id: ManualWorkflowStage; label: string }[] {
+  void photo
   return [
-    { id: 'files', label: 'File Intake' },
-    ...(!photo ? [{ id: 'analysis' as const, label: 'Analysis' }] : []),
-    { id: 'configuration', label: 'Configuration' },
-    { id: 'summary', label: 'Cost Summary' },
-    { id: 'payment', label: 'Payment' },
+    { id: 'upload', label: 'Upload & Configure' },
+    { id: 'payment', label: 'Cost Summary & Payment' },
   ]
 }
 

@@ -17,10 +17,11 @@ async function displayLink(value:ManualUploadLink,started:number) {
 }
 
 const button='min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50'
-export function ManualFileIntake({id,photo,files,onFilesChanged,onProceed,pending}:{id:string;photo:boolean;files:ManualFileState[];onFilesChanged:(files:ManualFileState[])=>void;onProceed:()=>void;pending:boolean}) {
+export function ManualFileIntake({id,photo,files,onFilesChanged,onUploadUncertainChange,pending}:{id:string;photo:boolean;files:ManualFileState[];onFilesChanged:(files:ManualFileState[])=>void;onUploadUncertainChange?:(uncertain:boolean)=>void;pending:boolean}) {
   const [method,setMethod]=useState<'staff'|'customer'>('staff')
   const [canCancel,setCanCancel]=useState(false)
-  const [selected,setSelected]=useState<File|null>(null),[working,setWorking]=useState(false),[uncertain,setUncertain]=useState(false)
+  const [selected,setSelected]=useState<File|null>(null),[working,setWorking]=useState(false),[uncertain,setUncertainState]=useState(false)
+  const setUncertain=(value:boolean)=>{setUncertainState(value);onUploadUncertainChange?.(value)}
   const stateKey=manualFileStateKey(files)
   const [feedback,setFeedback]=useState({source:stateKey,text:''})
   const message=feedback.source===stateKey?feedback.text:''
@@ -86,6 +87,6 @@ export function ManualFileIntake({id,photo,files,onFilesChanged,onProceed,pendin
     <p role="status" aria-live="polite" className="text-sm text-slate-700">{message}</p>
     {!manualFilesValidated(files)&&files.length>0&&<p className="text-sm text-slate-600">Every uploaded file must pass validation before you can proceed.</p>}
     {photo&&<p className="text-sm text-slate-600">Photo Print continues to Configuration after image validation. It does not use document analysis.</p>}
-    <button type="button" disabled={busy||uncertain||!manualFilesValidated(files)} onClick={onProceed} className="min-h-11 rounded-lg bg-[#315fdc] px-5 py-2.5 font-semibold text-white focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50">{pending?'Please wait…':'Proceed'}</button>
+    {!photo&&manualFilesValidated(files)&&files.some(file=>file.analysisStatus===null)&&<p className="text-sm text-slate-600">Document analysis starts after validation. Wait for the trusted results before configuring this order.</p>}
   </section>
 }

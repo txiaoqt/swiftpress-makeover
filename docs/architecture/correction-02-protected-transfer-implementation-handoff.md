@@ -1,5 +1,35 @@
 # Correction #2 — Implementation Handoff: Protected Transfer Package Provenance
 
+## QA migration divergence — verified against production (November 11, 2026)
+
+Read-only local QA history from `swiftpress_reliability_qa_20261110`:
+284 applied migrations through `20261201162000`. Full canonical source and hosted
+Supabase have 308 migrations through `20261201181200`.
+
+**Crucial:** The 284 local versions are NOT the canonical 284-version prefix.
+QA contains seven alternate-only versions:
+`20261026110000`, `20261026113000`, `20261026123000`,
+`20261026130000`, `20261026133000`, `20261130200000`,
+`20261130210000`.
+Hosted production and canonical repository instead contain seven CP03A
+cleanup versions: `20261026014455`, `20261026014505`,
+`20261026022757`, `20261026023518`, `20261026035700`,
+`20261026041524`, `20261026042102`.
+
+The existing `scripts/verify-correction02-disposable.ps1` deliberately
+rejects this divergence **before database cloning or any SQL**. Its
+284+24 instructions are BLOCKED; do not loosen migration-history checks or
+insert synthetic history rows. The alternative seven migrations may contain
+different SQL and cannot be assumed equivalent to the production seven.
+
+**Next:** Perform one read-only source analysis listing the seven QA-only
+migration `name` fields and their key CP03A function/table existence,
+ownership and definition fingerprints. Compare against canonical production
+evidence. If equivalence cannot be established, do not use that QA source as
+a canonical test baseline. Build a separate verified baseline after resolving
+the migration-order defect in isolation, or obtain an approved canonical
+schema-only test copy without production data. No hosted mutations.
+
 ## Verified isolated CI replay blocker — November 11, 2026
 
 The fresh GitHub Actions disposable-Supabase runner did **not** reach the new

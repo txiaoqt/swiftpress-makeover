@@ -157,8 +157,15 @@ function ConvertFrom-Correction02ForensicRows {
   }
   try { $parsed=ConvertFrom-Json -InputObject $json -ErrorAction Stop }
   catch { throw "$($Context): malformed JSON from PostgreSQL. STOP." }
+  # PowerShell 7 unwraps a one-element JSON array into one PSCustomObject.
+  # The input syntax was already checked to be a JSON array above. Re-wrap
+  # that one decoded record, but never accept a top-level JSON object.
   if ($parsed -isnot [array]) {
-    throw "$($Context): decoded JSON did not contain an array. STOP."
+    if ($ExpectedCount -ne 1 -or $null -eq $parsed -or
+        $parsed -is [string] -or $parsed -is [ValueType]) {
+      throw "$($Context): decoded JSON did not contain an array of records. STOP."
+    }
+    $parsed = @($parsed)
   }
   $rows=New-Object 'System.Collections.Generic.List[object]'
   $seen=@{}

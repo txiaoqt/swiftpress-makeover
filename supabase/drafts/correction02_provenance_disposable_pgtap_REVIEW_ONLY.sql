@@ -1,0 +1,201 @@
+-- CORRECTION 2 / DISPOSABLE POSTGRES QA ONLY.
+-- Requires draft protected SQL loaded AFTER the existing 308 migrations.
+-- Do not execute in hosted production.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=extensions,public,pg_catalog;
+SELECT * FROM no_plan();
+
+SELECT ok(to_regclass('swiftpress_inventory_packages.transfer_provenance') IS NOT NULL,
+ 'private immutable transfer provenance table exists');
+SELECT ok((SELECT relrowsecurity FROM pg_class
+ WHERE oid='swiftpress_inventory_packages.transfer_provenance'::regclass),
+ 'physical manifests use RLS');
+SELECT ok(NOT has_table_privilege('authenticated',
+ 'swiftpress_inventory_packages.transfer_provenance','SELECT')
+ AND NOT has_table_privilege('authenticated',
+ 'swiftpress_inventory_packages.transfer_provenance','INSERT')
+ AND NOT has_table_privilege('authenticated',
+ 'swiftpress_inventory_packages.transfer_provenance','UPDATE'),
+ 'authenticated cannot read or mutate protected physical manifest rows');
+SELECT ok(NOT has_function_privilege('anon',
+ 'public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb)','EXECUTE')
+ AND has_function_privilege('authenticated',
+ 'public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb)','EXECUTE')
+ AND NOT has_function_privilege('anon',
+ 'public.confirm_interbranch_package_receipt(uuid,uuid,jsonb,bigint)','EXECUTE'),
+ 'only authenticated protected RPC calls are exposed');
+SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_super_admin_inventory_owner'
+  AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[]
+ FROM pg_proc WHERE oid=
+ 'public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb)'::regprocedure),
+ 'approval owns and fixes protected package execution search path');
+SELECT ok(NOT has_schema_privilege('swiftpress_super_admin_inventory_owner','public','CREATE'),
+ 'DDL public CREATE is revoked after migration');
+SELECT ok(NOT has_table_privilege('swiftpress_super_admin_inventory_owner','public.branches','REFERENCES')
+ AND NOT has_table_privilege('swiftpress_super_admin_inventory_owner','public.profiles','REFERENCES')
+ AND NOT has_table_privilege('swiftpress_super_admin_inventory_owner','public.inventory_items','REFERENCES'),
+ 'temporary FK REFERENCES are fully revoked');
+
+-- Synthetic isolated fixture: branch admins can authenticate, but SQL fixture
+-- bootstrapping uses explicit postgres rights; final ROLLBACK removes every row.
+ALTER TABLE public.profiles DISABLE TRIGGER USER;
+UPDATE public.profiles SET is_active=false WHERE role='super_admin'::public.user_role AND is_active;
+ALTER TABLE public.branches DISABLE TRIGGER six_initial_branch_onboarding;
+INSERT INTO public.branches(id,name,address,is_active) VALUES
+ ('00000000-0000-4000-8000-000000292001','QA Package Source','Isolated only',true),
+ ('00000000-0000-4000-8000-000000292002','QA Package Destination','Isolated only',true);
+ALTER TABLE public.branches ENABLE TRIGGER six_initial_branch_onboarding;
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
+ raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
+ ('00000000-0000-4000-8000-000000292011','authenticated','authenticated',
+ 'qa292-source@example.invalid','',now(),'{}','{}',now(),now()),
+ ('00000000-0000-4000-8000-000000292012','authenticated','authenticated',
+ 'qa292-dest@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO public.profiles(id,full_name,role,branch_id,is_active) VALUES
+ ('00000000-0000-4000-8000-000000292011','QA Source Admin','branch_admin',
+ '00000000-0000-4000-8000-000000292001',true),
+ ('00000000-0000-4000-8000-000000292012','QA Destination Admin','branch_admin',
+ '00000000-0000-4000-8000-000000292002',true);
+ALTER TABLE public.profiles ENABLE TRIGGER USER;
+
+-- Reuse actual supported physical Bond inventory identity. The real conversion
+-- is 500 sheets per ream; no duplicate catalog identity is introduced.
+SELECT set_config('qa292.item',id::text,true) FROM public.inventory_items
+ WHERE code='a4_bond_paper' AND is_active AND base_unit='sheet'
+  AND reporting_unit='ream' AND units_per_reporting_unit=500;
+SELECT ok(current_setting('qa292.item',true) IS NOT NULL,
+ 'supported physical Bond identity exists in baseline');
+
+INSERT INTO public.branch_inventory(branch_id,inventory_item_id,quantity_on_hand,minimum_threshold) VALUES
+ ('00000000-0000-4000-8000-000000292001',current_setting('qa292.item')::uuid,0,1),
+ ('00000000-0000-4000-8000-000000292002',current_setting('qa292.item')::uuid,0,1)
+ON CONFLICT(branch_id,inventory_item_id) DO NOTHING;
+UPDATE public.branch_inventory SET quantity_on_hand=2000,minimum_threshold=1
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND inventory_item_id=current_setting('qa292.item')::uuid;
+INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,
+ quantity_delta,quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
+VALUES('00000000-0000-4000-8000-000000292001',current_setting('qa292.item')::uuid,
+ 'manual_restock',2000,0,2000,'00000000-0000-4000-8000-000000292011',
+ 'qa292-source-opening','Isolated unopened physical reams',
+ '{"source":"physical_inventory_restock","selected_unit":"ream","selected_quantity":"4","trusted_conversion":"500"}'::jsonb);
+UPDATE public.branch_inventory SET quantity_on_hand=500,minimum_threshold=1
+ WHERE branch_id='00000000-0000-4000-8000-000000292002'
+ AND inventory_item_id=current_setting('qa292.item')::uuid;
+INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,
+ quantity_delta,quantity_before,quantity_after,performed_by,idempotency_key,reason,metadata)
+VALUES('00000000-0000-4000-8000-000000292002',current_setting('qa292.item')::uuid,
+ 'manual_restock',500,0,500,'00000000-0000-4000-8000-000000292012',
+ 'qa292-destination-opening','Isolated unopened physical ream',
+ '{"source":"physical_inventory_restock","selected_unit":"ream","selected_quantity":"1","trusted_conversion":"500"}'::jsonb);
+
+SELECT ok((SELECT verified FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND item_id=current_setting('qa292.item')::uuid)
+ AND (SELECT verified FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292002'
+ AND item_id=current_setting('qa292.item')::uuid),
+ 'trusted physical restock starts with verified source and destination');
+
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292012","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292012',true);
+SET LOCAL ROLE authenticated;
+SELECT is((public.request_interbranch_stock(
+ '00000000-0000-4000-8000-000000292001',current_setting('qa292.item')::uuid,
+ 'ream',1,'00000000-0000-4000-8000-000000292101','QA source transfer')->>'status'),
+ 'requested','receiver creates ordinary 1-ream request without changing balances');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292011","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292011',true);
+SET LOCAL ROLE authenticated;
+SELECT ok((public.get_interbranch_package_source_choices(
+ '00000000-0000-4000-8000-000000292101')->>'eligible')::boolean,
+ 'source admin can inspect protected verified source batch choices');
+RESET ROLE;
+SELECT set_config('qa292.batch',(SELECT id::text FROM swiftpress_inventory_packages.batches
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND item_id=current_setting('qa292.item')::uuid
+ ORDER BY id LIMIT 1),true);
+SELECT ok(current_setting('qa292.batch',true) IS NOT NULL,'actual original batch identifier available');
+
+-- Prove unauthorised receiver cannot approve source manifest.
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292012","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292012',true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(format($call$SELECT public.approve_interbranch_stock_with_packages(
+ %L,1,%L,NULL,%L::jsonb)$call$,
+ '00000000-0000-4000-8000-000000292101',
+ '00000000-0000-4000-8000-000000292102',
+ jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
+    'unopened','1','opened_base','0'))::text),
+ '42501',NULL::text,'destination cannot author source physical dispatch');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292011","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292011',true);
+SET LOCAL ROLE authenticated;
+SELECT is((public.approve_interbranch_stock_with_packages(
+ '00000000-0000-4000-8000-000000292101',1,
+ '00000000-0000-4000-8000-000000292102',NULL,
+ jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
+ 'unopened','1','opened_base','0')))->>'status'),
+ 'settled','source-verified actual sealed manifest settles legacy quantity exactly once');
+RESET ROLE;
+SELECT is((SELECT quantity_on_hand FROM public.branch_inventory
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+  AND inventory_item_id=current_setting('qa292.item')::uuid),
+ 1500::numeric,'source stock balance decreases exactly 500 sheets');
+SELECT is((SELECT quantity_on_hand FROM public.branch_inventory
+ WHERE branch_id='00000000-0000-4000-8000-000000292002'
+  AND inventory_item_id=current_setting('qa292.item')::uuid),
+ 1000::numeric,'destination stock balance increases exactly 500 sheets');
+SELECT ok((SELECT verified FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND item_id=current_setting('qa292.item')::uuid),
+ 'verified source physical reams remain verified after manifest-backed dispatch');
+SELECT ok(NOT (SELECT verified FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292002'
+ AND item_id=current_setting('qa292.item')::uuid),
+ 'destination stays unverified until real physical receipt confirmation');
+SELECT is((SELECT count(*)::integer FROM public.inventory_transactions
+ WHERE metadata->>'transfer_id'='00000000-0000-4000-8000-000000292101'),
+ 2,'exactly two atomic stock movements preserved');
+SELECT is((SELECT sum(quantity_delta) FROM public.inventory_transactions
+ WHERE metadata->>'transfer_id'='00000000-0000-4000-8000-000000292101'),
+ 0::numeric,'legacy atomic transfer still conserves stock');
+
+-- Receiver confirms physical contents; do NOT transfer quantity a second time.
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292012","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292012',true);
+SET LOCAL ROLE authenticated;
+SELECT ok((public.get_interbranch_package_receipt(
+ '00000000-0000-4000-8000-000000292101')->>'status')='awaiting_receipt',
+ 'destination sees pending protected physical receipt');
+SELECT is((public.confirm_interbranch_package_receipt(
+ '00000000-0000-4000-8000-000000292101',
+ '00000000-0000-4000-8000-000000292103',
+ public.get_interbranch_package_receipt(
+ '00000000-0000-4000-8000-000000292101')->'packages',
+ (public.get_interbranch_package_receipt(
+ '00000000-0000-4000-8000-000000292101')->>'expected_version')::bigint)->>'receipt_status'),
+ 'verified','receiver-confirmed matching sealed package restores destination verification');
+RESET ROLE;
+SELECT ok((SELECT verified FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292002'
+ AND item_id=current_setting('qa292.item')::uuid),
+ 'destination fully verified only after receipt attestation');
+SELECT is((SELECT count(*)::integer FROM public.inventory_transactions
+ WHERE metadata->>'transfer_id'='00000000-0000-4000-8000-000000292101'),
+ 2,'package receipt verification creates NO duplicate stock movement');
+SELECT is((SELECT count(*)::integer FROM swiftpress_inventory_packages.transfer_provenance
+ WHERE transfer_id='00000000-0000-4000-8000-000000292101'
+ AND receipt_status='verified'),1,'one immutable physical receipt result recorded');
+SELECT * FROM finish();
+ROLLBACK;

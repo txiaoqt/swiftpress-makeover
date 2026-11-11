@@ -51,7 +51,29 @@ foreach ($p in @($migrationsDir, $draft, $qa, $manifestFile, $parserFile)) {
 
 # The source must be an exact subset of the local canonical 308-file migration
 # history, not just a database with 284 rows and a matching max(version).
-$files = @(Get-ChildItem -LiteralPath $migrationsDir -File -Filter '*.sql' | Sort-Object Name)
+# This dedicated review branch includes ONE new, unapplied Correction #2
+# candidate beyond the 308 already-applied production migrations. It is
+# applied later from the exact reviewed draft, never included in baseline replay.
+$candidate = Join-Path $migrationsDir '20261201182000_protected_interbranch_package_provenance.sql'
+if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+  throw 'Missing the exact dedicated Correction #2 candidate migration.'
+}
+$allFiles = @(Get-ChildItem -LiteralPath $migrationsDir -File -Filter '*.sql' | Sort-Object Name)
+$files = @($allFiles | Where-Object { $_.FullName -cne $candidate })
+if ($allFiles.Count -ne 309 -or $files.Count -ne 308 -or
+    $allFiles[-1].FullName -cne $candidate) {
+  throw 'Expected 308 applied baseline migrations + exactly one unapplied Correction #2 candidate. STOP.'
+}
+# Verify that the candidate SQL behavior is exactly identical to the draft
+# being applied in this isolated QA run. Only file-header notes may differ.
+$draftText = Get-Content -LiteralPath $draft -Raw
+$candidateText = Get-Content -LiteralPath $candidate -Raw
+$draftStart = $draftText.IndexOf("BEGIN;`n")
+$candidateStart = $candidateText.IndexOf("BEGIN;`n")
+if ($draftStart -lt 0 -or $candidateStart -lt 0 -or
+    $draftText.Substring($draftStart) -cne $candidateText.Substring($candidateStart)) {
+  throw 'Reviewed SQL draft and dedicated migration candidate differ. STOP.'
+}
 $canonical = @(
   foreach ($file in $files) {
     if ($file.Name -cnotmatch '^([0-9]{14})_([a-z0-9_]+)\.sql$') {

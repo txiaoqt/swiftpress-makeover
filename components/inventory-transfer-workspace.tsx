@@ -8,6 +8,7 @@ import { superTransferAction } from '../app/super-admin/inventory/transfers/acti
 import type { TransferActionState } from '../lib/inventory/transfer-actions'
 import { MultiItemStockRequestForm } from './multi-item-stock-request-form'
 import { PhysicalPackageDispatch, PhysicalPackageReceipt } from './physical-package-transfer'
+import { PhysicalPackageReturn } from './physical-package-return'
 
 export type Transfer = {
   id: string; batch_id: string | null; source_branch_id: string; source_branch_name: string
@@ -131,6 +132,9 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
                 <Form role={role} operation={operation} transfer={transfer}
                   operationKey={operationKeys[`${transfer.id}:${operation}`]} catalog={catalog} />
               </div>)}</div>}
+            {role === 'super' && transfer.status === 'dispatched' && transfer.in_transit_base > 0 &&
+              <PhysicalPackageReturn transferId={transfer.id}
+                operationKey={operationKeys[`${transfer.id}:return`]}/>} 
             {role === 'branch' && transfer.status === 'settled' &&
               transfer.destination_branch_id === branchId &&
               <PhysicalPackageReceipt transferId={transfer.id}

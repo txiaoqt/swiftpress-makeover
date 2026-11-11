@@ -36,3 +36,51 @@ try {
 } catch { $rejected=$true }
 if (-not $rejected) { throw 'String security_definer unexpectedly accepted.' }
 Write-Host 'PASS: JSON parser real execution, two valid record types and negative cases.'
+
+
+# Realistic 284-row QA fixture, including the seven approved timestamp aliases.
+# The name at position 276 is NULL, exactly as the local database reported.
+$manifestPath=Join-Path $PSScriptRoot '..\..\supabase\drafts\correction02_production_baseline_evidence_REVIEW_ONLY.json'
+$manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+$sample=@()
+foreach ($entry in $manifest.history) {
+  if ([string]$entry.version -cgt '20261201162000') { continue }
+  $version=[string]$entry.version
+  $alias=$manifest.aliases.PSObject.Properties[[string]$entry.name]
+  if ($null -ne $alias) { $version=[string]$alias.Value }
+  $sample += [pscustomobject]@{
+    version=$version
+    name=[string]$entry.name
+    hash=[string]$entry.sql_md5
+  }
+}
+if ($sample.Count -ne 284) { throw '284-record fixture not constructed.' }
+$sample[275].name=$null
+$encoded=ConvertTo-Json -InputObject @($sample) -Compress -Depth 6
+$decoded=@(ConvertFrom-Correction02EvidenceJson -OutputLines @($encoded) -Kind Migration -Context '284-row QA fixture')
+if ($decoded.Count -ne 284 -or $null -ne $decoded[275].name) {
+  throw 'Realistic 284-record null-name source could not be parsed.'
+}
+$ok=Test-Correction02SourceHistory -Rows $decoded -Baseline $manifest -SourceLatest '20261201162000'
+if (-not $ok.Valid -or $ok.RecognizedCount -ne 284 -or
+    $ok.AliasCount -ne 7 -or $ok.BlankNameCount -ne 1) {
+  throw "Valid QA evidence rejected: $($ok.Errors -join '; ')"
+}
+$decoded[275].hash='00000000000000000000000000000000'
+$bad=Test-Correction02SourceHistory -Rows $decoded -Baseline $manifest -SourceLatest '20261201162000'
+if ($bad.Valid -or @($bad.Errors | Where-Object { $_ -match '^SQL HASH' }).Count -ne 1) {
+  throw 'A changed SQL hash for a null-name migration must be rejected.'
+}
+$decoded[275].hash=[string]$sample[275].hash
+$decoded[275].name='wrong_name'
+$bad=Test-Correction02SourceHistory -Rows $decoded -Baseline $manifest -SourceLatest '20261201162000'
+if ($bad.Valid -or @($bad.Errors | Where-Object { $_ -match '^NAME' }).Count -ne 1) {
+  throw 'A nonblank incorrect name must be rejected.'
+}
+$decoded[275].name=$null
+$decoded[275].version='20261201999999'
+$bad=Test-Correction02SourceHistory -Rows $decoded -Baseline $manifest -SourceLatest '20261201162000'
+if ($bad.Valid -or @($bad.Errors | Where-Object { $_ -match '^UNKNOWN VERSION' }).Count -ne 1) {
+  throw 'Unknown migration version must be rejected.'
+}
+Write-Host 'PASS: real 284-record QA shape, nullable name, timestamp aliases, hash/name/version drift.'

@@ -4,6 +4,8 @@ Execution date: **November 12, 2026 (Asia/Manila)**.
 
 **Final functional QA status: BLOCKED — environment, with a completed 308/308 candidate run. Release status: HOLD.** The corrected candidate committed successfully and all six suites passed in fresh local disposable databases. Two additional Branch Admin return-denial assertions were subsequently added; Docker Desktop became unavailable before those two assertions and the final runner revision could be executed. They are **pending**, not PASS. No production-equivalent certification or Architecture approval is claimed.
 
+**Resumed recovery finding, November 12:** the shared Docker virtual disk was offlined after write errors; ext4 aborted its journal and entered `emergency_ro`. This is a shared-storage failure, not just an API-version issue. Recovery requiring a shared-engine maintenance window is outside the current non-disruption authorization. See the resumed-execution section below. Earlier passing results remain historical; present database durability/integrity cannot be re-established while storage is unavailable.
+
 ## Git and execution identity
 
 - Repository: `OVnicole/swiftpress`.
@@ -149,3 +151,55 @@ The known **22 migration-history provenance differences remain unresolved**: nin
 Still deferred: non-covered System adjustments, extra photo-paper movements, discrepancy resolution, legacy-pathway/concurrency verification, production-equivalent baseline reconciliation/replay, and Human browser QA. The tested discrepancy reporter only records evidence; it does not prove discrepancy resolution. Single-session stale/idempotency/rollback tests do not prove concurrent-session behavior.
 
 **Next action:** restore health of the existing Docker Desktop engine without deleting QA evidence, then run `scripts/verify-correction02-exploratory.ps1` on this branch. It automatically creates fresh targets and must produce **310/310**, including Test 292 **64/64**, plus equal source fingerprints. Codex can perform that rerun; no repetitive manual SQL blocks are required. Architecture should review the two candidate fixes, updated Test 250 fixtures, final runner and the pending assertion evidence. Until that rerun, the appropriate review classification to consider is **NOT VERIFIED — ENVIRONMENT BLOCKER**. This report does not issue Architecture approval or authorize Human Git/deployment closure.
+
+## Resumed final QA — storage diagnosis and authorization boundary
+
+Resume HEAD: **`32bb65855cf50afa026b8e129de7518e82a03017`**, clean worktree on the same authorized branch. The existing implementation was preserved. No migration-history investigation was repeated and no source correction was needed during this continuation. The commit containing this section changes only this report; its exact resulting SHA is reported in the final handoff.
+
+### Stage 1: specific diagnosis
+
+Read-only Windows/WSL inspection established:
+
+1. Docker Desktop's Windows backend remains alive, but its API proxy repeatedly cannot reach **`192.168.65.7:2376`**, reporting `connect tcp ... no route to host`. A fresh `docker ps` again returned HTTP 500.
+2. `wsl --list --verbose` reports `docker-desktop` Running, version 2. A read-only shell in that distribution works. Its visible processes contain only the WSL initialization/bridge and diagnostic commands; the engine is unavailable.
+3. The kernel records Hyper-V storage write failures with host status `0xc0000001`, followed by **`Device offlined - not ready after error recovery`** for **`/dev/sdd`**. This is the 1 TiB virtual disk (2,147,483,648 sectors), not the small immutable CLI/kernel images.
+4. The same kernel log records **`Aborting journal on device sdd-8`**, **`comm .postgres-wrapp: Detected aborted journal`**, lost writes, **`I/O error while writing superblock`**, and **`Remounting filesystem read-only`**. Its current mount entry is `/dev/sdd /mnt/docker-desktop-disk ext4 rw,relatime,emergency_ro`. The printed `rw` does not negate ext4's explicit `emergency_ro` state. The mount currently exposes no Docker data directory.
+5. Existing backing file remains present: `C:\Users\nicole osorio\AppData\Local\Docker\wsl\disk\docker_data.vhdx`, **49,835,671,552 bytes**. The smaller `main\ext4.vhdx` also remains present. Neither file was modified, moved, detached, compacted or deleted by this recovery investigation.
+6. C: had approximately **2.0 GiB free**, while D: had approximately **593 GiB free**. Host space pressure is a plausible contributor, consistent with the earlier TEMP write failure, but the captured storage status does **not** prove ENOSPC as the underlying cause. No disk cleanup was performed and no unrelated files/evidence were deleted.
+
+This evidence explains the HTTP 500 chain: **virtual-disk I/O failure → offline disk/aborted ext4 journal → unavailable engine → Desktop API proxy failure**. Changing API version or application SQL cannot repair that storage condition. A persisted VHDX file alone does not prove that every database remains internally consistent after the failed writes.
+
+Only read-only diagnostic commands were attempted. No Docker restart, container stop/start, filesystem remount/check/repair, factory reset, volume/container deletion, VHD modification or system-wide WSL shutdown was performed. The authorized container and database identities were not changed. Current source contents could not be queried; **no fresh source-unchanged or database-integrity PASS is claimed**.
+
+**Action requiring Human authorization:** a maintenance window for the **shared Docker Desktop engine and data disk**, beginning with a Docker Desktop-only stop so its existing VHDX can be preserved as a cold backup on D before attempting a normal Desktop start/reattachment. This affects all Docker stacks sharing that engine and therefore crosses the user's Stage 1 non-disruption boundary. No system-wide WSL shutdown is proposed. Filesystem repair, disk relocation, space reclamation or other write operations would need a separately scoped decision after the backup and diagnosis; none is pre-authorized by this report.
+
+### Stage 2: not executed on this continuation
+
+No fresh disposable database was created. No candidate migration, pgTAP test, source fingerprint or live ACL query was executed against the damaged/unavailable engine. The required **310/310 remains pending**. The earlier 308/308 and its database identifiers/logs above are retained without relabeling them as current verification. In particular the two new Branch Admin assertions and the read-only fingerprint SQL revision are still unexecuted in PostgreSQL.
+
+After authorized storage recovery, first establish database accessibility and assess the storage/database recovery outcome before cloning. Then execute the guarded runner with new disposable names in the same preserved container; require all six exact plans, final rollback, zero PostgreSQL exit codes and equal source fingerprints. Prior source fingerprints remain available as additional recovery comparison evidence; their content encoding differs from the new fingerprint implementation as documented above.
+
+### Stage 3: independent source/application rechecks
+
+The actual candidate diff was reviewed again. It still contains only the one private-owner RLS predicate extension and five function terminator corrections described above. Candidate local SHA256 remains **`9592ACBBEF246BB6A725A4DC8DC102C3B72A8FAFC81AA8D217A14B5ED71D32B5`**. No new table grants, role memberships or function privilege changes were introduced on this continuation.
+
+The RLS addition is restricted to `swiftpress_super_admin_inventory_owner` on the existing transfer table. Both return RPCs check `public.is_super_admin()` before reading/mutating transfer state; the existing dedicated owner, fixed search paths, narrow authenticated execute ACLs and revoked browser access remain in source. The prior captured catalog is historical corroboration, not a new live ACL check. The two additional assertions correctly run under `SET LOCAL ROLE authenticated` with the source Branch Admin JWT, expect SQLSTATE `42501`, and reset role before privileged fixture inspection. Source review found no additional defect; it cannot replace their pending database execution.
+
+The runner's exact evidence validator was exercised mechanically using its actual parsed `Test-Tap` function and retained logs, without invoking Docker or SQL. **8/8 cases passed**: it accepts complete recorded Test 283 and Test 250 output, including savepoint rollback tags; rejects the old 62-assertion Test 292 log against the required 64; and rejects missing final rollback, nonzero PostgreSQL exit, `not ok`, duplicate numbering and a wrong plan. This is a validator regression check only, **not another database PASS**.
+
+Fresh application results at resume HEAD:
+
+| Recheck | Result |
+| --- | --- |
+| Focused application/source tests | **57/57 PASS**, exit 0 |
+| TypeScript `--noEmit` | **PASS**, exit 0 |
+| Focused ESLint, `--max-warnings 0` | **PASS**, exit 0 |
+| Production build with offline placeholders | **PASS**, exit 0; compiled in 34 seconds, TypeScript completed, 57/57 static pages generated |
+| PowerShell evidence-parser script | **PASS**, four groups, exit 0 |
+| Current exploratory runner parse | **PASS** |
+| Evidence-validator mechanical replay | **8/8 PASS**; no database execution |
+| `git diff --check` | **PASS** |
+
+New local evidence directory: `D:\CAPSTONE\swiftpress-c02-db-qa\qa-local-evidence\recovery-20261112\`. It retains `vm-diagnostics.log`, `storage-context.log`, `backend-excerpt.log`, `host-disk-space.json`, `vhd-metadata.json`, `candidate-review.diff`, `runner-validator.log`, `application-tests.log`, `typescript.log`/`typescript.exit.txt`, `eslint.log`/`eslint.exit.txt`, `build.log`/`build.exit.txt` and `powershell-tests.log`. All previous evidence remains preserved. Only non-sensitive summaries are committed.
+
+**Architecture handoff:** genuine, specifically diagnosed **shared-storage environment blocker**. Consider **NOT VERIFIED — ENVIRONMENT BLOCKER**; release remains **HOLD**. No protected authorization/inventory-integrity regression was found in source or the completed earlier run, but a fresh database integrity/security verification cannot be claimed. Historical 22-provenance discrepancies, baseline CI replay failure and explicitly deferred features remain separate and unchanged. No push, merge, deployment, hosted Supabase, Azure or Vercel action was performed.

@@ -37,11 +37,13 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Package evidence-safe adjustment proposals
         run: node --test lib/inventory/package-adjustment-suggestion.test.mjs
+      - name: Protected package-transfer provenance proposal regressions
+        run: node --test lib/inventory/package-transfer-provenance.test.mjs
       - name: Existing supplier workflow regressions
         run: node --test components/quick-supplier.test.mjs
       - name: TypeScript
         run: npx tsc --noEmit
       - name: Focused lint
-        run: npx eslint --max-warnings 0 lib/inventory/package-adjustment-suggestion.ts lib/inventory/package-adjustment-suggestion.test.mjs components/super-admin/adjustment-package-evidence.tsx components/super-admin/inventory-administration.tsx
+        run: npx eslint --max-warnings 0 lib/inventory/package-adjustment-suggestion.ts lib/inventory/package-adjustment-suggestion.test.mjs lib/inventory/package-transfer-provenance.ts lib/inventory/package-transfer-provenance.test.mjs components/super-admin/adjustment-package-evidence.tsx components/super-admin/inventory-administration.tsx
       - name: Production build
         run: npm run build

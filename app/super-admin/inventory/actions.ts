@@ -127,6 +127,15 @@ export async function adjustSuperAdminInventoryAction(state: InventoryActionStat
     return fail('Unable to verify the current inventory item. Refresh the page.', key)
   }
   if (!item || !item.item_is_active) return fail('This active inventory item is no longer available.', key)
+  // Revision C02: never route a tracked physical-package adjustment through the
+  // stock-only writer. Its ledger trigger intentionally makes packages Unverified.
+  // The protected evidence-backed RPC below is the only supported adjustment
+  // path for currently Verified physical packages; unresolved stock needs a
+  // real package reconciliation before any new adjustment is permitted.
+  if (item.logical_packages?.contract_version === 1 ||
+      item.logical_photo_paper?.contract_version === 1) {
+    return fail('Physical-package inventory requires exact verified package evidence. Use Verify Existing Packages first if Unverified; the ordinary adjustment cannot preserve package tracking.', key)
+  }
   const selectedUnit = read(form, 'adjustment_unit')
   if (selectedUnit !== item.base_unit && (item.reporting_unit === null || selectedUnit !== item.reporting_unit)) {
     return fail('Choose an available adjustment unit.', key)

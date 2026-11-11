@@ -116,6 +116,29 @@ REVOKE ALL ON TABLE swiftpress_inventory_packages.transfer_decision_authority
 CREATE POLICY transfer_owner_read_authority
  ON swiftpress_inventory_packages.transfer_decision_authority
  FOR SELECT TO swiftpress_transfer_owner USING(true);
+
+-- A second ephemeral, protected capability closes direct/manual stock-only
+-- adjustment calls without replacing the existing evidence-backed contract.
+CREATE TABLE swiftpress_inventory_packages.adjustment_decision_authority(
+ request_id uuid PRIMARY KEY,
+ branch_id uuid NOT NULL,
+ item_id uuid NOT NULL,
+ actor_id uuid NOT NULL,
+ transaction_id bigint NOT NULL
+);
+ALTER TABLE swiftpress_inventory_packages.adjustment_decision_authority ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE swiftpress_inventory_packages.adjustment_decision_authority
+ FROM PUBLIC,anon,authenticated,service_role;
+CREATE POLICY finishing_owner_read_adjustment
+ ON swiftpress_inventory_packages.adjustment_decision_authority
+ FOR SELECT TO swiftpress_inventory_finishing_owner USING(true);
+GRANT SELECT ON TABLE swiftpress_inventory_packages.adjustment_decision_authority
+ TO swiftpress_inventory_finishing_owner;
+GRANT USAGE ON SCHEMA swiftpress_inventory_packages
+ TO swiftpress_inventory_finishing_owner;
+GRANT EXECUTE ON FUNCTION swiftpress_inventory_packages.supports(uuid),
+ swiftpress_inventory_packages.photo_supports(uuid)
+ TO swiftpress_inventory_finishing_owner;
 GRANT SELECT ON TABLE swiftpress_inventory_packages.transfer_decision_authority
  TO swiftpress_transfer_owner;
 GRANT USAGE ON SCHEMA swiftpress_inventory_packages TO swiftpress_transfer_owner;
@@ -540,6 +563,87 @@ BEGIN
    'discrepancy_reported',t.discrepancy_operation_id IS NOT NULL);
 END $read$;
 
+CREATE OR REPLACE FUNCTION public.adjust_inventory_with_package_evidence(p_branch uuid, p_item uuid, p_unit inventory_unit, p_quantity numeric, p_request uuid, p_reason text, p_direction text, p_expected_balance numeric, p_expected_version bigint, p_packages jsonb, p_evidence text, p_reconciliation_request uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE s swiftpress_inventory_packages.scopes%ROWTYPE;
+ i record; conversion numeric; delta numeric; target_balance numeric;
+ adjustment jsonb; reconciliation jsonb; already_done boolean:=false;
+BEGIN
+ IF NOT public.is_super_admin() THEN
+   RAISE EXCEPTION 'Active Super Admin required' USING ERRCODE='42501'; END IF;
+ IF p_branch IS NULL OR p_item IS NULL OR p_request IS NULL OR p_reconciliation_request IS NULL
+ OR p_request=p_reconciliation_request OR p_expected_version IS NULL OR p_expected_version<0
+ OR p_expected_balance IS NULL OR p_expected_balance<0 OR p_expected_balance>9999999999.9999
+ OR p_quantity IS NULL OR p_quantity<>trunc(p_quantity) OR p_quantity<=0 OR p_quantity>9999999999
+ OR p_direction NOT IN ('increase','decrease') OR p_direction IS NULL
+ OR p_reason IS NULL OR btrim(p_reason)='' OR char_length(btrim(p_reason))>200
+ OR p_evidence IS NULL OR btrim(p_evidence)='' OR char_length(p_evidence)>2000
+ OR jsonb_typeof(p_packages) IS DISTINCT FROM 'array' THEN
+   RAISE EXCEPTION 'Explicit adjustment and package evidence required' USING ERRCODE='22023'; END IF;
+ -- The existing reconciliation RPC validates every group, original capacity,
+ -- package unit, remaining count, precise total and immutable evidence record.
+ -- A successful prior reconciliation permits idempotent replay of exactly
+ -- the same original operation; its own protected RPC checks payload identity.
+ SELECT EXISTS(SELECT 1 FROM swiftpress_inventory_packages.reconciliations
+   WHERE id=p_reconciliation_request) INTO already_done;
+
+ PERFORM public.swiftpress_mr03_lock_restock_item_unit(p_item);
+ SELECT base_unit,reporting_unit,units_per_reporting_unit,is_active INTO i
+   FROM public.inventory_items WHERE id=p_item;
+ IF NOT FOUND OR NOT i.is_active OR NOT swiftpress_inventory_packages.supports(p_item)
+   OR swiftpress_inventory_packages.photo_supports(p_item)
+   OR i.reporting_unit IS NULL OR i.reporting_unit=i.base_unit THEN
+   RAISE EXCEPTION 'Eligible packaged inventory required' USING ERRCODE='P0002'; END IF;
+ IF p_unit IS DISTINCT FROM i.base_unit AND p_unit IS DISTINCT FROM i.reporting_unit THEN
+   RAISE EXCEPTION 'Adjustment unit changed' USING ERRCODE='PT409'; END IF;
+ conversion:=CASE WHEN p_unit=i.base_unit THEN 1 ELSE i.units_per_reporting_unit END;
+ delta:=p_quantity*conversion*CASE WHEN p_direction='decrease' THEN -1 ELSE 1 END;
+ target_balance:=p_expected_balance+delta;
+ IF conversion IS NULL OR conversion<=0 OR delta<>round(delta,4)
+ OR (i.base_unit NOT IN ('meter','milliliter') AND delta<>trunc(delta))
+ OR target_balance<0 OR target_balance>9999999999.9999 THEN
+   RAISE EXCEPTION 'Invalid exact adjustment conversion' USING ERRCODE='22023'; END IF;
+
+ -- Read the verified package version without locking scope ahead of the balance.
+ -- The original writer takes balance then scope locks; reconciliation rechecks
+ -- the version after the write, and any mismatch rolls back the whole transaction.
+ SELECT * INTO s FROM swiftpress_inventory_packages.scopes
+   WHERE branch_id=p_branch AND item_id=p_item;
+ IF NOT already_done AND (NOT FOUND OR NOT s.verified OR
+   s.base_balance IS DISTINCT FROM p_expected_balance OR
+   s.version IS DISTINCT FROM p_expected_version) THEN
+   RAISE EXCEPTION 'Package inventory changed or lacks verified evidence' USING ERRCODE='PT409'; END IF;
+
+ -- This private authority exists only during the protected exact-evidence
+ -- adjustment. Its identity and PostgreSQL transaction cannot be forged by
+ -- the browser or by a direct ordinary-adjustment RPC invocation.
+ INSERT INTO swiftpress_inventory_packages.adjustment_decision_authority(
+   request_id,branch_id,item_id,actor_id,transaction_id)
+ VALUES(p_request,p_branch,p_item,public.current_profile_id(),pg_catalog.txid_current());
+ adjustment:=public.adjust_physical_inventory_unit(
+   p_branch,p_item,p_unit,p_quantity,p_request,p_reason,p_direction);
+ DELETE FROM swiftpress_inventory_packages.adjustment_decision_authority
+ WHERE request_id=p_request AND branch_id=p_branch AND item_id=p_item
+   AND actor_id=public.current_profile_id()
+   AND transaction_id=pg_catalog.txid_current();
+ IF (adjustment->>'quantity_on_hand')::numeric IS DISTINCT FROM target_balance THEN
+   RAISE EXCEPTION 'Adjusted balance differs from verified target' USING ERRCODE='PT409'; END IF;
+
+ reconciliation:=public.reconcile_inventory_packages(p_branch,p_item,target_balance,
+   p_expected_version+1,p_packages,p_evidence,p_reconciliation_request);
+ IF reconciliation IS NULL OR (reconciliation->>'already_applied')::boolean IS NULL THEN
+   RAISE EXCEPTION 'Package reconciliation outcome unavailable' USING ERRCODE='55000'; END IF;
+
+ RETURN jsonb_build_object('branch_id',p_branch,'inventory_item_id',p_item,
+   'quantity_on_hand',target_balance,'already_applied',already_done,
+   'package_verified',NOT already_done,
+   'reconciliation_version',p_expected_version+2);
+END $function$
+
 REVOKE ALL ON FUNCTION public.report_interbranch_package_discrepancy(uuid,uuid,jsonb,text,bigint)
  FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.report_interbranch_package_discrepancy(uuid,uuid,jsonb,text,bigint)
@@ -716,6 +820,70 @@ END $function$
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_transfer_owner;
 REVOKE swiftpress_transfer_owner FROM postgres GRANTED BY postgres;
+
+-- Override only the existing physical-unit adjustment entry point. Its
+-- protected owner and original quantity/idempotency implementation stay
+-- unchanged; the new guard requires the verified package authority above.
+GRANT CREATE ON SCHEMA public TO swiftpress_inventory_finishing_owner;
+GRANT swiftpress_inventory_finishing_owner TO postgres
+ WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
+SET LOCAL ROLE swiftpress_inventory_finishing_owner;
+CREATE OR REPLACE FUNCTION public.adjust_physical_inventory_unit(p_branch_id uuid, p_item_id uuid, p_unit inventory_unit, p_quantity numeric, p_request_id uuid, p_reason text, p_direction text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE i record; before_quantity numeric; delta numeric; old record; reason_text text;
+BEGIN
+ IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Authorized branch inventory operator required' USING ERRCODE='42501'; END IF;
+ IF p_quantity IS NULL OR p_quantity::text IN ('NaN','Infinity','-Infinity') OR p_quantity<=0 OR p_quantity<>trunc(p_quantity) OR p_quantity>9999999999
+ OR p_request_id IS NULL THEN RAISE EXCEPTION 'Positive whole selected-unit quantity required' USING ERRCODE='22023'; END IF;
+ reason_text:=nullif(btrim(p_reason),'');
+ IF reason_text IS NULL OR p_direction IS NULL OR p_direction NOT IN ('increase','decrease') OR char_length(reason_text)>200 THEN RAISE EXCEPTION 'Invalid restock reason' USING ERRCODE='22023'; END IF;
+ SELECT id,base_unit,reporting_unit,units_per_reporting_unit,is_active INTO i FROM public.inventory_items WHERE id=p_item_id FOR SHARE;
+ IF NOT FOUND OR NOT i.is_active THEN RAISE EXCEPTION 'Active inventory unavailable' USING ERRCODE='P0002'; END IF;
+ -- Correction 02: direct stock-only manual adjustments must not destroy the
+ -- physical package ledger. Only the protected evidence-backed transaction
+ -- can authorize this operation for an actual tracked item.
+ IF (swiftpress_inventory_packages.supports(p_item_id)
+   OR swiftpress_inventory_packages.photo_supports(p_item_id))
+  AND NOT EXISTS(
+    SELECT 1 FROM swiftpress_inventory_packages.adjustment_decision_authority a
+    WHERE a.request_id=p_request_id AND a.branch_id=p_branch_id
+      AND a.item_id=p_item_id AND a.actor_id=public.current_profile_id()
+      AND a.transaction_id=pg_catalog.txid_current()
+  ) THEN
+  RAISE EXCEPTION 'Exact physical-package evidence required before manual adjustment'
+   USING ERRCODE='PT409';
+ END IF;
+ SELECT quantity_on_hand INTO before_quantity FROM public.branch_inventory WHERE branch_id=p_branch_id AND inventory_item_id=p_item_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Branch balance unavailable' USING ERRCODE='P0002'; END IF;
+ SELECT branch_id,inventory_item_id,transaction_type,quantity_delta,quantity_before,quantity_after,performed_by,reason,metadata INTO old
+ FROM public.inventory_transactions WHERE idempotency_key=p_request_id::text;
+ IF FOUND THEN
+  IF old.branch_id IS DISTINCT FROM p_branch_id OR old.inventory_item_id IS DISTINCT FROM p_item_id OR old.transaction_type<>'manual_adjustment'
+  OR old.performed_by IS DISTINCT FROM public.current_profile_id() OR old.reason IS DISTINCT FROM reason_text
+  OR old.metadata->>'direction' IS DISTINCT FROM p_direction OR old.metadata->>'selected_unit' IS DISTINCT FROM p_unit::text OR (old.metadata->>'selected_quantity')::numeric IS DISTINCT FROM p_quantity THEN
+  RAISE EXCEPTION 'Request identifier already used' USING ERRCODE='23505'; END IF;
+  RETURN jsonb_build_object('branch_id',p_branch_id,'inventory_item_id',p_item_id,'quantity_on_hand',old.quantity_after,'already_applied',true);
+ END IF;
+ IF p_unit=i.base_unit THEN delta:=p_quantity;
+ ELSIF p_unit=i.reporting_unit THEN delta:=p_quantity*i.units_per_reporting_unit;
+ ELSE RAISE EXCEPTION 'Invalid configured restock unit' USING ERRCODE='22023'; END IF;
+ IF delta<=0 OR delta<>round(delta,4) OR delta>9999999999.9999 OR before_quantity+(CASE WHEN p_direction='decrease' THEN -delta ELSE delta END)>9999999999.9999 OR before_quantity+(CASE WHEN p_direction='decrease' THEN -delta ELSE delta END)<0
+ OR (i.base_unit NOT IN ('meter','milliliter') AND delta<>trunc(delta)) THEN
+ RAISE EXCEPTION 'Exact physical conversion unavailable; no rounding applied' USING ERRCODE='22023'; END IF;
+ IF p_direction='decrease' THEN delta:=-delta; END IF;
+ UPDATE public.branch_inventory SET quantity_on_hand=before_quantity+delta WHERE branch_id=p_branch_id AND inventory_item_id=p_item_id;
+ INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,performed_by,idempotency_key,reason,metadata)
+ VALUES(p_branch_id,p_item_id,'manual_adjustment',before_quantity,delta,before_quantity+delta,public.current_profile_id(),p_request_id::text,reason_text,
+ jsonb_build_object('source','physical_inventory_adjustment','direction',p_direction,'selected_unit',p_unit,'selected_quantity',p_quantity,'trusted_conversion',CASE WHEN p_unit=i.base_unit THEN 1 ELSE i.units_per_reporting_unit END));
+ RETURN jsonb_build_object('branch_id',p_branch_id,'inventory_item_id',p_item_id,'quantity_on_hand',before_quantity+delta,'already_applied',false);
+END $function$
+RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_inventory_finishing_owner;
+REVOKE swiftpress_inventory_finishing_owner FROM postgres GRANTED BY postgres;
 
 DO $postflight$
 BEGIN

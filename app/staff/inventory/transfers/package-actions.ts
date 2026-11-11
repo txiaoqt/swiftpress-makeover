@@ -57,8 +57,10 @@ export async function approveWithPhysicalPackages(state: TransferActionState, fo
   const quantity = field(form, 'quantity')
   const reason = field(form, 'reason')
   const raw = field(form, 'physical_selection')
+  const expectedVersion = field(form, 'source_version')
   if (!uuid.test(key) || key !== state.key || !uuid.test(transferId) ||
-      !positive.test(quantity) || reason.length > 200 || raw.length > 18000)
+      !positive.test(quantity) || reason.length > 200 || raw.length > 18000 ||
+      !/^\d{1,15}$/.test(expectedVersion) || !Number.isSafeInteger(Number(expectedVersion)))
     return failure(state.key, 'Invalid transfer or physical-package request.')
   let rows: unknown
   try { rows = JSON.parse(raw) } catch { return failure(key, 'Physical package details are invalid.') }
@@ -86,6 +88,7 @@ export async function approveWithPhysicalPackages(state: TransferActionState, fo
     p_operation: key,
     p_reason: reason || null,
     p_selection: rows,
+    p_expected_source_version: Number(expectedVersion),
   })
   if (error) {
     return failure(key, missing(error.code)

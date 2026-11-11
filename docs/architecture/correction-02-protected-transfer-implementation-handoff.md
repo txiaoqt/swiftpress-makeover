@@ -1,5 +1,26 @@
 # Correction #2 — Implementation Handoff: Protected Transfer Package Provenance
 
+## Review-branch implementation update — November 11, 2026
+
+**Provisional review implementation only; NOT DEPLOYED.** Since the original requirements were written, this branch now contains:
+- `supabase/drafts/correction02_protected_transfer_provenance_REVIEW_ONLY.sql`: **untested SQL draft**, not an actual migration, creating protected manifest/receipt RPCs and a private RLS table. Must not be applied to hosted Supabase. The SQL is reviewed statically but has NOT been executed on PostgreSQL.
+- `supabase/drafts/correction02_provenance_disposable_pgtap_REVIEW_ONLY.sql`: draft rollback-only functional and authorization fixture for isolated PostgreSQL, not executed yet.
+- `app/staff/inventory/transfers/package-actions.ts`: server actions that read only trusted manifest/receipt RPCs and authorize source/destination operations via existing `requireBranchAdmin`; missing RPCs fail closed.
+- `components/physical-package-transfer.tsx`: explicit source batch selection and receiving confirmation, with no pre-selected physical counts and a legacy stock-only warning.
+- `lib/inventory/package-transfer-read.ts` and regression tests: strict RPC shape validation with bigint physical batch IDs preserved as strings.
+- `components/inventory-transfer-workspace.tsx`, `components/inventory-transfer-live.tsx`, and `app/staff/inventory/transfers/page.tsx`: opt-in physical dispatch/receipt UI and separate operation identifiers.
+- `.github/workflows/verify-package-provenance.yml`: Node tests, SQL **static** safety gates, TypeScript, lint and application build. **These cannot prove PostgreSQL execution or role safety.**
+
+**Must pass before changing this from an implementation draft to release candidate:**
+1. Use the pinned Supabase CLI to generate a new exact-version migration filename in an isolated worktree; preserve all applied 308 migration files.
+2. Apply the SQL prototype to a **disposable** full-baseline PostgreSQL instance and execute the rollback-only fixture with `ON_ERROR_STOP`, observing any SQL privilege, PL/pgSQL syntax, constraint or trigger errors.
+3. Correct all issues and rerun package regression Tests 240/250/278/282/283 plus new receipt lifecycle tests, stale/concurrent/replay tests, and ACL postflight.
+4. Verify browser interactions on a preview connected to an **isolated test database** (not hosted production), including evidence selection, recipient confirmation and source/destination Unverified safeguards.
+5. Independently review exact migration grants/owner/RLS and prove no historical inventory backfill or unauthorized verification; only then request release approval.
+
+Current production `database-architecture@59e34ec4` and 308 hosted migrations are intentionally unchanged.
+
+
 **Status: NOT IMPLEMENTED — required protected database/application implementation.**
 **Review branch:** `module-package-provenance-review-20261111` (PR #28). Never merge or deploy this specification as if it solved the live discrepancy.
 

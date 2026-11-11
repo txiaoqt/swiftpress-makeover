@@ -14,7 +14,13 @@ function ConvertFrom-Correction02EvidenceJson {
     throw "${Context}: output was not a JSON array. STOP."
   }
   try {
-    $records = @(ConvertFrom-Json -InputObject $line -ErrorAction Stop)
+    $parsedJson = ConvertFrom-Json -InputObject $line -ErrorAction Stop
+    # Windows PowerShell 5.1 may return an array as one pipeline object.
+    # Enumerate it explicitly; @(...ConvertFrom-Json) is not portable.
+    $records = @()
+    foreach ($item in $parsedJson) {
+      $records += $item
+    }
   } catch {
     throw "${Context}: invalid JSON evidence. STOP."
   }

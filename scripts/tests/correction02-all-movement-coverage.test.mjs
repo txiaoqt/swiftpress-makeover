@@ -7,6 +7,8 @@ const actions = file('app/super-admin/inventory/actions.ts')
 const ui = file('components/super-admin/inventory-administration.tsx')
 const transfer = file('lib/inventory/transfer-actions.ts')
 const transferUi = file('components/inventory-transfer-workspace.tsx')
+const branchAction = file('app/staff/inventory/transfers/actions.ts')
+const migration = file('supabase/migrations/20261201182000_protected_interbranch_package_provenance.sql')
 
 test('physical-package adjustments cannot use the stock-only server action', () => {
   const start = actions.indexOf('export async function adjustSuperAdminInventoryAction(')
@@ -36,9 +38,23 @@ test('non-packaged adjustments retain their original authorized stock-only path'
   assert.match(actions, /: await supabase\.rpc\('adjust_super_admin_branch_inventory'/)
 })
 
-test('transfer approval bypass remains an explicit release blocker until protected by database', () => {
+test('branch approval checks protected package capability before legacy stock-only RPC', () => {
+  assert.match(branchAction, /capability = await supabase\.rpc\('get_interbranch_package_source_choices'/)
+  assert.match(branchAction, /typeof \(capability\.data as Record<string, unknown>\)\.package_tracked !== 'boolean'/)
+  assert.match(branchAction, /package_tracked === true/)
+  assert.match(branchAction, /Stock-only approval is not permitted/)
+  assert.ok(branchAction.indexOf("package_tracked === true") <
+    branchAction.indexOf("return submitTransfer('branch'"))
+  assert.match(migration, /'package_tracked',true/)
+  assert.match(migration, /'package_tracked',false/)
+  assert.match(migration, /swiftpress_inventory_packages\.supports\(r\.inventory_item_id\)/)
+  assert.match(migration, /swiftpress_inventory_packages\.photo_supports\(r\.inventory_item_id\)/)
+})
+
+test('direct legacy database transfer remains a release blocker until database enforcement', () => {
   assert.match(transfer, /name = 'decide_interbranch_stock'/)
   assert.match(transferUi, /Stock-only approval or rejection/)
-  // This regression deliberately documents the remaining open problem.
-  // It is not a passing certification of full C02 movement coverage.
+  // Guarding the Next.js server action is necessary, NOT sufficient:
+  // authenticated callers can attempt the old RPC directly.
+  // The final release must enforce package requirements in PostgreSQL.
 })

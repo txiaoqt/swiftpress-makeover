@@ -59,7 +59,19 @@ jobs:
                    WHERE oid=to_regprocedure('public.confirm_manual_counter_order(uuid,uuid,public.payment_method,boolean,text)'))
                    IS DISTINCT FROM 'swiftpress_registered_order_owner'
                OR EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid='swiftpress_registered_order_owner'::regrole AND member='postgres'::regrole)
-            THEN RAISE EXCEPTION 'CI owner context entry is unsafe'; END IF;
+            THEN RAISE EXCEPTION 'CI owner context entry is unsafe: actor=%, function_owner=%, direct_members=%',
+              current_user,
+              (SELECT pg_get_userbyid(proowner) FROM pg_proc
+               WHERE oid=to_regprocedure('public.confirm_manual_counter_order(uuid,uuid,public.payment_method,boolean,text)')),
+              (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                'grantor', pg_get_userbyid(grantor),
+                'admin', admin_option,
+                'inherit', inherit_option,
+                'set', set_option)), '[]'::jsonb)
+               FROM pg_auth_members
+               WHERE roleid='swiftpress_registered_order_owner'::regrole
+                 AND member='postgres'::regrole);
+            END IF;
           END $guard$;
           -- INHERIT TRUE grants pg_has_role(...,USAGE), unlike SET TRUE alone.
           GRANT swiftpress_registered_order_owner TO postgres

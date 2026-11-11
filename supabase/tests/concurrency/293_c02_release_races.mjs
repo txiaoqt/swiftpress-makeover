@@ -22,6 +22,46 @@ const test292 = new URL('supabase/tests/database/292_interbranch_package_provena
 const expectedHash = '9592acbbef246bb6a725a4dc8dc102c3b72a8faFC81aa8d217a14b5ed71d32b5'.toLowerCase();
 const container = 'swiftpress-c02-production-restore-20261112-033925';
 const sourceDb = 'c02_production_restore';
+const candidateBytes = readFileSync(candidate);
+assert.equal(createHash('sha256').update(candidateBytes).digest('hex'), expectedHash,
+  'Reviewed migration SHA-256 has changed; stop');
+
+// Validate fixture extraction BEFORE starting Docker or writing a disposable
+// database. Normalize Windows CRLF so the same seed is used locally and in CI.
+function extractSeed(raw) {
+  const source = raw.replace(/\r\n?/g, '\n');
+  const first = source.indexOf('ALTER TABLE public.profiles DISABLE TRIGGER USER;');
+  const last = source.indexOf('SELECT ok((SELECT verified FROM swiftpress_inventory_packages.scopes', first);
+  assert.ok(first >= 0 && last > first, 'Permanent fixture boundary changed');
+  const extracted = source.slice(first, last)
+    .replaceAll('000000292', '000000293')
+    .replaceAll('qa292', 'qa293');
+  const check = "SELECT ok(current_setting('qa293.item',true) IS NOT NULL,";
+  const next = 'INSERT INTO public.branch_inventory(';
+  const a = extracted.indexOf(check);
+  const b = extracted.indexOf(next, a);
+  assert.ok(a >= 0 && b > a && extracted.indexOf(check, a + check.length) < 0,
+    'Exactly one pgTAP catalog check expected in the fixture');
+  const seedSql = extracted.slice(0, a) + extracted.slice(b);
+  assert.ok(!/\bSELECT\s+(ok|is|throws_ok)\s*\(/i.test(seedSql),
+    'No pgTAP assertions allowed in seed');
+  assert.ok(!/\bROLLBACK\b/i.test(seedSql), 'No test teardown in synthetic seed');
+  assert.ok(seedSql.includes('ALTER TABLE public.profiles ENABLE TRIGGER USER;')
+    && seedSql.includes("'qa293-source-opening'")
+    && seedSql.includes("'qa293-destination-opening'"),
+    'Mandatory fixture initialization omitted');
+  return seedSql;
+}
+const rawTest292 = readFileSync(test292, 'utf8');
+const seed = extractSeed(rawTest292);
+assert.equal(extractSeed(rawTest292.replace(/\r\n?|\n/g, '\r\n')), seed,
+  'Fixture extraction differs with Windows CRLF');
+// This flag performs file-only preflight. It never starts Docker or connects
+// to any database and requires no disposable execution authorization.
+if (process.argv.includes('--verify-fixture-only')) {
+  console.log('PASS C02 fixture static preflight: canonical SQL and CRLF/LF');
+  process.exit(0);
+}
 const runId = process.env.SWIFTPRESS_C02_RACE_RUN_ID;
 const auth = process.env.SWIFTPRESS_C02_RACE_AUTH;
 if (auth !== 'I_AUTHORIZE_DISPOSABLE_C02_RACE_QA' ||
@@ -29,9 +69,6 @@ if (auth !== 'I_AUTHORIZE_DISPOSABLE_C02_RACE_QA' ||
   throw Error('Explicit disposable C02 QA authorization and safe run ID required');
 }
 const db = 'swiftpress_c02_race_qa_' + runId;
-const candidateBytes = readFileSync(candidate);
-assert.equal(createHash('sha256').update(candidateBytes).digest('hex'), expectedHash,
-  'Reviewed migration SHA-256 has changed; stop');
 const base = ['exec', '-i', container, 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1',
   '-v', 'VERBOSITY=verbose', '-U', 'postgres'];
 function docker(args, input = '') {
@@ -98,18 +135,7 @@ docker(['exec', '-i', container, 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1',
   "THEN EXECUTE 'CREATE TABLE realtime.c02_293_fallback PARTITION OF realtime.messages DEFAULT'; " +
   "END IF; END $x$;\n");
 
-// Reuse only the original passing test 292's synthetic setup statements.
-// No pgTAP tests are repeated, and this is committed to a throwaway clone only.
-const source = readFileSync(test292, 'utf8');
-const start = source.indexOf('ALTER TABLE public.profiles DISABLE TRIGGER USER;');
-const end = source.indexOf('SELECT ok((SELECT verified FROM swiftpress_inventory_packages.scopes', start);
-assert.ok(start >= 0 && end > start, 'Permanent fixture boundary changed');
-const seed = source.slice(start, end)
-  .replaceAll('000000292', '000000293')
-  .replaceAll('qa292', 'qa293')
-  .replace(/SELECT ok\(current_setting\('qa293\.item',true\) IS NOT NULL,[\s\S]*?;\n/, '');
-assert.ok(!seed.includes('SELECT ok('), 'No pgTAP assertions allowed in seed');
-assert.ok(!seed.includes('ROLLBACK'), 'No test teardown allowed in synthetic seed');
+// The fixture was statically validated before the isolated clone was made.
 const src = '00000000-0000-4000-8000-000000293001';
 const dst = '00000000-0000-4000-8000-000000293002';
 const sourceActor = '00000000-0000-4000-8000-000000293011';

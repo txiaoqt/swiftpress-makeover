@@ -278,5 +278,99 @@ SELECT is((SELECT count(*)::integer FROM public.inventory_transactions
 SELECT is((SELECT count(*)::integer FROM swiftpress_inventory_packages.transfer_provenance
  WHERE transfer_id='00000000-0000-4000-8000-000000292101'
  AND receipt_status='verified'),1,'one immutable physical receipt result recorded');
+
+-- Second independent transfer: real receiver can report missing physical
+-- packages; source cannot report on behalf of the receiver. No stock changes
+-- are performed by the discrepancy operation.
+SELECT set_config('qa292.secondbatch',(SELECT id::text
+ FROM swiftpress_inventory_packages.batches WHERE
+ branch_id='00000000-0000-4000-8000-000000292001'
+ AND item_id=current_setting('qa292.item')::uuid
+ AND epoch=(SELECT epoch FROM swiftpress_inventory_packages.scopes
+   WHERE branch_id='00000000-0000-4000-8000-000000292001'
+   AND item_id=current_setting('qa292.item')::uuid)
+ ORDER BY id LIMIT 1),true);
+SELECT set_config('qa292.secondver',(SELECT version::text
+ FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND item_id=current_setting('qa292.item')::uuid),true);
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292012","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292012',true);
+SET LOCAL ROLE authenticated;
+SELECT is((public.request_interbranch_stock(
+ '00000000-0000-4000-8000-000000292001',current_setting('qa292.item')::uuid,
+ 'ream',1,'00000000-0000-4000-8000-000000292121','QA discrepancy transfer')->>'status'),
+ 'requested','receiver can request a separate discrepancy-case ream');
+RESET ROLE;
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292011","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292011',true);
+SET LOCAL ROLE authenticated;
+SELECT is((public.approve_interbranch_stock_with_packages(
+ '00000000-0000-4000-8000-000000292121',1,
+ '00000000-0000-4000-8000-000000292122',NULL,
+ jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.secondbatch'),
+ 'unopened','1','opened_base','0')),current_setting('qa292.secondver')::bigint)->>'status'),
+ 'settled','second manifest-backed transfer settles once');
+SELECT throws_ok(format($bad$SELECT public.report_interbranch_package_discrepancy(
+ %L,%L,'[]'::jsonb,'Received no packages, physical delivery discrepancy',
+ (SELECT destination_scope_version FROM swiftpress_inventory_packages.transfer_provenance
+ WHERE transfer_id=%L::uuid))$bad$,
+ '00000000-0000-4000-8000-000000292121',
+ '00000000-0000-4000-8000-000000292123',
+ '00000000-0000-4000-8000-000000292121'),
+ '42501',NULL::text,'source cannot report recipient discrepancy');
+RESET ROLE;
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-4000-8000-000000292012","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292012',true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(format($equal$SELECT public.report_interbranch_package_discrepancy(
+ %L,%L,%L::jsonb,'I inspected and received the sealed package',
+ (public.get_interbranch_package_receipt(%L)->>'expected_version')::bigint)$equal$,
+ '00000000-0000-4000-8000-000000292121',
+ '00000000-0000-4000-8000-000000292123',
+ '[{"capacity":"500","remaining":"500","count":"1","unopened":true,"unit":"ream"}]',
+ '00000000-0000-4000-8000-000000292121'),
+ 'PT409',NULL::text,
+ 'identical actual packages cannot become a false discrepancy merely by JSON string typing');
+SELECT is((public.report_interbranch_package_discrepancy(
+ '00000000-0000-4000-8000-000000292121',
+ '00000000-0000-4000-8000-000000292123','[]'::jsonb,
+ 'Actual delivery contained zero packages at receiving desk',
+ (public.get_interbranch_package_receipt(
+ '00000000-0000-4000-8000-000000292121')->>'expected_version')::bigint)->>'receipt_status'),
+ 'discrepancy_reported','recipient missing-package discrepancy is durably recorded');
+SELECT ok((public.report_interbranch_package_discrepancy(
+ '00000000-0000-4000-8000-000000292121',
+ '00000000-0000-4000-8000-000000292123','[]'::jsonb,
+ 'Actual delivery contained zero packages at receiving desk',
+ (public.get_interbranch_package_receipt(
+ '00000000-0000-4000-8000-000000292121')->>'expected_version')::bigint)->>'already_applied')::boolean,
+ 'same discrepancy operation replays without a duplicate');
+SELECT throws_ok(format($same$SELECT public.confirm_interbranch_package_receipt(
+ %L,%L,(public.get_interbranch_package_receipt(%L)->'packages'),
+ (public.get_interbranch_package_receipt(%L)->>'expected_version')::bigint)$same$,
+ '00000000-0000-4000-8000-000000292121',
+ '00000000-0000-4000-8000-000000292124',
+ '00000000-0000-4000-8000-000000292121',
+ '00000000-0000-4000-8000-000000292121'),
+ '23505',NULL::text,'discrepancy cannot be falsely confirmed as an accepted physical receipt');
+RESET ROLE;
+SELECT is((SELECT count(*)::integer FROM public.inventory_transactions
+ WHERE metadata->>'transfer_id'='00000000-0000-4000-8000-000000292121'),
+ 2,'discrepancy report never adds a third stock movement');
+SELECT is((SELECT count(*)::integer FROM swiftpress_inventory_packages.transfer_provenance
+ WHERE transfer_id='00000000-0000-4000-8000-000000292121'
+ AND receipt_status='discrepancy_reported'
+ AND discrepancy_packages='[]'::jsonb
+ AND discrepancy_reason='Actual delivery contained zero packages at receiving desk'),
+ 1,'physical discrepancy evidence is persisted in protected transfer provenance');
+SELECT ok(NOT (SELECT verified FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292002'
+ AND item_id=current_setting('qa292.item')::uuid),
+ 'discrepancy leaves physical destination packages Unverified');
+
 SELECT * FROM finish();
 ROLLBACK;

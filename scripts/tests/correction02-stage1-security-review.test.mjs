@@ -48,7 +48,7 @@ test('private table and definer functions retain fixed authority; browser has on
   assert.match(sql,/REVOKE ALL ON TABLE swiftpress_inventory_packages\.transfer_provenance\s+FROM PUBLIC,anon,authenticated,service_role/)
   assert.match(sql,/REVOKE CREATE ON SCHEMA public FROM swiftpress_super_admin_inventory_owner/)
   assert.match(sql,/SECURITY DEFINER SET search_path=pg_catalog/)
-  assert.match(sql,/NOT has_table_privilege\('authenticated','swiftpress_inventory_packages\.transfer_provenance','SELECT'\)/)
+  assert.match(sql,/OR has_table_privilege\('authenticated','swiftpress_inventory_packages\.transfer_provenance','SELECT'\)/)
   assert.doesNotMatch(sql,/GRANT\s+(?:INSERT|UPDATE|DELETE|ALL)\s+ON\s+TABLE\s+swiftpress_inventory_packages\.transfer_provenance\s+TO\s+(?:anon|authenticated|service_role)/i)
 })
 

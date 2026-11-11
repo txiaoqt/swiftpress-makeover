@@ -95,8 +95,10 @@ jobs:
             (Join-Path $PWD 'scripts/verify-correction02-exploratory.ps1'),
             [ref]$tokens,[ref]$errors) | Out-Null
           if ($errors.Count) { throw ($errors.Message -join "`n") }
-      - name: Parse isolated two-session C02 release race harness (syntax only)
-        run: node --check supabase/tests/concurrency/293_c02_release_races.mjs
+      - name: Parse and validate isolated C02 race fixture without database access
+        run: |
+          node --check supabase/tests/concurrency/293_c02_release_races.mjs
+          node supabase/tests/concurrency/293_c02_release_races.mjs --verify-fixture-only
       - name: Candidate migration and permanent PostgreSQL artifact identity
         run: node --test scripts/tests/correction02-release-artifacts.test.mjs
       - name: Guarded populated QA regression runner parses on PowerShell 7

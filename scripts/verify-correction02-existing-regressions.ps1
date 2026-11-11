@@ -54,8 +54,17 @@ foreach ($file in $files) {
  docker cp $file ($ContainerName+':'+$remote) | Out-Null
  if ($LASTEXITCODE -ne 0) { throw "Copy failed for $name." }
  Write-Host "Testing $name" -ForegroundColor Cyan
- $lines=@(docker exec $ContainerName psql -X -U postgres -d $DatabaseName -At -v ON_ERROR_STOP=1 -f $remote 2>&1)
- $code=$LASTEXITCODE
+ # Windows PowerShell 5.1 wraps native stderr warnings as ErrorRecords.
+ # Capture them without treating routine Realtime WARNING output as a
+ # PowerShell terminating exception. Native process exit still gates success.
+ $oldPreference=$ErrorActionPreference
+ try {
+   $ErrorActionPreference='Continue'
+   $lines=@(docker exec $ContainerName psql -X -U postgres -d $DatabaseName -At -v ON_ERROR_STOP=1 -f $remote 2>&1)
+   $code=$LASTEXITCODE
+ } finally {
+   $ErrorActionPreference=$oldPreference
+ }
  $output=@($lines | ForEach-Object { [string]$_ })
  $logPath=Join-Path $logDir ($name+'.log')
  $output | Out-File -LiteralPath $logPath -Encoding utf8

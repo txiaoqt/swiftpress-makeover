@@ -45,11 +45,13 @@ jobs:
         run: node --test lib/inventory/package-transfer-provenance.test.mjs
       - name: Draft protected SQL static safety gates (not DB verification)
         run: node --test lib/inventory/package-provenance-sql-review.test.mjs
+      - name: Protected package transfer parsing
+        run: node --test lib/inventory/package-transfer-read.test.mjs
       - name: Existing supplier workflow regressions
         run: node --test components/quick-supplier.test.mjs
       - name: TypeScript
         run: npx tsc --noEmit
       - name: Focused lint
-        run: npx eslint --max-warnings 0 lib/inventory/package-adjustment-suggestion.ts lib/inventory/package-adjustment-suggestion.test.mjs lib/inventory/package-transfer-provenance.ts lib/inventory/package-transfer-provenance.test.mjs lib/inventory/package-provenance-sql-review.test.mjs components/super-admin/adjustment-package-evidence.tsx components/super-admin/inventory-administration.tsx
+        run: npx eslint --max-warnings 0 lib/inventory/package-adjustment-suggestion.ts lib/inventory/package-adjustment-suggestion.test.mjs lib/inventory/package-transfer-provenance.ts lib/inventory/package-transfer-provenance.test.mjs lib/inventory/package-provenance-sql-review.test.mjs components/super-admin/adjustment-package-evidence.tsx components/super-admin/inventory-administration.tsx lib/inventory/package-transfer-read.ts lib/inventory/package-transfer-read.test.mjs app/staff/inventory/transfers/package-actions.ts app/staff/inventory/transfers/page.tsx components/inventory-transfer-live.tsx components/inventory-transfer-workspace.tsx components/physical-package-transfer.tsx
       - name: Production build
         run: npm run build

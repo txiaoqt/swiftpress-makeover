@@ -37,7 +37,8 @@ test('only one new migration version above 20261201181200',()=>{
 test('CI requires the new migration and permanent test, not a second application of draft',()=>{
   assert.match(workflow,/MIGRATION_COUNT.*309/);
   assert.match(workflow,/FINAL_VERSION.*20261201182000/);
-  assert.match(workflow,/for number in 250 240 278 282 283 292; do/)\n  assert.match(workflow,/\$\{number\}_\*\.test\.sql/);
+  assert.match(workflow,/for number in 250 240 278 282 283 292; do/)
+  assert.match(workflow,/\$\{number\}_\*\.test\.sql/);
   assert.doesNotMatch(workflow,/Apply SQL DRAFT to ONLY/);
 });
 test('local guard admits only the previously proven disposable database',()=>{

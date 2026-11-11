@@ -25,7 +25,7 @@ export function InventoryTransferLive(props: Props) {
         setReceived({ source: props.transfers, data: next })
         setLocalKeys(previous => {
           const updated = { ...(previous.source === props.operationKeys ? previous.keys : props.operationKeys) }
-          for (const transfer of next.transfers) for (const operation of ['cancel', 'decide', 'receipt', 'discrepancy']) {
+          for (const transfer of next.transfers) for (const operation of ['cancel', 'decide', 'receipt', 'discrepancy', 'return']) {
             const key = `${transfer.id}:${operation}`
             updated[key] ??= crypto.randomUUID()
           }

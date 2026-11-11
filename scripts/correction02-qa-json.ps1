@@ -32,7 +32,22 @@ function ConvertFrom-Correction02EvidenceJson {
     $index++
     if ($Kind -eq 'Migration') {
       if ([string]$record.version -cnotmatch '^[0-9]{14}$' -or
-          [string]$record.name -cnotmatch '^[a-z0-9_]+$' -or
+          (-not [string]::IsNullOrWhiteSpace([string]$record.name) -and [string]$record.name -cnotmatch '^[a-z0-9_]+ -or
+          [string]$record.hash -cnotmatch '^[0-9a-f]{32}$') {
+        throw "${Context}: invalid migration record $index, version=$($record.version), name=$($record.name). STOP."
+      }
+    } else {
+      if ([string]::IsNullOrWhiteSpace([string]$record.signature) -or
+          [string]$record.hash -cnotmatch '^[0-9a-f]{32}$' -or
+          [string]::IsNullOrWhiteSpace([string]$record.owner) -or
+          $record.definer -isnot [bool]) {
+        throw "${Context}: invalid function record $index. STOP."
+      }
+    }
+  }
+  return $records
+}
+) -or
           [string]$record.hash -cnotmatch '^[0-9a-f]{32}$') {
         throw "${Context}: invalid migration record $index, version=$($record.version), name=$($record.name). STOP."
       }

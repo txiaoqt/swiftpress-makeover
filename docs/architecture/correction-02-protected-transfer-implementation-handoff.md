@@ -12,7 +12,7 @@
 - `.github/workflows/verify-package-provenance.yml`: Node tests, SQL **static** safety gates, TypeScript, lint and application build. **These cannot prove PostgreSQL execution or role safety.**
 
 **Must pass before changing this from an implementation draft to release candidate:**
-1. Use the pinned Supabase CLI to generate a new exact-version migration filename in an isolated worktree; preserve all applied 308 migration files.
+1. Use the pinned Supabase CLI to generate a migration in an isolated worktree; preserve all applied 308 migration files. **Important chronological exception:** hosted migration history already ends at `20261201181200`, which is later than the current November 11, 2026 date. The generated CLI timestamp will therefore sort *before* the last hosted version. Do NOT apply it out of order. After CLI creation, perform an explicitly reviewed monotonic version rename to a unique version strictly greater than `20261201181200`, confirming that no other branch introduced the same version. Record both original CLI-generated and final version filenames in the handoff.
 2. Apply the SQL prototype to a **disposable** full-baseline PostgreSQL instance and execute the rollback-only fixture with `ON_ERROR_STOP`, observing any SQL privilege, PL/pgSQL syntax, constraint or trigger errors.
 3. Correct all issues and rerun package regression Tests 240/250/278/282/283 plus new receipt lifecycle tests, stale/concurrent/replay tests, and ACL postflight.
 4. Verify browser interactions on a preview connected to an **isolated test database** (not hosted production), including evidence selection, recipient confirmation and source/destination Unverified safeguards.

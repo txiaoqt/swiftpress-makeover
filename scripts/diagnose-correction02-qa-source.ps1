@@ -117,8 +117,13 @@ $lines = @(docker exec $ContainerName psql -X -U postgres -d $SourceDatabase -A 
 if ($LASTEXITCODE -ne 0 -or $lines.Count -ne 1) {
   throw 'Failed to capture one complete read-only local migration evidence JSON line.'
 }
-try { $local = @(ConvertFrom-Json -InputObject $lines[0] -ErrorAction Stop) }
-catch { throw 'Local PostgreSQL returned malformed migration provenance JSON.' }
+# Explicit record-by-record conversion: do not accidentally place all 284
+# records inside one PowerShell array element (observed in Windows PowerShell).
+. (Join-Path $PSScriptRoot 'correction02-qa-json.ps1')
+$local = @(ConvertFrom-Correction02ForensicRows -OutputLines $lines -ExpectedCount 284 -Context $SourceDatabase)
+if ($local.Count -ne 284 -or $null -eq $local[0].version -or $null -eq $local[283].version) {
+  throw 'Forensic migration evidence was not expanded to 284 distinct records. STOP.'
+}
 
 $issues = @()
 $reportRows = @()

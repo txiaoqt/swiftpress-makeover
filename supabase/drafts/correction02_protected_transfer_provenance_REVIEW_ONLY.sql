@@ -106,8 +106,6 @@ REVOKE REFERENCES (id) ON TABLE public.inventory_items
  FROM swiftpress_super_admin_inventory_owner;
 REVOKE REFERENCES (id) ON TABLE public.profiles
  FROM swiftpress_super_admin_inventory_owner;
-GRANT swiftpress_super_admin_inventory_owner TO postgres
- WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
 SET LOCAL ROLE swiftpress_super_admin_inventory_owner;
 
 -- The same protected owner as the existing physical reconciliations performs

@@ -129,7 +129,9 @@ export function planProvenanceTransfer({
   }
   if (sum !== quantity || !validPackages(sourceAfter, format(beforeSource - quantity))) return null
 
-  // This is only an unauthenticated client-side candidate match. The protected DB\n  // MUST independently authorize the actor, verify the immutable manifest and\n  // witness physical receipt before changing any persisted verification state.
+  // This is only an unauthenticated client-side candidate match. The protected DB
+  // MUST independently authorize the actor, verify the immutable manifest and
+  // witness physical receipt before changing any persisted verification state.
   const destinationBaselineTrusted = destination.verified &&
     validPackages(destination.batches, destination.baseBalance)
   const attested = Boolean(receipt && uuid.test(receipt.confirmedBy) &&

@@ -1,6 +1,6 @@
 # SwiftPress — Correction #2: Durable Package Provenance Repair
 
-**Status:** Architecture specification and regression acceptance contract, **NOT IMPLEMENTED**. Never deploy or mark inventory Verified based only on this document.
+**Status:** Architecture acceptance contract. An isolated C02 draft implementation passed 33/33 PostgreSQL assertions; full regression, CI migration replay, and release review remain **OPEN**. Never deploy or mark inventory Verified based only on this document.
 
 **Baseline:** `database-architecture@59e34ec400dd7be587deff2922b0342fe827afc6`. Production migration history 308 through `20261201181200`. Do not edit already-applied migrations.
 

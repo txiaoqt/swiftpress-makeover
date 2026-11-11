@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   pg_tap:
-    name: Full 308-migration disposable database + pgTAP
+    name: Full 309-migration disposable database + pgTAP (historical replay gated)
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           ./node_modules/.bin/supabase start -x studio,logflare,vector,supavisor,imgproxy,mailpit,edge-runtime
-      - name: Resolve only locally created PostgreSQL container and verify 308 migrations
+      - name: Resolve only locally created PostgreSQL container and verify 309 migrations
         run: |
           set -euo pipefail
           DB_CID="$(docker ps --filter 'name=supabase_db_swiftpress' --format '{{.ID}}')"
@@ -50,19 +50,17 @@ jobs:
           echo "DB_CID=$DB_CID" >> "$GITHUB_ENV"
           MIGRATION_COUNT="$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
           FINAL_VERSION="$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc 'select max(version) from supabase_migrations.schema_migrations')"
-          test "$MIGRATION_COUNT" = '308'
-          test "$FINAL_VERSION" = '20261201181200'
-          test "$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc "select to_regclass('swiftpress_inventory_packages.transfer_provenance') is null")" = 't'
-      - name: Apply SQL DRAFT to ONLY the disposable CI database
+          test "$MIGRATION_COUNT" = '309'
+          test "$FINAL_VERSION" = '20261201182000'
+          test "$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc "select to_regclass('swiftpress_inventory_packages.transfer_provenance') is not null")" = 't'
+      - name: Assert installed Correction #2 protected migration and run permanent Test 292
         run: |
           set -euo pipefail
+          # A separately provisioned real Realtime partition is required in
+          # disposable CI; never weaken/suppress production broadcast triggers.
+          test "$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc "select to_regclass('swiftpress_inventory_packages.transfer_provenance') is not null")" = "t"
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
-            < supabase/drafts/correction02_protected_transfer_provenance_REVIEW_ONLY.sql
-      - name: Run rollback-only package provenance fixture
-        run: |
-          set -euo pipefail
-          docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
-            < supabase/drafts/correction02_provenance_disposable_pgtap_REVIEW_ONLY.sql
+            < supabase/tests/database/292_interbranch_package_provenance.test.sql
       - name: Existing protected package, stock transfer, and authorization pgTAP regressions
         run: |
           set -euo pipefail

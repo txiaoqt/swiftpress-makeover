@@ -96,7 +96,16 @@ Get-Content -LiteralPath $draft -Raw |
 if ($LASTEXITCODE -ne 0) { throw 'Draft PostgreSQL deployment failed. Do not continue.' }
 
 Write-Host 'Running transaction-rollback pgTAP fixture against disposable DB.' -ForegroundColor Yellow
-Get-Content -LiteralPath $qa -Raw |
-  docker exec -i $ContainerName psql -X -U postgres -d $DatabaseName -v ON_ERROR_STOP=1
-if ($LASTEXITCODE -ne 0) { throw 'Correction #2 protected database pgTAP failed.' }
-Write-Host 'DRAFT database fixture passed. This does NOT authorize hosted Supabase deployment.' -ForegroundColor Green
+$tapOutput = @(Get-Content -LiteralPath $qa -Raw |
+  docker exec -i $ContainerName psql -X -U postgres -d $DatabaseName -v ON_ERROR_STOP=1)
+$tapExitCode = $LASTEXITCODE
+$tapOutput | ForEach-Object { Write-Output $_ }
+$tapFailed = @($tapOutput | Where-Object { $_ -match '^(?:not ok\s+\d+|#\s+Looks like you failed|#\s+Failed test)' }).Count -gt 0
+if ($tapExitCode -ne 0 -or $tapFailed) {
+  throw 'Correction #2 pgTAP returned SQL errors or failing assertions. Inspect output; original QA database is unchanged.'
+}
+# finish() emits test-plan output; guard against an empty or silently skipped fixture.
+if (-not @($tapOutput | Where-Object { $_ -match '^\s*ok\s+\d+' }).Count) {
+  throw 'pgTAP produced no passing assertions. Do not treat the fixture as verified.'
+}
+Write-Host 'Review SQL executed and pgTAP reported no failing assertions on the isolated clone. This does NOT authorize production.' -ForegroundColor Green

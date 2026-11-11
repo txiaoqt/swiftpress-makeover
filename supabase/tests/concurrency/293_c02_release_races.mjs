@@ -55,7 +55,22 @@ const safeSource = query(sourceDb, 'SELECT current_database() = ' + "'c02_produc
 assert.equal(safeSource, 't', 'Original restored baseline identity failed');
 const exists = query(sourceDb, "SELECT EXISTS(SELECT FROM pg_database WHERE datname='" + db + "');");
 assert.equal(exists, 'f', 'A prior race database exists; use a fresh run ID');
-docker(['exec', container, 'createdb', '-U', 'postgres', '-T', sourceDb, db]);
+// The restored source DB is not owned by postgres. PostgreSQL requires
+// database ownership or SUPERUSER to clone with TEMPLATE. The existing,
+// verified local supabase_admin superuser can create the clone without
+// altering source ownership or granting new role privileges. Make postgres
+// the owner of the NEW disposable clone so the tested migration executes
+// under its expected non-superuser role, exactly as in prior functional QA.
+const localCloneAuthority = query(sourceDb,
+  "SELECT COALESCE((SELECT rolsuper AND rolcanlogin FROM pg_roles " +
+  "WHERE rolname='supabase_admin'), false);");
+assert.equal(localCloneAuthority, 't',
+  'Restored Supabase administrator lacks verified local clone authority');
+docker(['exec', container, 'createdb', '-U', 'supabase_admin',
+  '-O', 'postgres', '-T', sourceDb, db]);
+const clonedOwner = query(db,
+  "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname=current_database();");
+assert.equal(clonedOwner, 'postgres', 'Disposable clone owner differs from expected postgres');
 query(db, "COMMENT ON DATABASE " + db + " IS 'SWIFTPRESS_C02_RACE_QA_DISPOSABLE:" + runId + "';");
 const marker = query(db, "SELECT shobj_description(oid,'pg_database') FROM pg_database WHERE datname=current_database();");
 assert.equal(marker, 'SWIFTPRESS_C02_RACE_QA_DISPOSABLE:' + runId);

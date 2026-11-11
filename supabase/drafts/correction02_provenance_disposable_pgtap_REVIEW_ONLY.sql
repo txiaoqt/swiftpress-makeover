@@ -37,16 +37,16 @@ SELECT ok(NOT has_table_privilege('authenticated',
  'swiftpress_inventory_packages.transfer_provenance','UPDATE'),
  'authenticated cannot read or mutate protected physical manifest rows');
 SELECT ok(NOT has_function_privilege('anon',
- 'public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb)','EXECUTE')
+ 'public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb,bigint)','EXECUTE')
  AND has_function_privilege('authenticated',
- 'public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb)','EXECUTE')
+ 'public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb,bigint)','EXECUTE')
  AND NOT has_function_privilege('anon',
  'public.confirm_interbranch_package_receipt(uuid,uuid,jsonb,bigint)','EXECUTE'),
  'only authenticated protected RPC calls are exposed');
 SELECT ok((SELECT pg_get_userbyid(proowner)='swiftpress_super_admin_inventory_owner'
   AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']::text[]
  FROM pg_proc WHERE oid=
- 'public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb)'::regprocedure),
+ 'public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb,bigint)'::regprocedure),
  'approval owns and fixes protected package execution search path');
 SELECT ok(NOT has_schema_privilege('swiftpress_super_admin_inventory_owner','public','CREATE'),
  'DDL public CREATE is revoked after migration');
@@ -139,6 +139,10 @@ SELECT set_config('qa292.batch',(SELECT id::text FROM swiftpress_inventory_packa
  AND item_id=current_setting('qa292.item')::uuid
  ORDER BY id LIMIT 1),true);
 SELECT ok(current_setting('qa292.batch',true) IS NOT NULL,'actual original batch identifier available');
+SELECT set_config('qa292.sourcever',(SELECT version::text FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND item_id=current_setting('qa292.item')::uuid),true);
+SELECT ok(current_setting('qa292.sourcever',true) IS NOT NULL,'source package version captured BEFORE approval');
 
 -- Prove unauthorised receiver cannot approve source manifest.
 SELECT set_config('request.jwt.claims',
@@ -146,7 +150,7 @@ SELECT set_config('request.jwt.claims',
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292012',true);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok(format($call$SELECT public.approve_interbranch_stock_with_packages(
- %L,1,%L,NULL,%L::jsonb)$call$,
+ %L,1,%L,NULL,%L::jsonb,current_setting('qa292.sourcever')::bigint)$call$,
  '00000000-0000-4000-8000-000000292101',
  '00000000-0000-4000-8000-000000292102',
  jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
@@ -160,27 +164,35 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292011'
 SET LOCAL ROLE authenticated;
 
 SELECT throws_ok(format($bad$SELECT public.approve_interbranch_stock_with_packages(
- %L,1,%L,NULL,%L::jsonb)$bad$,
+ %L,1,%L,NULL,%L::jsonb,current_setting('qa292.sourcever')::bigint)$bad$,
  '00000000-0000-4000-8000-000000292101',
  '00000000-0000-4000-8000-000000292102',
  jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
     'unopened','1','opened_base','1'))::text),
  '22023',NULL::text,'mismatched source manifest cannot move stock');
 
+SELECT throws_ok(format($stale$SELECT public.approve_interbranch_stock_with_packages(
+ %L,1,%L,NULL,%L::jsonb,current_setting('qa292.sourcever')::bigint+1)$stale$,
+ '00000000-0000-4000-8000-000000292101',
+ '00000000-0000-4000-8000-000000292109',
+ jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
+    'unopened','1','opened_base','0'))::text),
+ 'PT409',NULL::text,'stale source package version cannot approve stock');
+
 SELECT is((public.approve_interbranch_stock_with_packages(
  '00000000-0000-4000-8000-000000292101',1,
  '00000000-0000-4000-8000-000000292102',NULL,
  jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
- 'unopened','1','opened_base','0')))->>'status'),
+ 'unopened','1','opened_base','0')),current_setting('qa292.sourcever')::bigint)->>'status'),
  'settled','source-verified actual sealed manifest settles legacy quantity exactly once');
 SELECT is((public.approve_interbranch_stock_with_packages(
  '00000000-0000-4000-8000-000000292101',1,
  '00000000-0000-4000-8000-000000292102',NULL,
  jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
- 'unopened','1','opened_base','0')))->>'status'),
+ 'unopened','1','opened_base','0')),current_setting('qa292.sourcever')::bigint)->>'status'),
  'settled','same physical approval identifier replays without duplicate movement');
 SELECT throws_ok(format($different$SELECT public.approve_interbranch_stock_with_packages(
- %L,1,%L,NULL,%L::jsonb)$different$,
+ %L,1,%L,NULL,%L::jsonb,current_setting('qa292.sourcever')::bigint)$different$,
  '00000000-0000-4000-8000-000000292101',
  '00000000-0000-4000-8000-000000292102',
  jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),

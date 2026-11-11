@@ -47,6 +47,24 @@ jobs:
         run: node --test lib/inventory/package-provenance-sql-review.test.mjs
       - name: Protected package transfer parsing
         run: node --test lib/inventory/package-transfer-read.test.mjs
+      - name: PowerShell local-only QA runner syntax and migration evidence manifest
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-disposable.ps1'),
+            [ref]$tokens, [ref]$parseErrors
+          )
+          if ($null -eq $ast -or $parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.Message }
+            throw 'QA runner has PowerShell parser errors.'
+          }
+          $m = Get-Content 'supabase/drafts/correction02_production_baseline_evidence_REVIEW_ONLY.json' -Raw | ConvertFrom-Json
+          if ($m.history.Count -ne 308 -or $m.sourceCount -ne 284 -or $m.aliases.PSObject.Properties.Count -ne 7) {
+            throw 'Migration baseline manifest inconsistent.'
+          }
+          Write-Host 'PowerShell QA runner parses and pinned migration manifest has expected shape.'
       - name: Existing supplier workflow regressions
         run: node --test components/quick-supplier.test.mjs
       - name: TypeScript

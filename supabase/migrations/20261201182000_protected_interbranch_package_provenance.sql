@@ -645,6 +645,34 @@ BEGIN
   'source_reconciliation_version',p_expected_version+2);
 END $return$;
 
+-- Read-only, role-scoped return context. Uses immutable request units and
+-- current package scope instead of granting browser access to private tables.
+CREATE FUNCTION public.get_interbranch_package_return_context(p_transfer uuid)
+ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog
+AS $return_read$
+DECLARE r public.interbranch_stock_requests%ROWTYPE;
+ s swiftpress_inventory_packages.scopes%ROWTYPE;
+BEGIN
+ IF NOT public.is_super_admin() THEN
+  RAISE EXCEPTION 'Super Admin required for physical return details' USING ERRCODE='42501'; END IF;
+ SELECT * INTO r FROM public.interbranch_stock_requests WHERE id=p_transfer;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ IF r.status<>'dispatched' OR r.in_transit_base<=0
+   OR NOT swiftpress_inventory_packages.supports(r.inventory_item_id)
+   OR swiftpress_inventory_packages.photo_supports(r.inventory_item_id) THEN
+  RETURN jsonb_build_object('eligible',false); END IF;
+ SELECT * INTO s FROM swiftpress_inventory_packages.scopes
+ WHERE branch_id=r.source_branch_id AND item_id=r.inventory_item_id;
+ IF NOT FOUND THEN
+  RETURN jsonb_build_object('eligible',false); END IF;
+ RETURN jsonb_build_object('eligible',true,'id',r.id,
+  'branch_id',r.source_branch_id,'item_id',r.inventory_item_id,
+  'base_unit',r.base_unit_snapshot,'package_unit',r.reporting_unit_snapshot,
+  'configured_capacity',r.conversion_snapshot,
+  'source_base_balance',s.base_balance,'source_version',s.version,
+  'in_transit_base',r.in_transit_base,'source_verified',s.verified);
+END $return_read$;
+
 CREATE OR REPLACE FUNCTION public.adjust_super_admin_branch_inventory(p_branch_id uuid, p_inventory_item_id uuid, p_quantity_delta numeric, p_idempotency_key text, p_reason text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -778,6 +806,10 @@ BEGIN
    'reconciliation_version',p_expected_version+2);
 END $function$
 
+REVOKE ALL ON FUNCTION public.get_interbranch_package_return_context(uuid)
+ FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.get_interbranch_package_return_context(uuid)
+ TO authenticated;
 REVOKE ALL ON FUNCTION public.settle_interbranch_package_return(uuid,numeric,uuid,text,text,numeric,bigint,jsonb,text,uuid)
  FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.settle_interbranch_package_return(uuid,numeric,uuid,text,text,numeric,bigint,jsonb,text,uuid)

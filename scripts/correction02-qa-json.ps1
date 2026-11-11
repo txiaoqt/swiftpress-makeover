@@ -199,8 +199,13 @@ function ConvertFrom-Correction02ForensicRows {
       # audited and the missing SQL is reported as SQL_DRIFT below.
       $nullSqlHash = '6c3e226b4d4795d518ab341b0824ec29' # md5('NULL')
       $emptySqlHash = 'd41d8cd98f00b204e9800998ecf8427e' # md5('')
-      if (($record.raw -cne $nullSqlHash -and $record.raw -cne $emptySqlHash) -or
-          [string]$record.lf -cne [string]$record.raw) {
+      # The SQL query converts NULL statements to an empty normalized array:
+      # raw md5('NULL'), normalized md5('') (or both md5('') for {}).
+      $validMissing = ([string]$record.raw -ceq $nullSqlHash -and
+                       [string]$record.lf -ceq $emptySqlHash)
+      $validEmpty = ([string]$record.raw -ceq $emptySqlHash -and
+                     [string]$record.lf -ceq $emptySqlHash)
+      if (-not ($validMissing -or $validEmpty)) {
         throw "$($Context): inconsistent empty statement evidence at $version. STOP."
       }
     }

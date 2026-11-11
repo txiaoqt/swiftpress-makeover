@@ -156,6 +156,24 @@ SELECT set_config('request.jwt.claims',
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292011',true);
 SET LOCAL ROLE authenticated;
 
+-- A direct authenticated legacy approval must not bypass actual package proof.
+SELECT throws_ok($legacy$
+ SELECT public.decide_interbranch_stock(
+  '00000000-0000-4000-8000-000000292101','approve',1,
+  '00000000-0000-4000-8000-000000292198',NULL)
+$legacy$,'PT409',NULL::text,
+ 'authenticated direct legacy approval cannot bypass physical-package proof');
+SELECT ok((SELECT count(*)=0 FROM public.inventory_transactions
+ WHERE metadata->>'transfer_id'='00000000-0000-4000-8000-000000292101'),
+ 'rejected legacy approval leaves quantity ledger unchanged');
+SELECT ok((SELECT count(*)=0 FROM swiftpress_inventory_packages.transfer_decision_authority),
+ 'no transaction-scoped authority can be supplied by a direct client');
+SELECT ok(NOT has_table_privilege('authenticated',
+ 'swiftpress_inventory_packages.transfer_decision_authority','INSERT')
+ AND NOT has_table_privilege('authenticated',
+ 'swiftpress_inventory_packages.transfer_decision_authority','SELECT'),
+ 'authenticated cannot inject or read package-transfer authorization');
+
 SELECT throws_ok(format($bad$SELECT public.approve_interbranch_stock_with_packages(
  %L,1,%L,NULL,%L::jsonb,current_setting('qa292.sourcever')::bigint)$bad$,
  '00000000-0000-4000-8000-000000292101',

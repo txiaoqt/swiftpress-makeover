@@ -93,9 +93,32 @@ function Read-MigrationVersions {
   return $versions
 }
 $sourceVersions = @(Read-MigrationVersions -DbName $SourceDatabase)
+# Diagnose migration history drift before any clone or SQL operation.
+# Listing versions is read-only; differences must be reviewed, not bypassed.
+$expectedVersions = @($expectedExisting | ForEach-Object { $_.Version })
 if ($sourceVersions.Count -ne 284 -or
-    [string]::Join(',', $sourceVersions) -cne [string]::Join(',', @($expectedExisting | ForEach-Object { $_.Version }))) {
-  throw 'Original QA history does NOT exactly match the first 284 canonical migration versions. STOP. Nothing cloned.'
+    [string]::Join(',', $sourceVersions) -cne [string]::Join(',', $expectedVersions)) {
+  $onlyInSource = @($sourceVersions | Where-Object { $_ -cnotin $expectedVersions })
+  $onlyInRepo = @($expectedVersions | Where-Object { $_ -cnotin $sourceVersions })
+  $firstMismatch = -1
+  for ($i = 0; $i -lt [Math]::Min($sourceVersions.Count, $expectedVersions.Count); $i++) {
+    if ($sourceVersions[$i] -cne $expectedVersions[$i]) {
+      $firstMismatch = $i
+      break
+    }
+  }
+  Write-Warning "QA history mismatch. Source migrations: $($sourceVersions.Count); expected canonical prefix: $($expectedVersions.Count)."
+  Write-Host "Versions only in source QA ($($onlyInSource.Count)):"
+  $onlyInSource | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" }
+  Write-Host "Versions only in canonical prefix ($($onlyInRepo.Count)):"
+  $onlyInRepo | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" }
+  if ($firstMismatch -ge 0) {
+    Write-Host "First position mismatch at index $($firstMismatch + 1): source=$($sourceVersions[$firstMismatch]); expected=$($expectedVersions[$firstMismatch])"
+  }
+  if ($onlyInSource.Count -eq 0 -and $onlyInRepo.Count -eq 0) {
+    Write-Warning 'Version sets match but order or duplicate entries differ. Investigate before cloning.'
+  }
+  throw 'Migration histories differ. STOP: no database cloned and no SQL applied. Share the mismatch report for review.'
 }
 Write-Host 'Original QA database: exact first 284 migrations verified. It will remain unchanged.' -ForegroundColor Green
 

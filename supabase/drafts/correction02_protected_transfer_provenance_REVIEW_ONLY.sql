@@ -207,6 +207,8 @@ BEGIN
    WHERE id=(entry->>'batch_id')::bigint AND branch_id=r.source_branch_id
     AND item_id=r.inventory_item_id AND epoch=old_src.epoch;
   IF NOT FOUND OR b.unopened<(entry->>'unopened')::bigint
+    OR (r.base_unit_snapshot NOT IN ('meter','milliliter') AND
+      (entry->>'opened_base')::numeric<>trunc((entry->>'opened_base')::numeric))
     OR b.active_remaining<(entry->>'opened_base')::numeric
     OR ((entry->>'unopened')::bigint=0 AND (entry->>'opened_base')::numeric=0)
   THEN RAISE EXCEPTION 'Selected physical package unavailable' USING ERRCODE='PT409'; END IF;

@@ -59,14 +59,22 @@ docker(['exec', container, 'createdb', '-U', 'postgres', '-T', sourceDb, db]);
 query(db, "COMMENT ON DATABASE " + db + " IS 'SWIFTPRESS_C02_RACE_QA_DISPOSABLE:" + runId + "';");
 const marker = query(db, "SELECT shobj_description(oid,'pg_database') FROM pg_database WHERE datname=current_database();");
 assert.equal(marker, 'SWIFTPRESS_C02_RACE_QA_DISPOSABLE:' + runId);
-const installed = query(db, readFileSync(candidate, 'utf8'));
-assert.match(installed, /COMMIT/, 'Candidate transaction must commit on clone');
-assert.equal(query(db, "SELECT to_regclass('swiftpress_inventory_packages.transfer_provenance') IS NOT NULL;"), 't');
+query(db, readFileSync(candidate, 'utf8'));
+assert.equal(query(db, "SELECT to_regclass('swiftpress_inventory_packages.transfer_provenance') IS NOT NULL;"), 't',
+  'Candidate SQL must COMMIT and leave the protected provenance table installed');
 
 // Preflight supported Realtime routing in local-only isolated clone.
 const realtime = query(db, "SELECT to_regclass('realtime.messages') IS NOT NULL;");
 assert.equal(realtime, 't', 'Realtime table prerequisite missing from restored clone');
-query(db, "DO $x$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid WHERE i.inhparent='realtime.messages'::regclass AND pg_get_expr(c.relpartbound,c.oid)='DEFAULT') THEN EXECUTE 'CREATE TABLE realtime.c02_293_fallback PARTITION OF realtime.messages DEFAULT'; END IF; END $x$;");
+docker(['exec', '-i', container, 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1',
+  '-U', 'supabase_admin', '-d', db],
+  "DO $x$ BEGIN IF current_user <> 'supabase_admin' OR " +
+  "to_regclass('swiftpress_inventory_packages.transfer_provenance') IS NULL " +
+  "THEN RAISE EXCEPTION 'Not isolated C02 test context'; END IF; " +
+  "IF NOT EXISTS (SELECT 1 FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid " +
+  "WHERE i.inhparent='realtime.messages'::regclass AND pg_get_expr(c.relpartbound,c.oid)='DEFAULT') " +
+  "THEN EXECUTE 'CREATE TABLE realtime.c02_293_fallback PARTITION OF realtime.messages DEFAULT'; " +
+  "END IF; END $x$;\n");
 
 // Reuse only the original passing test 292's synthetic setup statements.
 // No pgTAP tests are repeated, and this is committed to a throwaway clone only.
@@ -79,6 +87,7 @@ const seed = source.slice(start, end)
   .replaceAll('qa292', 'qa293')
   .replace(/SELECT ok\(current_setting\('qa293\.item',true\) IS NOT NULL,[\s\S]*?;\n/, '');
 assert.ok(!seed.includes('SELECT ok('), 'No pgTAP assertions allowed in seed');
+assert.ok(!seed.includes('ROLLBACK'), 'No test teardown allowed in synthetic seed');
 const src = '00000000-0000-4000-8000-000000293001';
 const dst = '00000000-0000-4000-8000-000000293002';
 const sourceActor = '00000000-0000-4000-8000-000000293011';

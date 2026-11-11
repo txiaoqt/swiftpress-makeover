@@ -38,7 +38,7 @@ REVOKE swiftpress_function_owner FROM postgres GRANTED BY postgres;
 
 CREATE POLICY interbranch_package_provenance_owner_read
  ON public.interbranch_stock_requests FOR SELECT TO swiftpress_super_admin_inventory_owner
- USING (public.is_branch_admin_for(source_branch_id)
+ USING (public.is_super_admin() OR public.is_branch_admin_for(source_branch_id)
      OR public.is_branch_admin_for(destination_branch_id));
 
 GRANT swiftpress_transfer_owner TO postgres
@@ -723,7 +723,7 @@ BEGIN
       pg_catalog.jsonb_build_object('source','super_admin_inventory_ui','operation','adjustment'));
   RETURN pg_catalog.jsonb_build_object('branch_id',p_branch_id,'inventory_item_id',p_inventory_item_id,
     'quantity_before',v_before,'quantity_adjusted',p_quantity_delta,'quantity_on_hand',v_after,'already_applied',false);
-END;$function$
+END; $function$;
 
 CREATE OR REPLACE FUNCTION public.adjust_inventory_with_package_evidence(p_branch uuid, p_item uuid, p_unit inventory_unit, p_quantity numeric, p_request uuid, p_reason text, p_direction text, p_expected_balance numeric, p_expected_version bigint, p_packages jsonb, p_evidence text, p_reconciliation_request uuid)
  RETURNS jsonb
@@ -804,7 +804,7 @@ BEGIN
    'quantity_on_hand',target_balance,'already_applied',already_done,
    'package_verified',NOT already_done,
    'reconciliation_version',p_expected_version+2);
-END $function$
+END; $function$;
 
 REVOKE ALL ON FUNCTION public.get_interbranch_package_return_context(uuid)
  FROM PUBLIC,anon,authenticated,service_role;
@@ -985,7 +985,7 @@ BEGIN
   public.current_profile_id(),v_base,v_reason,v_result);
  PERFORM public.swiftpress_emit_interbranch_transfer_notification(p_operation_id);
  RETURN v_result;
-END $function$
+END; $function$;
 
 CREATE OR REPLACE FUNCTION public.settle_interbranch_stock_exception(p_transfer_id uuid, p_action text, p_quantity_base numeric, p_operation_id uuid, p_reason text, p_evidence_reference text DEFAULT NULL::text)
  RETURNS jsonb
@@ -1084,7 +1084,7 @@ BEGIN
    CASE WHEN v_event IN ('returned','exception_received','written_off') THEN p_quantity_base ELSE 0 END,
    v_reason,v_evidence,v_result);
  RETURN v_result;
-END $function$
+END; $function$;
 
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_transfer_owner;
@@ -1149,7 +1149,7 @@ BEGIN
  VALUES(p_branch_id,p_item_id,'manual_adjustment',before_quantity,delta,before_quantity+delta,public.current_profile_id(),p_request_id::text,reason_text,
  jsonb_build_object('source','physical_inventory_adjustment','direction',p_direction,'selected_unit',p_unit,'selected_quantity',p_quantity,'trusted_conversion',CASE WHEN p_unit=i.base_unit THEN 1 ELSE i.units_per_reporting_unit END));
  RETURN jsonb_build_object('branch_id',p_branch_id,'inventory_item_id',p_item_id,'quantity_on_hand',before_quantity+delta,'already_applied',false);
-END $function$
+END; $function$;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM swiftpress_inventory_finishing_owner;
 REVOKE swiftpress_inventory_finishing_owner FROM postgres GRANTED BY postgres;

@@ -10,6 +10,7 @@ const workflow = readFileSync('.github/workflows/verify-correction02-disposable-
 const runner = readFileSync('scripts/verify-correction02-existing-regressions.ps1','utf8');
 const migrations = readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql'));
 const body = s => {
+  s = s.replace(/\r\n/g, '\n');
   const at=s.indexOf('BEGIN;\n');
   assert.ok(at>=0,'SQL must open an explicit transaction');
   return s.slice(at);

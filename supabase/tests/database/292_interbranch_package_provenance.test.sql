@@ -168,6 +168,7 @@ SELECT throws_ok($legacy$
   '00000000-0000-4000-8000-000000292198',NULL)
 $legacy$,'PT409',NULL::text,
  'authenticated direct legacy approval cannot bypass physical-package proof');
+RESET ROLE;
 SELECT ok((SELECT count(*)=0 FROM public.inventory_transactions
  WHERE metadata->>'transfer_id'='00000000-0000-4000-8000-000000292101'),
  'rejected legacy approval leaves quantity ledger unchanged');
@@ -179,6 +180,7 @@ SELECT ok(NOT has_table_privilege('authenticated',
  'swiftpress_inventory_packages.transfer_decision_authority','SELECT'),
  'authenticated cannot inject or read package-transfer authorization');
 
+SET LOCAL ROLE authenticated;
 SELECT throws_ok(format($bad$SELECT public.approve_interbranch_stock_with_packages(
  %L,1,%L,NULL,%L::jsonb,current_setting('qa292.sourcever')::bigint)$bad$,
  '00000000-0000-4000-8000-000000292101',
@@ -418,6 +420,18 @@ SELECT ok(NOT (SELECT verified FROM swiftpress_inventory_packages.scopes
  WHERE branch_id='00000000-0000-4000-8000-000000292001'
  AND item_id=current_setting('qa292.item')::uuid),
  'legacy dispatch remains Unverified until actual physical count');
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($branch_return$SELECT public.get_interbranch_package_return_context(
+ '00000000-0000-4000-8000-000000292131')$branch_return$,
+ '42501',NULL::text,'source Branch Admin cannot read Super Admin return context');
+SELECT throws_ok($branch_return$SELECT public.settle_interbranch_package_return(
+ '00000000-0000-4000-8000-000000292131',500,
+ '00000000-0000-4000-8000-000000292133',
+ 'Actual physical return needs package evidence','qa292:physical-return',1000,0,
+ '[]'::jsonb,'Branch actor must never authorize a physical return.',
+ '00000000-0000-4000-8000-000000292134')$branch_return$,
+ '42501',NULL::text,'source Branch Admin cannot authorize protected physical return');
+RESET ROLE;
 
 SELECT set_config('qa292.returnver',(SELECT version::text
  FROM swiftpress_inventory_packages.scopes
@@ -431,6 +445,37 @@ SELECT throws_ok($direct$SELECT public.settle_interbranch_stock_exception(
  '00000000-0000-4000-8000-000000292133',
  'Actual physical return needs package evidence','qa292:physical-return')$direct$,
  'PT409',NULL::text,'direct legacy physical return cannot bypass full post-return package count');
+SET LOCAL ROLE authenticated;
+SELECT ok((public.get_interbranch_package_return_context(
+ '00000000-0000-4000-8000-000000292131')->>'eligible')::boolean,
+ 'active Super Admin can read protected physical return context through RLS');
+SELECT throws_ok(format($stale_return$SELECT public.settle_interbranch_package_return(
+ '00000000-0000-4000-8000-000000292131',500,
+ '00000000-0000-4000-8000-000000292133',
+ 'Actual physical return needs package evidence','qa292:physical-return',1000,%s,
+ '[{"unit":"ream","capacity":500,"count":3,"remaining":500,"unopened":true}]'::jsonb,
+ 'I physically counted three unopened 500-sheet reams after this authorized return.',
+ '00000000-0000-4000-8000-000000292134')$stale_return$,
+ current_setting('qa292.returnver')::bigint+1),
+ 'PT409',NULL::text,'stale physical return version cannot credit stock');
+SELECT throws_ok(format($bad_return$SELECT public.settle_interbranch_package_return(
+ '00000000-0000-4000-8000-000000292131',500,
+ '00000000-0000-4000-8000-000000292133',
+ 'Actual physical return needs package evidence','qa292:physical-return',1000,%s,
+ '[{"unit":"ream","capacity":500,"count":2,"remaining":500,"unopened":true}]'::jsonb,
+ 'This deliberately incomplete count must roll back the entire physical return.',
+ '00000000-0000-4000-8000-000000292134')$bad_return$,
+ current_setting('qa292.returnver')::bigint),
+ '22023',NULL::text,'invalid post-return package count rolls back stock settlement');
+RESET ROLE;
+SELECT ok((SELECT quantity_on_hand=1000 FROM public.branch_inventory
+ WHERE branch_id='00000000-0000-4000-8000-000000292001'
+ AND inventory_item_id=current_setting('qa292.item')::uuid)
+ AND NOT EXISTS(SELECT FROM public.inventory_transactions
+ WHERE metadata->>'transfer_id'='00000000-0000-4000-8000-000000292131'
+ AND transaction_type='transfer_return')
+ AND NOT EXISTS(SELECT FROM swiftpress_inventory_packages.transfer_return_authority),
+ 'failed physical returns preserve source balance, ledger and private authority');
 SET LOCAL ROLE authenticated;
 SELECT ok((public.settle_interbranch_package_return(
  '00000000-0000-4000-8000-000000292131',500,

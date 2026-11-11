@@ -129,8 +129,14 @@ SELECT public.restock_physical_inventory_unit(b1,paper,'ream',1,gen_random_uuid(
 RESET ROLE;
 SELECT is(swiftpress_inventory_packages.presentation(b1,paper,400)->>'unopened','1','restock after proven zero establishes a new verified sequence') FROM ctx250;
 SET LOCAL ROLE authenticated;
-SELECT public.adjust_physical_inventory_unit(b1,paper,'sheet',1,gen_random_uuid(),'Synthetic loss','decrease') FROM ctx250;
+SELECT throws_ok($$SELECT public.adjust_physical_inventory_unit(b1,paper,'sheet',1,gen_random_uuid(),'Synthetic loss','decrease') FROM ctx250$$,
+ 'PT409',NULL::text,'C02 rejects bare tracked-package loss without physical evidence');
 RESET ROLE;
+-- Preserve the historical observer regression with an explicitly synthetic
+-- pre-C02 ledger fixture, not a live caller bypass of the new evidence gate.
+UPDATE branch_inventory SET quantity_on_hand=399 WHERE branch_id=(SELECT b1 FROM ctx250) AND inventory_item_id=(SELECT paper FROM ctx250);
+INSERT INTO inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,performed_by,idempotency_key,reason,metadata)
+ SELECT b1,paper,'manual_adjustment',400,-1,399,'00000000-0000-4000-8000-000000250010','250:historical-loss','Synthetic pre-C02 loss','{"source":"physical_inventory_adjustment"}'::jsonb FROM ctx250;
 SELECT is(swiftpress_inventory_packages.presentation(b1,paper,399)->>'status','unresolved','manual Base adjustment invalidates physical attribution') FROM ctx250;
 CREATE TEMP TABLE reconciliation250 AS SELECT c.*,s.version,(SELECT count(*) FROM inventory_transactions) ledger_count FROM ctx250 c JOIN swiftpress_inventory_packages.scopes s ON s.branch_id=c.b1 AND s.item_id=c.paper;
 GRANT SELECT ON reconciliation250 TO authenticated;
@@ -149,7 +155,14 @@ SELECT is(swiftpress_inventory_packages.presentation(b1,paper,399)->>'status','v
 SELECT throws_ok('UPDATE swiftpress_inventory_packages.batches SET original_capacity=999','55000',NULL::text,'original package capacities are immutable');
 SELECT throws_ok('DELETE FROM swiftpress_inventory_packages.reconciliations','55000',NULL::text,'physical audit evidence cannot be erased');
 SET LOCAL ROLE authenticated;
-SELECT public.adjust_physical_inventory_unit(b2,paper,'sheet',800,gen_random_uuid(),'Synthetic unverified loose opening','increase') FROM ctx250;
+SELECT throws_ok($$SELECT public.adjust_physical_inventory_unit(b2,paper,'sheet',800,gen_random_uuid(),'Synthetic unverified loose opening','increase') FROM ctx250$$,
+ 'PT409',NULL::text,'C02 rejects bare tracked-package opening without physical evidence');
+RESET ROLE;
+-- Historical unknown opening remains unknown after a later trusted restock.
+UPDATE branch_inventory SET quantity_on_hand=800 WHERE branch_id=(SELECT b2 FROM ctx250) AND inventory_item_id=(SELECT paper FROM ctx250);
+INSERT INTO inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_before,quantity_delta,quantity_after,performed_by,idempotency_key,reason,metadata)
+ SELECT b2,paper,'manual_adjustment',0,800,800,'00000000-0000-4000-8000-000000250010','250:historical-opening','Synthetic pre-C02 unknown opening','{"source":"physical_inventory_adjustment"}'::jsonb FROM ctx250;
+SET LOCAL ROLE authenticated;
 SELECT public.restock_physical_inventory_unit(b2,paper,'ream',1,gen_random_uuid(),'Synthetic known restock on unverified opening') FROM ctx250;
 RESET ROLE;
 SELECT is(swiftpress_inventory_packages.presentation(b2,paper,1200)->>'status','unresolved','divisible nonzero loose opening and later packages never fabricate verification') FROM ctx250;
@@ -210,16 +223,24 @@ SELECT is((SELECT swiftpress_inventory_packages.presentation(
  s.b1,s.paper,s.initial_base+s.extra_reams*s.ream_capacity)->>'status'
  FROM safe_transfer250 s),'verified','safe-source top-up preserves verified physical composition');
 
--- Exercise unchanged legacy atomic MR-04 decision with valid currently-safe
--- stock. No source manifest is supplied, so both scopes must be Unverified.
+-- Exercise the same authoritative atomic writer through C02's source-evidence
+-- wrapper. Retain the historical unknown destination, which cannot be certified.
+CREATE TEMP TABLE manifest250 AS
+ SELECT s.version,jsonb_build_array(jsonb_build_object('batch_id',b.id::text,
+ 'unopened','1','opened_base','0')) selection
+ FROM swiftpress_inventory_packages.scopes s
+ JOIN swiftpress_inventory_packages.batches b USING(branch_id,item_id,epoch)
+ JOIN ctx250 c ON c.b1=s.branch_id AND c.paper=s.item_id
+ WHERE b.original_capacity=400 AND b.unopened>0 ORDER BY b.id LIMIT 1;
+GRANT SELECT ON manifest250 TO authenticated;
 SELECT pg_temp.signin250('00000000-0000-4000-8000-000000250013');
 SET LOCAL ROLE authenticated;
 SELECT public.request_interbranch_stock(b1,paper,'ream',1,'00000000-0000-4000-8000-000000250104','Synthetic transfer request') FROM ctx250;
 RESET ROLE;
 SELECT pg_temp.signin250('00000000-0000-4000-8000-000000250012');
 SET LOCAL ROLE authenticated;
-SELECT public.decide_interbranch_stock('00000000-0000-4000-8000-000000250104','approve',1,'00000000-0000-4000-8000-000000250105',NULL);
-SELECT public.decide_interbranch_stock('00000000-0000-4000-8000-000000250104','approve',1,'00000000-0000-4000-8000-000000250105',NULL);
+SELECT public.approve_interbranch_stock_with_packages('00000000-0000-4000-8000-000000250104',1,'00000000-0000-4000-8000-000000250105',NULL,selection,version) FROM manifest250;
+SELECT public.approve_interbranch_stock_with_packages('00000000-0000-4000-8000-000000250104',1,'00000000-0000-4000-8000-000000250105',NULL,selection,version) FROM manifest250;
 RESET ROLE;
 SELECT is((SELECT bi.quantity_on_hand FROM public.branch_inventory bi
  JOIN safe_transfer250 s ON s.b1=bi.branch_id AND s.paper=bi.inventory_item_id),
@@ -229,7 +250,7 @@ SELECT is((SELECT quantity_on_hand FROM branch_inventory WHERE branch_id=b2 AND 
 SELECT is((SELECT count(*) FROM inventory_transactions WHERE metadata->>'transfer_id'='00000000-0000-4000-8000-000000250104'),2::bigint,'transfer replay creates no duplicate source or receipt ledger movements');
 SELECT is((SELECT swiftpress_inventory_packages.presentation(
  s.b1,s.paper,s.initial_base+(s.extra_reams-1)*s.ream_capacity)->>'status'
- FROM safe_transfer250 s),'unresolved','legacy transfer without actual manifest invalidates source physical evidence');
+ FROM safe_transfer250 s),'verified','C02 actual source manifest preserves verified remaining physical evidence');
 SELECT is(swiftpress_inventory_packages.presentation(b2,paper,1600)->>'status','unresolved','legacy transfer receipt without physical confirmation preserves unresolved destination') FROM ctx250;
 -- Observer precision fixture tied to the actual release record above. This tests
 -- ledger observation, not a substitute Tarpaulin production workflow.

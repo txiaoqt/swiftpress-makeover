@@ -114,11 +114,14 @@ jobs:
           set -euo pipefail
           # Start with 250, which expects empty profile/branch data. All tests
           # are transaction-scoped and explicitly ROLLBACK their fixtures.
+          # Private fixture writes use the existing isolated administrator;
+          # protected RPC assertions SET LOCAL ROLE authenticated in the tests.
+          # Never grant postgres/browser roles private fixture permissions.
           for number in 250 240 278 282 283 292; do
             file="$(find supabase/tests/database -maxdepth 1 -name "${number}_*.test.sql" -print -quit)"
             test -n "$file"
             echo "::group::Regression ${number}"
-            output="$(docker exec -i "$DB_CID" psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1 < "$file" 2>&1)" || {
+            output="$(docker exec -i "$DB_CID" psql -X -U supabase_admin -d postgres -At -v ON_ERROR_STOP=1 < "$file" 2>&1)" || {
               echo "$output" | tail -n 60
               echo "::error::PostgreSQL failure in ${number}"
               exit 1

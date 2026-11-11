@@ -123,3 +123,27 @@ foreach ($input in $forensicInvalid) {
   if (-not $failed) { throw 'Malformed forensic evidence was not rejected.' }
 }
 Write-Host 'PASS: strict forensic 284-item JSON parser, single row, and negative cases.'
+
+
+# A migration history row with NULL statements is valid JSON evidence of
+# missing provenance but is NOT trusted as equivalent to production SQL.
+$emptyHash='d41d8cd98f00b204e9800998ecf8427e'
+$nullHash='6c3e226b4d4795d518ab341b0824ec29'
+$missingFixture='[{"version":"20261201130000","name":"seven_corrections_package_tracking","raw":"'+$nullHash+'","lf":"'+$nullHash+'","sha":[]"}]'
+$missing=@(ConvertFrom-Correction02ForensicRows -OutputLines @($missingFixture) -ExpectedCount 1 -Context 'missing SQL history')
+if ($missing.Count -ne 1 -or @($missing[0].sha).Count -ne 0 -or
+    $missing[0].raw -cne $nullHash) {
+  throw 'Missing SQL statements must be reported rather than incorrectly accepted as physical SQL.'
+}
+$emptyFixture='[{"version":"20261201130000","name":"seven_corrections_package_tracking","raw":"'+$emptyHash+'","lf":"'+$emptyHash+'","sha":[]"}]'
+$empty=@(ConvertFrom-Correction02ForensicRows -OutputLines @($emptyFixture) -ExpectedCount 1 -Context 'empty SQL history')
+if ($empty.Count -ne 1 -or @($empty[0].sha).Count -ne 0) {
+  throw 'Empty SQL statement array should remain visible for subsequent SQL_DRIFT classification.'
+}
+$invalidEmpty='[{"version":"20261201130000","name":"seven_corrections_package_tracking","raw":"'+$sha1+'","lf":"'+$sha1+'","sha":[]"}]'
+$rejected=$false
+try {
+  ConvertFrom-Correction02ForensicRows -OutputLines @($invalidEmpty) -ExpectedCount 1 -Context 'inconsistent empty hash' | Out-Null
+} catch { $rejected=$true }
+if (-not $rejected) { throw 'An empty statement array with nonempty SQL hash must be rejected.' }
+Write-Host 'PASS: missing/empty SQL provenance is diagnosed, never silently deemed equivalent.'

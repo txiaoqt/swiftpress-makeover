@@ -137,6 +137,12 @@ SELECT throws_ok(format($plain$SELECT public.adjust_physical_inventory_unit(
  current_setting('qa283.item')),
  'PT409',NULL::text,
  'ordinary physical adjustment cannot bypass exact package evidence');
+SELECT throws_ok(format($legacy$SELECT public.adjust_super_admin_branch_inventory(
+ '00000000-0000-4000-8000-000000283001',%L,-5,
+ '00000000-0000-4000-8000-000000283109','Legacy base-only package correction')$legacy$,
+ current_setting('qa283.item')),
+ 'PT409',NULL::text,
+ 'legacy Super Admin base-only adjustment also requires exact physical package evidence');
 RESET ROLE;
 SELECT ok((SELECT verified AND base_balance=1000 FROM swiftpress_inventory_packages.scopes
  WHERE branch_id='00000000-0000-4000-8000-000000283001'

@@ -2,7 +2,7 @@
 
 Execution date: **November 12, 2026 (Asia/Manila)**.
 
-**Final functional QA status: BLOCKED — environment, with a completed 308/308 candidate run. Release status: HOLD.** The corrected candidate committed successfully and all six suites passed in fresh local disposable databases. Two additional Branch Admin return-denial assertions were subsequently added; Docker Desktop became unavailable before those two assertions and the final runner revision could be executed. They are **pending**, not PASS. No production-equivalent certification or Architecture approval is claimed.
+**Current final classification: Functional QA PASS — 310/310 current assertions, all six suites exit 0 with explicit final rollback; release remains HOLD.** The final guarded runner completed after storage and PostgreSQL recovery checks. The two Branch Admin denial assertions and the final read-only fingerprint implementation now have actual PostgreSQL execution evidence. No implementation change was needed on this continuation. This is exploratory functional QA, not production-equivalent certification or Architecture approval. The earlier blocked stages below are preserved as historical evidence; the final execution section at the end supplies the current results.
 
 **Resumed recovery finding, November 12:** the shared Docker virtual disk was offlined after write errors; ext4 aborted its journal and entered `emergency_ro`. This is a shared-storage failure, not just an API-version issue. Recovery requiring a shared-engine maintenance window is outside the current non-disruption authorization. See the resumed-execution section below. Earlier passing results remain historical; present database durability/integrity cannot be re-established while storage is unavailable.
 
@@ -276,3 +276,117 @@ The verified cold copies preserve the bytes of both released source images, incl
 4. Return the storage/database integrity evidence to Architecture. Only after recovery and integrity are established should the final guarded **310-assertion** disposable functional QA be resumed under its applicable approval.
 
 **Boundary reached:** Phase 1 backup preservation is verified; Docker Desktop and `docker-desktop` remain stopped. Storage recovery, database integrity and final functional QA remain unverified. The existing release **HOLD** and historical/deferred gates remain unchanged.
+
+## Final authorized recovery and C02 functional QA — PASS
+
+**Functional QA PASS. Production release HOLD pending Architecture approval.** Execution resumed from clean HEAD **`347dfc4a64b8a8d4780447db07e8448d3c779b37`** on `module-package-provenance-review-20261111`. The completed runner records that exact HEAD. This continuation modifies only this report; the final evidence commit SHA is supplied in the task handoff. All earlier unsuccessful attempts and backup evidence remain preserved.
+
+### Storage and existing-workload recovery
+
+At the beginning of this task, Desktop/backend processes and the `docker-desktop` WSL distribution were **already running**, before any startup action by this task. Therefore **zero Docker Desktop startup commands and zero restart attempts were issued**; stopping and restarting a running engine would have needlessly disrupted workloads. The single-start authorization was not used to cycle the engine. C: had **8,316,375,040 free bytes** at the initial check. Both verified cold backups still existed on D: at their recorded lengths; their Phase 1 hashes/manifests were retained without rewriting or replacing them.
+
+Engine/API checks exited 0 (Docker Engine **29.7.2**, API **1.55**). Inventory comparison found **159/159 prior container IDs and 44/44 prior volumes**, with no missing identities. The authorized QA container retained ID **`267fd90061bdd11b9a7955d258c5f1a9e12590fec74711c99e6a8e7fe67570b2`** and was still exited with code 255. No unrelated container was stopped, restarted, deleted or recreated by this task.
+
+Current-boot kernel diagnostics recorded **`EXT4-fs (sdd): recovery complete`**, followed by a normal **read/write** mount with ordered data mode. Read-only boot/CLI images were not mistaken for the Docker data filesystem. Both before and after QA, current-boot diagnostics contained **no disk I/O error, aborted-journal error, emergency read-only condition, ext4 error or no-space error**. No filesystem repair/remount, VHD replacement/relocation, Docker reset or data cleanup was performed.
+
+### Existing PostgreSQL and source preservation
+
+Executed **one `docker start swiftpress-three-corrections-qa-20261110`**, exit 0, to start the existing container. Its entrypoint detected the existing database directory and skipped initialization. PostgreSQL **17.6** completed ordinary automatic WAL recovery, an end-of-recovery checkpoint, and became ready for connections at **02:24:11 +08:00 on November 12**. The readiness probes were initially rejected while startup/recovery was in progress; these were transient startup connection failures, not ignored SQL test failures.
+
+The captured recovery sequence includes a zero-length WAL-record marker (`expected at least 24, got 0`), immediately followed by `redo done`, completed recovery checkpoint and readiness. In this observed sequence it is consistent with end-of-WAL, not by itself an unresolved corruption finding; see the [PostgreSQL developer discussion of this marker](https://www.postgresql.org/message-id/674af9dc.050a0220.268e1c.4048%40mx.google.com). Post-readiness logs were checked separately and contained no unresolved PANIC, ERROR, FATAL, invalid-page, checksum-mismatch, I/O or corruption diagnostics.
+
+All **21 existing databases** accepted read-only connections and catalog reads before C02 execution. No existing database was reset, restored, recreated or deleted. In `swiftpress_reliability_qa_20261110`, a `BEGIN READ ONLY` inspection read and digested all **110 application/private/auth/migration-ledger tables** and reproduced the **exact pre-failure** seven source fingerprints:
+
+| Component | Pre-failure and recovered MD5 |
+| --- | --- |
+| Full row-content fingerprint, legacy-compatible encoding | `10f054677bcf6c70ac896046b39f25a5` |
+| Function definitions/ACLs | `aae991305ac2f331b2a997a743bdd964` |
+| Relation catalog | `89ddc509381a93f068034ecb9f80b8fd` |
+| Policies | `b5ac96f19009b0c205ce727d32ab87bd` |
+| Triggers | `db1b9c67e0187dcd905fba12353b8580` |
+| Cluster memberships | `6c9a3d8cf6d095589ae02d7738f81cf3` |
+| Roles | `c6136320dc8df4336136f6e9288bef4c` |
+
+The legacy-compatible digest was calculated using read-only `query_to_xml`/`XMLTABLE`, without creating the earlier temporary helper. The source ledger still has **284** entries through `20261201162000`, the expected evidence-adjustment routine exists, and C02 provenance is absent from the original. The original database was **28,036,243 bytes**; the available C: space exceeded two fresh clones plus a two-GiB reserve.
+
+**Integrity scope:** PostgreSQL data checksums are configured **off**, and `amcheck` is not installed in the source database. No extension was installed or checksum configuration changed there. The evidence establishes successful recovery, accessibility, unchanged complete logical row contents and schema/security fingerprints, and passing focused functional/security regression. It does not claim exhaustive physical validation of every unused page or every index in every historical QA database, nor production certification.
+
+### Exact final disposable execution
+
+Executed unchanged **`scripts/verify-correction02-exploratory.ps1`**, process **exit 0**, against the existing container, producing **Functional=PASS**, **Release=HOLD** and **SourceUnchanged=true**.
+
+Fresh databases, retained for inspection:
+
+```text
+swiftpress_pkg_c02_disposable_exp_20261112_022623_e75062
+swiftpress_pkg_c02_disposable_exp_20261112_022623_e75062_250
+```
+
+The second database is the separate empty Test 250 fixture. Existing QA databases and prior evidence were not reused as mutation targets. The runner verified ten pinned runtime function fingerprints/owners/security modes and five additional committed routine bodies, selected the existing effective pre-candidate schema, and did not rewrite the 284-entry source ledger or repeat the 22-case historical provenance investigation.
+
+Candidate executed as the existing non-superuser `postgres`:
+
+```text
+supabase/migrations/20261201182000_protected_interbranch_package_provenance.sql
+SHA256: 9592ACBBEF246BB6A725A4DC8DC102C3B72A8FAFC81AA8D217A14B5ED71D32B5
+```
+
+Candidate/draft SQL bodies matched after CRLF normalization. **Migration psql exit 0; explicit BEGIN and COMMIT captured.** No source correction or candidate change was necessary.
+
+| Current permanent test | Assertions | PostgreSQL exit | Final outer ROLLBACK | Result |
+| --- | ---: | ---: | --- | --- |
+| 283 evidence-backed adjustments | **19/19** | 0 | Yes | PASS |
+| 292 package provenance/authorization | **64/64** | 0 | Yes | PASS |
+| 240 interbranch transfers | **88/88** | 0 | Yes | PASS |
+| 278 controlled corrections | **37/37** | 0 | Yes | PASS |
+| 282 branch-aware bounds | **20/20** | 0 | Yes | PASS |
+| 250 separate empty fixture | **82/82** | 0 | Yes | PASS |
+| **Total** | **310/310** | **All 0** | **All confirmed** | **PASS** |
+
+All plans and contiguous assertion numbers matched exactly; no `not ok`, failed-plan output or unhandled SQL ERROR/FATAL/PANIC occurred in any suite. Expected rejected operations were exercised inside passing pgTAP assertions. In particular Test 292's formerly pending checks now executed successfully:
+
+```text
+ok 52 - source Branch Admin cannot read Super Admin return context
+ok 53 - source Branch Admin cannot authorize protected physical return
+1..64
+ROLLBACK
+```
+
+The final runner's revised source fingerprint implementation now has real read-only PostgreSQL execution evidence. Its full-content digest was **`59dda54d64743675e4a67c79565cd626`** both before and after the run; the different value from the legacy digest is solely the separately documented encoding. Functions, relation catalog, policies, triggers, memberships and roles also matched before/after. The pre-failure legacy-compatible comparison above separately established recovery preservation.
+
+Final live catalog inspection of the new C02 database confirmed RLS on the provenance/capability tables; protected NOLOGIN, non-superuser, non-BYPASSRLS owners; fixed `search_path=pg_catalog`; narrow owner/authenticated execute ACLs on the inspected public C02 RPCs; and no direct browser table grants. The private-owner transfer-read policy includes the intended Super Admin predicate and source/destination Branch Admin predicates. **All three private authority tables were empty after tests.** The disposable Realtime partition remains owned by `supabase_realtime_admin`. No protected authorization or inventory-integrity regression was found in the covered paths.
+
+### Application verification and Git scope
+
+No code changed since the previously passing application checks at `32bb65855cf50afa026b8e129de7518e82a03017`; `git diff --name-only` from that HEAD to the executed HEAD lists only this report. In accordance with the current task's instruction, focused source tests, TypeScript, lint and production build were **not rerun unnecessarily**. Their retained results remain **57/57 source/application tests, TypeScript exit 0, focused lint exit 0 and production build exit 0**, plus the previously executed eight-case runner validator and PowerShell checks. No such checks are mislabeled as new executions.
+
+Only this report changes in the final evidence commit. The branch remains `module-package-provenance-review-20261111`; commits remain local. `git diff --check` passed. No push, merge, deployment, hosted Supabase, Azure or Vercel mutation occurred.
+
+### Final evidence and remaining release gates
+
+Recovery/integrity evidence:
+
+```text
+D:\CAPSTONE\swiftpress-c02-db-qa\qa-local-evidence\docker-final-20261112_022218\
+```
+
+This directory retains initial backup/space/running-state checks, engine version, inventory comparison, current-boot storage logs before/after QA, PostgreSQL prior/recovery/post-readiness logs, all 21 database accessibility results, `source-integrity.sql` and stdout/stderr/exit, `source-preservation-comparison.json`, space budget, final catalog stdout/stderr/exit, unchanged-code evidence and **`final-recovery-qa-summary.json`**. After QA, C: had **8,237,215,744 bytes free** and D: **587,024,273,408 bytes free**; no new storage errors were found.
+
+Complete migration/test output:
+
+```text
+D:\CAPSTONE\swiftpress-c02-db-qa\qa-local-evidence\swiftpress-c02-exploratory-20261112_022623_e75062\
+  summary.json
+  007-source-before.stdout.log
+  012-runtime-preflight.stdout.log
+  014-candidate.stdout.log / .stderr.log / .exit.txt
+  018-test-283.stdout.log / .stderr.log / .exit.txt
+  020-test-292.stdout.log / .stderr.log / .exit.txt
+  022-test-240.stdout.log / .stderr.log / .exit.txt
+  024-test-278.stdout.log / .stderr.log / .exit.txt
+  026-test-282.stdout.log / .stderr.log / .exit.txt
+  030-test-250.stdout.log / .stderr.log / .exit.txt
+  032-source-after.stdout.log
+```
+
+**No functional QA blocker remains for the authorized current test package.** The earlier local storage/recovery blocker is cleared for this observed run. Production release nevertheless remains **HOLD**: Architecture must review this evidence and the candidate; the known 22 historical provenance differences/full production baseline parity and pre-C02 full-replay CI gate remain unresolved; explicit deferred System/photo/discrepancy-resolution/legacy/concurrency work and Human browser acceptance remain separate. No new GitHub result is claimed for unpushed commits. Functional PASS does not approve a merge or deployment, certify production parity, or convert those deferrals into PASS.

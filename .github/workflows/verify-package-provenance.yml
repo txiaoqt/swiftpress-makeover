@@ -68,6 +68,21 @@ jobs:
       - name: Execute JSON parser tests on PowerShell 7
         shell: pwsh
         run: ./scripts/tests/correction02-qa-evidence.test.ps1
+      - name: Candidate migration and permanent PostgreSQL artifact identity
+        run: node --test scripts/tests/correction02-release-artifacts.test.mjs
+      - name: Guarded populated QA regression runner parses on PowerShell 7
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-existing-regressions.ps1'),
+            [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Host $_.Message }
+            throw 'Regression runner has syntax errors.'
+          }
       - name: Existing supplier workflow regressions
         run: node --test components/quick-supplier.test.mjs
       - name: TypeScript
@@ -88,3 +103,16 @@ jobs:
       - name: Execute JSON parser tests in Windows PowerShell 5.1
         shell: powershell
         run: .\scripts\tests\correction02-qa-evidence.test.ps1
+      - name: Parse guarded populated QA regression runner in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $tokens=$null
+          $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-existing-regressions.ps1'),
+            [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Host $_.Message }
+            throw 'Regression runner has syntax errors.'
+          }

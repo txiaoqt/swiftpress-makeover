@@ -90,7 +90,7 @@ function Read-MigrationVersions {
   foreach ($version in $versions) {
     if ($version -cnotmatch '^[0-9]{14}$') { throw "Invalid version in $DbName." }
   }
-  return ,$versions
+  return $versions
 }
 $sourceVersions = @(Read-MigrationVersions -DbName $SourceDatabase)
 if ($sourceVersions.Count -ne 284 -or

@@ -49,7 +49,15 @@ RESET ROLE;
 REVOKE swiftpress_transfer_owner FROM postgres GRANTED BY postgres;
 
 -- FK to the existing transfer identity, without its UPDATE permission.
+-- Narrow foreign-key DDL permissions are needed only to create the
+-- protected, provenance-only table. Revoke after CREATE TABLE.
 GRANT REFERENCES (id) ON TABLE public.interbranch_stock_requests
+ TO swiftpress_super_admin_inventory_owner;
+GRANT REFERENCES (id) ON TABLE public.branches
+ TO swiftpress_super_admin_inventory_owner;
+GRANT REFERENCES (id) ON TABLE public.inventory_items
+ TO swiftpress_super_admin_inventory_owner;
+GRANT REFERENCES (id) ON TABLE public.profiles
  TO swiftpress_super_admin_inventory_owner;
 GRANT CREATE ON SCHEMA public TO swiftpress_super_admin_inventory_owner;
 GRANT swiftpress_super_admin_inventory_owner TO postgres
@@ -88,6 +96,19 @@ REVOKE ALL ON TABLE swiftpress_inventory_packages.transfer_provenance
 CREATE INDEX transfer_provenance_receipt_queue
  ON swiftpress_inventory_packages.transfer_provenance(destination_branch_id,receipt_status,created_at)
  WHERE receipt_status='awaiting_receipt';
+
+RESET ROLE;
+REVOKE REFERENCES (id) ON TABLE public.interbranch_stock_requests
+ FROM swiftpress_super_admin_inventory_owner;
+REVOKE REFERENCES (id) ON TABLE public.branches
+ FROM swiftpress_super_admin_inventory_owner;
+REVOKE REFERENCES (id) ON TABLE public.inventory_items
+ FROM swiftpress_super_admin_inventory_owner;
+REVOKE REFERENCES (id) ON TABLE public.profiles
+ FROM swiftpress_super_admin_inventory_owner;
+GRANT swiftpress_super_admin_inventory_owner TO postgres
+ WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
+SET LOCAL ROLE swiftpress_super_admin_inventory_owner;
 
 -- The same protected owner as the existing physical reconciliations performs
 -- both steps. Legacy atomic-v1 remains available, conservatively Unverified.

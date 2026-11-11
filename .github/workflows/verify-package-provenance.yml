@@ -69,6 +69,21 @@ jobs:
             throw 'Migration baseline manifest inconsistent.'
           }
           Write-Host 'PowerShell QA runner parses and pinned migration manifest has expected shape.'
+      - name: Parse one-shot read-only QA forensic audit on PowerShell 7
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/diagnose-correction02-qa-source.ps1'),
+            [ref]$tokens, [ref]$parseErrors
+          ) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Host $_.Message }
+            throw 'Read-only QA forensic audit does not parse.'
+          }
+      - name: Validate pinned independent hosted QA migration evidence
+        run: node --test scripts/tests/correction02-one-shot-forensic.test.mjs
       - name: Execute JSON parser tests on PowerShell 7
         shell: pwsh
         run: ./scripts/tests/correction02-qa-evidence.test.ps1

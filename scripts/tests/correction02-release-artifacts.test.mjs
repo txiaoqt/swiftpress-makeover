@@ -25,7 +25,7 @@ test('candidate SQL remains byte-exact with the UPDATED review draft; rerun chan
   assert.equal((migration.match(/\bBEGIN;/g)||[]).length,1);
   assert.equal((migration.match(/\bCOMMIT;/g)||[]).length,1);
 });
-test('permanent Test 292 is the same rollback-only 33/33 proven fixture',()=>{
+test('permanent Test 292 is byte-exact with the revised rollback-only fixture; PostgreSQL proof remains pending',()=>{
   assert.equal(body(permanent),body(fixture));
   assert.match(permanent,/ROLLBACK;\s*$/);
   assert.doesNotMatch(permanent,/CREATE TABLE realtime\.qa292_messages_fallback/i);

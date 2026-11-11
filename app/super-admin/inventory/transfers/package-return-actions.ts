@@ -90,14 +90,22 @@ export async function settlePhysicalPackageReturn(
       !row.unopened && row.count !== 1
   })) return fail(key, 'Enter exact actual unopened and opened packages after the return.')
   const context = await loadPhysicalPackageReturn(transferId)
-  if (context.state !== 'available' || context.stockBalance !== Number(expectedBalance) ||
-      context.version !== Number(expectedVersion) ||
-      Number(qtyText) > context.inTransit ||
-      (context.baseUnit !== 'meter' && context.baseUnit !== 'milliliter' && !whole.test(qtyText)) ||
-      groups.some(group => group.unit !== context.packageUnit)) {
+  if (context.state === 'unavailable') {
+    return fail(key, 'Protected physical return is unavailable until its reviewed database migration is installed.')
+  }
+  // The request may have settled before a network error. When already settled
+  // the read-only context is ineligible, but the exact original operation can
+  // still be replayed safely: the protected writer and reconciliation both
+  // validate immutable operation IDs, actor and evidence before returning.
+  if (context.state === 'available' &&
+      (context.stockBalance !== Number(expectedBalance) ||
+       context.version !== Number(expectedVersion) ||
+       Number(qtyText) > context.inTransit ||
+       (context.baseUnit !== 'meter' && context.baseUnit !== 'milliliter' && !whole.test(qtyText)) ||
+       groups.some(group => group.unit !== context.packageUnit))) {
     return fail(key, 'Return context changed or the selected base units are invalid. Refresh the evidence.')
   }
-  const expected = context.stockBalance + Number(qtyText)
+  const expected = Number(expectedBalance) + Number(qtyText)
   const counted = groups.reduce((sum: number, group: { count: number; remaining: number }) =>
     sum + group.count * group.remaining, 0)
   if (!Number.isFinite(counted) || Math.abs(counted - expected) > 0.00001) {
@@ -106,8 +114,8 @@ export async function settlePhysicalPackageReturn(
   const { supabase } = await requireSuperAdmin()
   const response = await supabase.rpc('settle_interbranch_package_return', {
     p_transfer: transferId, p_quantity_base: Number(qtyText), p_operation: key,
-    p_reason: reason, p_evidence_reference: evidenceRef, p_expected_balance: context.stockBalance,
-    p_expected_version: context.version, p_packages: groups, p_evidence: evidence,
+    p_reason: reason, p_evidence_reference: evidenceRef, p_expected_balance: Number(expectedBalance),
+    p_expected_version: Number(expectedVersion), p_packages: groups, p_evidence: evidence,
     p_reconciliation_operation: reconciliationId,
   })
   if (response.error) return fail(key, missing(response.error.code)

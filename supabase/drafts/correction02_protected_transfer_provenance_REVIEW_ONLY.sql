@@ -85,7 +85,12 @@ CREATE TABLE swiftpress_inventory_packages.transfer_provenance(
  received_actor uuid REFERENCES public.profiles(id),
  received_packages jsonb,
  receipt_status text NOT NULL DEFAULT 'awaiting_receipt'
-   CHECK(receipt_status IN('awaiting_receipt','verified','recorded_unverified')),
+   CHECK(receipt_status IN('awaiting_receipt','verified','recorded_unverified','discrepancy_reported')),
+ discrepancy_operation_id uuid UNIQUE,
+ discrepancy_actor uuid REFERENCES public.profiles(id),
+ discrepancy_packages jsonb,
+ discrepancy_reason text,
+ discrepancy_at timestamptz,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  received_at timestamptz,
  CHECK(source_branch_id<>destination_branch_id),
@@ -404,6 +409,73 @@ BEGIN
  RETURN jsonb_build_object('id',p_transfer,'receipt_status',v_outcome,'already_applied',false);
 END $receipt$;
 
+-- A discrepancy report records actual physical observations without adding,
+-- subtracting, or certifying stock. Resolution is a separate audited action.
+CREATE FUNCTION public.report_interbranch_package_discrepancy(
+ p_transfer uuid,p_operation uuid,p_observed jsonb,p_reason text,p_expected_version bigint)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
+AS $mismatch$
+DECLARE t swiftpress_inventory_packages.transfer_provenance%ROWTYPE;
+ g jsonb; v_count bigint; v_capacity numeric; v_remaining numeric; v_total numeric:=0;
+BEGIN
+ IF p_transfer IS NULL OR p_operation IS NULL
+   OR p_expected_version IS NULL OR p_expected_version<0
+   OR p_reason IS NULL OR char_length(btrim(p_reason))<10
+   OR char_length(btrim(p_reason))>200
+   OR jsonb_typeof(p_observed) IS DISTINCT FROM 'array'
+   OR jsonb_array_length(p_observed)>100
+ THEN RAISE EXCEPTION 'Explicit physical discrepancy evidence required' USING ERRCODE='22023'; END IF;
+ SELECT * INTO t FROM swiftpress_inventory_packages.transfer_provenance
+   WHERE transfer_id=p_transfer FOR UPDATE;
+ IF NOT FOUND OR NOT public.is_branch_admin_for(t.destination_branch_id) THEN
+   RAISE EXCEPTION 'Authorized destination operator required' USING ERRCODE='42501'; END IF;
+ IF t.discrepancy_operation_id IS NOT NULL THEN
+   IF t.discrepancy_operation_id IS DISTINCT FROM p_operation
+    OR t.discrepancy_actor IS DISTINCT FROM public.current_profile_id()
+    OR t.discrepancy_packages IS DISTINCT FROM p_observed
+    OR t.discrepancy_reason IS DISTINCT FROM btrim(p_reason)
+    OR t.destination_scope_version IS DISTINCT FROM p_expected_version
+   THEN RAISE EXCEPTION 'Discrepancy replay differs' USING ERRCODE='23505'; END IF;
+   RETURN jsonb_build_object('id',p_transfer,'receipt_status','discrepancy_reported',
+     'already_applied',true);
+ END IF;
+ IF t.receipt_status<>'awaiting_receipt'
+   OR t.destination_scope_version IS DISTINCT FROM p_expected_version
+   OR p_observed IS NOT DISTINCT FROM t.incoming_packages THEN
+   RAISE EXCEPTION 'Changed or matching receipt cannot be reported as discrepancy'
+    USING ERRCODE='PT409'; END IF;
+ FOR g IN SELECT value FROM jsonb_array_elements(p_observed) LOOP
+  IF jsonb_typeof(g) IS DISTINCT FROM 'object'
+   OR NOT (g ?& ARRAY['capacity','count','remaining','unopened','unit'])
+   OR g-'capacity'-'count'-'remaining'-'unopened'-'unit'<>'{}'::jsonb
+   OR jsonb_typeof(g->'unopened') IS DISTINCT FROM 'boolean'
+   OR jsonb_typeof(g->'unit') IS DISTINCT FROM 'string'
+   OR g->>'unit' IS DISTINCT FROM
+      (SELECT reporting_unit::text FROM public.inventory_items WHERE id=t.item_id)
+   OR g->>'count' !~ '^[1-9][0-9]{0,9}$'
+   OR g->>'capacity' !~ '^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$'
+   OR g->>'remaining' !~ '^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$'
+  THEN RAISE EXCEPTION 'Invalid physically observed package group' USING ERRCODE='22023'; END IF;
+  v_count:=(g->>'count')::bigint;
+  v_capacity:=(g->>'capacity')::numeric;
+  v_remaining:=(g->>'remaining')::numeric;
+  IF v_capacity<=0 OR v_remaining>v_capacity
+   OR (g->>'unopened')::boolean AND v_remaining<>v_capacity
+   OR NOT (g->>'unopened')::boolean AND v_count<>1
+  THEN RAISE EXCEPTION 'Inconsistent physical discrepancy group' USING ERRCODE='22023'; END IF;
+  v_total:=v_total+v_count*v_remaining;
+  IF v_total>9999999999.9999 THEN
+   RAISE EXCEPTION 'Observed contents outside supported range' USING ERRCODE='22003'; END IF;
+ END LOOP;
+ UPDATE swiftpress_inventory_packages.transfer_provenance
+ SET receipt_status='discrepancy_reported',discrepancy_operation_id=p_operation,
+   discrepancy_actor=public.current_profile_id(),discrepancy_packages=p_observed,
+   discrepancy_reason=btrim(p_reason),discrepancy_at=clock_timestamp()
+ WHERE transfer_id=p_transfer;
+ RETURN jsonb_build_object('id',p_transfer,'receipt_status','discrepancy_reported',
+   'observed_base',v_total,'already_applied',false);
+END $mismatch$;
+
 -- Source choices and pending receipt manifest reads never mutate stock.
 CREATE FUNCTION public.get_interbranch_package_source_choices(p_transfer uuid)
  RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog
@@ -451,9 +523,14 @@ BEGIN
  RETURN jsonb_build_object('id',t.transfer_id,'status',t.receipt_status,
    'destination_branch_id',t.destination_branch_id,
    'expected_version',t.destination_scope_version,
-   'packages',t.incoming_packages,'selected_base',t.approved_base);
+   'packages',t.incoming_packages,'selected_base',t.approved_base,
+   'discrepancy_reported',t.discrepancy_operation_id IS NOT NULL);
 END $read$;
 
+REVOKE ALL ON FUNCTION public.report_interbranch_package_discrepancy(uuid,uuid,jsonb,text,bigint)
+ FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.report_interbranch_package_discrepancy(uuid,uuid,jsonb,text,bigint)
+ TO authenticated;
 REVOKE ALL ON FUNCTION public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb,bigint)
  FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.confirm_interbranch_package_receipt(uuid,uuid,jsonb,bigint)

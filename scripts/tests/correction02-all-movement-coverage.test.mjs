@@ -84,3 +84,15 @@ test('discrepancy evidence is stored without adding a second stock movement', ()
   assert.match(sql, /v_observed_normalized/)
   assert.doesNotMatch(sql, /UPDATE public\.branch_inventory|INSERT INTO public\.inventory_transactions/i)
 })
+
+
+test('physical transfer return must use the protected exact post-return reconciliation', () => {
+  assert.match(migration, /CREATE TABLE swiftpress_inventory_packages\.transfer_return_authority/)
+  assert.match(migration, /CREATE FUNCTION public\.settle_interbranch_package_return/)
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.settle_interbranch_stock_exception/)
+  assert.match(migration, /Actual returned physical packages require verified post-return count/)
+  assert.match(migration, /public\.settle_interbranch_stock_exception\(/)
+  assert.match(migration, /public\.reconcile_inventory_packages\(r\.source_branch_id,r\.inventory_item_id/)
+  assert.match(migration, /DELETE FROM swiftpress_inventory_packages\.transfer_return_authority/)
+  assert.match(migration, /REVOKE ALL ON TABLE swiftpress_inventory_packages\.transfer_return_authority/)
+})

@@ -192,9 +192,9 @@ BEGIN
  FOR entry IN SELECT value FROM jsonb_array_elements(p_selection) LOOP
   IF jsonb_typeof(entry)<>'object' OR NOT entry ?& ARRAY['batch_id','unopened','opened_base']
     OR entry-'batch_id'-'unopened'-'opened_base'<>'{}'::jsonb
-    OR jsonb_typeof(entry->'batch_id')<>'number'
-    OR jsonb_typeof(entry->'unopened')<>'number'
-    OR jsonb_typeof(entry->'opened_base')<>'number'
+    OR jsonb_typeof(entry->'batch_id')<>'string'
+    OR jsonb_typeof(entry->'unopened')<>'string'
+    OR jsonb_typeof(entry->'opened_base')<>'string'
   THEN RAISE EXCEPTION 'Malformed physical batch selection' USING ERRCODE='22023'; END IF;
   IF (entry->>'batch_id') !~ '^[1-9][0-9]{0,17}$'
     OR (entry->>'unopened') !~ '^(0|[1-9][0-9]{0,9})$'
@@ -321,6 +321,7 @@ BEGIN
   IF t.received_operation_id IS DISTINCT FROM p_operation
    OR t.received_actor IS DISTINCT FROM public.current_profile_id()
    OR t.received_packages IS DISTINCT FROM p_received
+   OR p_expected_version IS DISTINCT FROM t.destination_scope_version
   THEN RAISE EXCEPTION 'Physical receipt already confirmed by another operation' USING ERRCODE='23505'; END IF;
   RETURN jsonb_build_object('id',p_transfer,'receipt_status',t.receipt_status,
     'already_applied',true);
@@ -386,7 +387,7 @@ BEGIN
   WHERE branch_id=r.source_branch_id AND item_id=r.inventory_item_id;
  IF r.status<>'requested' OR NOT FOUND OR NOT s.verified THEN
    RETURN jsonb_build_object('eligible',false,'batches','[]'::jsonb); END IF;
- SELECT coalesce(jsonb_agg(jsonb_build_object('batch_id',id,'capacity',original_capacity,
+ SELECT coalesce(jsonb_agg(jsonb_build_object('batch_id',id::text,'capacity',original_capacity,
   'unopened',unopened,'opened_base',active_remaining,'unit',package_unit)
   ORDER BY id),'[]'::jsonb) INTO v_rows
  FROM swiftpress_inventory_packages.batches WHERE branch_id=r.source_branch_id

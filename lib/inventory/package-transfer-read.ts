@@ -58,7 +58,7 @@ export function readPackageReceipt(input: unknown): PackageReceipt {
   if (input === null) return { state: 'none' }
   if (!obj(input) || typeof input.id !== 'string' || !uuid.test(input.id) ||
       typeof input.status !== 'string' ||
-      !['awaiting_receipt','verified','recorded_unverified'].includes(input.status) ||
+      !['awaiting_receipt','verified','recorded_unverified','discrepancy_reported'].includes(input.status) ||
       !Array.isArray(input.packages) || input.packages.length > 100) throw Error('Invalid protected receipt.')
   const packages: ReceiptGroup[] = input.packages.map(value => {
     if (!obj(value) || typeof value.unopened !== 'boolean' ||

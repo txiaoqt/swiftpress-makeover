@@ -10,7 +10,7 @@
 - The disposable clone was already provisioned with a QA-only `realtime.messages` DEFAULT partition, by local `supabase_admin`, outside production. The immutable production Realtime reconciliation trigger was **not modified**. The missing partition previously caused an SQL failure before receipt assertions could complete.
 - Tests verify protected manifest RLS/ACL, branch authorization, unavailable packages, stale source versions, 500-sheet atomic move (exactly two transactions), approval replay, destination pending receipt/confirmation, no duplicate movement and verified package scopes.
 - Application CI tests, TypeScript, lint, Next.js build passed on earlier review head; must rerun after final changes.
-- **Existing populated-database regressions passed 195/195** (240, 278, 282, 283, 292). Still unproven: Test 250 on a separate empty fixture, browser preview E2E, concurrency under simultaneous writers, mixed-capacity/partial/opened receipt scenarios, and formal acceptance AT-01–AT-15.
+- **Existing populated-database regressions passed 195/195** (240, 278, 282, 283, 292). Still unproven: browser preview E2E, concurrency under simultaneous writers, mixed-capacity/partial/opened receipt scenarios, and formal acceptance AT-01–AT-15.
 - Separate GitHub `verify-correction02-disposable-db.yml` full-history replay is **blocked in pre-existing historical migrations** before the feature test. A green full 309-migration replay must not be claimed. Never edit applied migration versions to hide this problem.
 
 ## Verified local regression closure — 2026-11-11 17:21 Asia/Manila
@@ -29,9 +29,39 @@ Log directory reported locally:
 `C:\Users\NICOLE~1\AppData\Local\Temp\swiftpress-c02-regressions-20261111-172136`.
 The report was provided by the operator; these Windows log files are not remotely accessible via GitHub. No new migrations, inventory movements, QA fixture rows or hosted changes are asserted based on this report. The original QA database is not the disposable target.
 
-**Test 250 remains outstanding**: its first guard expressly requires an empty disposable database, including no profiles/branches/active ink catalog; the populated clone does not satisfy that fixture. Do not delete production/QA data to satisfy the test. Obtain an already-approved empty local baseline separately.
+**Test 250 passed (80/80)** on its dedicated disposable clone using a transaction-scoped empty-data prerequisite, after updating its synthetic source stock to honor the current branch-safe reserve rule. The original populated QA databases were not altered.
 
 **CI full-history replay still blocked** before C02 tests due to unrelated prior migration ordering. Green application CI does **not** mean this workflow succeeded. Maintain architecture release HOLD for browser, concurrency, hostile-actor and sterile Test 250 validation.
+
+## Verified Test 250 closure — November 11, 2026, 18:24 Asia/Manila
+
+The operator executed `scripts/verify-correction02-250-isolated.ps1` at review commit
+`ec2f2bf7ac71ed1e4d27da3853abe8c3af05e9fc` against the **dedicated disposable**
+`swiftpress_pkg_c02_disposable_test250_v1`, cloned from previously verified
+`swiftpress_pkg_c02_disposable_fast1`.
+
+**Result: PASS, 80/80 pgTAP assertions, explicit ROLLBACK, PostgreSQL exit 0.**
+Test 250's synthetic transfer setup was updated to comply with the existing
+branch-safe stock reserve rule, using an authorized restock rather than weakening
+`swiftpress_transfer_batches.enforce_minimum`; the production transfer rule is unchanged.
+The wrapper confirmed the existing clone matched its original before running.
+Original `swiftpress_reliability_qa_20261110` and `swiftpress_pkg_c02_disposable_fast1`
+remain unchanged, and there were no hosted operations.
+
+Operator-reported local evidence:
+`C:\Users\NICOLE~1\AppData\Local\Temp\swiftpress-c02-test250-20261111-182439.log`.
+Log content remains on the operator's local Windows machine and has not been independently
+ingested or replayed by this GitHub action.
+
+**Combined functional and database regression evidence: 275/275 passing
+assertions across Tests 240 (88), 250 (80), 278 (37), 282 (20), 283 (17), and 292 (33).**
+No need to repeat these completed tests absent behavior changes. The *new* C02
+migration itself is unchanged from the passing draft.
+
+**Remaining gates are not implied passed:** true simultaneous-writer concurrency,
+more hostile-actor/partial/opened/mixed package transfer coverage, separate
+two-Branch-Admin browser QA, historical migration replay CI, and formal
+Architecture approval. This remains a draft and must not deploy.
 
 ## Candidate artifacts
 
@@ -55,7 +85,7 @@ The report was provided by the operator; these Windows log files are not remotel
 - [x] 33/33 rollback-only PostgreSQL functional/authorization tests passed.
 - [x] New candidate migration version > last 308 production migrations, test 292 preserved.
 - [x] Populated-database tests 240/278/282/283/292 passed, 195/195, all rollback-only.
-- [ ] Test 250 on a separately provisioned empty disposable QA database.
+- [x] Test 250 passed (80/80) on a separate disposable clone with required empty-data prerequisite and ROLLBACK.
 - [ ] Independent concurrency and unverified/mixed-package coverage completed.
 - [ ] CI fresh 309-migration replay repaired safely without changing historical applied files.
 - [ ] Protected grants/RLS and transaction semantics independently reviewed.

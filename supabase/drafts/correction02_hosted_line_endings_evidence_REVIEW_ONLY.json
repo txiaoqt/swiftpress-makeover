@@ -1,0 +1,2164 @@
+{
+  "description": "Read-only hosted schema_migrations evidence: exact raw migration hash plus LF-normalized hash of SQL statement array (CRLF→LF only), preserving statement order. Supplement to—not a replacement for—the pinned production baseline.",
+  "snapshot_date": "2026-11-11",
+  "reference_project": "swiftpress-production-migration-baseline",
+  "source_migration_count": 308,
+  "records": [
+    {
+      "version": "20260724124422",
+      "name": "extensions",
+      "statement_count": 1,
+      "raw_md5": "f0779d2159977303ce7463c318d96559",
+      "lf_md5": "f0779d2159977303ce7463c318d96559"
+    },
+    {
+      "version": "20260727103139",
+      "name": "create_enum_types",
+      "statement_count": 29,
+      "raw_md5": "983824e145e02e1c5b017da988a8fcbc",
+      "lf_md5": "2051ce69ffd12ec96858d2e477103a82"
+    },
+    {
+      "version": "20260727184706",
+      "name": "add_tarpaulin_enum_support",
+      "statement_count": 18,
+      "raw_md5": "3982e82d4d2548f463967ae5aff22519",
+      "lf_md5": "dbc487589497898dd03a70fe3c38dff9"
+    },
+    {
+      "version": "20260728190402",
+      "name": "create_foundational_identity_tables",
+      "statement_count": 17,
+      "raw_md5": "7a52e56e200ad4a44df9e7ab89e74ecf",
+      "lf_md5": "d68a2b461dd96c3611543921b53610f5"
+    },
+    {
+      "version": "20260728214641",
+      "name": "create_services_and_standard_pricing",
+      "statement_count": 33,
+      "raw_md5": "3a828fe2ae3b4160fdb4aedadf33385f",
+      "lf_md5": "17b5ece8e83ee64b9013392301eb5cd5"
+    },
+    {
+      "version": "20260729120001",
+      "name": "create_tarpaulin_configuration",
+      "statement_count": 20,
+      "raw_md5": "547f1f4d6f3cbdb9bed9174b68d5cfaf",
+      "lf_md5": "9250c6f2858171e59b3f464408a20cf7"
+    },
+    {
+      "version": "20260729165453",
+      "name": "create_sessions_and_submissions",
+      "statement_count": 14,
+      "raw_md5": "e1020d067cf87044d419d51604492663",
+      "lf_md5": "c19abfadbcf930771a9dc1c6d988d7e2"
+    },
+    {
+      "version": "20260729210435",
+      "name": "create_orders",
+      "statement_count": 9,
+      "raw_md5": "fd9061e48f9c54d2bb5d6af82b553567",
+      "lf_md5": "81af556fe431cf3ff790eb730fd19054"
+    },
+    {
+      "version": "20260730092146",
+      "name": "create_order_files",
+      "statement_count": 10,
+      "raw_md5": "0a8d7e45ad5b52c9313b2450da3c28a7",
+      "lf_md5": "ec055301cff6fe8152dff4cbfe4ea89a"
+    },
+    {
+      "version": "20260730151919",
+      "name": "create_submission_finishing_items",
+      "statement_count": 6,
+      "raw_md5": "0992aedaf087c3bc64701e9b73597b91",
+      "lf_md5": "0524a30398721a3cf239281df470e9a4"
+    },
+    {
+      "version": "20260730174215",
+      "name": "create_submission_tarpaulin_details",
+      "statement_count": 4,
+      "raw_md5": "20ff2c38fdb605da19fc9953b826a09b",
+      "lf_md5": "79286ca54c37fda7f493584a9a797370"
+    },
+    {
+      "version": "20260731131408",
+      "name": "create_submission_tarpaulin_addons",
+      "statement_count": 4,
+      "raw_md5": "89b0ec3c47b6905251bf9123aeefad2a",
+      "lf_md5": "6e2bf469a20b8eb517f7da0276d5ecf1"
+    },
+    {
+      "version": "20260731170934",
+      "name": "create_file_analyses",
+      "statement_count": 4,
+      "raw_md5": "4c1358a3529fcb5854bfdcd520ab4202",
+      "lf_md5": "b4a1c2d1546144fb34ce29f23e789232"
+    },
+    {
+      "version": "20260731194609",
+      "name": "create_file_page_analyses",
+      "statement_count": 4,
+      "raw_md5": "0d00fc128218f2f07f0fd37a0ed73e32",
+      "lf_md5": "4650861f0c2f8fe344d1e4806269f5b7"
+    },
+    {
+      "version": "20260731221510",
+      "name": "create_submission_cost_items",
+      "statement_count": 5,
+      "raw_md5": "c3622b058d89287d598e80b24c15d799",
+      "lf_md5": "b93cc528c7de2be7864ad36172c87004"
+    },
+    {
+      "version": "20260731231801",
+      "name": "create_payments",
+      "statement_count": 8,
+      "raw_md5": "a14a5751386ae7d9f7cfc11addfc0ff7",
+      "lf_md5": "2668458a2718ea805646f5b4e0d22c69"
+    },
+    {
+      "version": "20260801192556",
+      "name": "create_queue_entries",
+      "statement_count": 6,
+      "raw_md5": "1ac1d4a183312517c5234ca9eb0759f6",
+      "lf_md5": "0f6d2480a101c3a920ea57785d96eff3"
+    },
+    {
+      "version": "20260802132445",
+      "name": "create_order_estimates",
+      "statement_count": 6,
+      "raw_md5": "2bf39ccf4881655bde25ff9f25ea2402",
+      "lf_md5": "7410a1c5c4c4d8d9ff3173a2da00cde5"
+    },
+    {
+      "version": "20260802150543",
+      "name": "create_order_status_history",
+      "statement_count": 4,
+      "raw_md5": "2a375d2c0496fdbbb4b6fae6f64e9a05",
+      "lf_md5": "9a7d606c9392c222737fe720a9f40f25"
+    },
+    {
+      "version": "20260803064151",
+      "name": "create_claim_tokens",
+      "statement_count": 5,
+      "raw_md5": "0e09fa4bc99a58e712753d721a9dcf1e",
+      "lf_md5": "0e09fa4bc99a58e712753d721a9dcf1e"
+    },
+    {
+      "version": "20260803155000",
+      "name": "create_release_records",
+      "statement_count": 5,
+      "raw_md5": "c1b1a3962c09bd62c5cff53a34be3e76",
+      "lf_md5": "c1b1a3962c09bd62c5cff53a34be3e76"
+    },
+    {
+      "version": "20260803183000",
+      "name": "create_notifications",
+      "statement_count": 4,
+      "raw_md5": "8c49af6550d9e2041bcbfebb3c25ad7a",
+      "lf_md5": "8c49af6550d9e2041bcbfebb3c25ad7a"
+    },
+    {
+      "version": "20260803193800",
+      "name": "create_push_subscriptions",
+      "statement_count": 4,
+      "raw_md5": "ec6838067db09ae869c57a94aa214f4f",
+      "lf_md5": "ec6838067db09ae869c57a94aa214f4f"
+    },
+    {
+      "version": "20260803215500",
+      "name": "create_branch_inventory",
+      "statement_count": 6,
+      "raw_md5": "94f032b31aea8cdc158bbaa7257c8c6e",
+      "lf_md5": "94f032b31aea8cdc158bbaa7257c8c6e"
+    },
+    {
+      "version": "20260804071500",
+      "name": "create_inventory_usage_rules",
+      "statement_count": 7,
+      "raw_md5": "bf928026aa65ecce7c2cc38b3d7f92f7",
+      "lf_md5": "bf928026aa65ecce7c2cc38b3d7f92f7"
+    },
+    {
+      "version": "20260804153220",
+      "name": "create_inventory_transactions",
+      "statement_count": 6,
+      "raw_md5": "d44a3d5380231911b4324b491d7a1be3",
+      "lf_md5": "d44a3d5380231911b4324b491d7a1be3"
+    },
+    {
+      "version": "20260804231414",
+      "name": "create_protected_function_security_foundation",
+      "statement_count": 4,
+      "raw_md5": "e1283e7eba5085d4b69534e4dced2237",
+      "lf_md5": "e1283e7eba5085d4b69534e4dced2237"
+    },
+    {
+      "version": "20260805105331",
+      "name": "create_initialize_branch_inventory",
+      "statement_count": 14,
+      "raw_md5": "9dbfcf1d392c8814d314ae1402df89d2",
+      "lf_md5": "5d36e401f4a03f28bbbe606cbbafec4a"
+    },
+    {
+      "version": "20260805141604",
+      "name": "create_initialize_new_inventory_item_for_branches",
+      "statement_count": 14,
+      "raw_md5": "6edde0b94a81a94932f3962145ab99ae",
+      "lf_md5": "a1f6c5761e35877d4c1dc290391636b5"
+    },
+    {
+      "version": "20260805181432",
+      "name": "create_append_only_audit_integrity",
+      "statement_count": 13,
+      "raw_md5": "45caa7d57e93709d88590b36339a9db6",
+      "lf_md5": "8f4aff28f56318ad42ba64e7c40fa53e"
+    },
+    {
+      "version": "20260805194452",
+      "name": "create_authorization_helpers",
+      "statement_count": 39,
+      "raw_md5": "eaf0877163c84b607e3d01901d3cc4e3",
+      "lf_md5": "ba4e8d185a7e203a401c48fc2ac6bf7f"
+    },
+    {
+      "version": "20260805214754",
+      "name": "create_branch_lifecycle_functions",
+      "statement_count": 19,
+      "raw_md5": "9296aae78cd99c5052f655cbcb555682",
+      "lf_md5": "7eec3d996e967e46c1a9cd1687f6d975"
+    },
+    {
+      "version": "20260806065542",
+      "name": "create_pricing_configuration_cross_reference_validation",
+      "statement_count": 31,
+      "raw_md5": "2683e72a5494b3371ec3ff3062f98a59",
+      "lf_md5": "4a44dbc91bcf022be228e4bd020f25c7"
+    },
+    {
+      "version": "20260806085544",
+      "name": "create_service_contract_and_tarpaulin_size_validation",
+      "statement_count": 17,
+      "raw_md5": "5d45b5cd6814ba60d7b618ba8335b602",
+      "lf_md5": "741661e8003106d5cf52bcf78a53a132"
+    },
+    {
+      "version": "20260806095658",
+      "name": "create_inventory_usage_rule_selector_validation",
+      "statement_count": 19,
+      "raw_md5": "36b1659d39e8589aa368fd4b25433c57",
+      "lf_md5": "44808e235fa414716181471838f6ca44"
+    },
+    {
+      "version": "20260806180857",
+      "name": "create_registered_customer_profile_provisioning",
+      "statement_count": 13,
+      "raw_md5": "39b6f89692399c4d457c89d7e7123abe",
+      "lf_md5": "c022a33cbeebbea390d30772be0bdd3d"
+    },
+    {
+      "version": "20260807102530",
+      "name": "lock_down_application_base_table_access",
+      "statement_count": 3,
+      "raw_md5": "85121b5a23b7712318dfe9076b445bed",
+      "lf_md5": "4a835bcf332bdf430428cdd5067398f4"
+    },
+    {
+      "version": "20260808074832",
+      "name": "correct_authorization_helper_jwt_claims_context",
+      "statement_count": 11,
+      "raw_md5": "b28d2dd85ff1b9cc00af0ed8ab8ff209",
+      "lf_md5": "d8501436f15d44a279f2766ccbeb164e"
+    },
+    {
+      "version": "20260808151202",
+      "name": "create_public_active_branches_view",
+      "statement_count": 5,
+      "raw_md5": "192fbd3927a29045fc113b3c7c57c413",
+      "lf_md5": "767a0349dc066a0e5f0911963159179e"
+    },
+    {
+      "version": "20260808202747",
+      "name": "create_public_service_catalog_view",
+      "statement_count": 5,
+      "raw_md5": "62540f4a87a3f8ae83d7378ccbe968f8",
+      "lf_md5": "ac766cc88804dac7474f8e0fce22ca11"
+    },
+    {
+      "version": "20260810120000",
+      "name": "create_registered_customer_draft_submission_security",
+      "statement_count": 17,
+      "raw_md5": "3b2a72af2203c55bbe1980fe874a9396",
+      "lf_md5": "3b2a72af2203c55bbe1980fe874a9396"
+    },
+    {
+      "version": "20260811120000",
+      "name": "create_registered_customer_pre_upload_branch_reassignment",
+      "statement_count": 15,
+      "raw_md5": "9a8e183f7e73a559e0f63d2c47478e12",
+      "lf_md5": "9a8e183f7e73a559e0f63d2c47478e12"
+    },
+    {
+      "version": "20260811130000",
+      "name": "create_registered_customer_storage_staging_admission",
+      "statement_count": 14,
+      "raw_md5": "e0b160e03421f8501fa8f547afdf0e1c",
+      "lf_md5": "e0b160e03421f8501fa8f547afdf0e1c"
+    },
+    {
+      "version": "20260811140000",
+      "name": "create_registered_customer_active_file_registration",
+      "statement_count": 30,
+      "raw_md5": "8a7e27f5df1a75118c7b71b490b97d8f",
+      "lf_md5": "8a7e27f5df1a75118c7b71b490b97d8f"
+    },
+    {
+      "version": "20260811150000",
+      "name": "create_registered_customer_upload_context_read",
+      "statement_count": 13,
+      "raw_md5": "acbe9ffeec69159251cb3e314d225184",
+      "lf_md5": "acbe9ffeec69159251cb3e314d225184"
+    },
+    {
+      "version": "20260812100000",
+      "name": "create_registered_customer_staging_recovery_security",
+      "statement_count": 25,
+      "raw_md5": "ed9efdeccebefd916b7a47bfdf3b35c1",
+      "lf_md5": "ed9efdeccebefd916b7a47bfdf3b35c1"
+    },
+    {
+      "version": "20260812100001",
+      "name": "create_registered_customer_file_validation_boundary",
+      "statement_count": 30,
+      "raw_md5": "15dd12e36097b090b7641a21d35cadaa",
+      "lf_md5": "15dd12e36097b090b7641a21d35cadaa"
+    },
+    {
+      "version": "20260814033000",
+      "name": "create_registered_customer_file_analysis_boundary",
+      "statement_count": 48,
+      "raw_md5": "84f78674b70636cdd5fade53148d20a9",
+      "lf_md5": "84f78674b70636cdd5fade53148d20a9"
+    },
+    {
+      "version": "20260814153000",
+      "name": "seed_core_service_catalog",
+      "statement_count": 3,
+      "raw_md5": "33c054e7364170c639a0d16430951a47",
+      "lf_md5": "33c054e7364170c639a0d16430951a47"
+    },
+    {
+      "version": "20260814162000",
+      "name": "create_registered_customer_file_analysis_state_read",
+      "statement_count": 12,
+      "raw_md5": "6db4cdc0ce7c3ef6fe0a7c97a81a6e7e",
+      "lf_md5": "6db4cdc0ce7c3ef6fe0a7c97a81a6e7e"
+    },
+    {
+      "version": "20260814200000",
+      "name": "create_registered_customer_file_analysis_result_read",
+      "statement_count": 15,
+      "raw_md5": "459285d50bdb3bb15b252bf23d635c16",
+      "lf_md5": "459285d50bdb3bb15b252bf23d635c16"
+    },
+    {
+      "version": "20260815120000",
+      "name": "create_registered_customer_book_binding_configuration",
+      "statement_count": 32,
+      "raw_md5": "751a123c666b2e6f5c33be4ae94af5e1",
+      "lf_md5": "751a123c666b2e6f5c33be4ae94af5e1"
+    },
+    {
+      "version": "20260815194334",
+      "name": "registered_customer_book_binding_vertical",
+      "statement_count": 30,
+      "raw_md5": "2af76e60f93de9b4d8e7560dc9a8c6e1",
+      "lf_md5": "2af76e60f93de9b4d8e7560dc9a8c6e1"
+    },
+    {
+      "version": "20260815194729",
+      "name": "registered_customer_paymongo_finalization",
+      "statement_count": 61,
+      "raw_md5": "9d6638643688fd930975278395791698",
+      "lf_md5": "9d6638643688fd930975278395791698"
+    },
+    {
+      "version": "20260815195505",
+      "name": "book_binding_operations_claim_release_inventory",
+      "statement_count": 52,
+      "raw_md5": "c4b4eaa47791dd0c798823a3fb926e03",
+      "lf_md5": "c4b4eaa47791dd0c798823a3fb926e03"
+    },
+    {
+      "version": "20260815201823",
+      "name": "isolate_registered_order_function_owner",
+      "statement_count": 85,
+      "raw_md5": "dae21670308265637ba14b5428831896",
+      "lf_md5": "dae21670308265637ba14b5428831896"
+    },
+    {
+      "version": "20260815202348",
+      "name": "restore_legacy_owner_narrow_grants",
+      "statement_count": 7,
+      "raw_md5": "47658ec41f9a97b5549f6a54ad045fe8",
+      "lf_md5": "47658ec41f9a97b5549f6a54ad045fe8"
+    },
+    {
+      "version": "20260815202510",
+      "name": "grant_registered_order_owner_helper_execution",
+      "statement_count": 7,
+      "raw_md5": "f7a903659f9ef1d3a0d0081900afa7d0",
+      "lf_md5": "f7a903659f9ef1d3a0d0081900afa7d0"
+    },
+    {
+      "version": "20260815202623",
+      "name": "registered_order_owner_customer_source_policies",
+      "statement_count": 5,
+      "raw_md5": "2fc0466cf83001ffbfbcd9f3eb2c1cff",
+      "lf_md5": "2fc0466cf83001ffbfbcd9f3eb2c1cff"
+    },
+    {
+      "version": "20260815203132",
+      "name": "registered_order_owner_protected_helper_dependencies",
+      "statement_count": 15,
+      "raw_md5": "23d41b0e8a054a1a51bed556987b85cf",
+      "lf_md5": "23d41b0e8a054a1a51bed556987b85cf"
+    },
+    {
+      "version": "20260815203408",
+      "name": "order_files_operations_owner_select_policy",
+      "statement_count": 3,
+      "raw_md5": "2a6ce2cd3fb6ea814e20b36e56d4a909",
+      "lf_md5": "2a6ce2cd3fb6ea814e20b36e56d4a909"
+    },
+    {
+      "version": "20260815203552",
+      "name": "isolate_registered_order_policy_roles",
+      "statement_count": 7,
+      "raw_md5": "6c738e508f812fecfd0126d494fcfb30",
+      "lf_md5": "6c738e508f812fecfd0126d494fcfb30"
+    },
+    {
+      "version": "20260822120000",
+      "name": "registered_customer_bw_print_vertical",
+      "statement_count": 71,
+      "raw_md5": "2ff877628759cad41d5563a2c7231ef4",
+      "lf_md5": "2ff877628759cad41d5563a2c7231ef4"
+    },
+    {
+      "version": "20260824130000",
+      "name": "add_blank_content_coverage_trigger",
+      "statement_count": 3,
+      "raw_md5": "800734630da3fb01e487b18c25d74b9d",
+      "lf_md5": "800734630da3fb01e487b18c25d74b9d"
+    },
+    {
+      "version": "20260824130100",
+      "name": "create_bw_blank_page_pricing",
+      "statement_count": 35,
+      "raw_md5": "080a7886f0b807b6ed607fc2f3026050",
+      "lf_md5": "080a7886f0b807b6ed607fc2f3026050"
+    },
+    {
+      "version": "20260825120000",
+      "name": "add_customer_order_history_branch_visibility",
+      "statement_count": 11,
+      "raw_md5": "40159a3caa0b2b1be4d86f8077c0bc57",
+      "lf_md5": "40159a3caa0b2b1be4d86f8077c0bc57"
+    },
+    {
+      "version": "20260825130000",
+      "name": "correct_bw_blank_production_behavior",
+      "statement_count": 30,
+      "raw_md5": "e89046368702a4a9633031ad6642dd12",
+      "lf_md5": "e89046368702a4a9633031ad6642dd12"
+    },
+    {
+      "version": "20260825140000",
+      "name": "create_canonical_production_artifact_contract",
+      "statement_count": 45,
+      "raw_md5": "89c4987f19e2d63206721d046d7feb39",
+      "lf_md5": "89c4987f19e2d63206721d046d7feb39"
+    },
+    {
+      "version": "20260826090000",
+      "name": "create_canonical_secure_viewer_resolver",
+      "statement_count": 10,
+      "raw_md5": "22cc7ea06f0c9bf9f4b67ab917f9f3f0",
+      "lf_md5": "22cc7ea06f0c9bf9f4b67ab917f9f3f0"
+    },
+    {
+      "version": "20260826100000",
+      "name": "allow_canonical_secure_viewer_owner_resolution",
+      "statement_count": 2,
+      "raw_md5": "f8175e3f1a57345c369ecbc4b23c26de",
+      "lf_md5": "f8175e3f1a57345c369ecbc4b23c26de"
+    },
+    {
+      "version": "20260826110000",
+      "name": "complete_canonical_analysis_owner_privileges",
+      "statement_count": 1,
+      "raw_md5": "b3494a28dd19d448b8c1dbe37f52ba76",
+      "lf_md5": "b3494a28dd19d448b8c1dbe37f52ba76"
+    },
+    {
+      "version": "20260826140000",
+      "name": "registered_customer_colored_print_vertical",
+      "statement_count": 77,
+      "raw_md5": "087877fecb592754453d9aad3bb22607",
+      "lf_md5": "087877fecb592754453d9aad3bb22607"
+    },
+    {
+      "version": "20260827120000",
+      "name": "add_colored_a5_paper_size",
+      "statement_count": 1,
+      "raw_md5": "98b2731e479cdd7800f2574f816e289a",
+      "lf_md5": "98b2731e479cdd7800f2574f816e289a"
+    },
+    {
+      "version": "20260827120100",
+      "name": "correct_colored_coverage_and_paper_stocks",
+      "statement_count": 54,
+      "raw_md5": "a7e525962d41df7191ab340109662959",
+      "lf_md5": "a7e525962d41df7191ab340109662959"
+    },
+    {
+      "version": "20260827120200",
+      "name": "correct_colored_reanalysis_execute_acl",
+      "statement_count": 8,
+      "raw_md5": "3a3a5465582a131ee72c8b930acb371e",
+      "lf_md5": "3a3a5465582a131ee72c8b930acb371e"
+    },
+    {
+      "version": "20260827120300",
+      "name": "grant_colored_reanalysis_authorization_helpers",
+      "statement_count": 8,
+      "raw_md5": "ca363bc99c87cf2c0d87f230448c5c5b",
+      "lf_md5": "ca363bc99c87cf2c0d87f230448c5c5b"
+    },
+    {
+      "version": "20260827120400",
+      "name": "recalibrate_colored_print_tiers",
+      "statement_count": 13,
+      "raw_md5": "952bcbcf34821ea26b100cef7ac967a2",
+      "lf_md5": "952bcbcf34821ea26b100cef7ac967a2"
+    },
+    {
+      "version": "20260827120500",
+      "name": "correct_colored_medium_whole_boundary",
+      "statement_count": 11,
+      "raw_md5": "d863e01de22383363b24edf405a0caa8",
+      "lf_md5": "d863e01de22383363b24edf405a0caa8"
+    },
+    {
+      "version": "20260827120600",
+      "name": "grant_colored_stale_reanalysis_lock",
+      "statement_count": 4,
+      "raw_md5": "8c9e310492869b6c2c3eabd5c5c9ca4a",
+      "lf_md5": "8c9e310492869b6c2c3eabd5c5c9ca4a"
+    },
+    {
+      "version": "20260827120700",
+      "name": "separate_colored_v3_pricing_coverage",
+      "statement_count": 33,
+      "raw_md5": "13d19542f1e80400735f82b4af81c58c",
+      "lf_md5": "13d19542f1e80400735f82b4af81c58c"
+    },
+    {
+      "version": "20260827120800",
+      "name": "recalibrate_colored_v3_pricing_tiers",
+      "statement_count": 13,
+      "raw_md5": "c9e3bf627a07e4071264b8f2d59000e0",
+      "lf_md5": "c9e3bf627a07e4071264b8f2d59000e0"
+    },
+    {
+      "version": "20260827120900",
+      "name": "activate_colored_v4_scanned_pricing",
+      "statement_count": 21,
+      "raw_md5": "5df1d6673495c6b8d66ef783ed0546ca",
+      "lf_md5": "5df1d6673495c6b8d66ef783ed0546ca"
+    },
+    {
+      "version": "20260829120000",
+      "name": "activate_colored_v5_standard_pricing",
+      "statement_count": 19,
+      "raw_md5": "7fcfe78cb14dcf264c2ab8785f1a1a6c",
+      "lf_md5": "7fcfe78cb14dcf264c2ab8785f1a1a6c"
+    },
+    {
+      "version": "20260829130000",
+      "name": "add_active_order_cancellation_lifecycle",
+      "statement_count": 36,
+      "raw_md5": "cd6539a7b749461466078b083c1cb382",
+      "lf_md5": "cd6539a7b749461466078b083c1cb382"
+    },
+    {
+      "version": "20260829130100",
+      "name": "fix_active_order_cancellation_rpc_acl",
+      "statement_count": 14,
+      "raw_md5": "16aea60251da893d84abb6e3c0af1579",
+      "lf_md5": "16aea60251da893d84abb6e3c0af1579"
+    },
+    {
+      "version": "20260829140000",
+      "name": "create_durable_analyzer_worker_queue",
+      "statement_count": 28,
+      "raw_md5": "c4222f114520e24212bfecd788e21625",
+      "lf_md5": "c4222f114520e24212bfecd788e21625"
+    },
+    {
+      "version": "20260829140100",
+      "name": "fix_durable_analyzer_worker_queue_contract",
+      "statement_count": 13,
+      "raw_md5": "67aaa96823b32871435f7e79d3e18670",
+      "lf_md5": "67aaa96823b32871435f7e79d3e18670"
+    },
+    {
+      "version": "20260829140200",
+      "name": "fix_durable_analyzer_max_attempt_recovery",
+      "statement_count": 12,
+      "raw_md5": "d9858a67afb085144e617f711a24dc9d",
+      "lf_md5": "d9858a67afb085144e617f711a24dc9d"
+    },
+    {
+      "version": "20260830120000",
+      "name": "fix_registered_customer_colored_result_read_owner",
+      "statement_count": 14,
+      "raw_md5": "1fe8776d7eba827c13305dc13fe26e38",
+      "lf_md5": "1fe8776d7eba827c13305dc13fe26e38"
+    },
+    {
+      "version": "20260830130000",
+      "name": "add_analyzer_workload_lanes",
+      "statement_count": 13,
+      "raw_md5": "76c461a5b719a8a5d1f1fec121edcd31",
+      "lf_md5": "76c461a5b719a8a5d1f1fec121edcd31"
+    },
+    {
+      "version": "20260831100000",
+      "name": "fix_colored_payment_printable_guard",
+      "statement_count": 9,
+      "raw_md5": "c933e11ab644a6b4b72e5c93724f38fa",
+      "lf_md5": "c933e11ab644a6b4b72e5c93724f38fa"
+    },
+    {
+      "version": "20260831120000",
+      "name": "add_authorized_branch_inventory_restock",
+      "statement_count": 24,
+      "raw_md5": "7195f0b4cf9f81872f873016f2676bf9",
+      "lf_md5": "7195f0b4cf9f81872f873016f2676bf9"
+    },
+    {
+      "version": "20260831130000",
+      "name": "fix_staff_colored_queue_load_reliability",
+      "statement_count": 9,
+      "raw_md5": "f0baff669449b7643175db7b12c3a4c1",
+      "lf_md5": "f0baff669449b7643175db7b12c3a4c1"
+    },
+    {
+      "version": "20260901120000",
+      "name": "fix_colored_release_timeout",
+      "statement_count": 21,
+      "raw_md5": "ecb74c4fa07a211c1e81a926c4913af9",
+      "lf_md5": "ecb74c4fa07a211c1e81a926c4913af9"
+    },
+    {
+      "version": "20260901130000",
+      "name": "separate_bw_v8_base_visual_pricing",
+      "statement_count": 11,
+      "raw_md5": "f8a335164421f3476d06ad8b94f3f6a1",
+      "lf_md5": "f8a335164421f3476d06ad8b94f3f6a1"
+    },
+    {
+      "version": "20260902140000",
+      "name": "bound_registered_print_rpc_statement_timeouts",
+      "statement_count": 14,
+      "raw_md5": "98b4e18d6d538d6680bae5a5cf7b6c45",
+      "lf_md5": "98b4e18d6d538d6680bae5a5cf7b6c45"
+    },
+    {
+      "version": "20260903140000",
+      "name": "fix_bw_paymongo_finalization_source_visibility",
+      "statement_count": 6,
+      "raw_md5": "c2821145b173e2915dc7f426a9b96c8b",
+      "lf_md5": "c2821145b173e2915dc7f426a9b96c8b"
+    },
+    {
+      "version": "20260903150000",
+      "name": "optimize_colored_cost_rpc",
+      "statement_count": 12,
+      "raw_md5": "c783aaf81eb3b39592c397f79332dfe1",
+      "lf_md5": "c783aaf81eb3b39592c397f79332dfe1"
+    },
+    {
+      "version": "20260903160000",
+      "name": "optimize_colored_proceed_rpc",
+      "statement_count": 11,
+      "raw_md5": "4dc6c9c6dcaaeee33460e2d7ee55a4a7",
+      "lf_md5": "4dc6c9c6dcaaeee33460e2d7ee55a4a7"
+    },
+    {
+      "version": "20260903170000",
+      "name": "close_registered_print_hot_paths",
+      "statement_count": 25,
+      "raw_md5": "35803c0fed08ab0ede635110ee8a1081",
+      "lf_md5": "35803c0fed08ab0ede635110ee8a1081"
+    },
+    {
+      "version": "20260903180000",
+      "name": "close_bw_post_cost_lifecycle",
+      "statement_count": 18,
+      "raw_md5": "fba65c4b8099b476279294e3e086c108",
+      "lf_md5": "fba65c4b8099b476279294e3e086c108"
+    },
+    {
+      "version": "20260903201251",
+      "name": "complete_registered_customer_photo_print",
+      "statement_count": 89,
+      "raw_md5": "de1cf7418545b474a5ce464ade6f3585",
+      "lf_md5": "de1cf7418545b474a5ce464ade6f3585"
+    },
+    {
+      "version": "20260906160442",
+      "name": "complete_registered_customer_tarpaulin_print",
+      "statement_count": 99,
+      "raw_md5": "880355bb3d3ea97262a8b2565406f84f",
+      "lf_md5": "eb3ec20b9c7f28a2d3c7ce9e229b094d"
+    },
+    {
+      "version": "20260915000000",
+      "name": "branch_admin_workspace_reads",
+      "statement_count": 21,
+      "raw_md5": "d7b07c24b982d968a93c535a528dc658",
+      "lf_md5": "d7b07c24b982d968a93c535a528dc658"
+    },
+    {
+      "version": "20260915001000",
+      "name": "branch_admin_walkin_payment_confirmation",
+      "statement_count": 15,
+      "raw_md5": "904f9c57f578a19daefd945a3df350d4",
+      "lf_md5": "904f9c57f578a19daefd945a3df350d4"
+    },
+    {
+      "version": "20260915002000",
+      "name": "branch_admin_walkin_payment_transition_integrity",
+      "statement_count": 5,
+      "raw_md5": "14562c1c7d39bcbef213098debcf41b4",
+      "lf_md5": "14562c1c7d39bcbef213098debcf41b4"
+    },
+    {
+      "version": "20260915003000",
+      "name": "branch_admin_standard_lane_fairness_integrity",
+      "statement_count": 16,
+      "raw_md5": "1105078414ed00acb00dd1f9e8d26a2f",
+      "lf_md5": "1105078414ed00acb00dd1f9e8d26a2f"
+    },
+    {
+      "version": "20260915004000",
+      "name": "branch_admin_standard_operations_walkin_ready_compatibility",
+      "statement_count": 7,
+      "raw_md5": "b96a90c71a37ef91fdbe7b06ad3038cb",
+      "lf_md5": "b96a90c71a37ef91fdbe7b06ad3038cb"
+    },
+    {
+      "version": "20260915005000",
+      "name": "branch_admin_claim_release_records",
+      "statement_count": 14,
+      "raw_md5": "feeba7ad9f529bfe1874521cc51b41f7",
+      "lf_md5": "feeba7ad9f529bfe1874521cc51b41f7"
+    },
+    {
+      "version": "20260915006000",
+      "name": "branch_admin_colored_walkin_release_visibility",
+      "statement_count": 5,
+      "raw_md5": "ce0d6ffeb0d57b39f407bea54dfd1802",
+      "lf_md5": "ce0d6ffeb0d57b39f407bea54dfd1802"
+    },
+    {
+      "version": "20260915007000",
+      "name": "branch_admin_afa_service_role_mutation_closure",
+      "statement_count": 3,
+      "raw_md5": "95a693f626255ab21e59027b5d5e1302",
+      "lf_md5": "95a693f626255ab21e59027b5d5e1302"
+    },
+    {
+      "version": "20260915008000",
+      "name": "branch_admin_afa_service_role_table_acl_closure",
+      "statement_count": 3,
+      "raw_md5": "36bf497da5fe1d47b6b68e4ca723fc4f",
+      "lf_md5": "36bf497da5fe1d47b6b68e4ca723fc4f"
+    },
+    {
+      "version": "20260915009000",
+      "name": "branch_admin_inventory_transactions",
+      "statement_count": 18,
+      "raw_md5": "5f3d69d38ba0ce1102a7808ef1e63a74",
+      "lf_md5": "5f3d69d38ba0ce1102a7808ef1e63a74"
+    },
+    {
+      "version": "20260915010000",
+      "name": "branch_admin_reports",
+      "statement_count": 20,
+      "raw_md5": "a87275fd6a2f415c042b459024502e40",
+      "lf_md5": "a87275fd6a2f415c042b459024502e40"
+    },
+    {
+      "version": "20260915010500",
+      "name": "branch_admin_claim_throttle_replay_bridge",
+      "statement_count": 4,
+      "raw_md5": "4755f5b4bc9ec589220c426c83097eb9",
+      "lf_md5": "e726ad7c950f01e9a3a49486bdc50612"
+    },
+    {
+      "version": "20260915011000",
+      "name": "branch_admin_human_qa_remediation",
+      "statement_count": 34,
+      "raw_md5": "3517e543d9c16efedbabc01d5596cb7d",
+      "lf_md5": "3517e543d9c16efedbabc01d5596cb7d"
+    },
+    {
+      "version": "20260915011500",
+      "name": "branch_admin_claim_throttle_replay_cleanup",
+      "statement_count": 3,
+      "raw_md5": "ef0021ac94ec06c228732a82ff66a605",
+      "lf_md5": "536f59f4fc06fb44a9c7b7496c23d2f3"
+    },
+    {
+      "version": "20260915012000",
+      "name": "branch_admin_capacity_report_followup",
+      "statement_count": 37,
+      "raw_md5": "1a00efbb7beb78d9bf30cbb8a5f4ca73",
+      "lf_md5": "1a00efbb7beb78d9bf30cbb8a5f4ca73"
+    },
+    {
+      "version": "20260915013000",
+      "name": "branch_admin_capacity_owner_fix",
+      "statement_count": 13,
+      "raw_md5": "8d5ffb9dabc59b1e78bf346cbf1513f5",
+      "lf_md5": "8d5ffb9dabc59b1e78bf346cbf1513f5"
+    },
+    {
+      "version": "20260915014000",
+      "name": "branch_admin_capacity_greatest_fix",
+      "statement_count": 10,
+      "raw_md5": "6764ba453324077ec786c045c9925f47",
+      "lf_md5": "6764ba453324077ec786c045c9925f47"
+    },
+    {
+      "version": "20260915015000",
+      "name": "branch_admin_capacity_branch_read_fix",
+      "statement_count": 10,
+      "raw_md5": "3485a213cb9aebe04e4b532651cf03ff",
+      "lf_md5": "3485a213cb9aebe04e4b532651cf03ff"
+    },
+    {
+      "version": "20260915016000",
+      "name": "branch_admin_capacity_estimate_status_fix",
+      "statement_count": 9,
+      "raw_md5": "d21cbb108ba81aecba7de53dd0b1e6c9",
+      "lf_md5": "d21cbb108ba81aecba7de53dd0b1e6c9"
+    },
+    {
+      "version": "20260915017000",
+      "name": "branch_admin_standard_pause_refresh",
+      "statement_count": 11,
+      "raw_md5": "de19488315b9b5ea72b8e0da304a3764",
+      "lf_md5": "de19488315b9b5ea72b8e0da304a3764"
+    },
+    {
+      "version": "20260915018000",
+      "name": "branch_admin_standard_pause_acl_fix",
+      "statement_count": 5,
+      "raw_md5": "6b15cf4b3d9be4d3630efa49af81962b",
+      "lf_md5": "6b15cf4b3d9be4d3630efa49af81962b"
+    },
+    {
+      "version": "20260915019000",
+      "name": "branch_admin_order_lane_projection_fix",
+      "statement_count": 11,
+      "raw_md5": "4368e9ba7c97f8d24c4b9c1d4231922a",
+      "lf_md5": "4368e9ba7c97f8d24c4b9c1d4231922a"
+    },
+    {
+      "version": "20260915020000",
+      "name": "branch_admin_dashboard_lane_projection_fix",
+      "statement_count": 10,
+      "raw_md5": "819aab037f2f0b64eb410f3e13da7684",
+      "lf_md5": "819aab037f2f0b64eb410f3e13da7684"
+    },
+    {
+      "version": "20260915020500",
+      "name": "bridge_guest_function_acl_replay",
+      "statement_count": 5,
+      "raw_md5": "290cd567b8cdf53a2f6a3c20a603597d",
+      "lf_md5": "290cd567b8cdf53a2f6a3c20a603597d"
+    },
+    {
+      "version": "20260916130000",
+      "name": "integrate_guest_session_upload_validation",
+      "statement_count": 138,
+      "raw_md5": "be3f1b58004373e34efd3e37f6d4e80d",
+      "lf_md5": "be3f1b58004373e34efd3e37f6d4e80d"
+    },
+    {
+      "version": "20260916130500",
+      "name": "rotate_guest_acl_replay_bridge",
+      "statement_count": 6,
+      "raw_md5": "46fda6f6abdcb2e90720d265a8598bcb",
+      "lf_md5": "46fda6f6abdcb2e90720d265a8598bcb"
+    },
+    {
+      "version": "20260916131000",
+      "name": "integrate_guest_analysis_configuration",
+      "statement_count": 351,
+      "raw_md5": "c549ce4d400fdcefeff09fc682386eaf",
+      "lf_md5": "c549ce4d400fdcefeff09fc682386eaf"
+    },
+    {
+      "version": "20260916131500",
+      "name": "cleanup_guest_acl_replay_bridge",
+      "statement_count": 5,
+      "raw_md5": "47a09e260e39e561c756e3807cdfcff4",
+      "lf_md5": "47a09e260e39e561c756e3807cdfcff4"
+    },
+    {
+      "version": "20260916132000",
+      "name": "restore_registered_colored_v4_paymongo_compatibility",
+      "statement_count": 13,
+      "raw_md5": "227a7db1fcd82e7d8009e8877f5664ce",
+      "lf_md5": "227a7db1fcd82e7d8009e8877f5664ce"
+    },
+    {
+      "version": "20260916133000",
+      "name": "restore_colored_etc_snapshot_compatibility",
+      "statement_count": 10,
+      "raw_md5": "940a02736e0f58a05814b1258c641e78",
+      "lf_md5": "940a02736e0f58a05814b1258c641e78"
+    },
+    {
+      "version": "20260919020000",
+      "name": "integrate_guest_payment_order_handoff",
+      "statement_count": 40,
+      "raw_md5": "24fc394e30fc1746f6449ff8c3e4da7d",
+      "lf_md5": "24fc394e30fc1746f6449ff8c3e4da7d"
+    },
+    {
+      "version": "20260919021000",
+      "name": "integrate_guest_order_tracking",
+      "statement_count": 19,
+      "raw_md5": "3df4e394d8865e0b4b3220b4f27976e9",
+      "lf_md5": "3df4e394d8865e0b4b3220b4f27976e9"
+    },
+    {
+      "version": "20260919022000",
+      "name": "integrate_guest_claim_release_completion",
+      "statement_count": 26,
+      "raw_md5": "fd2aacbafb4b6269ee1b53019531bd23",
+      "lf_md5": "fd2aacbafb4b6269ee1b53019531bd23"
+    },
+    {
+      "version": "20260919023000",
+      "name": "integrate_guest_abandoned_cleanup",
+      "statement_count": 32,
+      "raw_md5": "517e7d7d8800b0937eaef67eff2ca6fc",
+      "lf_md5": "517e7d7d8800b0937eaef67eff2ca6fc"
+    },
+    {
+      "version": "20260920033000",
+      "name": "isolate_bw_cost_engine_execution",
+      "statement_count": 43,
+      "raw_md5": "06f38994ee5a67f684541be32c0297c3",
+      "lf_md5": "06f38994ee5a67f684541be32c0297c3"
+    },
+    {
+      "version": "20260920210000",
+      "name": "isolate_colored_cost_engine_execution",
+      "statement_count": 46,
+      "raw_md5": "c1324878c28660f60d71242e531cb4c2",
+      "lf_md5": "c1324878c28660f60d71242e531cb4c2"
+    },
+    {
+      "version": "20260921110000",
+      "name": "bridge_production_file_acl_replay",
+      "statement_count": 6,
+      "raw_md5": "7c49515e58edf262b26dc4d36213d14d",
+      "lf_md5": "7c49515e58edf262b26dc4d36213d14d"
+    },
+    {
+      "version": "20260921120000",
+      "name": "guest_branch_admin_production_file_access",
+      "statement_count": 46,
+      "raw_md5": "0cc84564cd74b4a93736d78444c82488",
+      "lf_md5": "0cc84564cd74b4a93736d78444c82488"
+    },
+    {
+      "version": "20260921120500",
+      "name": "cleanup_production_file_acl_replay",
+      "statement_count": 5,
+      "raw_md5": "420ab96c82719a87a8d9b3af3fb91428",
+      "lf_md5": "420ab96c82719a87a8d9b3af3fb91428"
+    },
+    {
+      "version": "20260924120000",
+      "name": "optimize_guest_colored_analysis_result_read",
+      "statement_count": 12,
+      "raw_md5": "0890dec7f2aca4870ddbb7b292353847",
+      "lf_md5": "0890dec7f2aca4870ddbb7b292353847"
+    },
+    {
+      "version": "20260924130000",
+      "name": "isolate_registered_colored_cost_execution",
+      "statement_count": 19,
+      "raw_md5": "ca8a3dc0a26760f9bb7b0654e3e37877",
+      "lf_md5": "ca8a3dc0a26760f9bb7b0654e3e37877"
+    },
+    {
+      "version": "20260924140000",
+      "name": "isolate_guest_book_binding_configuration_execution",
+      "statement_count": 21,
+      "raw_md5": "d853447b9156661e393ae2616470958f",
+      "lf_md5": "d853447b9156661e393ae2616470958f"
+    },
+    {
+      "version": "20260925010000",
+      "name": "isolate_book_binding_commercial_execution",
+      "statement_count": 48,
+      "raw_md5": "0ff7e80b2e8aad82f68c7858747ecf49",
+      "lf_md5": "0ff7e80b2e8aad82f68c7858747ecf49"
+    },
+    {
+      "version": "20260925020000",
+      "name": "isolate_registered_bw_commercial_execution",
+      "statement_count": 20,
+      "raw_md5": "c0f61327e128eb3ca38eb85a4eb70e5c",
+      "lf_md5": "c0f61327e128eb3ca38eb85a4eb70e5c"
+    },
+    {
+      "version": "20260925030000",
+      "name": "isolate_photo_commercial_execution",
+      "statement_count": 49,
+      "raw_md5": "8ddf1396719bb56130cc7179913d2bcd",
+      "lf_md5": "8ddf1396719bb56130cc7179913d2bcd"
+    },
+    {
+      "version": "20260925040000",
+      "name": "restore_claim_token_encryption_compatibility",
+      "statement_count": 32,
+      "raw_md5": "e317e90b0cf6f07b1a2a1943efdbc657",
+      "lf_md5": "e317e90b0cf6f07b1a2a1943efdbc657"
+    },
+    {
+      "version": "20260926010000",
+      "name": "extend_registered_non_afa_active_order_cancellation",
+      "statement_count": 21,
+      "raw_md5": "98bb4d6dd698906fcb53492f0e7f7dd7",
+      "lf_md5": "98bb4d6dd698906fcb53492f0e7f7dd7"
+    },
+    {
+      "version": "20260928064538",
+      "name": "super_admin_branch_management",
+      "statement_count": 27,
+      "raw_md5": "995795b4f41a46db2a58baf0d44c2ca9",
+      "lf_md5": "995795b4f41a46db2a58baf0d44c2ca9"
+    },
+    {
+      "version": "20260928112459",
+      "name": "super_admin_staff_management",
+      "statement_count": 32,
+      "raw_md5": "96c2e05e0e34ed8b9caf75567b55720e",
+      "lf_md5": "96c2e05e0e34ed8b9caf75567b55720e"
+    },
+    {
+      "version": "20260928130000",
+      "name": "super_admin_global_configuration_management",
+      "statement_count": 146,
+      "raw_md5": "1568ec299997957e7a8a380c24941527",
+      "lf_md5": "fb5037b066688ef5f67792991889d855"
+    },
+    {
+      "version": "20260929010000",
+      "name": "super_admin_inventory_administration",
+      "statement_count": 40,
+      "raw_md5": "9922ec1c50163368075cbe18cb301958",
+      "lf_md5": "70c1c1b5e0ec09b87bb8a6c9960bb09c"
+    },
+    {
+      "version": "20260929020000",
+      "name": "super_admin_reporting_and_export",
+      "statement_count": 31,
+      "raw_md5": "f338ccbc843fe92a9d65e7853b391a5f",
+      "lf_md5": "f338ccbc843fe92a9d65e7853b391a5f"
+    },
+    {
+      "version": "20260929021000",
+      "name": "super_admin_reporting_acl_correction",
+      "statement_count": 15,
+      "raw_md5": "8739c34ebf748db085ae958c3ed193a1",
+      "lf_md5": "8739c34ebf748db085ae958c3ed193a1"
+    },
+    {
+      "version": "20260929022000",
+      "name": "super_admin_reporting_view_access_correction",
+      "statement_count": 10,
+      "raw_md5": "e6d869d912fa1d1b7948f04d1de8310d",
+      "lf_md5": "e6d869d912fa1d1b7948f04d1de8310d"
+    },
+    {
+      "version": "20260929023000",
+      "name": "super_admin_reporting_rls_dependency_correction",
+      "statement_count": 22,
+      "raw_md5": "f022f3354e2963b3d417afe6e666c263",
+      "lf_md5": "f022f3354e2963b3d417afe6e666c263"
+    },
+    {
+      "version": "20260929230000",
+      "name": "branch_admin_effective_standard_queue_projection",
+      "statement_count": 10,
+      "raw_md5": "4dd26fd14b023869fc76cad875796c52",
+      "lf_md5": "d47582a9c49204e4bcab3152919c538e"
+    },
+    {
+      "version": "20260930073000",
+      "name": "branch_admin_standard_queue_production_qa_correction",
+      "statement_count": 14,
+      "raw_md5": "6ec19ceefa0499b843481988e3c99116",
+      "lf_md5": "3bca9033a0e7c4602192e5790f628ccc"
+    },
+    {
+      "version": "20260930080000",
+      "name": "branch_admin_order_detail_queue_projection_correction",
+      "statement_count": 14,
+      "raw_md5": "6e0a677f3df3c1a079c88ef413bd6d9c",
+      "lf_md5": "dfb72175057c74119a2b014019c7ac71"
+    },
+    {
+      "version": "20260930090000",
+      "name": "branch_admin_standard_start_rls_visibility_correction",
+      "statement_count": 9,
+      "raw_md5": "aa25c7073e78c97ec89ffe11c7eb1391",
+      "lf_md5": "999748c12999ce23e545b101cc956898"
+    },
+    {
+      "version": "20260930100000",
+      "name": "guest_canonical_order_recovery",
+      "statement_count": 21,
+      "raw_md5": "e63b85578e670857a6be41e14f3b2d85",
+      "lf_md5": "94804888afb7f12248d9518e25cac144"
+    },
+    {
+      "version": "20260930152333",
+      "name": "customer_draft_file_removal",
+      "statement_count": 113,
+      "raw_md5": "027f3d1bfcdfc5c2384e07b0f806a037",
+      "lf_md5": "d0e6cf7475bc7f06675024d289995a09"
+    },
+    {
+      "version": "20261001120000",
+      "name": "normalize_services_service_role_acl",
+      "statement_count": 4,
+      "raw_md5": "ada71fdbfe9827617febecf95fc31de8",
+      "lf_md5": "ada71fdbfe9827617febecf95fc31de8"
+    },
+    {
+      "version": "20261001121000",
+      "name": "correct_lamination_integration",
+      "statement_count": 29,
+      "raw_md5": "0149257c9453818e6214f815c31e6cd5",
+      "lf_md5": "0149257c9453818e6214f815c31e6cd5"
+    },
+    {
+      "version": "20261001122000",
+      "name": "correct_tarpaulin_integration",
+      "statement_count": 16,
+      "raw_md5": "200b8ef1c01efa13d24ef71534c65b38",
+      "lf_md5": "200b8ef1c01efa13d24ef71534c65b38"
+    },
+    {
+      "version": "20261002120000",
+      "name": "extend_inventory_finishing_enum_contract",
+      "statement_count": 12,
+      "raw_md5": "b6a39af571dc041d07d91c2ec33182e4",
+      "lf_md5": "16eed915d3dba1d094b43e4dd4acb875"
+    },
+    {
+      "version": "20261002121000",
+      "name": "correct_inventory_finishing_semantics",
+      "statement_count": 325,
+      "raw_md5": "c4433098d8c90928867f2ac7d3f79f2b",
+      "lf_md5": "7c458d3208a83afe40ada25e77ddb7b1"
+    },
+    {
+      "version": "20261003120000",
+      "name": "extend_inventory_meter_unit",
+      "statement_count": 1,
+      "raw_md5": "56491ea01061e6bd7498490c0930fa1f",
+      "lf_md5": "f50ba2beecd192b05cce6647c888f639"
+    },
+    {
+      "version": "20261003121000",
+      "name": "correct_physical_inventory_units",
+      "statement_count": 117,
+      "raw_md5": "2b4b12ec58b3e30a93692578e1b4b868",
+      "lf_md5": "39637f9611287746775570983cb8cb95"
+    },
+    {
+      "version": "20261004120000",
+      "name": "v5_physical_ink_etc_defaults_correction",
+      "statement_count": 59,
+      "raw_md5": "48d5bc64aa2db2a44b34164b67cfdc0c",
+      "lf_md5": "e3a7dbd49045caac77883d93bd1c8eb5"
+    },
+    {
+      "version": "20261005120000",
+      "name": "create_public_shop_branding_view",
+      "statement_count": 5,
+      "raw_md5": "dad71c4575027110386593044f92790c",
+      "lf_md5": "dad71c4575027110386593044f92790c"
+    },
+    {
+      "version": "20261005180000",
+      "name": "tarpaulin_layout_design_instructions",
+      "statement_count": 13,
+      "raw_md5": "2529e1ddad5b3d722879594d8f172180",
+      "lf_md5": "7b92ae3171912ef05c69a74753e619e0"
+    },
+    {
+      "version": "20261005181000",
+      "name": "correct_tarpaulin_instruction_rpc_name",
+      "statement_count": 10,
+      "raw_md5": "039f8e2343c965be69946c4af55e7ce0",
+      "lf_md5": "ebb6300c9530e99a130429fbd43e329c"
+    },
+    {
+      "version": "20261005190000",
+      "name": "eliminate_application_40001_retry_hazards",
+      "statement_count": 110,
+      "raw_md5": "791afc788b1a706c964a8727f4bd8a7a",
+      "lf_md5": "afdb94e265a90f2fb95ac51170e10879"
+    },
+    {
+      "version": "20261005200000",
+      "name": "notification_read_contracts_and_staff_notifications",
+      "statement_count": 41,
+      "raw_md5": "11f923376d2cf1c99a8cacf9087f7e40",
+      "lf_md5": "9232b0603e33856436bbb349908f66b1"
+    },
+    {
+      "version": "20261005201000",
+      "name": "notification_event_generation",
+      "statement_count": 50,
+      "raw_md5": "0ac0e508ddd13c68e0f891bf6bb75d69",
+      "lf_md5": "9ecf9fcf0364eab192e92627e0584781"
+    },
+    {
+      "version": "20261006190000",
+      "name": "defense_guest_print_read_reliability",
+      "statement_count": 22,
+      "raw_md5": "a697f2030c438f531851a0b1e1df7a98",
+      "lf_md5": "48143ad1254d94d58121e4e0cd9e9156"
+    },
+    {
+      "version": "20261006191000",
+      "name": "defense_standard_workspace_read_reliability",
+      "statement_count": 22,
+      "raw_md5": "b1fd897b68e4d26435cbae1d3c69c819",
+      "lf_md5": "dd161ec73cb8e468e1e2abce5fed0a28"
+    },
+    {
+      "version": "20261007060000",
+      "name": "defense_guest_analysis_observation_reliability",
+      "statement_count": 12,
+      "raw_md5": "318a715bd83036393a7992032852941b",
+      "lf_md5": "e94d0f5020afbddae8404413cdab938c"
+    },
+    {
+      "version": "20261007080000",
+      "name": "integrate_branch_operating_hours_standard_etc",
+      "statement_count": 29,
+      "raw_md5": "91062bdac5a5c3921bdbe767f55759ae",
+      "lf_md5": "8a46ac7bbada9dceac4e386d8281c1d3"
+    },
+    {
+      "version": "20261008205709",
+      "name": "mr01_bw_v9_coverage_contract",
+      "statement_count": 38,
+      "raw_md5": "461ce4c4ded7936be320b7e90710835e",
+      "lf_md5": "026a1f1b129b96c362ea53934ff30f3b"
+    },
+    {
+      "version": "20261009082657",
+      "name": "mr01_commercial_policy_and_page_cost_identity",
+      "statement_count": 51,
+      "raw_md5": "c9a22692368ddc72377d345559fdfd84",
+      "lf_md5": "a1fc419935afbbd6cd1952ad4941d928"
+    },
+    {
+      "version": "20261009120000",
+      "name": "colored_v6_printed_pixel_coverage",
+      "statement_count": 57,
+      "raw_md5": "c2e12e6436addf26921ccc0ef600de4b",
+      "lf_md5": "1eea3c94793dabc1778fc1dcd8f5d48a"
+    },
+    {
+      "version": "20261010120000",
+      "name": "mr02_standardized_pricing_groups",
+      "statement_count": 21,
+      "raw_md5": "737937fbe71d4ea81274e34e4f9d1545",
+      "lf_md5": "6a9fa1bd6fea1fe55bdcab7a38588464"
+    },
+    {
+      "version": "20261010121000",
+      "name": "mr02_colored_v7_commercial_policy",
+      "statement_count": 72,
+      "raw_md5": "f22c383824a86853bbb82268af2e5e66",
+      "lf_md5": "16d8ed997636bdfff51019b7b15e2035"
+    },
+    {
+      "version": "20261010122000",
+      "name": "mr02_consistent_document_pricing_reads",
+      "statement_count": 12,
+      "raw_md5": "19da88b7b148b99b7e38f2081853f52e",
+      "lf_md5": "2a55bb3a34c1599d795756bc16f389e0"
+    },
+    {
+      "version": "20261010123000",
+      "name": "mr02_correct_registered_analysis_release",
+      "statement_count": 12,
+      "raw_md5": "361889801670d60ed685c03038813d79",
+      "lf_md5": "758d9b28a2b972411cfd89cf16858b5e"
+    },
+    {
+      "version": "20261010124000",
+      "name": "mr02_reject_null_paymongo_required_inputs",
+      "statement_count": 12,
+      "raw_md5": "0faa674b5b0ae37c671a49b5be4f32da",
+      "lf_md5": "c5bfaad9f6c6af79c569672f5be83a9f"
+    },
+    {
+      "version": "20261012115000",
+      "name": "mr08_preserve_mr02_protected_execution",
+      "statement_count": 18,
+      "raw_md5": "978e22419f021135bad25baac6c87165",
+      "lf_md5": "997ee2a4bf01cb45c19fbdc4d7365396"
+    },
+    {
+      "version": "20261012120000",
+      "name": "mr08_fixed_standard_capacity",
+      "statement_count": 10,
+      "raw_md5": "583eb41cddfd4fd80d262a47fff4ca6e",
+      "lf_md5": "fbec756b868ae426ab6377ca936b7baf"
+    },
+    {
+      "version": "20261012121000",
+      "name": "mr08_installment_authority",
+      "statement_count": 47,
+      "raw_md5": "c5c6cbb66a7a99e7a3105b0a46f1099f",
+      "lf_md5": "7f2c9348f4375a441637df5c89c411dd"
+    },
+    {
+      "version": "20261012122000",
+      "name": "mr08_payment_and_claim_contracts",
+      "statement_count": 45,
+      "raw_md5": "44bc28368316631240c86fc9c3a8d7b6",
+      "lf_md5": "4ce95213ce624bf7b29d472359ac1ebe"
+    },
+    {
+      "version": "20261012122500",
+      "name": "mr08_claim_closure_reason",
+      "statement_count": 1,
+      "raw_md5": "17c025eeae0cf903a92e83247e2a0d41",
+      "lf_md5": "04cada6a48529461d107398ca6863760"
+    },
+    {
+      "version": "20261012123000",
+      "name": "mr08_permanent_order_closure",
+      "statement_count": 31,
+      "raw_md5": "183ad7a265418319ed0b24e243819f30",
+      "lf_md5": "eeec3329fe28986bd20195fda229b4a9"
+    },
+    {
+      "version": "20261012124000",
+      "name": "mr08_tarpaulin_closure_and_receipt_routing",
+      "statement_count": 18,
+      "raw_md5": "884990624cd3fd47bc4267d61d07fc52",
+      "lf_md5": "cdaf432982b62f0227e94580849ee3e3"
+    },
+    {
+      "version": "20261012125000",
+      "name": "mr08_gross_receipt_report_semantics",
+      "statement_count": 24,
+      "raw_md5": "b2c664e92f762c0aa5798e54ae8bcb83",
+      "lf_md5": "76a33c429b17d735407961cea4857407"
+    },
+    {
+      "version": "20261012125100",
+      "name": "mr08_bulk_and_closed_order_projections",
+      "statement_count": 49,
+      "raw_md5": "ff7672fb5ed813ff54c00f00326f3b9b",
+      "lf_md5": "882f677059d3dea9c6acdd056866bccd"
+    },
+    {
+      "version": "20261012125200",
+      "name": "mr08_committed_arrangement_compatibility",
+      "statement_count": 12,
+      "raw_md5": "88b6b0c6afee087a2e03b5c6618fc129",
+      "lf_md5": "4f15828caa484c7a2d7fe3127a219520"
+    },
+    {
+      "version": "20261012125300",
+      "name": "mr08_activate_complete_financial_contract",
+      "statement_count": 10,
+      "raw_md5": "32091f917310edc04581070b5935740e",
+      "lf_md5": "d63fc1aef2ea645375974dfa32cc5902"
+    },
+    {
+      "version": "20261012130000",
+      "name": "mr08_super_admin_reporting_closed_at_privilege",
+      "statement_count": 12,
+      "raw_md5": "833dcd2aedf77a26ce50000a83bc73d2",
+      "lf_md5": "6c7df6aa4604c21f83b7fbe00fe8e917"
+    },
+    {
+      "version": "20261012131000",
+      "name": "mr08_super_admin_reporting_total_amount_privilege",
+      "statement_count": 13,
+      "raw_md5": "e7d6fca6ca0639b17b2a63ff424b22e3",
+      "lf_md5": "b942ca6a3985ecdb1ad0faaa70db1907"
+    },
+    {
+      "version": "20261012140000",
+      "name": "bound_protected_file_select_planning",
+      "statement_count": 138,
+      "raw_md5": "b3672c00e919b0722972f9a2bbda4003",
+      "lf_md5": "0b7d3f392c46826df31b6a8d01575f8d"
+    },
+    {
+      "version": "20261012141000",
+      "name": "preserve_protected_select_statement_snapshots",
+      "statement_count": 141,
+      "raw_md5": "16a625bb3c1955788d79df662476088f",
+      "lf_md5": "285c8cb008f01a9b796e9effa167043f"
+    },
+    {
+      "version": "20261013120000",
+      "name": "mr08_independent_closure_reason",
+      "statement_count": 27,
+      "raw_md5": "d9a046c9bb07aacf302cb131f39e7c9a",
+      "lf_md5": "5d59e64b964fa1144d4003182e6acadf"
+    },
+    {
+      "version": "20261013121000",
+      "name": "mr08_ready_only_balance_authority",
+      "statement_count": 21,
+      "raw_md5": "e873788d7a2013327e3e73665b942019",
+      "lf_md5": "78c33f6af30e877a567a74f70e0e94c6"
+    },
+    {
+      "version": "20261013122000",
+      "name": "mr08_retire_legacy_closure_admission",
+      "statement_count": 15,
+      "raw_md5": "8f10ef787ffd2fa5489f5ef6e734947c",
+      "lf_md5": "a7072e84f8215de69a91572c028225ca"
+    },
+    {
+      "version": "20261013123000",
+      "name": "mr02_colored_v8_accepting_contract",
+      "statement_count": 69,
+      "raw_md5": "300b9dd981a35f352dcfeb7c140d49b1",
+      "lf_md5": "b3bcb3867b56d4e9089fa17db4642f40"
+    },
+    {
+      "version": "20261013124000",
+      "name": "activate_colored_v8_commercial_policy",
+      "statement_count": 14,
+      "raw_md5": "c3c66442bb7e9c620c7d575a42455d5a",
+      "lf_md5": "2dffe4448afbcd1a394c83cd8dafa788"
+    },
+    {
+      "version": "20261013125000",
+      "name": "mr08_provider_proven_successful_attempt_finality",
+      "statement_count": 18,
+      "raw_md5": "905a118ab3f817328e2644cd7b76da35",
+      "lf_md5": "945754ae6094b4807013d312752c5a1c"
+    },
+    {
+      "version": "20261013130000",
+      "name": "mr08_simplify_counter_balance_after_pending_checkout",
+      "statement_count": 16,
+      "raw_md5": "59d117a3145190b974e635d1d9b3ff2f",
+      "lf_md5": "c96133b956ee52491b8b7f5e99baf79c"
+    },
+    {
+      "version": "20261014120000",
+      "name": "mr08_admin_cancellation_reporting_queue_correction",
+      "statement_count": 56,
+      "raw_md5": "42ed47ce66339b02455490430dcb494c",
+      "lf_md5": "42ed47ce66339b02455490430dcb494c"
+    },
+    {
+      "version": "20261014130000",
+      "name": "admin_cancelled_orders_reporting_read",
+      "statement_count": 21,
+      "raw_md5": "f985142f25c8b05f27f9089697bb71ce",
+      "lf_md5": "c76ffc86b4677154bb71cb27f9387f72"
+    },
+    {
+      "version": "20261018220000",
+      "name": "fix_walk_in_colored_release_visibility",
+      "statement_count": 19,
+      "raw_md5": "4e7fee1e83e5926e6400d3921b2bc1d5",
+      "lf_md5": "3a3d7bb696dddc329325b73381614fce"
+    },
+    {
+      "version": "20261020232100",
+      "name": "mr03_units_and_permissions",
+      "statement_count": 17,
+      "raw_md5": "5a4bfd803e9bdfdb6b1a8edeacbd5e64",
+      "lf_md5": "a3d23998d78de63f7c9ddc35e3797b0d"
+    },
+    {
+      "version": "20261020232101",
+      "name": "mr03_legacy_restock_item_lock",
+      "statement_count": 27,
+      "raw_md5": "56e3eac268942091e8193d80fc6b1e57",
+      "lf_md5": "821abd45eab14637f75579a840bb3ee2"
+    },
+    {
+      "version": "20261020232102",
+      "name": "mr03_threshold_selected_unit",
+      "statement_count": 25,
+      "raw_md5": "2c3c6a7ac8e30371861563aec79eb833",
+      "lf_md5": "5ce7909a52fac2b5d68646c06dbca8b9"
+    },
+    {
+      "version": "20261020232103",
+      "name": "mr04_interbranch_transfer_contract",
+      "statement_count": 5,
+      "raw_md5": "dc5067ec5c60541f9572b24811d7a630",
+      "lf_md5": "dc5067ec5c60541f9572b24811d7a630"
+    },
+    {
+      "version": "20261020232104",
+      "name": "mr04_interbranch_requests_and_settlement_corrected",
+      "statement_count": 94,
+      "raw_md5": "dad96fba360740f1924b4c88e5a4bd39",
+      "lf_md5": "8f6d2f45f7d1bff1f30dd4ed3b505ee4"
+    },
+    {
+      "version": "20261020232105",
+      "name": "mr04_transfer_security_and_item_lock_correction",
+      "statement_count": 9,
+      "raw_md5": "b1b33950c9fdde10244fc66d4c758fff",
+      "lf_md5": "caab723a67681b59d60e238f2b459ab4"
+    },
+    {
+      "version": "20261020232106",
+      "name": "mr04_transfer_notification_contract",
+      "statement_count": 19,
+      "raw_md5": "ec1384853c407ec1fd9091d475683075",
+      "lf_md5": "b97c7c4ecef4a5961f32789289a8d4b3"
+    },
+    {
+      "version": "20261020232107",
+      "name": "mr04_atomic_fulfiller_decision",
+      "statement_count": 17,
+      "raw_md5": "461ef00ecffd7f47bf788f45085dd681",
+      "lf_md5": "4e49e5de1d1aa21aadf6b0585031eedd"
+    },
+    {
+      "version": "20261020232108",
+      "name": "mr04_full_approval_only_atomic_decision",
+      "statement_count": 22,
+      "raw_md5": "d529eb5b7bdc098472b99bc7fcec3578",
+      "lf_md5": "22a776cac17f5b2c196da4dd91f89841"
+    },
+    {
+      "version": "20261020232109",
+      "name": "mr04_request_created_notifications",
+      "statement_count": 21,
+      "raw_md5": "8d201600c62eb5a5843db5b84407b35d",
+      "lf_md5": "d7f7c53bd885e7b89a8e8cdce10e4e0a"
+    },
+    {
+      "version": "20261020232110",
+      "name": "mr04_request_remarks_and_decision_notifications",
+      "statement_count": 24,
+      "raw_md5": "43f05f88ff6e4caea26044ffd7d5c1f3",
+      "lf_md5": "21d79de1a021d940c616a5fea84ec2e0"
+    },
+    {
+      "version": "20261020232111",
+      "name": "mr05_private_broadcast_invalidations",
+      "statement_count": 52,
+      "raw_md5": "2edce32acaf4164240ca8ab6eafc6bed",
+      "lf_md5": "c5cf9c616faf359e1564c3ff57c9cb1b"
+    },
+    {
+      "version": "20261020232112",
+      "name": "mr05_broadcast_emitter_insert_authority",
+      "statement_count": 8,
+      "raw_md5": "6095f1f98d8924a4763c35dbd3c1a51e",
+      "lf_md5": "5b3c80a2b36d8a46f7f81e3c6e34d687"
+    },
+    {
+      "version": "20261020232113",
+      "name": "mr05_notification_broadcast",
+      "statement_count": 35,
+      "raw_md5": "2b670cdeab9355f1b6dc99c065b08dd6",
+      "lf_md5": "6e2d0e84ba5e92918fe8a38c55d83dda"
+    },
+    {
+      "version": "20261020232114",
+      "name": "mr05_guest_public_acl_precondition",
+      "statement_count": 26,
+      "raw_md5": "151c2edb3b61df2addd6b7e18e26ce2e",
+      "lf_md5": "151c2edb3b61df2addd6b7e18e26ce2e"
+    },
+    {
+      "version": "20261020232115",
+      "name": "mr05_guest_order_broadcast",
+      "statement_count": 40,
+      "raw_md5": "d57e87a50b22c0002b4899c4e3f19d71",
+      "lf_md5": "20c7c5966f7af8cd7f16e099396a2f5d"
+    },
+    {
+      "version": "20261026014455",
+      "name": "extend_managed_guest_eventual_retry",
+      "statement_count": 1,
+      "raw_md5": "9ca60feabc1d905ca712c67623fcf7af",
+      "lf_md5": "9ca60feabc1d905ca712c67623fcf7af"
+    },
+    {
+      "version": "20261026014505",
+      "name": "extend_legacy_and_orphan_eventual_cleanup",
+      "statement_count": 1,
+      "raw_md5": "fa64b0738db2bace077d8cb89ed1fb61",
+      "lf_md5": "fa64b0738db2bace077d8cb89ed1fb61"
+    },
+    {
+      "version": "20261026022757",
+      "name": "cp03a_unified_queue_handoff",
+      "statement_count": 1,
+      "raw_md5": "cc9f3c7cef0ec4c5b9f4fbf47140ddcd",
+      "lf_md5": "cc9f3c7cef0ec4c5b9f4fbf47140ddcd"
+    },
+    {
+      "version": "20261026023518",
+      "name": "cp03a_bridge_restricted_columns",
+      "statement_count": 1,
+      "raw_md5": "d1f8af46ce845f3c41d9380efec1f51a",
+      "lf_md5": "d1f8af46ce845f3c41d9380efec1f51a"
+    },
+    {
+      "version": "20261026035700",
+      "name": "cp03a_integrated_legacy_admission",
+      "statement_count": 1,
+      "raw_md5": "4074798a9d724cd7127a02002547efe0",
+      "lf_md5": "4074798a9d724cd7127a02002547efe0"
+    },
+    {
+      "version": "20261026041524",
+      "name": "cp03a_record_verified_physical_absence",
+      "statement_count": 1,
+      "raw_md5": "633e6320f83161fac220ba5e66d00bff",
+      "lf_md5": "633e6320f83161fac220ba5e66d00bff"
+    },
+    {
+      "version": "20261026042102",
+      "name": "cp03a_avoid_repeated_legacy_catalog_scans",
+      "statement_count": 1,
+      "raw_md5": "8651625dbe66a42fb8e44264bda29259",
+      "lf_md5": "8651625dbe66a42fb8e44264bda29259"
+    },
+    {
+      "version": "20261130010000",
+      "name": "correct_universal_branch_operating_hours",
+      "statement_count": 9,
+      "raw_md5": "8eeadeb7f4667f9ea5f81ccff2fce4d7",
+      "lf_md5": "8eeadeb7f4667f9ea5f81ccff2fce4d7"
+    },
+    {
+      "version": "20261130020000",
+      "name": "prepare_abandoned_draft_sessions",
+      "statement_count": 98,
+      "raw_md5": "34b92ef381c721131ae51853f7ac37c8",
+      "lf_md5": "34b92ef381c721131ae51853f7ac37c8"
+    },
+    {
+      "version": "20261130030000",
+      "name": "prepare_abandoned_draft_cleanup_queue",
+      "statement_count": 69,
+      "raw_md5": "0d0f77361b1851b8b347efe3594525a4",
+      "lf_md5": "0d0f77361b1851b8b347efe3594525a4"
+    },
+    {
+      "version": "20261130040000",
+      "name": "prepare_exclusive_draft_writers",
+      "statement_count": 73,
+      "raw_md5": "09a8fa62fddf64f6a24054e480f3a0e9",
+      "lf_md5": "744aff160da5aff645819dc8fa5d47ca"
+    },
+    {
+      "version": "20261130050000",
+      "name": "reconcile_managed_draft_object_identities",
+      "statement_count": 58,
+      "raw_md5": "715499ad86b902c8c50ead1c19876f2f",
+      "lf_md5": "230d10569df6391f183d3a5e386b6a79"
+    },
+    {
+      "version": "20261130060000",
+      "name": "prepare_exact_orphan_attempt_cleanup",
+      "statement_count": 28,
+      "raw_md5": "dbe1ca6fc5e74dbcd2b9b8d17a45fda6",
+      "lf_md5": "dbe1ca6fc5e74dbcd2b9b8d17a45fda6"
+    },
+    {
+      "version": "20261130070000",
+      "name": "prepare_abandoned_draft_reconciliation",
+      "statement_count": 35,
+      "raw_md5": "b4817e460a51e26630044286e75ef194",
+      "lf_md5": "b4817e460a51e26630044286e75ef194"
+    },
+    {
+      "version": "20261130080000",
+      "name": "bind_managed_storage_receipt_versions",
+      "statement_count": 24,
+      "raw_md5": "328aa8ba850d427f2b077b8274a8a502",
+      "lf_md5": "328aa8ba850d427f2b077b8274a8a502"
+    },
+    {
+      "version": "20261130090000",
+      "name": "extend_reconciliation_schedule_readiness",
+      "statement_count": 14,
+      "raw_md5": "7ff576e00b67fbd0e3af4c386815cc08",
+      "lf_md5": "7ff576e00b67fbd0e3af4c386815cc08"
+    },
+    {
+      "version": "20261130100000",
+      "name": "prepare_daily_managed_catalog_scan",
+      "statement_count": 44,
+      "raw_md5": "6f79fa92077e93ab4292eab577e16691",
+      "lf_md5": "e2be1537834f8e529ac8efa3f9c16b4f"
+    },
+    {
+      "version": "20261130110000",
+      "name": "prepare_storage_api_eventual_cleanup",
+      "statement_count": 47,
+      "raw_md5": "1772bd0b35f7c1a62b47f5b16f458292",
+      "lf_md5": "480065e0f47af6c70080567c7af3b3ac"
+    },
+    {
+      "version": "20261130120000",
+      "name": "complete_operational_storage_cleanup",
+      "statement_count": 25,
+      "raw_md5": "10e63d337baac1b2474382e0f40eefad",
+      "lf_md5": "10e63d337baac1b2474382e0f40eefad"
+    },
+    {
+      "version": "20261130130000",
+      "name": "add_bounded_historical_qa_cleanup",
+      "statement_count": 60,
+      "raw_md5": "0dc1445c88bcc7189e782da54561a1c4",
+      "lf_md5": "e9a006e2d6ced917dc07fcad2ca88a0b"
+    },
+    {
+      "version": "20261130140000",
+      "name": "cp03a_protected_guest_schedule_readiness",
+      "statement_count": 13,
+      "raw_md5": "da4c42250a7c0fcf7bdbe24c6067c616",
+      "lf_md5": "cb75da46a2a7e5936f1adbb776ae5931"
+    },
+    {
+      "version": "20261130150000",
+      "name": "cp03a_resolved_write_schedule_readiness",
+      "statement_count": 13,
+      "raw_md5": "a2885e5a4bab10f150fd65ee1f1e9f48",
+      "lf_md5": "a2885e5a4bab10f150fd65ee1f1e9f48"
+    },
+    {
+      "version": "20261130160000",
+      "name": "cp03a_final_scheduler_readiness",
+      "statement_count": 13,
+      "raw_md5": "b30a8854a5f3daf14ecab09649e8b464",
+      "lf_md5": "b30a8854a5f3daf14ecab09649e8b464"
+    },
+    {
+      "version": "20261130170000",
+      "name": "cp03a_exclusive_legacy_writer_boundary",
+      "statement_count": 21,
+      "raw_md5": "e96ee0361a2ea18788dbc05064c0f022",
+      "lf_md5": "95b8f8acb481a1a108dd7fd4ce4b7db7"
+    },
+    {
+      "version": "20261130190000",
+      "name": "eventual_abandoned_cleanup_retry",
+      "statement_count": 1,
+      "raw_md5": "bafa9f4115d2695d65e54803a1c325cf",
+      "lf_md5": "bafa9f4115d2695d65e54803a1c325cf"
+    },
+    {
+      "version": "20261201010000",
+      "name": "manual_origin_and_draft_creation",
+      "statement_count": 44,
+      "raw_md5": "280a50609ba9bee95ef58b5d617d17f8",
+      "lf_md5": "280a50609ba9bee95ef58b5d617d17f8"
+    },
+    {
+      "version": "20261201020000",
+      "name": "manual_active_draft_continuity",
+      "statement_count": 22,
+      "raw_md5": "0d952e77689a7b3a2f467fcfcdae99da",
+      "lf_md5": "0d952e77689a7b3a2f467fcfcdae99da"
+    },
+    {
+      "version": "20261201021000",
+      "name": "manual_terminal_authority",
+      "statement_count": 51,
+      "raw_md5": "62cee8e45ca836360e2a40151e125351",
+      "lf_md5": "62cee8e45ca836360e2a40151e125351"
+    },
+    {
+      "version": "20261201030000",
+      "name": "manual_managed_writer",
+      "statement_count": 49,
+      "raw_md5": "2bfd5899e6e77fc41c01948f0de7fe26",
+      "lf_md5": "2bfd5899e6e77fc41c01948f0de7fe26"
+    },
+    {
+      "version": "20261201040000",
+      "name": "manual_upload_capabilities",
+      "statement_count": 40,
+      "raw_md5": "86cf4eca60a793cea18a235688270997",
+      "lf_md5": "86cf4eca60a793cea18a235688270997"
+    },
+    {
+      "version": "20261201041000",
+      "name": "manual_capability_writer_fence",
+      "statement_count": 27,
+      "raw_md5": "fb9947913ecc993aae434c0aeec122e7",
+      "lf_md5": "fb9947913ecc993aae434c0aeec122e7"
+    },
+    {
+      "version": "20261201042000",
+      "name": "manual_upload_link_redisplay",
+      "statement_count": 23,
+      "raw_md5": "e3eae0c9011d6a568637acd9c2224a15",
+      "lf_md5": "c99925a66dfb3c0fd3c3a8498bdb47a7"
+    },
+    {
+      "version": "20261201050000",
+      "name": "manual_service_adapters",
+      "statement_count": 175,
+      "raw_md5": "da20ec5d903727127974e4aa6c69de8f",
+      "lf_md5": "da20ec5d903727127974e4aa6c69de8f"
+    },
+    {
+      "version": "20261201060000",
+      "name": "manual_counter_confirmation",
+      "statement_count": 39,
+      "raw_md5": "3ef61088020a1d8f93970e7cd8bf395a",
+      "lf_md5": "3ef61088020a1d8f93970e7cd8bf395a"
+    },
+    {
+      "version": "20261201070000",
+      "name": "manual_production_and_retention",
+      "statement_count": 73,
+      "raw_md5": "aaac70b646244a3636c90743886434b4",
+      "lf_md5": "aaac70b646244a3636c90743886434b4"
+    },
+    {
+      "version": "20261201080000",
+      "name": "manual_origin_reporting",
+      "statement_count": 28,
+      "raw_md5": "ac3ce74893b20ec04ec9824fb6d087bb",
+      "lf_md5": "ac3ce74893b20ec04ec9824fb6d087bb"
+    },
+    {
+      "version": "20261201090000",
+      "name": "manual_draft_invalidation",
+      "statement_count": 30,
+      "raw_md5": "02f8ef6edd4a7fa29ec7b505172f4212",
+      "lf_md5": "02f8ef6edd4a7fa29ec7b505172f4212"
+    },
+    {
+      "version": "20261201100000",
+      "name": "manual_counter_gcash_acceptance",
+      "statement_count": 5,
+      "raw_md5": "82f6ae510a1907d551ec75797749e66f",
+      "lf_md5": "82f6ae510a1907d551ec75797749e66f"
+    },
+    {
+      "version": "20261201110000",
+      "name": "mr08_bulk_only_order_cancellation",
+      "statement_count": 5,
+      "raw_md5": "d8430af6b0e664ece75bde320f7c039d",
+      "lf_md5": "d8430af6b0e664ece75bde320f7c039d"
+    },
+    {
+      "version": "20261201111000",
+      "name": "repair_notification_trigger_helper_execute",
+      "statement_count": 1,
+      "raw_md5": "0c3bd722db02f8c51481ee59f50b157b",
+      "lf_md5": "0c3bd722db02f8c51481ee59f50b157b"
+    },
+    {
+      "version": "20261201111500",
+      "name": "registered_customer_analysis_status_observation",
+      "statement_count": 1,
+      "raw_md5": "f0b382c588f8d32b3ae907cd845b1735",
+      "lf_md5": "f0b382c588f8d32b3ae907cd845b1735"
+    },
+    {
+      "version": "20261201120000",
+      "name": "six_corrections_thresholds_and_staff_replacement",
+      "statement_count": 63,
+      "raw_md5": "d4c7a6651b28fcd6df8ca61aa198d69c",
+      "lf_md5": "cf5acb3d0a04d00c39b264ecfca2e363"
+    },
+    {
+      "version": "20261201121000",
+      "name": "six_corrections_staff_onboarding",
+      "statement_count": 57,
+      "raw_md5": "20a3a033c46f301879b34173428722d9",
+      "lf_md5": "9a7e3aaaa21c75532433fb5ed7b9624c"
+    },
+    {
+      "version": "20261201122000",
+      "name": "six_corrections_sequential_ink_bottles",
+      "statement_count": 59,
+      "raw_md5": "a48357c8efc456de19e397bfa31c5afb",
+      "lf_md5": "a48357c8efc456de19e397bfa31c5afb"
+    },
+    {
+      "version": "20261201130000",
+      "name": "seven_corrections_package_tracking",
+      "statement_count": 1,
+      "raw_md5": "c05937e8a6fe2ac04c3d368c9427c31f",
+      "lf_md5": "c05937e8a6fe2ac04c3d368c9427c31f"
+    },
+    {
+      "version": "20261201131000",
+      "name": "seven_corrections_staff_authorization",
+      "statement_count": 1,
+      "raw_md5": "1f48dc1e3b6da4197637db55c20822f3",
+      "lf_md5": "1f48dc1e3b6da4197637db55c20822f3"
+    },
+    {
+      "version": "20261201140000",
+      "name": "six_post_deployment_qa",
+      "statement_count": 1,
+      "raw_md5": "762c977767c0a4c97b4a286254867046",
+      "lf_md5": "762c977767c0a4c97b4a286254867046"
+    },
+    {
+      "version": "20261201150000",
+      "name": "photo_paper_physical_tracking",
+      "statement_count": 45,
+      "raw_md5": "4e03d13972ac632ce5f7a175694a9c70",
+      "lf_md5": "4e03d13972ac632ce5f7a175694a9c70"
+    },
+    {
+      "version": "20261201151000",
+      "name": "photo_paper_observed_counts",
+      "statement_count": 24,
+      "raw_md5": "e8aac85f7b6368d456f8d4f8bf3afe37",
+      "lf_md5": "a1c06598c5890ceac18cccde4496fbae"
+    },
+    {
+      "version": "20261201152000",
+      "name": "photo_paper_trusted_whole_sheet_restocks",
+      "statement_count": 13,
+      "raw_md5": "94cadb7a9923c3db20d234c67997cf5e",
+      "lf_md5": "c291270edb3c091cf4a764445b3cc473"
+    },
+    {
+      "version": "20261201160000",
+      "name": "trusted_file_retention",
+      "statement_count": 1,
+      "raw_md5": "7722023156bc76db3307811e73a98159",
+      "lf_md5": "7722023156bc76db3307811e73a98159"
+    },
+    {
+      "version": "20261201161000",
+      "name": "manual_absolute_deadline_authority",
+      "statement_count": 1,
+      "raw_md5": "fd77d85f75634bad19cc2e3803f91205",
+      "lf_md5": "fd77d85f75634bad19cc2e3803f91205"
+    },
+    {
+      "version": "20261201162000",
+      "name": "backend_performance_reliability",
+      "statement_count": 1,
+      "raw_md5": "58b0b4795ed6e4532362cebe11f86959",
+      "lf_md5": "58b0b4795ed6e4532362cebe11f86959"
+    },
+    {
+      "version": "20261201163000",
+      "name": "retention_registered_payment_parent_lock",
+      "statement_count": 1,
+      "raw_md5": "f5b3a7e5eec0fc962f19a3ae91cbc631",
+      "lf_md5": "f5b3a7e5eec0fc962f19a3ae91cbc631"
+    },
+    {
+      "version": "20261201164000",
+      "name": "retention_registered_creation_deadline_compatibility",
+      "statement_count": 1,
+      "raw_md5": "755f9c6b55bfd3328e65601428d29dd6",
+      "lf_md5": "755f9c6b55bfd3328e65601428d29dd6"
+    },
+    {
+      "version": "20261201165000",
+      "name": "retention_cancellation_logical_closure",
+      "statement_count": 1,
+      "raw_md5": "b97edc445794707d4ce9b90657a38fb0",
+      "lf_md5": "b97edc445794707d4ce9b90657a38fb0"
+    },
+    {
+      "version": "20261201165100",
+      "name": "retention_cancellation_worker_retirement",
+      "statement_count": 1,
+      "raw_md5": "b47e107ac32ce8c784141385e75b0e35",
+      "lf_md5": "b47e107ac32ce8c784141385e75b0e35"
+    },
+    {
+      "version": "20261201165200",
+      "name": "retention_legacy_removal_quarantine",
+      "statement_count": 1,
+      "raw_md5": "322e4460e6c5c2324b3c428685e294c7",
+      "lf_md5": "322e4460e6c5c2324b3c428685e294c7"
+    },
+    {
+      "version": "20261201165300",
+      "name": "correct_orphan_due_record_alias",
+      "statement_count": 1,
+      "raw_md5": "058c611563898f2097a22e76c3516d91",
+      "lf_md5": "058c611563898f2097a22e76c3516d91"
+    },
+    {
+      "version": "20261201165400",
+      "name": "production_stability_analysis_reader",
+      "statement_count": 1,
+      "raw_md5": "7d16f72b673949f9159ed5cae74bff50",
+      "lf_md5": "7d16f72b673949f9159ed5cae74bff50"
+    },
+    {
+      "version": "20261201165500",
+      "name": "production_stability_configuration_reads",
+      "statement_count": 1,
+      "raw_md5": "6539535edc6b3246dd4a38ef7eb61d74",
+      "lf_md5": "6539535edc6b3246dd4a38ef7eb61d74"
+    },
+    {
+      "version": "20261201165700",
+      "name": "production_stability_registered_configuration_analysis_rls",
+      "statement_count": 1,
+      "raw_md5": "706e445764d55da7567225b5e5be08b3",
+      "lf_md5": "706e445764d55da7567225b5e5be08b3"
+    },
+    {
+      "version": "20261201165900",
+      "name": "production_stability_completion_plan_reuse",
+      "statement_count": 1,
+      "raw_md5": "4ce0ab1986bfee6c6eec9548d35694a7",
+      "lf_md5": "4ce0ab1986bfee6c6eec9548d35694a7"
+    },
+    {
+      "version": "20261201170000",
+      "name": "claim_release_managed_receipt_visibility",
+      "statement_count": 1,
+      "raw_md5": "336900c0a236da5f0fa06609d49ba8be",
+      "lf_md5": "336900c0a236da5f0fa06609d49ba8be"
+    },
+    {
+      "version": "20261201171000",
+      "name": "afa_request_driven_event_dispatch",
+      "statement_count": 38,
+      "raw_md5": "1750c3ddad601c7c85ea8b76e0bd7da3",
+      "lf_md5": "c58552252d19d76759b3792e0bdae1ed"
+    },
+    {
+      "version": "20261201171500",
+      "name": "automatic_cleaner_compatibility",
+      "statement_count": 31,
+      "raw_md5": "f5668c36116dd25c7125f19cc4880176",
+      "lf_md5": "f5668c36116dd25c7125f19cc4880176"
+    },
+    {
+      "version": "20261201172000",
+      "name": "handoff_legacy_managed_orphans",
+      "statement_count": 20,
+      "raw_md5": "d5d1206bc93d6e517daa5770d4efa5f7",
+      "lf_md5": "d5d1206bc93d6e517daa5770d4efa5f7"
+    },
+    {
+      "version": "20261201173000",
+      "name": "tarpaulin_revision_retention",
+      "statement_count": 19,
+      "raw_md5": "0bc945aeb5008fff342c723c7975d47a",
+      "lf_md5": "0bc945aeb5008fff342c723c7975d47a"
+    },
+    {
+      "version": "20261201174000",
+      "name": "correct_legacy_path_due_record_alias",
+      "statement_count": 15,
+      "raw_md5": "78fff5bc44a93fa19a3e11cf4bf68f82",
+      "lf_md5": "78fff5bc44a93fa19a3e11cf4bf68f82"
+    },
+    {
+      "version": "20261201175000",
+      "name": "three_controlled_corrections",
+      "statement_count": 1,
+      "raw_md5": "65e90dd2d5e2a0f33a5f15f196787b98",
+      "lf_md5": "65e90dd2d5e2a0f33a5f15f196787b98"
+    },
+    {
+      "version": "20261201175100",
+      "name": "three_corrections_private_uuid_v5_adapter",
+      "statement_count": 1,
+      "raw_md5": "de95608a13599e63e7d98a8787ea0105",
+      "lf_md5": "de95608a13599e63e7d98a8787ea0105"
+    },
+    {
+      "version": "20261201175200",
+      "name": "retention_retired_identity_exclusion",
+      "statement_count": 13,
+      "raw_md5": "6f8048de6914f18af01bd3b31d34260f",
+      "lf_md5": "79a8cb71f034f14a24b5424637b926c7"
+    },
+    {
+      "version": "20261201175500",
+      "name": "branch_admin_reporting_bounded_scans",
+      "statement_count": 12,
+      "raw_md5": "274ee1eb151c777d2fd6c2a5ff111f3d",
+      "lf_md5": "a013d3e44adfd995b242137fad01ed78"
+    },
+    {
+      "version": "20261201180000",
+      "name": "notification_mark_all_read",
+      "statement_count": 15,
+      "raw_md5": "7e2a49bca982fb4aed3acff4315b038f",
+      "lf_md5": "ab5218ec3136fcaf61f1c6c93d6933e2"
+    },
+    {
+      "version": "20261201181000",
+      "name": "branch_aware_safe_transfer_bounds",
+      "statement_count": 26,
+      "raw_md5": "80122b33f8b7ca294de927c5f39eec35",
+      "lf_md5": "5aed3bc909b797ceb47a5411ba2370e0"
+    },
+    {
+      "version": "20261201181100",
+      "name": "evidence_backed_package_adjustment",
+      "statement_count": 17,
+      "raw_md5": "a1e72ba97e170a086662e13fbe87e9d9",
+      "lf_md5": "06b26db887aa040bdc9cebfbd4c358a4"
+    },
+    {
+      "version": "20261201181200",
+      "name": "stock_request_and_package_authorization",
+      "statement_count": 19,
+      "raw_md5": "563609a030aadefdf6bd231a0066bb87",
+      "lf_md5": "cfa18202db8d0fb9b9622e7053822ff4"
+    }
+  ]
+}

@@ -88,6 +88,7 @@ export function PhysicalPackageDispatch({
         <input type="hidden" name="transfer_id" value={transferId} />
         <input type="hidden" name="quantity" value={quantity} />
         <input type="hidden" name="physical_selection" value={JSON.stringify(selection)} />
+        <input type="hidden" name="source_version" value={choices.version} />
         {choices.batches.map(batch => {
           const current = entries[batch.batch_id] ?? { unopened: '0', opened_base: '0' }
           return <fieldset key={batch.batch_id} className="space-y-2 rounded-md border border-slate-200 bg-white p-3">

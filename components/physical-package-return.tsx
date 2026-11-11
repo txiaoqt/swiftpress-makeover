@@ -19,7 +19,7 @@ type Group = { id: number; unopened: boolean; capacity: string; remaining: strin
 function units4(value: string): bigint {
   if (!decimal.test(value)) throw Error('Invalid physical base units.')
   const [whole, fraction = ''] = value.split('.')
-  return BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, '0'))
+  return BigInt(whole) * BigInt(10000) + BigInt(fraction.padEnd(4, '0'))
 }
 
 export function PhysicalPackageReturn({ transferId, operationKey }: {
@@ -79,7 +79,7 @@ export function PhysicalPackageReturn({ transferId, operationKey }: {
   if (available && validQuantity && validGroups) {
     try {
       const total = rows.reduce((sum, group) =>
-        sum + units4(group.remaining) * BigInt(group.count), 0n)
+        sum + units4(group.remaining) * BigInt(group.count), BigInt(0))
       // This is exact 4-decimal base-unit reconciliation, never a
       // guessed floor/remainder of paper packages.
       balancesMatch = total === units4(String(available.stockBalance)) +

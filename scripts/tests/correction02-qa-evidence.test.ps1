@@ -84,3 +84,42 @@ if ($bad.Valid -or @($bad.Errors | Where-Object { $_ -match '^UNKNOWN VERSION' }
   throw 'Unknown migration version must be rejected.'
 }
 Write-Host 'PASS: real 284-record QA shape, nullable name, timestamp aliases, hash/name/version drift.'
+
+
+# Reproduce the real forensic failure from the operator's first QA upload:
+# one JSON line representing many records must EXPAND into actual records.
+$sha1='0123456789abcdef0123456789abcdef'
+$sha2='fedcba9876543210fedcba9876543210'
+$forensicRows=@()
+for ($i=1; $i -le 284; $i++) {
+  $v = '2026120' + ('{0:D7}' -f $i)
+  $forensicRows += [pscustomobject]@{
+    version=$v; name="fixture_$i"; raw=$sha1; lf=$sha2; sha=@($sha1,$sha2)
+  }
+}
+$json=(ConvertTo-Json -InputObject @($forensicRows) -Depth 8 -Compress)
+$decoded=@(ConvertFrom-Correction02ForensicRows -OutputLines @($json) -ExpectedCount 284 -Context 'synthetic 284 records')
+if ($decoded.Count -ne 284 -or $decoded[0].version -cne '20261200000001' -or
+    $decoded[283].version -cne '20261200000284' -or
+    $decoded[283].sha.Count -ne 2) {
+  throw "Forensic 284-item JSON array decoded incorrectly: count=$($decoded.Count)"
+}
+$singleJson=ConvertTo-Json -InputObject @($forensicRows[0]) -Depth 8 -Compress
+$one=@(ConvertFrom-Correction02ForensicRows -OutputLines @($singleJson) -ExpectedCount 1 -Context 'single-row fixture')
+if ($one.Count -ne 1 -or $one[0].version -cne '20261200000001') {
+  throw 'One-row forensic fixture decoded incorrectly.'
+}
+$forensicInvalid=@(
+  @('[]'),
+  @('{"version":"20261200000001","raw":"'+$sha1+'","lf":"'+$sha2+'","sha":["'+$sha1+'"]}'),
+  @('[{"version":"20261200000001","name":"ok","raw":"'+$sha1+'","lf":"'+$sha2+'","sha":["bad"]}]'),
+  @('[{"version":"20261200000001","name":"ok","raw":"'+$sha1+'","lf":"'+$sha2+'","sha":["'+$sha1+'"]}]', 'extra')
+)
+foreach ($input in $forensicInvalid) {
+  $failed=$false
+  try {
+    ConvertFrom-Correction02ForensicRows -OutputLines $input -ExpectedCount 1 -Context 'negative forensic' | Out-Null
+  } catch { $failed=$true }
+  if (-not $failed) { throw 'Malformed forensic evidence was not rejected.' }
+}
+Write-Host 'PASS: strict forensic 284-item JSON parser, single row, and negative cases.'

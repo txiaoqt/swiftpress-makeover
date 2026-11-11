@@ -38,8 +38,8 @@ export type PackageTransferPlan = {
   sourceAfter: PhysicalPackageBatch[]
   incoming: PhysicalPackageBatch[]
   destinationAfter: PhysicalPackageBatch[] | null
-  sourceCanRemainVerified: boolean
-  destinationCanBeVerified: boolean
+  sourceLedgerProposalBalances: boolean
+  destinationEvidenceCandidateMatches: boolean
   awaitsPhysicalReceipt: boolean
 }
 
@@ -129,18 +129,18 @@ export function planProvenanceTransfer({
   }
   if (sum !== quantity || !validPackages(sourceAfter, format(beforeSource - quantity))) return null
 
-  // Verified is a physical attestation, never a consequence of matching totals alone.
+  // This is only an unauthenticated client-side candidate match. The protected DB\n  // MUST independently authorize the actor, verify the immutable manifest and\n  // witness physical receipt before changing any persisted verification state.
   const destinationBaselineTrusted = destination.verified &&
     validPackages(destination.batches, destination.baseBalance)
   const attested = Boolean(receipt && uuid.test(receipt.confirmedBy) &&
     receipt.expectedVersion === destination.version && selectedExactly(selections, receipt.items))
-  const destinationCanBeVerified = Boolean(destinationBaselineTrusted && attested)
-  const destinationAfter = destinationCanBeVerified
+  const destinationEvidenceCandidateMatches = Boolean(destinationBaselineTrusted && attested)
+  const destinationAfter = destinationEvidenceCandidateMatches
     ? [...destination.batches.map(row => ({ ...row })),
       ...incoming.map((row, index) => ({ ...row, id: 'receipt:' + index }))]
     : null
   const destinationBalance = scale(destination.baseBalance)
-  if (destinationCanBeVerified && (destinationBalance === null ||
+  if (destinationEvidenceCandidateMatches && (destinationBalance === null ||
       !validPackages(destinationAfter ?? [], format(destinationBalance + quantity)))) return null
 
   return {
@@ -150,8 +150,8 @@ export function planProvenanceTransfer({
     sourceAfter,
     incoming,
     destinationAfter,
-    sourceCanRemainVerified: true,
-    destinationCanBeVerified,
-    awaitsPhysicalReceipt: !destinationCanBeVerified,
+    sourceLedgerProposalBalances: true,
+    destinationEvidenceCandidateMatches,
+    awaitsPhysicalReceipt: !destinationEvidenceCandidateMatches,
   }
 }

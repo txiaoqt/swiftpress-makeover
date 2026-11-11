@@ -6,6 +6,24 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT * FROM no_plan();
 
+-- Receive ledger observers legitimately broadcast through Realtime. In a
+-- standalone disposable PostgreSQL instance the daily Realtime partition may
+-- be absent. Supply a transaction-scoped DEFAULT that ROLLBACK removes.
+DO $realtime_fixture$
+BEGIN
+  IF to_regclass('realtime.messages') IS NULL THEN
+    RAISE EXCEPTION 'Full Supabase Realtime baseline required';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_inherits lineage JOIN pg_class child ON child.oid=lineage.inhrelid
+    WHERE lineage.inhparent='realtime.messages'::regclass
+      AND pg_get_expr(child.relpartbound,child.oid)='DEFAULT'
+  ) THEN
+    EXECUTE 'CREATE TABLE realtime.qa292_messages_fallback PARTITION OF realtime.messages DEFAULT';
+  END IF;
+END $realtime_fixture$;
+
+
 SELECT ok(to_regclass('swiftpress_inventory_packages.transfer_provenance') IS NOT NULL,
  'private immutable transfer provenance table exists');
 SELECT ok((SELECT relrowsecurity FROM pg_class
@@ -140,12 +158,35 @@ SELECT set_config('request.jwt.claims',
  '{"sub":"00000000-0000-4000-8000-000000292011","role":"authenticated"}',true);
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000292011',true);
 SET LOCAL ROLE authenticated;
+
+SELECT throws_ok(format($bad$SELECT public.approve_interbranch_stock_with_packages(
+ %L,1,%L,NULL,%L::jsonb)$bad$,
+ '00000000-0000-4000-8000-000000292101',
+ '00000000-0000-4000-8000-000000292102',
+ jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
+    'unopened','1','opened_base','1'))::text),
+ '22023',NULL::text,'mismatched source manifest cannot move stock');
+
 SELECT is((public.approve_interbranch_stock_with_packages(
  '00000000-0000-4000-8000-000000292101',1,
  '00000000-0000-4000-8000-000000292102',NULL,
  jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
  'unopened','1','opened_base','0')))->>'status'),
  'settled','source-verified actual sealed manifest settles legacy quantity exactly once');
+SELECT is((public.approve_interbranch_stock_with_packages(
+ '00000000-0000-4000-8000-000000292101',1,
+ '00000000-0000-4000-8000-000000292102',NULL,
+ jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
+ 'unopened','1','opened_base','0')))->>'status'),
+ 'settled','same physical approval identifier replays without duplicate movement');
+SELECT throws_ok(format($different$SELECT public.approve_interbranch_stock_with_packages(
+ %L,1,%L,NULL,%L::jsonb)$different$,
+ '00000000-0000-4000-8000-000000292101',
+ '00000000-0000-4000-8000-000000292102',
+ jsonb_build_array(jsonb_build_object('batch_id',current_setting('qa292.batch'),
+    'unopened','0','opened_base','500'))::text),
+ '23505',NULL::text,'replayed dispatch operation cannot change package manifest');
+
 RESET ROLE;
 SELECT is((SELECT quantity_on_hand FROM public.branch_inventory
  WHERE branch_id='00000000-0000-4000-8000-000000292001'
@@ -178,6 +219,14 @@ SET LOCAL ROLE authenticated;
 SELECT ok((public.get_interbranch_package_receipt(
  '00000000-0000-4000-8000-000000292101')->>'status')='awaiting_receipt',
  'destination sees pending protected physical receipt');
+
+SELECT throws_ok(format($mismatch$SELECT public.confirm_interbranch_package_receipt(
+ %L,%L,'[]'::jsonb,(public.get_interbranch_package_receipt(%L)->>'expected_version')::bigint)$mismatch$,
+ '00000000-0000-4000-8000-000000292101',
+ '00000000-0000-4000-8000-000000292104',
+ '00000000-0000-4000-8000-000000292101'),
+ 'PT409',NULL::text,'recipient mismatch never certifies physical packages');
+
 SELECT is((public.confirm_interbranch_package_receipt(
  '00000000-0000-4000-8000-000000292101',
  '00000000-0000-4000-8000-000000292103',
@@ -186,6 +235,15 @@ SELECT is((public.confirm_interbranch_package_receipt(
  (public.get_interbranch_package_receipt(
  '00000000-0000-4000-8000-000000292101')->>'expected_version')::bigint)->>'receipt_status'),
  'verified','receiver-confirmed matching sealed package restores destination verification');
+SELECT ok((public.confirm_interbranch_package_receipt(
+ '00000000-0000-4000-8000-000000292101',
+ '00000000-0000-4000-8000-000000292103',
+ public.get_interbranch_package_receipt(
+ '00000000-0000-4000-8000-000000292101')->'packages',
+ (public.get_interbranch_package_receipt(
+ '00000000-0000-4000-8000-000000292101')->>'expected_version')::bigint)->>'already_applied')::boolean,
+ 'confirmed recipient operation replays without duplicating packages or movements');
+
 RESET ROLE;
 SELECT ok((SELECT verified FROM swiftpress_inventory_packages.scopes
  WHERE branch_id='00000000-0000-4000-8000-000000292002'

@@ -418,6 +418,7 @@ CREATE FUNCTION public.report_interbranch_package_discrepancy(
 AS $mismatch$
 DECLARE t swiftpress_inventory_packages.transfer_provenance%ROWTYPE;
  g jsonb; v_count bigint; v_capacity numeric; v_remaining numeric; v_total numeric:=0;
+ v_observed_normalized jsonb:='[]'::jsonb; v_expected_normalized jsonb;
 BEGIN
  IF p_transfer IS NULL OR p_operation IS NULL
    OR p_expected_version IS NULL OR p_expected_version<0
@@ -441,8 +442,7 @@ BEGIN
      'already_applied',true);
  END IF;
  IF t.receipt_status<>'awaiting_receipt'
-   OR t.destination_scope_version IS DISTINCT FROM p_expected_version
-   OR p_observed IS NOT DISTINCT FROM t.incoming_packages THEN
+   OR t.destination_scope_version IS DISTINCT FROM p_expected_version THEN
    RAISE EXCEPTION 'Changed or matching receipt cannot be reported as discrepancy'
     USING ERRCODE='PT409'; END IF;
  FOR g IN SELECT value FROM jsonb_array_elements(p_observed) LOOP
@@ -465,9 +465,22 @@ BEGIN
    OR NOT (g->>'unopened')::boolean AND v_count<>1
   THEN RAISE EXCEPTION 'Inconsistent physical discrepancy group' USING ERRCODE='22023'; END IF;
   v_total:=v_total+v_count*v_remaining;
+  v_observed_normalized:=v_observed_normalized||jsonb_build_array(
+    jsonb_build_object('capacity',v_capacity,'remaining',v_remaining,
+      'count',v_count,'unopened',(g->>'unopened')::boolean,'unit',g->>'unit'));
   IF v_total>9999999999.9999 THEN
    RAISE EXCEPTION 'Observed contents outside supported range' USING ERRCODE='22003'; END IF;
  END LOOP;
+ -- Compare physical values, not JSON scalar serialization (strings vs numbers).
+ -- Canonical sort prevents changing group order from fabricating a discrepancy.
+ SELECT coalesce(jsonb_agg(value ORDER BY value::text),'[]'::jsonb)
+ INTO v_observed_normalized FROM jsonb_array_elements(v_observed_normalized);
+ SELECT coalesce(jsonb_agg(value ORDER BY value::text),'[]'::jsonb)
+ INTO v_expected_normalized FROM jsonb_array_elements(t.incoming_packages);
+ IF v_observed_normalized IS NOT DISTINCT FROM v_expected_normalized THEN
+   RAISE EXCEPTION 'Observed packages match manifest; confirm normal receipt instead'
+     USING ERRCODE='PT409';
+ END IF;
  UPDATE swiftpress_inventory_packages.transfer_provenance
  SET receipt_status='discrepancy_reported',discrepancy_operation_id=p_operation,
    discrepancy_actor=public.current_profile_id(),discrepancy_packages=p_observed,

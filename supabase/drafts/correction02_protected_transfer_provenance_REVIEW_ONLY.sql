@@ -45,6 +45,8 @@ GRANT swiftpress_transfer_owner TO postgres
 SET LOCAL ROLE swiftpress_transfer_owner;
 GRANT EXECUTE ON FUNCTION public.decide_interbranch_stock(uuid,text,numeric,uuid,text)
  TO swiftpress_super_admin_inventory_owner;
+GRANT EXECUTE ON FUNCTION public.settle_interbranch_stock_exception(uuid,text,numeric,uuid,text,text)
+ TO swiftpress_super_admin_inventory_owner;
 RESET ROLE;
 REVOKE swiftpress_transfer_owner FROM postgres GRANTED BY postgres;
 
@@ -140,6 +142,18 @@ GRANT EXECUTE ON FUNCTION swiftpress_inventory_packages.supports(uuid),
  swiftpress_inventory_packages.photo_supports(uuid)
  TO swiftpress_inventory_finishing_owner;
 GRANT SELECT ON TABLE swiftpress_inventory_packages.transfer_decision_authority
+ TO swiftpress_transfer_owner;
+CREATE TABLE swiftpress_inventory_packages.transfer_return_authority(
+ transfer_id uuid PRIMARY KEY,operation_id uuid NOT NULL,
+ actor_id uuid NOT NULL,transaction_id bigint NOT NULL
+);
+ALTER TABLE swiftpress_inventory_packages.transfer_return_authority ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE swiftpress_inventory_packages.transfer_return_authority
+ FROM PUBLIC,anon,authenticated,service_role;
+CREATE POLICY transfer_owner_read_return
+ ON swiftpress_inventory_packages.transfer_return_authority FOR SELECT
+ TO swiftpress_transfer_owner USING(true);
+GRANT SELECT ON TABLE swiftpress_inventory_packages.transfer_return_authority
  TO swiftpress_transfer_owner;
 GRANT USAGE ON SCHEMA swiftpress_inventory_packages TO swiftpress_transfer_owner;
 GRANT EXECUTE ON FUNCTION swiftpress_inventory_packages.supports(uuid),
@@ -563,6 +577,73 @@ BEGIN
    'discrepancy_reported',t.discrepancy_operation_id IS NOT NULL);
 END $read$;
 
+-- A Super Admin returns in-transit physical stock and certifies the entire
+-- resulting source stock using a counted post-return package composition.
+-- The old protected exception writer retains movement/idempotency semantics.
+CREATE FUNCTION public.settle_interbranch_package_return(
+ p_transfer uuid,p_quantity_base numeric,p_operation uuid,p_reason text,
+ p_evidence_reference text,p_expected_balance numeric,p_expected_version bigint,
+ p_packages jsonb,p_evidence text,p_reconciliation_operation uuid)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
+AS $return$
+DECLARE r public.interbranch_stock_requests%ROWTYPE;
+ s swiftpress_inventory_packages.scopes%ROWTYPE;
+ v_result jsonb; v_reconcile jsonb; v_prior boolean;
+ v_target numeric;
+BEGIN
+ IF NOT public.is_super_admin() THEN
+  RAISE EXCEPTION 'Super Admin required for physical return' USING ERRCODE='42501'; END IF;
+ IF p_transfer IS NULL OR p_operation IS NULL OR p_reconciliation_operation IS NULL
+  OR p_operation=p_reconciliation_operation OR p_expected_version IS NULL
+  OR p_expected_version<0 OR p_expected_balance IS NULL
+  OR p_expected_balance<0 OR p_expected_balance>9999999999.9999
+  OR p_quantity_base IS NULL OR p_quantity_base<=0
+  OR p_quantity_base<>round(p_quantity_base,4)
+  OR p_reason IS NULL OR length(btrim(p_reason))<10 OR length(btrim(p_reason))>200
+  OR p_evidence_reference IS NULL OR length(btrim(p_evidence_reference))<3
+  OR length(btrim(p_evidence_reference))>200
+  OR p_evidence IS NULL OR length(btrim(p_evidence))<10
+  OR length(btrim(p_evidence))>2000
+  OR jsonb_typeof(p_packages) IS DISTINCT FROM 'array'
+  OR jsonb_array_length(p_packages)>100
+ THEN RAISE EXCEPTION 'Exact physical return and full package count required' USING ERRCODE='22023'; END IF;
+ SELECT * INTO r FROM public.interbranch_stock_requests WHERE id=p_transfer;
+ IF NOT FOUND OR NOT swiftpress_inventory_packages.supports(r.inventory_item_id)
+  OR swiftpress_inventory_packages.photo_supports(r.inventory_item_id) THEN
+  RAISE EXCEPTION 'Eligible physically packaged transfer required' USING ERRCODE='22023'; END IF;
+ v_target:=p_expected_balance+p_quantity_base;
+ IF v_target>9999999999.9999 OR v_target<0 OR v_target<>round(v_target,4)
+ THEN RAISE EXCEPTION 'Invalid post-return stock amount' USING ERRCODE='22023'; END IF;
+ SELECT EXISTS(SELECT 1 FROM swiftpress_inventory_packages.reconciliations
+  WHERE id=p_reconciliation_operation) INTO v_prior;
+ SELECT * INTO s FROM swiftpress_inventory_packages.scopes
+  WHERE branch_id=r.source_branch_id AND item_id=r.inventory_item_id;
+ IF NOT v_prior AND (NOT FOUND OR r.status<>'dispatched'
+   OR s.base_balance IS DISTINCT FROM p_expected_balance
+   OR s.version IS DISTINCT FROM p_expected_version)
+ THEN RAISE EXCEPTION 'Source inventory or transfer changed before physical return'
+  USING ERRCODE='PT409'; END IF;
+ INSERT INTO swiftpress_inventory_packages.transfer_return_authority(
+  transfer_id,operation_id,actor_id,transaction_id)
+ VALUES(p_transfer,p_operation,public.current_profile_id(),pg_catalog.txid_current());
+ v_result:=public.settle_interbranch_stock_exception(
+  p_transfer,'return',p_quantity_base,p_operation,p_reason,p_evidence_reference);
+ DELETE FROM swiftpress_inventory_packages.transfer_return_authority
+ WHERE transfer_id=p_transfer AND operation_id=p_operation
+  AND actor_id=public.current_profile_id() AND transaction_id=pg_catalog.txid_current();
+ IF v_result->>'event'<>'returned'
+  OR (v_result->>'quantity_base')::numeric IS DISTINCT FROM p_quantity_base THEN
+  RAISE EXCEPTION 'Physical return was not settled' USING ERRCODE='PT409'; END IF;
+ v_reconcile:=public.reconcile_inventory_packages(r.source_branch_id,r.inventory_item_id,
+  v_target,p_expected_version+1,p_packages,p_evidence,p_reconciliation_operation);
+ IF v_reconcile IS NULL OR (v_reconcile->>'already_applied')::boolean IS NULL THEN
+  RAISE EXCEPTION 'Physical return reconciliation outcome unavailable' USING ERRCODE='55000'; END IF;
+ RETURN jsonb_build_object('id',p_transfer,'event','returned',
+  'source_package_verified',true,'quantity_base',p_quantity_base,
+  'already_applied',(v_reconcile->>'already_applied')::boolean,
+  'source_reconciliation_version',p_expected_version+2);
+END $return$;
+
 CREATE OR REPLACE FUNCTION public.adjust_super_admin_branch_inventory(p_branch_id uuid, p_inventory_item_id uuid, p_quantity_delta numeric, p_idempotency_key text, p_reason text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -696,6 +777,10 @@ BEGIN
    'reconciliation_version',p_expected_version+2);
 END $function$
 
+REVOKE ALL ON FUNCTION public.settle_interbranch_package_return(uuid,numeric,uuid,text,text,numeric,bigint,jsonb,text,uuid)
+ FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.settle_interbranch_package_return(uuid,numeric,uuid,text,text,numeric,bigint,jsonb,text,uuid)
+ TO authenticated;
 REVOKE ALL ON FUNCTION public.report_interbranch_package_discrepancy(uuid,uuid,jsonb,text,bigint)
  FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.report_interbranch_package_discrepancy(uuid,uuid,jsonb,text,bigint)
@@ -866,6 +951,105 @@ BEGIN
  VALUES(p_operation_id,r.id,CASE WHEN v_effective_action='approve' THEN 'approved' ELSE 'rejected' END,
   public.current_profile_id(),v_base,v_reason,v_result);
  PERFORM public.swiftpress_emit_interbranch_transfer_notification(p_operation_id);
+ RETURN v_result;
+END $function$
+
+CREATE OR REPLACE FUNCTION public.settle_interbranch_stock_exception(p_transfer_id uuid, p_action text, p_quantity_base numeric, p_operation_id uuid, p_reason text, p_evidence_reference text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE r public.interbranch_stock_requests%ROWTYPE; e public.interbranch_stock_events%ROWTYPE;
+ v_event text; v_branch uuid; v_type public.inventory_transaction_type; v_before numeric;
+ v_result jsonb; v_reason text; v_evidence text;
+BEGIN
+ IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Super Admin required' USING ERRCODE='42501'; END IF;
+ IF p_operation_id IS NULL OR p_action IS NULL OR p_action NOT IN ('note','writeoff','return','receive') THEN
+   RAISE EXCEPTION 'Invalid exception action' USING ERRCODE='22023'; END IF;
+ v_reason:=nullif(btrim(p_reason),''); v_evidence:=nullif(btrim(p_evidence_reference),'');
+ IF v_reason IS NULL OR char_length(v_reason)>200 OR char_length(v_evidence)>200
+   OR (p_action IN ('return','receive') AND v_evidence IS NULL) THEN
+   RAISE EXCEPTION 'Reason and verified physical evidence required' USING ERRCODE='22023'; END IF;
+ SELECT * INTO r FROM public.interbranch_stock_requests WHERE id=p_transfer_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Request unavailable' USING ERRCODE='P0002'; END IF;
+ SELECT * INTO e FROM public.interbranch_stock_events WHERE operation_id=p_operation_id;
+ IF FOUND THEN
+   IF e.transfer_id<>r.id OR e.actor_id<>public.current_profile_id() OR e.reason IS DISTINCT FROM v_reason
+     OR e.evidence_reference IS DISTINCT FROM v_evidence OR e.result->>'action' IS DISTINCT FROM p_action
+     OR (e.result->>'quantity_base')::numeric IS DISTINCT FROM p_quantity_base THEN
+       RAISE EXCEPTION 'Operation identifier already used' USING ERRCODE='23505'; END IF;
+   RETURN e.result; END IF;
+ IF r.status<>'dispatched' THEN RAISE EXCEPTION 'Dispatched transfer required' USING ERRCODE='PT409'; END IF;
+ IF p_action='return'
+  AND (swiftpress_inventory_packages.supports(r.inventory_item_id)
+    OR swiftpress_inventory_packages.photo_supports(r.inventory_item_id))
+  AND NOT EXISTS(SELECT 1 FROM swiftpress_inventory_packages.transfer_return_authority a
+    WHERE a.transfer_id=r.id AND a.operation_id=p_operation_id
+      AND a.actor_id=public.current_profile_id()
+      AND a.transaction_id=pg_catalog.txid_current()) THEN
+  RAISE EXCEPTION 'Actual returned physical packages require verified post-return count'
+   USING ERRCODE='PT409';
+ END IF;
+ IF p_action='note' THEN
+   IF p_quantity_base IS NOT NULL THEN RAISE EXCEPTION 'Note has no settlement quantity' USING ERRCODE='22023'; END IF;
+   v_event:='exception_noted';
+ ELSE
+   IF p_quantity_base IS NULL OR p_quantity_base::text IN ('NaN','Infinity','-Infinity')
+     OR p_quantity_base<=0 OR p_quantity_base<>round(p_quantity_base,4)
+     OR p_quantity_base>r.in_transit_base
+     OR (r.base_unit_snapshot NOT IN ('meter','milliliter') AND p_quantity_base<>trunc(p_quantity_base))
+     THEN RAISE EXCEPTION 'Exact available in-transit quantity required' USING ERRCODE='22023'; END IF;
+   IF p_action='return' THEN
+     v_branch:=r.source_branch_id; v_type:='transfer_return'; v_event:='returned';
+   ELSIF p_action='receive' THEN
+     v_branch:=r.destination_branch_id; v_type:='transfer_receipt'; v_event:='exception_received';
+   ELSE v_event:='written_off'; END IF;
+   IF v_branch IS NOT NULL THEN
+     IF NOT EXISTS(SELECT 1 FROM public.branches WHERE id=v_branch AND is_active)
+       OR NOT EXISTS(SELECT 1 FROM public.swiftpress_transfer_lock_item(r.inventory_item_id) WHERE is_active) THEN
+       IF p_action='receive' THEN RAISE EXCEPTION 'Ineligible destination; stock remains in transit' USING ERRCODE='P0002'; END IF;
+       v_event:='return_blocked'; v_branch:=NULL;
+     END IF;
+   END IF;
+ END IF;
+ IF v_branch IS NOT NULL THEN
+   SELECT quantity_on_hand INTO v_before FROM public.branch_inventory
+     WHERE branch_id=v_branch AND inventory_item_id=r.inventory_item_id FOR UPDATE;
+   IF NOT FOUND OR v_before+p_quantity_base>9999999999.9999 THEN
+     IF p_action='receive' THEN RAISE EXCEPTION 'Destination balance unavailable' USING ERRCODE='22003'; END IF;
+     v_event:='return_blocked'; v_branch:=NULL;
+   END IF;
+ END IF;
+ IF v_branch IS NOT NULL THEN
+   UPDATE public.branch_inventory SET quantity_on_hand=v_before+p_quantity_base
+     WHERE branch_id=v_branch AND inventory_item_id=r.inventory_item_id;
+   INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_delta,quantity_before,
+     quantity_after,performed_by,idempotency_key,reason,metadata)
+   VALUES(v_branch,r.inventory_item_id,v_type,p_quantity_base,v_before,v_before+p_quantity_base,
+     public.current_profile_id(),p_operation_id::text,v_reason,
+     jsonb_build_object('transfer_id',r.id,'operation',p_action,'evidence_reference',v_evidence));
+ END IF;
+ IF v_event='returned' THEN
+   UPDATE public.interbranch_stock_requests SET returned_base=returned_base+p_quantity_base,
+     status=CASE WHEN r.in_transit_base=p_quantity_base THEN 'settled' ELSE 'dispatched' END WHERE id=r.id;
+ ELSIF v_event='exception_received' THEN
+   UPDATE public.interbranch_stock_requests SET received_base=received_base+p_quantity_base,
+     status=CASE WHEN r.in_transit_base=p_quantity_base THEN 'settled' ELSE 'dispatched' END WHERE id=r.id;
+ ELSIF v_event='written_off' THEN
+   UPDATE public.interbranch_stock_requests SET written_off_base=written_off_base+p_quantity_base,
+     status=CASE WHEN r.in_transit_base=p_quantity_base THEN 'settled' ELSE 'dispatched' END WHERE id=r.id;
+ END IF;
+ v_result:=jsonb_build_object('id',r.id,'action',p_action,'event',v_event,
+   'quantity_base',p_quantity_base,'status',CASE WHEN v_event IN ('returned','exception_received','written_off')
+     AND r.in_transit_base=p_quantity_base THEN 'settled' ELSE 'dispatched' END,
+   'in_transit_base',CASE WHEN v_event IN ('returned','exception_received','written_off')
+     THEN r.in_transit_base-p_quantity_base ELSE r.in_transit_base END);
+ INSERT INTO public.interbranch_stock_events(operation_id,transfer_id,event_type,actor_id,quantity_base,
+   reason,evidence_reference,result)
+ VALUES(p_operation_id,r.id,v_event,public.current_profile_id(),
+   CASE WHEN v_event IN ('returned','exception_received','written_off') THEN p_quantity_base ELSE 0 END,
+   v_reason,v_evidence,v_result);
  RETURN v_result;
 END $function$
 

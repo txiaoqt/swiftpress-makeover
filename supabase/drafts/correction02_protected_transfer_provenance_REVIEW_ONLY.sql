@@ -73,6 +73,7 @@ CREATE TABLE swiftpress_inventory_packages.transfer_provenance(
  item_id uuid NOT NULL REFERENCES public.inventory_items(id),
  approved_base numeric(14,4) NOT NULL CHECK(approved_base>0),
  raw_source_selection jsonb NOT NULL,
+ source_scope_version bigint NOT NULL,
  incoming_packages jsonb NOT NULL,
  source_remainder jsonb NOT NULL,
  destination_prior jsonb NOT NULL,
@@ -111,7 +112,8 @@ SET LOCAL ROLE swiftpress_super_admin_inventory_owner;
 -- The same protected owner as the existing physical reconciliations performs
 -- both steps. Legacy atomic-v1 remains available, conservatively Unverified.
 CREATE FUNCTION public.approve_interbranch_stock_with_packages(
- p_transfer uuid,p_selected numeric,p_operation uuid,p_reason text,p_selection jsonb)
+ p_transfer uuid,p_selected numeric,p_operation uuid,p_reason text,p_selection jsonb,
+ p_expected_source_version bigint)
  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
 AS $approve$
 DECLARE r public.interbranch_stock_requests%ROWTYPE;
@@ -131,6 +133,7 @@ DECLARE r public.interbranch_stock_requests%ROWTYPE;
  v_unit public.inventory_unit;
 BEGIN
  IF p_transfer IS NULL OR p_operation IS NULL OR p_selected IS NULL
+ OR p_expected_source_version IS NULL OR p_expected_source_version<0
  OR p_selected<=0 OR p_selected<>trunc(p_selected)
  OR p_selection IS NULL OR jsonb_typeof(p_selection)<>'array'
  OR jsonb_array_length(p_selection)<1 OR jsonb_array_length(p_selection)>100
@@ -143,6 +146,7 @@ BEGIN
  IF FOUND THEN
   IF previous.decision_operation_id IS DISTINCT FROM p_operation
    OR previous.raw_source_selection IS DISTINCT FROM p_selection
+   OR previous.source_scope_version IS DISTINCT FROM p_expected_source_version
    OR previous.approval_actor IS DISTINCT FROM public.current_profile_id()
    OR (previous.approval_result->>'selected_quantity')::numeric IS DISTINCT FROM p_selected
    OR (previous.approval_result->>'requested_reason') IS DISTINCT FROM coalesce(nullif(btrim(p_reason),''),'')
@@ -165,7 +169,7 @@ BEGIN
  -- entire call fail + roll back, so snapshot reads do not certify stale stock.
  SELECT * INTO old_src FROM swiftpress_inventory_packages.scopes
   WHERE branch_id=r.source_branch_id AND item_id=r.inventory_item_id;
- IF NOT FOUND OR NOT old_src.verified THEN
+ IF NOT FOUND OR NOT old_src.verified OR old_src.version IS DISTINCT FROM p_expected_source_version THEN
   RAISE EXCEPTION 'Source packages require physical verification first' USING ERRCODE='PT409'; END IF;
  SELECT * INTO old_dst FROM swiftpress_inventory_packages.scopes
   WHERE branch_id=r.destination_branch_id AND item_id=r.inventory_item_id;
@@ -290,11 +294,11 @@ BEGIN
  END IF;
  INSERT INTO swiftpress_inventory_packages.transfer_provenance(
   transfer_id,decision_operation_id,approval_actor,source_branch_id,destination_branch_id,
-  item_id,approved_base,raw_source_selection,incoming_packages,source_remainder,
+  item_id,approved_base,raw_source_selection,source_scope_version,incoming_packages,source_remainder,
   destination_prior,destination_prior_verified,destination_scope_version,
   destination_expected_balance,approval_result)
  VALUES(p_transfer,p_operation,public.current_profile_id(),r.source_branch_id,r.destination_branch_id,
-  r.inventory_item_id,v_requested_base,p_selection,v_incoming,v_remain,
+  r.inventory_item_id,v_requested_base,p_selection,old_src.version,v_incoming,v_remain,
   v_dest,v_dest_ok,now_dst.version,now_dst.base_balance,
   v_result||jsonb_build_object('package_receipt_pending',true,
    'requested_reason',coalesce(nullif(btrim(p_reason),''),'')));
@@ -414,7 +418,7 @@ BEGIN
    'packages',t.incoming_packages,'selected_base',t.approved_base);
 END $read$;
 
-REVOKE ALL ON FUNCTION public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb)
+REVOKE ALL ON FUNCTION public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb,bigint)
  FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.confirm_interbranch_package_receipt(uuid,uuid,jsonb,bigint)
  FROM PUBLIC,anon,authenticated,service_role;
@@ -422,7 +426,7 @@ REVOKE ALL ON FUNCTION public.get_interbranch_package_source_choices(uuid)
  FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.get_interbranch_package_receipt(uuid)
  FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb)
+GRANT EXECUTE ON FUNCTION public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb,bigint)
  TO authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_interbranch_package_receipt(uuid,uuid,jsonb,bigint)
  TO authenticated;
@@ -440,7 +444,7 @@ BEGIN
  OR has_table_privilege('authenticated','swiftpress_inventory_packages.transfer_provenance','SELECT')
  OR has_function_privilege('anon','public.confirm_interbranch_package_receipt(uuid,uuid,jsonb,bigint)','EXECUTE')
  OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
-      WHERE oid=to_regprocedure('public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb)'))
+      WHERE oid=to_regprocedure('public.approve_interbranch_stock_with_packages(uuid,numeric,uuid,text,jsonb,bigint)'))
       IS DISTINCT FROM 'swiftpress_super_admin_inventory_owner'
  THEN RAISE EXCEPTION 'Package provenance postflight mismatch' USING ERRCODE='55000'; END IF;
 END $postflight$;

@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - fix/20261111-quick-replenishment-restore
+      - database-architecture
+  pull_request:
+    branches:
+      - database-architecture
 
 permissions:
   contents: read

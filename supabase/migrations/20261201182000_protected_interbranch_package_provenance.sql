@@ -564,6 +564,58 @@ BEGIN
    'discrepancy_reported',t.discrepancy_operation_id IS NOT NULL);
 END $read$;
 
+CREATE OR REPLACE FUNCTION public.adjust_super_admin_branch_inventory(p_branch_id uuid, p_inventory_item_id uuid, p_quantity_delta numeric, p_idempotency_key text, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE v_actor uuid; v_before numeric(14,4); v_after numeric; v_reason text; v_old record;
+BEGIN
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Active Super Admin required' USING ERRCODE='42501'; END IF;
+  v_actor:=public.current_profile_id();
+  IF p_branch_id IS NULL OR p_inventory_item_id IS NULL THEN RAISE EXCEPTION 'Explicit branch and item required' USING ERRCODE='22023'; END IF;
+  IF p_quantity_delta IS NULL OR p_quantity_delta::text IN ('NaN','Infinity','-Infinity') OR p_quantity_delta=0
+    OR p_quantity_delta<>pg_catalog.trunc(p_quantity_delta) OR pg_catalog.abs(p_quantity_delta)>9999999999.9999 THEN
+    RAISE EXCEPTION 'Invalid adjustment quantity' USING ERRCODE='22023'; END IF;
+  IF p_idempotency_key IS NULL OR p_idempotency_key !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' THEN
+    RAISE EXCEPTION 'Invalid request identifier' USING ERRCODE='22023'; END IF;
+  v_reason:=pg_catalog.btrim(p_reason);
+  IF v_reason IS NULL OR v_reason='' OR pg_catalog.char_length(v_reason)>200 THEN RAISE EXCEPTION 'Adjustment reason required' USING ERRCODE='22023'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.branches WHERE id=p_branch_id) OR
+    NOT EXISTS (SELECT 1 FROM public.inventory_items WHERE id=p_inventory_item_id AND is_active) THEN
+    RAISE EXCEPTION 'Branch or active item unavailable' USING ERRCODE='P0002'; END IF;
+  -- Legacy base-only adjustment cannot attest actual physical package counts.
+  -- For a tracked item use the protected evidence-backed adjustment instead.
+  IF swiftpress_inventory_packages.supports(p_inventory_item_id)
+    OR swiftpress_inventory_packages.photo_supports(p_inventory_item_id) THEN
+    RAISE EXCEPTION 'Physical-package adjustment requires actual package evidence'
+      USING ERRCODE='PT409';
+  END IF;
+  SELECT quantity_on_hand INTO v_before FROM public.branch_inventory
+    WHERE branch_id=p_branch_id AND inventory_item_id=p_inventory_item_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Balance unavailable' USING ERRCODE='P0002'; END IF;
+  SELECT transaction_type,branch_id,inventory_item_id,performed_by,quantity_delta,reason,quantity_before,quantity_after
+    INTO v_old FROM public.inventory_transactions WHERE idempotency_key=p_idempotency_key;
+  IF FOUND THEN
+    IF v_old.transaction_type='manual_adjustment'::public.inventory_transaction_type AND v_old.branch_id=p_branch_id
+      AND v_old.inventory_item_id=p_inventory_item_id AND v_old.performed_by=v_actor AND v_old.quantity_delta=p_quantity_delta
+      AND v_old.reason=v_reason THEN
+      RETURN pg_catalog.jsonb_build_object('branch_id',p_branch_id,'inventory_item_id',p_inventory_item_id,
+        'quantity_before',v_old.quantity_before,'quantity_adjusted',v_old.quantity_delta,
+        'quantity_on_hand',v_old.quantity_after,'already_applied',true); END IF;
+    RAISE EXCEPTION 'Request identifier already used' USING ERRCODE='23505'; END IF;
+  v_after:=v_before+p_quantity_delta;
+  IF v_after<0 OR v_after>9999999999.9999 THEN RAISE EXCEPTION 'Balance outside supported range' USING ERRCODE='22003'; END IF;
+  UPDATE public.branch_inventory SET quantity_on_hand=v_after WHERE branch_id=p_branch_id AND inventory_item_id=p_inventory_item_id;
+  INSERT INTO public.inventory_transactions(branch_id,inventory_item_id,transaction_type,quantity_delta,quantity_before,
+    quantity_after,performed_by,idempotency_key,reason,metadata)
+    VALUES(p_branch_id,p_inventory_item_id,'manual_adjustment',p_quantity_delta,v_before,v_after,v_actor,p_idempotency_key,v_reason,
+      pg_catalog.jsonb_build_object('source','super_admin_inventory_ui','operation','adjustment'));
+  RETURN pg_catalog.jsonb_build_object('branch_id',p_branch_id,'inventory_item_id',p_inventory_item_id,
+    'quantity_before',v_before,'quantity_adjusted',p_quantity_delta,'quantity_on_hand',v_after,'already_applied',false);
+END;$function$
+
 CREATE OR REPLACE FUNCTION public.adjust_inventory_with_package_evidence(p_branch uuid, p_item uuid, p_unit inventory_unit, p_quantity numeric, p_request uuid, p_reason text, p_direction text, p_expected_balance numeric, p_expected_version bigint, p_packages jsonb, p_evidence text, p_reconciliation_request uuid)
  RETURNS jsonb
  LANGUAGE plpgsql

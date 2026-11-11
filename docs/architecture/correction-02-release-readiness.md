@@ -10,8 +10,28 @@
 - The disposable clone was already provisioned with a QA-only `realtime.messages` DEFAULT partition, by local `supabase_admin`, outside production. The immutable production Realtime reconciliation trigger was **not modified**. The missing partition previously caused an SQL failure before receipt assertions could complete.
 - Tests verify protected manifest RLS/ACL, branch authorization, unavailable packages, stale source versions, 500-sheet atomic move (exactly two transactions), approval replay, destination pending receipt/confirmation, no duplicate movement and verified package scopes.
 - Application CI tests, TypeScript, lint, Next.js build passed on earlier review head; must rerun after final changes.
-- **Still unproven:** 240, 250, 278, 282, 283 regression results against the new schema, browser preview E2E, concurrency under simultaneous writers, mixed-capacity/partial/opened receipt scenarios, and formal acceptance AT-01–AT-15.
+- **Existing populated-database regressions passed 195/195** (240, 278, 282, 283, 292). Still unproven: Test 250 on a separate empty fixture, browser preview E2E, concurrency under simultaneous writers, mixed-capacity/partial/opened receipt scenarios, and formal acceptance AT-01–AT-15.
 - Separate GitHub `verify-correction02-disposable-db.yml` full-history replay is **blocked in pre-existing historical migrations** before the feature test. A green full 309-migration replay must not be claimed. Never edit applied migration versions to hide this problem.
+
+## Verified local regression closure — 2026-11-11 17:21 Asia/Manila
+
+User-operated local PowerShell regression runner at `3402aed1584123c9803b413e380b891befc18bb2` on the **disposable** database `swiftpress_pkg_c02_disposable_fast1` in `swiftpress-three-corrections-qa-20261110` completed **all five populated-database tests: 195/195 assertions**, each with PostgreSQL exit code 0 and an explicit `ROLLBACK`:
+
+| Permanent test | Assertions | Result |
+| --- | ---: | --- |
+| 240 — Interbranch stock requests and transfers | 88/88 | PASS |
+| 278 — Three controlled corrections | 37/37 | PASS |
+| 282 — Branch-aware safe stock requests | 20/20 | PASS |
+| 283 — Evidence-backed package adjustments | 17/17 | PASS |
+| 292 — Protected interbranch package provenance | 33/33 | PASS |
+
+Log directory reported locally:
+`C:\Users\NICOLE~1\AppData\Local\Temp\swiftpress-c02-regressions-20261111-172136`.
+The report was provided by the operator; these Windows log files are not remotely accessible via GitHub. No new migrations, inventory movements, QA fixture rows or hosted changes are asserted based on this report. The original QA database is not the disposable target.
+
+**Test 250 remains outstanding**: its first guard expressly requires an empty disposable database, including no profiles/branches/active ink catalog; the populated clone does not satisfy that fixture. Do not delete production/QA data to satisfy the test. Obtain an already-approved empty local baseline separately.
+
+**CI full-history replay still blocked** before C02 tests due to unrelated prior migration ordering. Green application CI does **not** mean this workflow succeeded. Maintain architecture release HOLD for browser, concurrency, hostile-actor and sterile Test 250 validation.
 
 ## Candidate artifacts
 
@@ -34,7 +54,8 @@
 - [x] Authoritative C02 RPC draft executed on existing disposable QA.
 - [x] 33/33 rollback-only PostgreSQL functional/authorization tests passed.
 - [x] New candidate migration version > last 308 production migrations, test 292 preserved.
-- [ ] Existing five database regressions run and passed (250 needs separate empty fixture).
+- [x] Populated-database tests 240/278/282/283/292 passed, 195/195, all rollback-only.
+- [ ] Test 250 on a separately provisioned empty disposable QA database.
 - [ ] Independent concurrency and unverified/mixed-package coverage completed.
 - [ ] CI fresh 309-migration replay repaired safely without changing historical applied files.
 - [ ] Protected grants/RLS and transaction semantics independently reviewed.

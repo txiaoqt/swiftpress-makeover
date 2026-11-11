@@ -66,13 +66,20 @@ if ($allFiles.Count -ne 309 -or $files.Count -ne 308 -or
 }
 # Verify that the candidate SQL behavior is exactly identical to the draft
 # being applied in this isolated QA run. Only file-header notes may differ.
-$draftText = Get-Content -LiteralPath $draft -Raw
-$candidateText = Get-Content -LiteralPath $candidate -Raw
-$draftStart = $draftText.IndexOf("BEGIN;`n")
-$candidateStart = $candidateText.IndexOf("BEGIN;`n")
-if ($draftStart -lt 0 -or $candidateStart -lt 0 -or
-    $draftText.Substring($draftStart) -cne $candidateText.Substring($candidateStart)) {
-  throw 'Reviewed SQL draft and dedicated migration candidate differ. STOP.'
+# Git on Windows may checkout LF files with CRLF. Line endings are not SQL
+# behavior: normalize ONLY CRLF, then compare all SQL from the top-level BEGIN.
+# Do not loosen SQL checks, remove text or ignore meaningful differences.
+$draftText = (Get-Content -LiteralPath $draft -Raw).Replace("`r`n", "`n")
+$candidateText = (Get-Content -LiteralPath $candidate -Raw).Replace("`r`n", "`n")
+$draftStart = $draftText.IndexOf("BEGIN;`n", [System.StringComparison]::Ordinal)
+$candidateStart = $candidateText.IndexOf("BEGIN;`n", [System.StringComparison]::Ordinal)
+if ($draftStart -lt 0 -or $candidateStart -lt 0) {
+  throw 'Top-level SQL transaction BEGIN is missing from the draft or candidate. STOP.'
+}
+$draftSql = $draftText.Substring($draftStart)
+$candidateSql = $candidateText.Substring($candidateStart)
+if (-not [string]::Equals($draftSql, $candidateSql, [System.StringComparison]::Ordinal)) {
+  throw "Reviewed SQL draft and dedicated migration candidate differ after CRLF normalization (draft=$($draftSql.Length) chars, candidate=$($candidateSql.Length) chars). STOP."
 }
 $canonical = @(
   foreach ($file in $files) {

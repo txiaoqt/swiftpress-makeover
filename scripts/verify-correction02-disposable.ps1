@@ -44,7 +44,8 @@ $migrationsDir = Join-Path $root 'supabase\migrations'
 $draft = Join-Path $root 'supabase\drafts\correction02_protected_transfer_provenance_REVIEW_ONLY.sql'
 $qa = Join-Path $root 'supabase\drafts\correction02_provenance_disposable_pgtap_REVIEW_ONLY.sql'
 $manifestFile = Join-Path $root 'supabase\drafts\correction02_production_baseline_evidence_REVIEW_ONLY.json'
-foreach ($p in @($migrationsDir, $draft, $qa, $manifestFile)) {
+$parserFile = Join-Path $PSScriptRoot 'correction02-qa-json.ps1'
+foreach ($p in @($migrationsDir, $draft, $qa, $manifestFile, $parserFile)) {
   if (-not (Test-Path -LiteralPath $p)) { throw "Required local file missing: $p" }
 }
 
@@ -84,16 +85,7 @@ if ($LASTEXITCODE -ne 0 -or $running.Count -ne 1 -or $running[0] -cne $Container
 docker exec $ContainerName pg_isready -U postgres
 if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL is not ready.' }
 
-function Read-MigrationVersions {
-  param([string]$DbName)
-  # All database names are already prevalidated; this is SELECT-only.
-  $versions = @(docker exec $ContainerName psql -X -U postgres -d $DbName -Atqc 'SELECT version FROM supabase_migrations.schema_migrations ORDER BY version;')
-  if ($LASTEXITCODE -ne 0) { throw "Unable to inspect migration history of $DbName." }
-  foreach ($version in $versions) {
-    if ($version -cnotmatch '^[0-9]{14}$') { throw "Invalid version in $DbName." }
-  }
-  return $versions
-}
+. $parserFile
 # Compare actual SQL stored in the migration ledger against immutable
 # production read-only evidence, keyed by unique migration name (not timestamp).
 # The seven QA-only version aliases are accepted only with exact SQL hashes.
@@ -114,23 +106,17 @@ foreach ($prop in $baseline.aliases.PSObject.Properties) { $aliases[$prop.Name] 
 if ($aliases.Count -ne 7) { throw 'Expected exactly seven explicitly approved QA timestamp aliases.' }
 
 $sqlHistory = @'
-SELECT version || chr(9) || name || chr(9) ||
-  md5(coalesce(array_to_string(statements,chr(31)),'NULL'))
-FROM supabase_migrations.schema_migrations ORDER BY version;
+SELECT coalesce(json_agg(json_build_object(
+  'version',version,'name',name,
+  'hash',md5(coalesce(array_to_string(statements,chr(31)),'NULL'))
+) ORDER BY version),'[]'::json)::text
+FROM supabase_migrations.schema_migrations;
 '@
 function Read-MigrationEvidence {
   param([string]$DbName)
-  $lines = @(docker exec $ContainerName psql -X -U postgres -d $DbName -Atq -v ON_ERROR_STOP=1 -c $sqlHistory)
-  if ($LASTEXITCODE -ne 0) { throw "Cannot read migration SQL fingerprints from $DbName." }
-  $result = @()
-  foreach ($line in $lines) {
-    $parts = ([string]$line).Split([char]9)
-    if ($parts.Count -ne 3 -or $parts[0] -cnotmatch '^[0-9]{14}$' -or
-        $parts[1] -cnotmatch '^[a-z0-9_]+$' -or
-        $parts[2] -cnotmatch '^[0-9a-f]{32}$') { throw "Invalid migration history row in $DbName." }
-    $result += [pscustomobject]@{ Version=$parts[0]; Name=$parts[1]; Hash=$parts[2] }
-  }
-  return $result
+  $lines = @(docker exec $ContainerName psql -X -U postgres -d $DbName -A -t -q -v ON_ERROR_STOP=1 -c $sqlHistory)
+  if ($LASTEXITCODE -ne 0) { throw "Cannot read migration evidence from $DbName." }
+  return ConvertFrom-Correction02EvidenceJson -OutputLines $lines -Kind Migration -Context $DbName
 }
 $sourceHistory = @(Read-MigrationEvidence -DbName $SourceDatabase)
 $sourceMismatch = @()
@@ -240,27 +226,29 @@ for($i=0;$i -lt $sourceHistory.Count;$i++){
 # Actual PostgreSQL FUNCTION-level parity is required before testing C02.
 # These ten protected transfer/package definitions must equal hosted production.
 $functionSql = @'
-SELECT p.oid::regprocedure::text || chr(9) ||
- md5(pg_get_functiondef(p.oid)) || chr(9) ||
- pg_get_userbyid(p.proowner) || chr(9) ||
- CASE WHEN p.prosecdef THEN 'true' ELSE 'false' END
+SELECT coalesce(json_agg(json_build_object(
+  'signature',p.oid::regprocedure::text,
+  'hash',md5(pg_get_functiondef(p.oid)),
+  'owner',pg_get_userbyid(p.proowner),
+  'definer',p.prosecdef
+) ORDER BY p.oid::regprocedure::text),'[]'::json)::text
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE (n.nspname='public' AND p.proname IN
  ('current_profile_id','decide_interbranch_stock','is_branch_admin_for',
   'reconcile_inventory_packages','request_interbranch_stock',
   'swiftpress_emit_interbranch_transfer_notification','swiftpress_transfer_lock_item'))
 OR (n.nspname='swiftpress_inventory_packages' AND p.proname IN
- ('observe_ledger','supports','photo_supports'))
-ORDER BY p.oid::regprocedure::text;
+ ('observe_ledger','supports','photo_supports'));
 '@
-$functionRows = @(docker exec $ContainerName psql -X -U postgres -d $DatabaseName -Atq -v ON_ERROR_STOP=1 -c $functionSql)
-if ($LASTEXITCODE -ne 0) { throw 'Protected function fingerprint read failed.' }
+$functionOutput = @(docker exec $ContainerName psql -X -U postgres -d $DatabaseName -A -t -q -v ON_ERROR_STOP=1 -c $functionSql)
+if ($LASTEXITCODE -ne 0) { throw 'Protected-function evidence query failed.' }
+$functionRows = @(ConvertFrom-Correction02EvidenceJson -OutputLines $functionOutput -Kind Function -Context 'protected functions')
 $actualFunctionBySignature = @{}
-foreach ($line in $functionRows) {
-  $parts=([string]$line).Split([char]9)
-  if ($parts.Count -ne 4) { throw 'Invalid protected function fingerprint output.' }
-  if ($actualFunctionBySignature.ContainsKey($parts[0])) { throw 'Duplicate function signature.' }
-  $actualFunctionBySignature[$parts[0]] = $parts
+foreach ($row in $functionRows) {
+  if ($actualFunctionBySignature.ContainsKey([string]$row.signature)) {
+    throw 'Duplicate protected function signature.'
+  }
+  $actualFunctionBySignature[[string]$row.signature] = $row
 }
 $functionErrors = @()
 foreach ($entry in $baseline.criticalFunctions) {
@@ -272,9 +260,10 @@ foreach ($entry in $baseline.criticalFunctions) {
     continue
   }
   $row=$actualFunctionBySignature[$signature]
-  $sec=if ($entry.security_definer) { 'true' } else { 'false' }
-  if ($row[1] -cne [string]$entry.md5 -or $row[2] -cne [string]$entry.owner -or $row[3] -cne $sec) {
-    $functionErrors += "DRIFT protected function: $signature QA hash=$($row[1]) production=$($entry.md5); owner=$($row[2]); definer=$($row[3])"
+  if ([string]$row.hash -cne [string]$entry.md5 -or
+      [string]$row.owner -cne [string]$entry.owner -or
+      [bool]$row.definer -ne [bool]$entry.security_definer) {
+    $functionErrors += "DRIFT protected function: $signature QA hash=$($row.hash) production=$($entry.md5); owner=$($row.owner); definer=$($row.definer)"
   }
 }
 if ($functionErrors.Count -gt 0) {

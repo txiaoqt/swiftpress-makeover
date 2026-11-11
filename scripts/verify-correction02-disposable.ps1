@@ -1,5 +1,6 @@
 # CORRECTION #2 — local-only, disposable database verification.
-# Assumes the established QA database has the exact first 284 canonical migrations.
+# Verifies the 284 source migrations by canonical NAME and exact SQL fingerprint.
+# Seven known QA-only version aliases are allowed only if their SQL matches production.
 # NO hosted project access; NO drop/reset; NO modification of the source QA database.
 # Creates a NEW database in the SAME local Docker PostgreSQL container using
 # PostgreSQL TEMPLATE, replays only the 24 later migrations on that copy,
@@ -42,7 +43,8 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $migrationsDir = Join-Path $root 'supabase\migrations'
 $draft = Join-Path $root 'supabase\drafts\correction02_protected_transfer_provenance_REVIEW_ONLY.sql'
 $qa = Join-Path $root 'supabase\drafts\correction02_provenance_disposable_pgtap_REVIEW_ONLY.sql'
-foreach ($p in @($migrationsDir, $draft, $qa)) {
+$manifestFile = Join-Path $root 'supabase\drafts\correction02_production_baseline_evidence_REVIEW_ONLY.json'
+foreach ($p in @($migrationsDir, $draft, $qa, $manifestFile)) {
   if (-not (Test-Path -LiteralPath $p)) { throw "Required local file missing: $p" }
 }
 
@@ -92,35 +94,83 @@ function Read-MigrationVersions {
   }
   return $versions
 }
-$sourceVersions = @(Read-MigrationVersions -DbName $SourceDatabase)
-# Diagnose migration history drift before any clone or SQL operation.
-# Listing versions is read-only; differences must be reviewed, not bypassed.
-$expectedVersions = @($expectedExisting | ForEach-Object { $_.Version })
-if ($sourceVersions.Count -ne 284 -or
-    [string]::Join(',', $sourceVersions) -cne [string]::Join(',', $expectedVersions)) {
-  $onlyInSource = @($sourceVersions | Where-Object { $_ -cnotin $expectedVersions })
-  $onlyInRepo = @($expectedVersions | Where-Object { $_ -cnotin $sourceVersions })
-  $firstMismatch = -1
-  for ($i = 0; $i -lt [Math]::Min($sourceVersions.Count, $expectedVersions.Count); $i++) {
-    if ($sourceVersions[$i] -cne $expectedVersions[$i]) {
-      $firstMismatch = $i
-      break
-    }
-  }
-  Write-Warning "QA history mismatch. Source migrations: $($sourceVersions.Count); expected canonical prefix: $($expectedVersions.Count)."
-  Write-Host "Versions only in source QA ($($onlyInSource.Count)):"
-  $onlyInSource | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" }
-  Write-Host "Versions only in canonical prefix ($($onlyInRepo.Count)):"
-  $onlyInRepo | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" }
-  if ($firstMismatch -ge 0) {
-    Write-Host "First position mismatch at index $($firstMismatch + 1): source=$($sourceVersions[$firstMismatch]); expected=$($expectedVersions[$firstMismatch])"
-  }
-  if ($onlyInSource.Count -eq 0 -and $onlyInRepo.Count -eq 0) {
-    Write-Warning 'Version sets match but order or duplicate entries differ. Investigate before cloning.'
-  }
-  throw 'Migration histories differ. STOP: no database cloned and no SQL applied. Share the mismatch report for review.'
+# Compare actual SQL stored in the migration ledger against immutable
+# production read-only evidence, keyed by unique migration name (not timestamp).
+# The seven QA-only version aliases are accepted only with exact SQL hashes.
+$baseline = Get-Content -LiteralPath $manifestFile -Raw | ConvertFrom-Json
+if ($baseline.history.Count -ne 308 -or $baseline.criticalFunctions.Count -lt 10 -or
+    $baseline.sourceCount -ne 284 -or $baseline.expectedCount -ne 308 -or
+    $baseline.lastVersion -cne $latestTargetVersion) {
+  throw 'Pinned production evidence is incomplete or unexpected.'
 }
-Write-Host 'Original QA database: exact first 284 migrations verified. It will remain unchanged.' -ForegroundColor Green
+$hostedByName = @{}
+foreach ($record in $baseline.history) {
+  if ($hostedByName.ContainsKey([string]$record.name)) { throw 'Duplicate pinned production migration name.' }
+  $hostedByName[[string]$record.name] = $record
+}
+if ($hostedByName.Count -ne 308) { throw 'Pinned production migration names are incomplete.' }
+$aliases = @{}
+foreach ($prop in $baseline.aliases.PSObject.Properties) { $aliases[$prop.Name] = [string]$prop.Value }
+if ($aliases.Count -ne 7) { throw 'Expected exactly seven explicitly approved QA timestamp aliases.' }
+
+$sqlHistory = @'
+SELECT version || chr(9) || name || chr(9) ||
+  md5(coalesce(array_to_string(statements,chr(31)),'NULL'))
+FROM supabase_migrations.schema_migrations ORDER BY version;
+'@
+function Read-MigrationEvidence {
+  param([string]$DbName)
+  $lines = @(docker exec $ContainerName psql -X -U postgres -d $DbName -Atq -v ON_ERROR_STOP=1 -c $sqlHistory)
+  if ($LASTEXITCODE -ne 0) { throw "Cannot read migration SQL fingerprints from $DbName." }
+  $result = @()
+  foreach ($line in $lines) {
+    $parts = ([string]$line).Split([char]9)
+    if ($parts.Count -ne 3 -or $parts[0] -cnotmatch '^[0-9]{14}$' -or
+        $parts[1] -cnotmatch '^[a-z0-9_]+$' -or
+        $parts[2] -cnotmatch '^[0-9a-f]{32}$') { throw "Invalid migration history row in $DbName." }
+    $result += [pscustomobject]@{ Version=$parts[0]; Name=$parts[1]; Hash=$parts[2] }
+  }
+  return $result
+}
+$sourceHistory = @(Read-MigrationEvidence -DbName $SourceDatabase)
+$sourceMismatch = @()
+$seenSourceNames = @{}
+foreach ($row in $sourceHistory) {
+  if ($seenSourceNames.ContainsKey($row.Name)) {
+    $sourceMismatch += "DUPLICATE NAME: $($row.Name)"
+    continue
+  }
+  $seenSourceNames[$row.Name] = $true
+  if (-not $hostedByName.ContainsKey($row.Name)) {
+    $sourceMismatch += "UNKNOWN NAME: $($row.Name) ($($row.Version))"
+    continue
+  }
+  $expected = $hostedByName[$row.Name]
+  $allowedVersion = if ($aliases.ContainsKey($row.Name)) { $aliases[$row.Name] } else { [string]$expected.version }
+  if ($row.Version -cne $allowedVersion) {
+    $sourceMismatch += "VERSION: $($row.Name) QA=$($row.Version) allowed=$allowedVersion"
+  }
+  if ($row.Hash -cne [string]$expected.sql_md5) {
+    $sourceMismatch += "SQL HASH: $($row.Name) QA=$($row.Hash) production=$($expected.sql_md5)"
+  }
+  if ([string]$expected.version -cgt $latestSourceVersion) {
+    $sourceMismatch += "UNEXPECTED FUTURE NAME IN QA: $($row.Name)"
+  }
+}
+$expectedNames = @($baseline.history | Where-Object { [string]$_.version -cle $latestSourceVersion } |
+  ForEach-Object { [string]$_.name })
+foreach ($name in $expectedNames) {
+  if (-not $seenSourceNames.ContainsKey($name)) { $sourceMismatch += "MISSING NAME: $name" }
+}
+if ($sourceHistory.Count -ne 284 -or $sourceMismatch.Count -gt 0) {
+  Write-Warning "QA baseline mismatch: $($sourceHistory.Count) entries, $($sourceMismatch.Count) differences."
+  $sourceMismatch | Select-Object -First 45 | ForEach-Object { Write-Host $_ }
+  throw 'QA SQL evidence differs from production. STOP before cloning or executing any SQL.'
+}
+Write-Host 'QA source verified: 284 migration names and SQL fingerprints match production.' -ForegroundColor Green
+Write-Host 'Seven timestamp aliases are compatible by exact SQL evidence; original QA history is untouched.' -ForegroundColor Green
+
+# Never clone when the source has already been modified or the target exists.
 
 $targetRows = @(docker exec $ContainerName psql -X -U postgres -d postgres -Atqc "SELECT datname FROM pg_database WHERE datname = '$DatabaseName';")
 if ($LASTEXITCODE -ne 0) { throw 'Cannot verify that disposable target database does not exist.' }
@@ -132,9 +182,16 @@ docker exec $ContainerName createdb -U postgres -T $SourceDatabase $DatabaseName
 if ($LASTEXITCODE -ne 0) {
   throw 'Template clone failed (possibly due to source connections). No source connections were terminated.'
 }
-$copyVersions = @(Read-MigrationVersions -DbName $DatabaseName)
-if ([string]::Join(',', $copyVersions) -cne [string]::Join(',', $sourceVersions)) {
-  throw 'Cloned database history differs from source. Stop; inspect the disposable database.'
+$copyHistory = @(Read-MigrationEvidence -DbName $DatabaseName)
+if ($copyHistory.Count -ne $sourceHistory.Count) {
+  throw 'Disposable clone migration count does not match source. STOP.'
+}
+for ($i=0; $i -lt $sourceHistory.Count; $i++) {
+  if ($copyHistory[$i].Version -cne $sourceHistory[$i].Version -or
+      $copyHistory[$i].Name -cne $sourceHistory[$i].Name -or
+      $copyHistory[$i].Hash -cne $sourceHistory[$i].Hash) {
+    throw 'Disposable clone migration evidence differs from original QA source.'
+  }
 }
 
 # Upgrade ONLY the disposable clone. Keep exact known-good migration ordering.
@@ -154,16 +211,77 @@ foreach ($migration in $pending) {
     throw "Disposable migration history could not record $($migration.Version). Stop."
   }
 }
-$finalVersions = @(Read-MigrationVersions -DbName $DatabaseName)
-if ($finalVersions.Count -ne 308 -or
-    [string]::Join(',', $finalVersions) -cne [string]::Join(',', $repoVersions)) {
-  throw 'Disposable 308-migration baseline validation failed. Do not run draft SQL.'
+$finalHistory = @(Read-MigrationEvidence -DbName $DatabaseName)
+$expectedNew = @($baseline.history | Where-Object { [string]$_.version -cgt $latestSourceVersion })
+if ($expectedNew.Count -ne 24 -or $finalHistory.Count -ne 308) {
+  throw 'Disposable history does not contain the 308 required migrations.'
 }
-$sourceRecheck = @(Read-MigrationVersions -DbName $SourceDatabase)
-if ([string]::Join(',', $sourceRecheck) -cne [string]::Join(',', $sourceVersions)) {
-  throw 'Source history changed during testing. Stop and investigate.'
+$finalNames = @($finalHistory | ForEach-Object { $_.Name })
+if (@($finalNames | Select-Object -Unique).Count -ne 308) {
+  throw 'Disposable migration history contains duplicate names.'
 }
-Write-Host 'Disposable database now matches all 308 canonical migration versions.' -ForegroundColor Green
+foreach ($record in $baseline.history) {
+  if ($record.name -cnotin $finalNames) {
+    throw "Missing canonical migration in disposable baseline: $($record.name)"
+  }
+}
+$sourceRecheck = @(Read-MigrationEvidence -DbName $SourceDatabase)
+if ($sourceRecheck.Count -ne $sourceHistory.Count) {
+  throw 'Original QA migration count unexpectedly changed. STOP.'
+}
+for($i=0;$i -lt $sourceHistory.Count;$i++){
+ if ($sourceHistory[$i].Version -cne $sourceRecheck[$i].Version -or
+     $sourceHistory[$i].Name -cne $sourceRecheck[$i].Name -or
+     $sourceHistory[$i].Hash -cne $sourceRecheck[$i].Hash) {
+    throw 'Original QA migration evidence unexpectedly changed. STOP.'
+ }
+}
+
+# Actual PostgreSQL FUNCTION-level parity is required before testing C02.
+# These ten protected transfer/package definitions must equal hosted production.
+$functionSql = @'
+SELECT p.oid::regprocedure::text || chr(9) ||
+ md5(pg_get_functiondef(p.oid)) || chr(9) ||
+ pg_get_userbyid(p.proowner) || chr(9) ||
+ CASE WHEN p.prosecdef THEN 'true' ELSE 'false' END
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE (n.nspname='public' AND p.proname IN
+ ('current_profile_id','decide_interbranch_stock','is_branch_admin_for',
+  'reconcile_inventory_packages','request_interbranch_stock',
+  'swiftpress_emit_interbranch_transfer_notification','swiftpress_transfer_lock_item'))
+OR (n.nspname='swiftpress_inventory_packages' AND p.proname IN
+ ('observe_ledger','supports','photo_supports'))
+ORDER BY p.oid::regprocedure::text;
+'@
+$functionRows = @(docker exec $ContainerName psql -X -U postgres -d $DatabaseName -Atq -v ON_ERROR_STOP=1 -c $functionSql)
+if ($LASTEXITCODE -ne 0) { throw 'Protected function fingerprint read failed.' }
+$actualFunctionBySignature = @{}
+foreach ($line in $functionRows) {
+  $parts=([string]$line).Split([char]9)
+  if ($parts.Count -ne 4) { throw 'Invalid protected function fingerprint output.' }
+  if ($actualFunctionBySignature.ContainsKey($parts[0])) { throw 'Duplicate function signature.' }
+  $actualFunctionBySignature[$parts[0]] = $parts
+}
+$functionErrors = @()
+foreach ($entry in $baseline.criticalFunctions) {
+  # regprocedure usually omits explicit public for public functions.
+  $signature = [string]$entry.signature
+  if ($signature.StartsWith('public.')) { $signature = $signature.Substring(7) }
+  if (-not $actualFunctionBySignature.ContainsKey($signature)) {
+    $functionErrors += "MISSING protected function: $signature"
+    continue
+  }
+  $row=$actualFunctionBySignature[$signature]
+  $sec=if ($entry.security_definer) { 'true' } else { 'false' }
+  if ($row[1] -cne [string]$entry.md5 -or $row[2] -cne [string]$entry.owner -or $row[3] -cne $sec) {
+    $functionErrors += "DRIFT protected function: $signature QA hash=$($row[1]) production=$($entry.md5); owner=$($row[2]); definer=$($row[3])"
+  }
+}
+if ($functionErrors.Count -gt 0) {
+  $functionErrors | ForEach-Object { Write-Warning $_ }
+  throw 'Protected transfer and package function definitions differ from production. Do not test draft.'
+}
+Write-Host 'Disposable 308-name migration baseline and critical protected function fingerprints verified.' -ForegroundColor Green
 
 Write-Host 'Applying Correction #2 REVIEW-ONLY SQL to the disposable database.' -ForegroundColor Yellow
 Get-Content -LiteralPath $draft -Raw |

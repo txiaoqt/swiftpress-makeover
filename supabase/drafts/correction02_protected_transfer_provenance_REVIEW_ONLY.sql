@@ -389,17 +389,27 @@ BEGIN
  SELECT * INTO r FROM public.interbranch_stock_requests WHERE id=p_transfer;
  IF NOT FOUND OR NOT public.is_branch_admin_for(r.source_branch_id) THEN
   RAISE EXCEPTION 'Authorized source branch required' USING ERRCODE='42501'; END IF;
+ -- Authoritative tracking capability is separate from current verification.
+ -- Legacy stock-only approval may proceed only when this item does not
+ -- participate in physical package tracking; Unverified is NOT an opt-out.
+ IF NOT swiftpress_inventory_packages.supports(r.inventory_item_id)
+    AND NOT swiftpress_inventory_packages.photo_supports(r.inventory_item_id) THEN
+   RETURN jsonb_build_object('eligible',false,'package_tracked',false,'batches','[]'::jsonb);
+ END IF;
+ IF swiftpress_inventory_packages.photo_supports(r.inventory_item_id) THEN
+   RETURN jsonb_build_object('eligible',false,'package_tracked',true,'batches','[]'::jsonb);
+ END IF;
  SELECT * INTO s FROM swiftpress_inventory_packages.scopes
   WHERE branch_id=r.source_branch_id AND item_id=r.inventory_item_id;
  IF r.status<>'requested' OR NOT FOUND OR NOT s.verified THEN
-   RETURN jsonb_build_object('eligible',false,'batches','[]'::jsonb); END IF;
+   RETURN jsonb_build_object('eligible',false,'package_tracked',true,'batches','[]'::jsonb); END IF;
  SELECT coalesce(jsonb_agg(jsonb_build_object('batch_id',id::text,'capacity',original_capacity,
   'unopened',unopened,'opened_base',active_remaining,'unit',package_unit)
   ORDER BY id),'[]'::jsonb) INTO v_rows
  FROM swiftpress_inventory_packages.batches WHERE branch_id=r.source_branch_id
   AND item_id=r.inventory_item_id AND epoch=s.epoch
   AND (unopened>0 OR active_remaining>0);
- RETURN jsonb_build_object('eligible',true,'version',s.version,
+ RETURN jsonb_build_object('eligible',true,'package_tracked',true,'version',s.version,
   'requested_base',r.requested_base,'batches',v_rows);
 END $choices$;
 

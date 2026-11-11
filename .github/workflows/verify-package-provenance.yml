@@ -61,7 +61,7 @@ jobs:
             throw 'QA runner has PowerShell parser errors.'
           }
           $m = Get-Content 'supabase/drafts/correction02_production_baseline_evidence_REVIEW_ONLY.json' -Raw | ConvertFrom-Json
-          if ($m.history.Count -ne 308 -or $m.sourceCount -ne 284 -or $m.aliases.PSObject.Properties.Count -ne 7) {
+          if (@($m.history).Count -ne 308 -or $m.sourceCount -ne 284 -or @($m.aliases.PSObject.Properties).Count -ne 7) {
             throw 'Migration baseline manifest inconsistent.'
           }
           Write-Host 'PowerShell QA runner parses and pinned migration manifest has expected shape.'

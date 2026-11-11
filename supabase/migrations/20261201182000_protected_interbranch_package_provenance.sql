@@ -477,6 +477,9 @@ REVOKE swiftpress_super_admin_inventory_owner FROM postgres GRANTED BY postgres;
 
 -- Preserve the original atomic-v1 writer and its authorization, reserve,
 -- notification, and idempotency logic. Add only the package provenance guard.
+-- The protected function owner currently has no public.CREATE privilege.
+-- Grant it only during CREATE OR REPLACE, then revoke in this same migration.
+GRANT CREATE ON SCHEMA public TO swiftpress_transfer_owner;
 GRANT swiftpress_transfer_owner TO postgres
  WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
 SET LOCAL ROLE swiftpress_transfer_owner;
@@ -622,6 +625,7 @@ BEGIN
 END $function$
 
 RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM swiftpress_transfer_owner;
 REVOKE swiftpress_transfer_owner FROM postgres GRANTED BY postgres;
 
 DO $postflight$

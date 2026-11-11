@@ -17,6 +17,28 @@ export async function readBranchTransfers() {
 
 export async function branchTransferAction(state: TransferActionState, form: FormData): Promise<TransferActionState> {
   const { supabase } = await requireBranchAdmin()
+  // Correction 02: no legacy quantity-only approval for tracked physical items.
+  // An already Unverified source must not bypass the manifest requirement.
+  // This protected lookup determines applicability using the database's item
+  // identity, never browser-provided unit labels or requested package sizes.
+  if (form.get('operation') === 'decide' && form.get('decision') === 'approve') {
+    const transferId = form.get('transfer_id')
+    if (typeof transferId !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(transferId)) {
+      return { status: 'error', message: 'Invalid transfer identifier.', key: state.key }
+    }
+    const capability = await supabase.rpc('get_interbranch_package_source_choices', { p_transfer: transferId })
+    if (capability.error || !capability.data || typeof capability.data !== 'object' ||
+        Array.isArray(capability.data) ||
+        typeof (capability.data as Record<string, unknown>).package_tracked !== 'boolean') {
+      return { status: 'error', message: 'Protected package tracking could not be checked. No approval was recorded.', key: state.key }
+    }
+    if ((capability.data as Record<string, unknown>).package_tracked === true) {
+      return { status: 'error',
+        message: 'This item tracks physical packages. Use Approve with verified physical packages. If Unverified, first reconcile the source packages. Stock-only approval is not permitted.',
+        key: state.key }
+    }
+  }
   return submitTransfer('branch', state, form, async (name, args) => supabase.rpc(name, args))
 }
 

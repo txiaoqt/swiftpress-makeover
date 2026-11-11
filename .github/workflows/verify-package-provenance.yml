@@ -43,11 +43,13 @@ jobs:
         run: node --test lib/inventory/package-adjustment-suggestion.test.mjs
       - name: Protected package-transfer provenance proposal regressions
         run: node --test lib/inventory/package-transfer-provenance.test.mjs
+      - name: Draft protected SQL static safety gates (not DB verification)
+        run: node --test lib/inventory/package-provenance-sql-review.test.mjs
       - name: Existing supplier workflow regressions
         run: node --test components/quick-supplier.test.mjs
       - name: TypeScript
         run: npx tsc --noEmit
       - name: Focused lint
-        run: npx eslint --max-warnings 0 lib/inventory/package-adjustment-suggestion.ts lib/inventory/package-adjustment-suggestion.test.mjs lib/inventory/package-transfer-provenance.ts lib/inventory/package-transfer-provenance.test.mjs components/super-admin/adjustment-package-evidence.tsx components/super-admin/inventory-administration.tsx
+        run: npx eslint --max-warnings 0 lib/inventory/package-adjustment-suggestion.ts lib/inventory/package-adjustment-suggestion.test.mjs lib/inventory/package-transfer-provenance.ts lib/inventory/package-transfer-provenance.test.mjs lib/inventory/package-provenance-sql-review.test.mjs components/super-admin/adjustment-package-evidence.tsx components/super-admin/inventory-administration.tsx
       - name: Production build
         run: npm run build

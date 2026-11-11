@@ -119,42 +119,13 @@ function Read-MigrationEvidence {
   return ConvertFrom-Correction02EvidenceJson -OutputLines $lines -Kind Migration -Context $DbName
 }
 $sourceHistory = @(Read-MigrationEvidence -DbName $SourceDatabase)
-$sourceMismatch = @()
-$seenSourceNames = @{}
-foreach ($row in $sourceHistory) {
-  if ($seenSourceNames.ContainsKey($row.Name)) {
-    $sourceMismatch += "DUPLICATE NAME: $($row.Name)"
-    continue
-  }
-  $seenSourceNames[$row.Name] = $true
-  if (-not $hostedByName.ContainsKey($row.Name)) {
-    $sourceMismatch += "UNKNOWN NAME: $($row.Name) ($($row.Version))"
-    continue
-  }
-  $expected = $hostedByName[$row.Name]
-  $allowedVersion = if ($aliases.ContainsKey($row.Name)) { $aliases[$row.Name] } else { [string]$expected.version }
-  if ($row.Version -cne $allowedVersion) {
-    $sourceMismatch += "VERSION: $($row.Name) QA=$($row.Version) allowed=$allowedVersion"
-  }
-  if ($row.Hash -cne [string]$expected.sql_md5) {
-    $sourceMismatch += "SQL HASH: $($row.Name) QA=$($row.Hash) production=$($expected.sql_md5)"
-  }
-  if ([string]$expected.version -cgt $latestSourceVersion) {
-    $sourceMismatch += "UNEXPECTED FUTURE NAME IN QA: $($row.Name)"
-  }
+$review=Test-Correction02SourceHistory -Rows $sourceHistory -Baseline $baseline -SourceLatest $latestSourceVersion
+if (-not $review.Valid) {
+  Write-Warning "QA SQL history incompatible: $(@($review.Errors).Count) differences across $($sourceHistory.Count) rows."
+  $review.Errors | Select-Object -First 100 | ForEach-Object { Write-Host "  $_" }
+  throw 'Source migration evidence does not match production. No database cloned or SQL executed.'
 }
-$expectedNames = @($baseline.history | Where-Object { [string]$_.version -cle $latestSourceVersion } |
-  ForEach-Object { [string]$_.name })
-foreach ($name in $expectedNames) {
-  if (-not $seenSourceNames.ContainsKey($name)) { $sourceMismatch += "MISSING NAME: $name" }
-}
-if ($sourceHistory.Count -ne 284 -or $sourceMismatch.Count -gt 0) {
-  Write-Warning "QA baseline mismatch: $($sourceHistory.Count) entries, $($sourceMismatch.Count) differences."
-  $sourceMismatch | Select-Object -First 45 | ForEach-Object { Write-Host $_ }
-  throw 'QA SQL evidence differs from production. STOP before cloning or executing any SQL.'
-}
-Write-Host 'QA source verified: 284 migration names and SQL fingerprints match production.' -ForegroundColor Green
-Write-Host 'Seven timestamp aliases are compatible by exact SQL evidence; original QA history is untouched.' -ForegroundColor Green
+Write-Host "Validated $($review.RecognizedCount) identities, $($review.AliasCount) timestamp aliases, $($review.BlankNameCount) missing names by exact SQL hash." -ForegroundColor Green
 
 # Never clone when the source has already been modified or the target exists.
 
@@ -200,17 +171,32 @@ foreach ($migration in $pending) {
 $finalHistory = @(Read-MigrationEvidence -DbName $DatabaseName)
 $expectedNew = @($baseline.history | Where-Object { [string]$_.version -cgt $latestSourceVersion })
 if ($expectedNew.Count -ne 24 -or $finalHistory.Count -ne 308) {
-  throw 'Disposable history does not contain the 308 required migrations.'
+  throw 'Disposable migration history is not 308 entries. STOP.'
 }
-$finalNames = @($finalHistory | ForEach-Object { $_.Name })
-if (@($finalNames | Select-Object -Unique).Count -ne 308) {
-  throw 'Disposable migration history contains duplicate names.'
+$byVersion=@{}
+foreach ($entry in $baseline.history) { $byVersion[[string]$entry.version]=[string]$entry.name }
+$aliasesByVersion=@{}
+foreach ($property in $baseline.aliases.PSObject.Properties) {
+  $aliasesByVersion[[string]$property.Value]=[string]$property.Name
 }
-foreach ($record in $baseline.history) {
-  if ($record.name -cnotin $finalNames) {
-    throw "Missing canonical migration in disposable baseline: $($record.name)"
+$seen=@{}
+foreach ($row in $finalHistory) {
+  $version=[string]$row.version
+  $name=[string]$row.name
+  $canonical=$null
+  if ($aliasesByVersion.ContainsKey($version)) {
+    $canonical=$aliasesByVersion[$version]
+  } elseif ($byVersion.ContainsKey($version)) {
+    $canonical=$byVersion[$version]
   }
+  if (-not $canonical -or
+      (-not [string]::IsNullOrWhiteSpace($name) -and $name -cne $canonical) -or
+      $seen.ContainsKey($canonical)) {
+    throw "Disposable migration identity mismatch version=$version name=$name. STOP."
+  }
+  $seen[$canonical]=$true
 }
+if ($seen.Count -ne 308) { throw 'Disposable canonical identities incomplete. STOP.' }
 $sourceRecheck = @(Read-MigrationEvidence -DbName $SourceDatabase)
 if ($sourceRecheck.Count -ne $sourceHistory.Count) {
   throw 'Original QA migration count unexpectedly changed. STOP.'

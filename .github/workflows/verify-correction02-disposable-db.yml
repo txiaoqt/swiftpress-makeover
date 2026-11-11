@@ -1,0 +1,77 @@
+name: Correction 02 - Disposable PostgreSQL Integration
+
+on:
+  push:
+    branches:
+      - module-package-provenance-review-20261111
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swiftpress-c02-disposable-db-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pg_tap:
+    name: Full 308-migration disposable database + pgTAP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CI: "true"
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: isolated-ci-placeholder
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET: isolated-ci-placeholder
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install pinned Supabase CLI dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Verify pinned CLI and local-only options
+        run: |
+          set -euo pipefail
+          test "$(./node_modules/.bin/supabase --version)" = "2.116.0"
+          ./node_modules/.bin/supabase start --help > /dev/null
+      - name: Start NEW CI-only local Supabase database and replay all migrations
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/supabase start -x studio,logflare,vector,supavisor,imgproxy,mailpit,edge-runtime
+      - name: Resolve only locally created PostgreSQL container and verify 308 migrations
+        run: |
+          set -euo pipefail
+          DB_CID="$(docker ps --filter 'name=supabase_db_swiftpress' --format '{{.ID}}')"
+          test -n "$DB_CID"
+          test "$(echo "$DB_CID" | wc -l)" -eq 1
+          echo "DB_CID=$DB_CID" >> "$GITHUB_ENV"
+          MIGRATION_COUNT="$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc 'select count(*) from supabase_migrations.schema_migrations')"
+          FINAL_VERSION="$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc 'select max(version) from supabase_migrations.schema_migrations')"
+          test "$MIGRATION_COUNT" = '308'
+          test "$FINAL_VERSION" = '20261201181200'
+          test "$(docker exec "$DB_CID" psql -X -U postgres -d postgres -Atqc "select to_regclass('swiftpress_inventory_packages.transfer_provenance') is null")" = 't'
+      - name: Apply SQL DRAFT to ONLY the disposable CI database
+        run: |
+          set -euo pipefail
+          docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            < supabase/drafts/correction02_protected_transfer_provenance_REVIEW_ONLY.sql
+      - name: Run rollback-only package provenance fixture
+        run: |
+          set -euo pipefail
+          docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            < supabase/drafts/correction02_provenance_disposable_pgtap_REVIEW_ONLY.sql
+      - name: Existing protected package, stock transfer, and authorization pgTAP regressions
+        run: |
+          set -euo pipefail
+          for number in 240 250 278 282 283; do
+            file="$(find supabase/tests/database -maxdepth 1 -name "${number}_*.test.sql" -print -quit)"
+            test -n "$file"
+            echo "Regression test: $number"
+            docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "$file"
+          done
+      - name: Stop disposable local stack
+        if: always()
+        run: ./node_modules/.bin/supabase stop --no-backup || true

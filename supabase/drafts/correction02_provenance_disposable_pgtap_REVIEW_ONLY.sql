@@ -6,22 +6,15 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=extensions,public,pg_catalog;
 SELECT * FROM no_plan();
 
--- Receive ledger observers legitimately broadcast through Realtime. In a
--- standalone disposable PostgreSQL instance the daily Realtime partition may
--- be absent. Supply a transaction-scoped DEFAULT that ROLLBACK removes.
-DO $realtime_fixture$
-BEGIN
-  IF to_regclass('realtime.messages') IS NULL THEN
-    RAISE EXCEPTION 'Full Supabase Realtime baseline required';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_inherits lineage JOIN pg_class child ON child.oid=lineage.inhrelid
-    WHERE lineage.inhparent='realtime.messages'::regclass
-      AND pg_get_expr(child.relpartbound,child.oid)='DEFAULT'
-  ) THEN
-    EXECUTE 'CREATE TABLE realtime.qa292_messages_fallback PARTITION OF realtime.messages DEFAULT';
-  END IF;
-END $realtime_fixture$;
+-- Test only the protected inventory/transfer transaction and receipt
+-- evidence. Realtime partition provisioning belongs to Supabase's Realtime
+-- owner, not to the non-superuser "postgres" QA role. Never attempt to CREATE
+-- child partitions in the protected realtime schema or borrow its privileges.
+-- Existing MR-05 invalidation is best-effort: swiftpress_mr05_emit() catches
+-- Realtime delivery errors and emits a WARNING, without rolling back stock.
+-- Delivery/partition lifecycle must be tested separately by its real owner.
+SELECT ok(to_regclass('realtime.messages') IS NOT NULL,
+  'Supabase Realtime parent exists; QA does not mutate protected partitions');
 
 
 SELECT ok(to_regclass('swiftpress_inventory_packages.transfer_provenance') IS NOT NULL,

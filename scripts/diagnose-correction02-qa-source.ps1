@@ -153,8 +153,10 @@ foreach ($row in $local) {
   } elseif ([string]$row.lf -ceq [string]$entry.lf_md5) {
     $status = 'CRLF_ONLY'
   }
-  $hostStatements = @($statementsByVersion[$canonicalVersion].sha)
-  $localStatements = @($row.sha)
+  # Enumerate the nested SHA arrays explicitly across PS 5.1 and 7.
+  # A singleton nested array must never count as one hash for every statement.
+  $hostStatements = @($statementsByVersion[$canonicalVersion].sha | ForEach-Object { $_ })
+  $localStatements = @($row.sha | ForEach-Object { $_ })
   $differences = @()
   $max = [Math]::Max($hostStatements.Count,$localStatements.Count)
   for ($i=0; $i -lt $max; $i++) {

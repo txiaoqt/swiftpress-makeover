@@ -104,7 +104,7 @@ if ($decoded.Count -ne 284 -or $decoded[0].version -cne '20261200000001' -or
     $decoded[283].sha.Count -ne 2) {
   throw "Forensic 284-item JSON array decoded incorrectly: count=$($decoded.Count)"
 }
-$singleJson=ConvertTo-Json -InputObject @($forensicRows[0]) -Depth 8 -Compress
+$singleJson='['+(ConvertTo-Json -InputObject $forensicRows[0] -Depth 8 -Compress)+']'
 $one=@(ConvertFrom-Correction02ForensicRows -OutputLines @($singleJson) -ExpectedCount 1 -Context 'single-row fixture')
 if ($one.Count -ne 1 -or $one[0].version -cne '20261200000001') {
   throw 'One-row forensic fixture decoded incorrectly.'

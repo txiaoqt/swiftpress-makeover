@@ -3,7 +3,7 @@
 import { useActionState, useState } from 'react'
 import {
   approveWithPhysicalPackages, confirmPhysicalPackages,
-  loadSourcePhysicalPackages, loadPhysicalReceipt,
+  reportPhysicalPackageDiscrepancy, loadSourcePhysicalPackages, loadPhysicalReceipt,
 } from '../app/staff/inventory/transfers/package-actions'
 import type { TransferActionState } from '../lib/inventory/transfer-actions'
 import type { PackageChoices, PackageReceipt } from '../lib/inventory/package-transfer-read'
@@ -131,8 +131,8 @@ export function PhysicalPackageDispatch({
   </div>
 }
 
-export function PhysicalPackageReceipt({ transferId, operationKey }: {
-  transferId: string; operationKey: string
+export function PhysicalPackageReceipt({ transferId, operationKey, discrepancyOperationKey }: {
+  transferId: string; operationKey: string; discrepancyOperationKey: string
 }) {
   const [opened, setOpened] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -192,6 +192,101 @@ export function PhysicalPackageReceipt({ transferId, operationKey }: {
           Report the discrepancy for a protected manual resolution. Previously Unverified stock
           cannot be certified by this receipt alone.</p>
       </form>}
+      {receipt?.state === 'record' && receipt.status === 'awaiting_receipt' &&
+        <PhysicalPackageDiscrepancy key={receipt.expected_version} transferId={transferId}
+          receipt={receipt} operationKey={discrepancyOperationKey} />}
     </>}
   </section>
+}
+
+type ObservedGroup = {
+  id: number; unit: string; capacity: string; remaining: string; count: string; unopened: boolean
+}
+
+function PhysicalPackageDiscrepancy({ transferId, receipt, operationKey }: {
+  transferId: string; receipt: Extract<PackageReceipt, { state: 'record' }>; operationKey: string
+}) {
+  const [groups, setGroups] = useState<ObservedGroup[]>(() =>
+    receipt.packages.map((g, i) => ({ ...g, id: i + 1 })))
+  const [nextId, setNextId] = useState(receipt.packages.length + 1)
+  const [reason, setReason] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [state, submit, pending] = useActionState(reportPhysicalPackageDiscrepancy,
+    { status: 'idle', message: '', key: operationKey } as TransferActionState)
+  const change = (id: number, patch: Partial<ObservedGroup>) => {
+    setConfirmed(false)
+    setGroups(rows => rows.map(r => r.id === id ? { ...r, ...patch } : r))
+  }
+  const add = () => {
+    if (groups.length >= 100) return
+    const capacity = receipt.packages[0]?.capacity ?? '1'
+    const unit = receipt.packages[0]?.unit ?? ''
+    setGroups(rows => [...rows, { id: nextId, capacity, remaining: capacity,
+      count: '1', unopened: true, unit }])
+    setNextId(id => id + 1)
+    setConfirmed(false)
+  }
+  const physical = groups.filter(r => Number(r.count) > 0 && Number(r.remaining) > 0)
+    .map(r => ({ capacity: r.capacity, count: r.count, remaining: r.remaining,
+      unopened: r.unopened, unit: r.unit }))
+  const observedValid = groups.every(r =>
+    whole.test(r.count) && precise.test(r.capacity) && Number(r.capacity) > 0 &&
+    precise.test(r.remaining) && Number(r.remaining) <= Number(r.capacity) &&
+    (!r.unopened ? r.count === '1' || r.remaining === '0' : r.remaining === r.capacity))
+  const canSubmit = !pending && state.status !== 'success' &&
+    observedValid && reason.trim().length >= 10 && reason.trim().length <= 200 && confirmed
+  return <details className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3">
+    <summary className="cursor-pointer font-semibold text-amber-950">Report physical receipt discrepancy</summary>
+    <form action={submit} className="mt-3 space-y-3">
+      <p className="text-sm text-amber-950">Enter what was actually received, not what the manifest claims.
+        This report does not change stock or verify packages. It creates an auditable exception for resolution.</p>
+      <input type="hidden" name="transfer_id" value={transferId}/>
+      <input type="hidden" name="operation_id" value={state.key}/>
+      <input type="hidden" name="expected_version" value={receipt.expected_version}/>
+      <input type="hidden" name="observed_packages" value={JSON.stringify(physical)}/>
+      {groups.map((group, index) => <fieldset key={group.id} className="space-y-2 rounded-md border border-amber-200 bg-white p-3">
+        <legend className="text-sm font-semibold">Observed group {index + 1}</legend>
+        <label className="block text-xs font-semibold">Package condition
+          <select className={field} value={group.unopened ? 'sealed' : 'opened'}
+            onChange={e => change(group.id, { unopened: e.target.value === 'sealed',
+              count: e.target.value === 'sealed' ? '1' : '1',
+              remaining: e.target.value === 'sealed' ? group.capacity : group.remaining })}>
+            <option value="sealed">Unopened</option><option value="opened">Opened</option>
+          </select>
+        </label>
+        <label className="block text-xs font-semibold">Original capacity ({group.unit})
+          <input className={field} type="number" min="0.0001" step="0.0001"
+            value={group.capacity}
+            onChange={e => change(group.id, { capacity: e.target.value,
+              ...(group.unopened ? { remaining: e.target.value } : {}) })}/>
+        </label>
+        {group.unopened ? <label className="block text-xs font-semibold">Actual unopened package count (0 if missing)
+          <input className={field} type="number" min="0" step="1" value={group.count}
+            onChange={e => change(group.id, { count: e.target.value })}/>
+        </label> : <label className="block text-xs font-semibold">Actual remaining contents (0 if missing)
+          <input className={field} type="number" min="0" step="0.0001" value={group.remaining}
+            onChange={e => change(group.id, { remaining: e.target.value })}/>
+        </label>}
+        <button className={button} type="button" onClick={() => {
+          setConfirmed(false)
+          setGroups(rows => rows.filter(r => r.id !== group.id))
+        }}>Remove group</button>
+      </fieldset>)}
+      <button className={button} type="button" disabled={groups.length >= 100} onClick={add}>
+        Add actual package group</button>
+      <label className="block text-xs font-semibold">Discrepancy evidence / reason (required, 10–200 characters)
+        <textarea className={field} value={reason} onChange={e => { setReason(e.target.value); setConfirmed(false) }}
+          name="reason" maxLength={200} rows={3} required/>
+      </label>
+      <label className="flex items-start gap-2 text-sm text-amber-950">
+        <input type="checkbox" name="physical_confirmation" value="yes" checked={confirmed}
+          onChange={e => setConfirmed(e.target.checked)} className="mt-1 accent-amber-800"/>
+        I physically inspected these received packages and confirm the observed discrepancy.
+      </label>
+      <button className={button} type="submit" disabled={!canSubmit}>
+        {pending ? 'Recording discrepancy…' : 'Record discrepancy without changing stock'}
+      </button>
+      <Feedback state={state}/>
+    </form>
+  </details>
 }

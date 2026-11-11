@@ -47,6 +47,8 @@ jobs:
         run: node --test lib/inventory/package-provenance-sql-review.test.mjs
       - name: Protected package transfer parsing
         run: node --test lib/inventory/package-transfer-read.test.mjs
+      - name: Stage 1 protected authority, receipt and replay source gates
+        run: node --test scripts/tests/correction02-stage1-security-review.test.mjs
       - name: PowerShell local-only QA runner syntax and migration evidence manifest
         shell: pwsh
         run: |

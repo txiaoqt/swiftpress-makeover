@@ -1,5 +1,5 @@
 'use client'
-import { useRef,useState } from 'react'
+import { useEffect,useRef,useState } from 'react'
 import { FinishingSelection } from '../order/finishing-selection'
 import { isPhysicalFinishing } from '../../lib/order/finishing-semantics'
 import { isValidColoredStockSize,type ColoredPaperStock,type ColoredPaperSize } from '../../lib/order/registered-customer-colored-print'
@@ -16,6 +16,19 @@ export function ManualConfigurationForm({configuration:c,pages,onSaved,onBack,on
   const initialPhoto=photo?.options.find(x=>x.code===photo.selected_option_code)
   const [option,setOption]=useState(initialPhoto?.code??''),[material,setMaterial]=useState(photo?.selected_material??'matte'),[addOns,setAddOns]=useState<string[]>(photo?.selected_add_ons??[]),[name,setName]=useState(photo?.name_to_display??'')
   const [busy,setBusy]=useState(false),[message,setMessage]=useState('');const inFlight=useRef(false)
+  const formRef=useRef<HTMLFormElement|null>(null)
+  const updateTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
+  useEffect(()=>()=>{if(updateTimer.current!==null)clearTimeout(updateTimer.current)},[])
+  function dirty(){
+    onDirty()
+    if(updateTimer.current!==null)clearTimeout(updateTimer.current)
+    // One quiet-period recalculation per valid edit, never a per-keystroke RPC.
+    updateTimer.current=setTimeout(()=>{
+      updateTimer.current=null
+      const form=formRef.current
+      if(!inFlight.current&&form?.checkValidity())form.requestSubmit()
+    },1500)
+  }
   const selectedPhoto=photo?.options.find(x=>x.code===option)
   async function save(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();if(inFlight.current)return
@@ -28,7 +41,7 @@ export function ManualConfigurationForm({configuration:c,pages,onSaved,onBack,on
     inFlight.current=true;setBusy(true);onPendingChange(true);setMessage('')
     try{const r=await saveManualConfigurationAction(c.submission_id,input);if(!r.ok)throw new Error(r.message);await onSaved(r.value)}catch(e){setMessage(e instanceof Error?e.message:'Configuration could not be saved.')}finally{inFlight.current=false;setBusy(false);onPendingChange(false)}
   }
-  return <form onSubmit={save} onChange={onDirty} className="space-y-5 border-t border-slate-200 pt-6"><div><h2 className="text-xl font-bold text-[#111C3C]">Process Order</h2><p className="mt-1 text-sm text-[#767F90]">Configure printing options and update the itemized cost below. Review the quote before proceeding to payment. Physical production begins only after confirmed payment in the Standard Queue.</p></div><fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2"><legend className="sr-only">Service preferences</legend>
+  return <form ref={formRef} onSubmit={save} onChange={dirty} className="space-y-5 border-t border-slate-200 pt-6"><div><h2 className="text-xl font-bold text-[#111C3C]">Process Order</h2><p className="mt-1 text-sm text-[#767F90]">Configure printing options and update the itemized cost below. The cost updates automatically after valid edits; review the quote before proceeding to payment. Physical production begins only after confirmed payment in the Standard Queue.</p></div><fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2"><legend className="sr-only">Service preferences</legend>
     {!photo&&<label className="text-sm font-semibold">Paper size<select required value={paper} onChange={e=>setPaper(e.target.value as typeof paper)} className={control}><option value="">Choose size</option>{['short','a4','long',...(c.service_code==='colored_print'?['a5']:[])].map(p=><option key={p} value={p}>{p.toUpperCase()}</option>)}</select></label>}
     {c.service_code==='colored_print'&&<label className="text-sm font-semibold">Paper stock<select value={stock} onChange={e=>setStock(e.target.value)} className={control}><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
     <label className="text-sm font-semibold">{photo?selectedPhoto?.category==='package'?'Sets':'Pieces':'Copies'}<input type="number" min={1} max={2147483647} required value={Number.isFinite(quantity)?quantity:''} onChange={e=>setQuantity(e.target.valueAsNumber)} className={control}/></label>

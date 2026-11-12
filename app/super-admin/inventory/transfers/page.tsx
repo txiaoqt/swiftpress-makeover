@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { InventoryTransferLive } from '../../../../components/inventory-transfer-live'
 import { requireSuperAdmin } from '../../../../lib/auth/super-admin'
 import { parseTransferCatalog, parseTransfers } from '../../../../lib/inventory/transfer-read'
@@ -12,6 +14,10 @@ export default async function SuperAdminInventoryTransfersPage() {
   ])
   if (list.error || catalog.error) throw new Error('SwiftPress could not load stock transfers.')
   const transfers = parseTransfers(list.data)
+  const operationKeys = Object.fromEntries(transfers
+    .filter(transfer => transfer.status === 'dispatched' && transfer.in_transit_base > 0)
+    .map(transfer => [`${transfer.id}:return`, randomUUID()]))
   return <InventoryTransferLive key={claims.claims.sub} accountId={claims.claims.sub}
-    role="super" transfers={transfers} catalog={parseTransferCatalog(catalog.data)} operationKeys={{}} />
+    role="super" transfers={transfers} catalog={parseTransferCatalog(catalog.data)}
+    operationKeys={operationKeys} />
 }

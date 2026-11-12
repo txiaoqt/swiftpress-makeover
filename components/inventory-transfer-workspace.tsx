@@ -7,6 +7,8 @@ import { branchTransferAction } from '../app/staff/inventory/transfers/actions'
 import { superTransferAction } from '../app/super-admin/inventory/transfers/actions'
 import type { TransferActionState } from '../lib/inventory/transfer-actions'
 import { MultiItemStockRequestForm } from './multi-item-stock-request-form'
+import { PhysicalPackageDispatch, PhysicalPackageReceipt } from './physical-package-transfer'
+import { PhysicalPackageReturn } from './physical-package-return'
 
 export type Transfer = {
   id: string; batch_id: string | null; source_branch_id: string; source_branch_name: string
@@ -36,7 +38,7 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
     { status: 'idle', message: '', key: operationKey } as TransferActionState)
   const [selectedItemId, setSelectedItemId] = useState(catalog.items[0]?.id ?? '')
   const selectedItem = catalog.items.find(item => item.id === selectedItemId)
-  const label = operation === 'request' ? 'Request stock' : operation === 'decide' ? 'Approve or reject request' : 'Cancel request'
+  const label = operation === 'request' ? 'Request stock' : operation === 'decide' ? 'Stock-only approval or rejection' : 'Cancel request'
   return <form action={action} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4" aria-busy={pending}>
     <h3 className="font-bold text-[#19285f]">{label}</h3>
     <input type="hidden" name="operation" value={operation} />
@@ -75,7 +77,7 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
     {operation === 'decide' && transfer && <>
       <input type="hidden" name="quantity" value={transfer.selected_quantity} />
       <p className="text-sm text-slate-700">Requested quantity: {transfer.selected_quantity} {transfer.selected_unit}</p>
-      <p className="text-sm text-slate-600">Approval transfers the full requested quantity. If the fulfilling branch has insufficient stock, the request will be rejected.</p>
+      <p className="text-sm text-amber-900">Legacy stock-only approval updates quantities but does not establish physical package evidence. Packages remain Unverified. For a Verified source item, use the separate physical-package approval above instead.</p>
     </>}
     {['request', 'cancel', 'decide'].includes(operation) && <label className="block text-sm font-semibold">
       {operation === 'request' ? 'Reason / Remarks (required)' : 'Reason (optional)'}
@@ -123,8 +125,21 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
             <p className="mt-2 text-sm text-slate-700">Requested: {transfer.selected_quantity} {transfer.selected_unit}
               {' · '}Transferred: {transfer.received_base} {transfer.base_unit}</p>
             {operations.length > 0 && <div className="mt-4 grid gap-3 lg:grid-cols-2">{operations.map(operation =>
-              <Form key={operation} role={role} operation={operation} transfer={transfer}
-                operationKey={operationKeys[`${transfer.id}:${operation}`]} catalog={catalog} />)}</div>}
+              <div key={operation} className="space-y-3">
+                {operation === 'decide' && <PhysicalPackageDispatch transferId={transfer.id}
+                  requestedBase={transfer.requested_base} quantity={transfer.selected_quantity}
+                  unit={transfer.selected_unit} operationKey={operationKeys[`${transfer.id}:decide`]} />}
+                <Form role={role} operation={operation} transfer={transfer}
+                  operationKey={operationKeys[`${transfer.id}:${operation}`]} catalog={catalog} />
+              </div>)}</div>}
+            {role === 'super' && transfer.status === 'dispatched' && transfer.in_transit_base > 0 &&
+              <PhysicalPackageReturn transferId={transfer.id}
+                operationKey={operationKeys[`${transfer.id}:return`]}/>} 
+            {role === 'branch' && transfer.status === 'settled' &&
+              transfer.destination_branch_id === branchId &&
+              <PhysicalPackageReceipt transferId={transfer.id}
+                operationKey={operationKeys[`${transfer.id}:receipt`]}
+                discrepancyOperationKey={operationKeys[`${transfer.id}:discrepancy`]} />}
             <details className="mt-4"><summary className="cursor-pointer font-semibold text-teal-800">Audit history</summary>
               <ol className="mt-2 space-y-2 text-sm text-slate-700">{transfer.events.map(event =>
                 <li key={event.operation_id}>{new Date(event.created_at).toLocaleString('en-PH')} · {event.event_type.replaceAll('_', ' ')}

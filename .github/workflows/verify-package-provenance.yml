@@ -1,0 +1,170 @@
+name: Verify Package Evidence-Safe Adjustment Proposal
+
+on:
+  push:
+    branches:
+      - module-package-provenance-review-20261111
+      - database-architecture
+  pull_request:
+    branches:
+      - database-architecture
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swiftpress-package-provenance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package_adjustment:
+    name: Package proposal / Types / Lint / Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-verification-placeholder
+      NEXT_PUBLIC_SITE_URL: https://swiftpress.example.invalid
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: offline-verification-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Package evidence-safe adjustment proposals
+        run: node --test lib/inventory/package-adjustment-suggestion.test.mjs
+      - name: Protected package-transfer provenance proposal regressions
+        run: node --test lib/inventory/package-transfer-provenance.test.mjs
+      - name: Draft protected SQL static safety gates (not DB verification)
+        run: node --test lib/inventory/package-provenance-sql-review.test.mjs
+      - name: Protected package transfer parsing
+        run: node --test lib/inventory/package-transfer-read.test.mjs
+      - name: Stage 1 protected authority, receipt and replay source gates
+        run: node --test scripts/tests/correction02-stage1-security-review.test.mjs
+      - name: All-movement package accounting fail-closed coverage (static source checks)
+        run: node --test scripts/tests/correction02-all-movement-coverage.test.mjs
+      - name: PowerShell local-only QA runner syntax and migration evidence manifest
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-disposable.ps1'),
+            [ref]$tokens, [ref]$parseErrors
+          )
+          if ($null -eq $ast -or $parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.Message }
+            throw 'QA runner has PowerShell parser errors.'
+          }
+          $m = Get-Content 'supabase/drafts/correction02_production_baseline_evidence_REVIEW_ONLY.json' -Raw | ConvertFrom-Json
+          if (@($m.history).Count -ne 308 -or $m.sourceCount -ne 284 -or @($m.aliases.PSObject.Properties).Count -ne 7) {
+            throw 'Migration baseline manifest inconsistent.'
+          }
+          Write-Host 'PowerShell QA runner parses and pinned migration manifest has expected shape.'
+      - name: Parse one-shot read-only QA forensic audit on PowerShell 7
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/diagnose-correction02-qa-source.ps1'),
+            [ref]$tokens, [ref]$parseErrors
+          ) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Host $_.Message }
+            throw 'Read-only QA forensic audit does not parse.'
+          }
+      - name: Validate pinned independent hosted QA migration evidence
+        run: node --test scripts/tests/correction02-one-shot-forensic.test.mjs
+      - name: Execute JSON parser tests on PowerShell 7
+        shell: pwsh
+        run: ./scripts/tests/correction02-qa-evidence.test.ps1
+      - name: Parse local exploratory functional QA runner
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-exploratory.ps1'),
+            [ref]$tokens,[ref]$errors) | Out-Null
+          if ($errors.Count) { throw ($errors.Message -join "`n") }
+      - name: Parse and validate isolated C02 race fixture without database access
+        run: |
+          node --check supabase/tests/concurrency/293_c02_release_races.mjs
+          node supabase/tests/concurrency/293_c02_release_races.mjs --verify-fixture-only
+      - name: Candidate migration and permanent PostgreSQL artifact identity
+        run: node --test scripts/tests/correction02-release-artifacts.test.mjs
+      - name: Guarded populated QA regression runner parses on PowerShell 7
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-existing-regressions.ps1'),
+            [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Host $_.Message }
+            throw 'Regression runner has syntax errors.'
+          }
+      - name: Parse isolated Test 250 wrapper runner on PowerShell 7
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-250-isolated.ps1'),
+            [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Host $_.Message }; throw 'Isolated Test 250 script does not parse.' }
+      - name: Existing supplier workflow regressions
+        run: node --test components/quick-supplier.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Focused lint
+        run: npx eslint --max-warnings 0 lib/inventory/package-adjustment-suggestion.ts lib/inventory/package-adjustment-suggestion.test.mjs lib/inventory/package-transfer-provenance.ts lib/inventory/package-transfer-provenance.test.mjs lib/inventory/package-provenance-sql-review.test.mjs components/super-admin/adjustment-package-evidence.tsx components/super-admin/inventory-administration.tsx lib/inventory/package-transfer-read.ts lib/inventory/package-transfer-read.test.mjs app/staff/inventory/transfers/package-actions.ts app/staff/inventory/transfers/page.tsx components/inventory-transfer-live.tsx components/inventory-transfer-workspace.tsx components/physical-package-transfer.tsx components/physical-package-return.tsx app/super-admin/inventory/transfers/page.tsx app/super-admin/inventory/transfers/package-return-actions.ts app/staff/inventory/transfers/actions.ts app/super-admin/inventory/actions.ts scripts/tests/correction02-all-movement-coverage.test.mjs
+      - name: Production build
+        run: npm run build
+
+  windows_powershell_parser:
+    name: Windows PowerShell 5.1 migration evidence tests
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute JSON parser tests in Windows PowerShell 5.1
+        shell: powershell
+        run: .\scripts\tests\correction02-qa-evidence.test.ps1
+      - name: Parse guarded populated QA regression runner in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $tokens=$null
+          $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-existing-regressions.ps1'),
+            [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Host $_.Message }
+            throw 'Regression runner has syntax errors.'
+          }
+      - name: Parse isolated Test 250 runner in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $tokens=$null
+          $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/verify-correction02-250-isolated.ps1'),
+            [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Host $_.Message }; throw 'Isolated Test 250 script does not parse.' }
+

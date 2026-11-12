@@ -130,11 +130,12 @@ function AdjustmentForm({ item, instanceId, requestKey, onSuccess }: { item: Inv
   const [direction, setDirection] = useState('increase')
   const [adjustmentUnit, setAdjustmentUnit] = useState(item.base_unit)
   const [adjustmentQuantity, setAdjustmentQuantity] = useState('')
-  const [packageEvidenceEnabled, setPackageEvidenceEnabled] = useState(false)
   const [packageEvidenceValid, setPackageEvidenceValid] = useState(false)
   const [reconciliationId] = useState(() => crypto.randomUUID())
-  const eligiblePackages = item.unit_contract_version === 1 &&
-    item.logical_packages?.contract_version === 1 && item.logical_packages.status === 'verified'
+  const trackedPackages = item.unit_contract_version === 1 && item.logical_packages?.contract_version === 1
+  const trackedPhotoPaper = item.logical_photo_paper?.contract_version === 1
+  const eligiblePackages = trackedPackages && item.logical_packages?.status === 'verified'
+  const blockedPackages = trackedPackages && !eligiblePackages || trackedPhotoPaper
   const submitAdjustment = async (previousState: InventoryActionState, formData: FormData) => {
     const result = formData.get('verified_packages') === 'yes'
       ? await adjustWithVerifiedPackagesAction(previousState, formData)
@@ -144,7 +145,7 @@ function AdjustmentForm({ item, instanceId, requestKey, onSuccess }: { item: Inv
   }
   const [state, action, pending] = useActionState(submitAdjustment, initial)
   const requestConfirmation = (event: React.FormEvent<HTMLFormElement>) => {
-    if (packageEvidenceEnabled && !packageEvidenceValid) { event.preventDefault(); return }
+    if (blockedPackages || eligiblePackages && !packageEvidenceValid) { event.preventDefault(); return }
     if (confirmedSubmission.current) { confirmedSubmission.current = false; return }
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
@@ -155,7 +156,7 @@ function AdjustmentForm({ item, instanceId, requestKey, onSuccess }: { item: Inv
   return <form ref={formRef} action={action} onSubmit={requestConfirmation} className="space-y-4" aria-busy={pending}>
     <input type="hidden" name="branch_id" value={item.branch_id} /><input type="hidden" name="inventory_item_id" value={item.inventory_item_id} />
     <input type="hidden" name="idempotency_key" value={state.idempotencyKey} />
-    {packageEvidenceEnabled && <><input type="hidden" name="verified_packages" value="yes" />
+    {eligiblePackages && <><input type="hidden" name="verified_packages" value="yes" />
       <input type="hidden" name="package_reconciliation_id" value={reconciliationId} /></>}
     <h3 className="text-lg font-bold text-[#17365d]">Correct {item.display_name}</h3>
     <p className="text-sm text-slate-600">Use a manual adjustment to correct a recorded balance. Use Restock for routine stock additions.</p>
@@ -170,15 +171,12 @@ function AdjustmentForm({ item, instanceId, requestKey, onSuccess }: { item: Inv
       <input className={`${control} mt-1`} name="quantity" type="number" min={1} max={9999999999} step={1} inputMode="numeric" required placeholder="0" value={adjustmentQuantity} onChange={event => setAdjustmentQuantity(event.target.value)} />
     </label></div>
     <label className="block text-sm font-semibold">Reason (required)<textarea className={`${control} mt-1`} name="reason" maxLength={200} required rows={2} /></label>
-    {eligiblePackages && <label className="flex items-start gap-2 text-sm text-slate-700">
-      <input type="checkbox" className="mt-1 size-4 accent-teal-700" checked={packageEvidenceEnabled}
-        onChange={event => { setPackageEvidenceEnabled(event.target.checked); setPackageEvidenceValid(false) }} />
-      I can provide the exact physical package contents after this adjustment.
-    </label>}
-    {packageEvidenceEnabled && <AdjustmentPackageEvidence item={item}
+    {eligiblePackages && <p className="text-sm font-semibold text-teal-800">Physical package evidence is required for this adjustment. Check actual packages before confirming; stock-only changes would lose verification.</p>}
+    {blockedPackages && <p role="alert" className="text-sm font-semibold text-amber-900">This physical inventory needs an exact package count before adjustment. Use Verify Existing Packages. Photo paper requires its separate physical-count contract; stock-only adjustment is disabled.</p>}
+    {eligiblePackages && <AdjustmentPackageEvidence key={`${item.inventory_item_id}:${direction}:${adjustmentQuantity}:${adjustmentUnit}`} item={item}
       direction={direction} quantity={adjustmentQuantity} adjustmentUnit={adjustmentUnit}
       onValidityChange={setPackageEvidenceValid}/>}
-    <button type="submit" disabled={pending || (packageEvidenceEnabled && !packageEvidenceValid)}
+    <button type="submit" disabled={pending || blockedPackages || eligiblePackages && !packageEvidenceValid}
       className={button}>{pending ? 'Saving…' : 'Record correction'}</button><Feedback state={state} />
     <dialog ref={dialogRef} aria-labelledby={`${instanceId}-adjustment-title`} aria-describedby={`${instanceId}-adjustment-description`} onCancel={event => { if (pending) event.preventDefault() }} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60"><div className="p-5 sm:p-6"><h4 id={`${instanceId}-adjustment-title`} className="text-lg font-extrabold text-[#17365d]">Record this inventory correction?</h4><p className="mt-3 font-semibold text-slate-800">{item.display_name}</p><p id={`${instanceId}-adjustment-description`} className="mt-2 text-sm leading-6 text-slate-600">This will {confirmation.direction === 'decrease' ? 'decrease' : 'increase'} stock by {confirmation.quantity || 'the entered quantity'} {unit(confirmation.adjustmentUnit)} and record the correction in inventory movement history.</p><p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600"><span className="font-semibold text-slate-700">Reason:</span> {confirmation.reason}</p></div><div className="flex justify-end gap-3 border-t border-slate-200 p-4"><button type="button" onClick={() => dialogRef.current?.close()} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60">Cancel</button><button type="button" onClick={confirmAdjustment} disabled={pending} className={button}>Confirm correction</button></div></dialog>
   </form>

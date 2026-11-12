@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { InventoryBalance } from '../../lib/super-admin/inventory-administration'
+import { suggestPackagesAfterDecrease } from '../../lib/inventory/package-adjustment-suggestion'
 
 type Group = { id: number; kind: 'unopened' | 'opened'; count: string; capacity: string; remaining: string }
 const field = 'mt-1 min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700'
@@ -19,6 +20,13 @@ export function AdjustmentPackageEvidence({ item, direction, quantity, adjustmen
   const [nextId, setNextId] = useState(2)
   const [confirmed, setConfirmed] = useState(false)
   const [notes, setNotes] = useState('')
+  const suggested = direction === 'decrease' ? suggestPackagesAfterDecrease(item, quantity, adjustmentUnit) : null
+  const useSuggestion = () => {
+    if (suggested === null) return
+    setGroups(suggested.map((group, index) => ({ ...group, id: index + 1 })))
+    setNextId(suggested.length + 1)
+    setConfirmed(false)
+  }
   const amount = numeric(quantity)
   const unitFactor = adjustmentUnit === item.base_unit ? 1 : Number(item.units_per_reporting_unit)
   const expected = item.quantity_on_hand + (direction === 'decrease' ? -1 : 1) * amount * unitFactor
@@ -57,6 +65,13 @@ export function AdjustmentPackageEvidence({ item, direction, quantity, adjustmen
   return <fieldset className="space-y-3 rounded-md border border-slate-200 p-3">
     <legend className="px-1 text-sm font-bold text-[#17365d]">Physical packages after adjustment</legend>
     <p className="text-xs leading-5 text-slate-600">Enter the actual unopened and opened packages that will remain after this correction. Package counts must equal the adjusted stock. Do not estimate or assume unopened packages.</p>
+    {direction === 'decrease' && <div className="space-y-1">
+      <button type="button" disabled={suggested === null} onClick={useSuggestion}
+        className="min-h-9 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+        Suggest remaining packages from verified records
+      </button>
+      <p className="text-xs text-slate-600">Suggestions are a draft based on previously verified package records, not proof of actual physical contents. Check every package and explicitly confirm the real physical count. Unverified or ambiguous package records cannot generate suggestions.</p>
+    </div>}
     <p className="text-sm font-semibold text-slate-800">Expected adjusted balance: {Number.isFinite(expected) ? expected : 'Enter quantity'} {item.base_unit.replaceAll('_',' ')}</p>
     <input type="hidden" name="expected_balance" value={String(item.quantity_on_hand)} />
     <input type="hidden" name="expected_version" value={item.logical_packages?.version ?? ''} />

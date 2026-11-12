@@ -130,17 +130,34 @@ SELECT is((SELECT count(*) FROM public.inventory_transactions
  'invalid physical evidence rolls back the stock ledger');
 
 SET LOCAL ROLE authenticated;
-SELECT is((public.adjust_physical_inventory_unit(
- '00000000-0000-4000-8000-000000283001',current_setting('qa283.item')::uuid,'sheet',5,
+SELECT throws_ok(format($plain$SELECT public.adjust_physical_inventory_unit(
+ '00000000-0000-4000-8000-000000283001',%L,'sheet',5,
  '00000000-0000-4000-8000-000000283106',
- 'Loose sheets removed without identifying the opened package','decrease')
- ->>'quantity_on_hand')::numeric,995::numeric,
- 'legacy ordinary manual adjustment retains its existing quantity behavior');
+ 'Loose sheets removed without identifying the opened package','decrease')$plain$,
+ current_setting('qa283.item')),
+ 'PT409',NULL::text,
+ 'ordinary physical adjustment cannot bypass exact package evidence');
+SELECT throws_ok(format($legacy$SELECT public.adjust_super_admin_branch_inventory(
+ '00000000-0000-4000-8000-000000283001',%L,-5,
+ '00000000-0000-4000-8000-000000283109','Legacy base-only package correction')$legacy$,
+ current_setting('qa283.item')),
+ 'PT409',NULL::text,
+ 'legacy Super Admin base-only adjustment also requires exact physical package evidence');
 RESET ROLE;
-SELECT ok((SELECT NOT verified AND base_balance=995 FROM swiftpress_inventory_packages.scopes
+SELECT ok((SELECT verified AND base_balance=1000 FROM swiftpress_inventory_packages.scopes
  WHERE branch_id='00000000-0000-4000-8000-000000283001'
  AND item_id=current_setting('qa283.item')::uuid),
- 'an uncertain adjustment still marks physical packages unverified');
+ 'rejected bare adjustment preserves tracked package verification');
+SELECT is((SELECT count(*) FROM public.inventory_transactions
+ WHERE idempotency_key='00000000-0000-4000-8000-000000283106'),0::bigint,
+ 'rejected manual adjustment adds no inventory transaction');
+
+-- Simulate a preexisting unknown physical state for a pure isolated fixture.
+-- This UPDATE occurs only under this rollback-only pgTAP transaction and is
+-- NOT a production reconciliation or a recommendation to change hosted scopes.
+UPDATE swiftpress_inventory_packages.scopes SET verified=false
+ WHERE branch_id='00000000-0000-4000-8000-000000283001'
+ AND item_id=current_setting('qa283.item')::uuid;
 SELECT set_config('qa283.latest_version',version::text,true)
  FROM swiftpress_inventory_packages.scopes
  WHERE branch_id='00000000-0000-4000-8000-000000283001'
@@ -149,9 +166,9 @@ SET LOCAL ROLE authenticated;
 SELECT throws_ok(format($q$SELECT public.adjust_inventory_with_package_evidence(
  '00000000-0000-4000-8000-000000283001',%L,'sheet',5,
  '00000000-0000-4000-8000-000000283107','Unsafe re-verification',
- 'decrease',995,%s,
+ 'decrease',1000,%s,
  '[{"unit":"ream","capacity":500,"count":1,"remaining":500,"unopened":true},
-   {"unit":"ream","capacity":null,"count":1,"remaining":490,"unopened":false}]'::jsonb,
+   {"unit":"ream","capacity":null,"count":1,"remaining":495,"unopened":false}]'::jsonb,
  'Previous package breakdown is unknown and cannot be silently certified.',
  '00000000-0000-4000-8000-000000283108')$q$,
  current_setting('qa283.item'),current_setting('qa283.latest_version')),

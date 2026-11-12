@@ -2,9 +2,9 @@
 
 import { unstable_rethrow } from 'next/navigation'
 import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
-import { isManualDraftId } from '../../../../lib/staff/manual-drafts'
+import { getManualDraft, isManualDraftId } from '../../../../lib/staff/manual-drafts'
 import { manualRecord, type ManualActionResult, type ManualDocumentPage } from '../../../../lib/staff/manual-contract'
-import { manualRpc, manualFileContractsForStaff, readManualFiles, validateManualFile, proceedManualAnalysis,recoverManualAnalysis, readManualConfiguration, manualCost, manualPaymentReview, requireManualOutcome } from '../../../../lib/staff/manual-operations'
+import { manualRpc, manualFileContractsForStaff, readManualFiles, validateManualFile, proceedManualAnalysis,recoverManualAnalysis, readManualConfiguration, manualCost, manualPaymentReview, manualLockedConfigurationReview, requireManualOutcome } from '../../../../lib/staff/manual-operations'
 import { manualLinkForStaff } from '../../../../lib/staff/manual-link-server'
 
 async function staff<T>(operation:()=>Promise<T>):Promise<ManualActionResult<T>> {
@@ -67,6 +67,13 @@ export async function saveManualConfigurationAction(id:string,configuration:Reco
 export async function readManualCostAction(id:string) { return staff(()=>manualCost(id,'preview')) }
 export async function lockManualQuoteAction(id:string) { return staff(()=>manualCost(id,'lock')) }
 export async function readManualPaymentAction(id:string) { return staff(()=>manualPaymentReview(id)) }
+export async function readManualLockedConfigurationAction(id:string) {
+  return staff(async()=>{
+    const {draft}=await getManualDraft(id)
+    if(!draft||draft.status!=='payment_pending'||!draft.configurationLockedAt)throw new Error('Locked Manual draft is unavailable.')
+    return manualLockedConfigurationReview(id,draft.serviceCode,await manualPaymentReview(id))
+  })
+}
 export async function confirmManualPaymentAction(id:string,requestId:string,method:'cash'|'gcash_counter',verified:boolean,fingerprint:string) {
   return staff(async()=>requireManualOutcome(await manualRpc('confirm_manual_counter_order',{
     p_submission_id:id,p_request_id:requestId,p_method:method,p_verified:verified,p_quote_fingerprint:fingerprint,

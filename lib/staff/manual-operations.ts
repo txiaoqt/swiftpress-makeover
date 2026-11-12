@@ -9,7 +9,7 @@ import { parseRegisteredCustomerBookBindingConfiguration } from '../order/regist
 import { parseBookBindingCostPreview } from '../order/registered-customer-book-binding-cost'
 import { parsePhotoConfiguration, parsePhotoCostPreview } from '../order/registered-customer-photo-print'
 import { getManualDraft, isManualDraftId } from './manual-drafts'
-import { manualRecord, parseManualFiles, parseManualPaymentReview, type ManualConfiguration, type ManualCost } from './manual-contract'
+import { manualRecord, parseManualFiles, parseManualPaymentReview, parseManualLockedReview, type ManualConfiguration, type ManualCost, type ManualLockedReview, type ManualPaymentReview } from './manual-contract'
 import { validateRegisteredManualFile } from './manual-validation'
 import { manualAnalysisComplete, manualFilesValidated } from './manual-workflow'
 
@@ -89,6 +89,19 @@ export async function manualCost(submissionId: string,operation:'calculate'|'pre
 export async function manualPaymentReview(submissionId: string) {
   const parsed=parseManualPaymentReview(await manualRpc('get_manual_payment_review',{p_submission_id:submissionId}),submissionId)
   if (!parsed) throw new Error('Invalid Manual payment review.')
+  return parsed
+}
+/** Explicit deployment capability: absence keeps the pre-contract payment path usable. */
+export async function manualLockedConfigurationReview(submissionId:string,serviceCode:string,review:ManualPaymentReview):Promise<ManualLockedReview|null> {
+  if(process.env.MANUAL_LOCKED_CONFIGURATION_REVIEW_ENABLED!=='true'||review.state!=='awaiting_payment')return null
+  const {supabase,branchId}=await requireBranchAdmin()
+  const {data,error}=await supabase.rpc('get_manual_locked_configuration_review',{p_submission_id:submissionId})
+  if(error){
+    if(error.code==='PGRST202'||error.code==='42883')return null
+    throw new Error('Locked Manual configuration could not be verified. Review the current draft before continuing.')
+  }
+  const parsed=parseManualLockedReview(data,submissionId,branchId,serviceCode,review.fingerprint,review.amount)
+  if(!parsed)throw new Error('Locked Manual configuration is inconsistent with the payment review.')
   return parsed
 }
 export function requireManualOutcome(value: unknown): {orderId:string;paymentId:string} {

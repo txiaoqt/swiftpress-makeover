@@ -59,7 +59,7 @@ export async function proceedManualAnalysis(submissionId: string) {
   if (!manualFilesValidated(before)) throw new Error('Every uploaded file must pass validation before you proceed.')
   if (manualAnalysisComplete(before)) return {files:before,notice:null}
   if (before.some(file=>file.analysisStatus==='failed')) throw new Error('Document analysis failed. Review the affected file before continuing; ask for assistance if it cannot be recovered.')
-  // This operation is invoked only by an explicit Proceed/recovery action.
+  // The UI may auto-dispatch after validation; the protected request remains idempotent.
   // The canonical admission is idempotent and serializes with Leave/locking.
   if (before.some(file=>file.analysisStatus===null)) await manualRpc('request_manual_file_analysis',{p_submission_id:submissionId})
   const queued=await readManualFiles(submissionId)

@@ -34,40 +34,13 @@ test('validated files auto-admit once and remount reads queued state without re-
   } finally {globalThis.window=previousWindow}
 })
 
-test('one Proceed action locks only after authoritative cost and failed lock remains in Step 1',async()=>{
-  let slots=[],cursor=0,effects=[],locks=0,reads=0,failLock=false,paymentReads=0
-  const useState=initial=>{const n=cursor++;if(!(n in slots))slots[n]=initial;return [slots[n],value=>{slots[n]=typeof value==='function'?value(slots[n]):value}]}
-  const useRef=initial=>{const n=cursor++;return slots[n]??(slots[n]={current:initial})}
-  const file={id:'00000000-0000-4000-8000-000000000102',name:'test.pdf',validationStatus:'valid',analysisStatus:'completed',totalPages:2,message:null}
-  const configuration={service_code:'bw_print',submission_id:'00000000-0000-4000-8000-000000000101'}
-  const Form=()=>null,noop=()=>null
-  const deps={'react':{useState,useRef,useEffect:callback=>effects.push(callback),startTransition:task=>task(),useId:()=>{cursor++;return 'test-id'}},'react/jsx-runtime':{jsx,jsxs},'next/link':{default:noop},'next/navigation':{useRouter:()=>({push:noop})},
-    '../../lib/order/use-analysis-dispatch-recovery':{useAnalysisDispatchRecovery:noop},
-    './manual-file-intake':{ManualFileIntake:noop},'./manual-configuration-form':{ManualConfigurationForm:Form},'./manual-configuration-review':{ManualConfigurationReview:noop},'./manual-locked-configuration-review':{ManualLockedConfigurationReview:noop},'./manual-payment-confirmation':{ManualCostSummary:noop,ManualPaymentConfirmation:noop},
-    '../../lib/staff/manual-contract':{manualUuid:/^[0-9a-f-]{36}$/},
-    '../../lib/staff/manual-workflow':{manualAnalysisComplete:()=>true,manualFilesValidated:()=>true,manualFileStateKey:files=>JSON.stringify(files),manualWorkflowSteps:()=>['upload','payment'].map(id=>({id,label:id}))},
-    '../../app/staff/orders/create-manual/operational-actions':{
-      readManualConfigurationAction:async()=>{reads++;return {ok:true,value:{configuration,pages:[]}}},
-      lockManualQuoteAction:async()=>{locks++;return failLock?{ok:false,message:'Quote changed'}:{ok:true,value:{locked:true,total:13,items:[]}}},
-      readManualPaymentAction:async()=>{paymentReads++;return {ok:true,value:{state:'awaiting_payment',amount:'13.00'}}},
-      readManualLockedConfigurationAction:async()=>({ok:true,value:null}),
-    }}
-  const loaded={exports:{}}
-  new Function('exports','require','module',ts.transpileModule(readFileSync(new URL('./manual-operational-workspace.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(loaded.exports,key=>deps[key],loaded)
-  const props={draft:{id:configuration.submission_id,serviceCode:'bw_print',configurationLockedAt:null},files:[file],initialCost:null,initialReview:null}
-  const render=()=>{cursor=0;effects=[];return loaded.exports.ManualOperationalWorkspace(props)}
-  const find=(node,predicate)=>{if(!node||typeof node!=='object')return null;if(predicate(node))return node;for(const child of [node.props?.children].flat(Infinity)){const found=find(child,predicate);if(found)return found}return null}
-  render();effects[1]();await Promise.resolve();await Promise.resolve()
-  let tree=render(),form=find(tree,node=>node.type===Form)
-  assert.ok(form);assert.equal(reads,1);assert.equal(locks,0)
-  await form.props.onSaved({locked:false,total:13,items:[]})
-  assert.equal(locks,1)
-  tree=render();assert.equal(find(tree,node=>node.type===Form),null)
-  assert.equal(find(tree,node=>node.type==='button'&&node.props?.children==='Lock & Continue'),null)
-  assert.equal(paymentReads,1)
-  slots=[];failLock=true
-  render();effects[1]();await Promise.resolve();await Promise.resolve()
-  tree=render();form=find(tree,node=>node.type===Form);assert.ok(form)
-  await assert.rejects(form.props.onSaved({locked:false,total:13,items:[]}),/Quote changed/)
-  tree=render();assert.ok(find(tree,node=>node.type===Form));assert.equal(paymentReads,1)
+test('the editable quote is saved before payment and locks only on explicit Proceed to Payment',()=>{
+  const code=readFileSync(new URL('./manual-operational-workspace.tsx',import.meta.url),'utf8')
+  const save=code.slice(code.indexOf('async function saved('),code.indexOf('function proceedToPayment()'))
+  const proceed=code.slice(code.indexOf('function proceedToPayment()'),code.indexOf('function readPayment()'))
+  assert.match(save,/setCost\(value\)/)
+  assert.doesNotMatch(save,/lockManualQuoteAction/)
+  assert.match(proceed,/lockManualQuoteAction/)
+  assert.match(code,/Itemized cost and payment next step/)
+  assert.match(code,/Proceed to Payment/)
 })

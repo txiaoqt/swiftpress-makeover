@@ -18,6 +18,7 @@ test('validated files auto-admit once and remount reads queued state without re-
   const Intake=()=>null,noop=()=>null
   const deps={'react':{useState,useRef,useEffect:callback=>effects.push(callback),startTransition:task=>task(),useId:()=>{cursor++;return 'test-id'}},'react/jsx-runtime':{jsx,jsxs},'next/link':{default:noop},'next/navigation':{useRouter:()=>({push:noop})},
     '../../lib/order/use-analysis-dispatch-recovery':{useAnalysisDispatchRecovery:(id,pending,cycle)=>cycles.push({id,pending,cycle})},
+    '../order/unified-order-section':{UnifiedOrderSection:noop},'../order/unified-order-workflow':{UnifiedPendingPreferences:noop},'../../lib/order/unified-order-state':{unifiedFileSetKey:files=>JSON.stringify(files.map(file=>file.id))},'../../lib/order/registered-customer-book-binding-cost':{formatPhp:value=>String(value)},
     './manual-file-intake':{ManualFileIntake:Intake},'./manual-configuration-form':{ManualConfigurationForm:noop},'./manual-configuration-review':{ManualConfigurationReview:noop},'./manual-locked-configuration-review':{ManualLockedConfigurationReview:noop},'./manual-payment-confirmation':{ManualCostSummary:noop,ManualPaymentConfirmation:noop},
     '../../lib/staff/manual-contract':contract,'../../lib/staff/manual-workflow':workflow,
     '../../app/staff/orders/create-manual/operational-actions':{requestManualAnalysisAction:async()=>{requests++;return {ok:true,value:{files:[queued],notice:null}}},recoverManualAnalysisAction:noop}}
@@ -42,5 +43,5 @@ test('the editable quote is saved before payment and locks only on explicit Proc
   assert.doesNotMatch(save,/lockManualQuoteAction/)
   assert.match(proceed,/lockManualQuoteAction/)
   assert.match(code,/Itemized cost and payment next step/)
-  assert.match(code,/Proceed to Payment/)
+  assert.match(code,/Lock &amp; Proceed/)
 })

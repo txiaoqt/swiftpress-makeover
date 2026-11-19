@@ -1,8 +1,10 @@
 'use client'
+import { claimUnifiedAnalysis, unifiedAnalysisAttemptKey, unifiedFileSetKey } from '../../../../../lib/order/unified-order-state'
 import { useAnalysisDispatchRecovery } from '../../../../../lib/order/use-analysis-dispatch-recovery'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import { notifyPhotoFileChange } from '../../../../../lib/order/photo-file-events'
 import Link from 'next/link'
 
 import { createClient } from '../../../../../lib/supabase/client'
@@ -20,6 +22,7 @@ import {
 } from './analysis-actions'
 
 type UploadContext = {
+  photo_lifecycle_version?: 1
   submission_id: string
   maximum_file_size_bytes: number
   allowed_extensions: string[]
@@ -33,6 +36,7 @@ const pendingCheckingMessage = 'Your file is still being checked. We will retry,
 
 export function GuestFileUpload({
   context,
+  unified = false,
   serviceCode,
   canProceedToAnalysis,
   photoReady,
@@ -40,6 +44,7 @@ export function GuestFileUpload({
   exclusiveUploads = false,
 }: {
   context: UploadContext
+  unified?: boolean
   serviceCode: string
   canProceedToAnalysis: boolean
   photoReady: boolean
@@ -47,6 +52,11 @@ export function GuestFileUpload({
   exclusiveUploads?: boolean
 }) {
   const router = useRouter()
+  const photoLifecycle = context.photo_lifecycle_version === 1
+  const removalBlocks = !photoLifecycle && context.pending_removals.length > 0
+  const autoAttempt = useRef('')
+  const completionRefresh = useRef(false)
+  const analysisInFlight = useRef(false)
   const input = useRef<HTMLInputElement>(null)
   const removalDialog = useRef<HTMLDialogElement>(null)
   const cancelUploadRequested = useRef(false)
@@ -118,47 +128,9 @@ export function GuestFileUpload({
     return () => { controller.abort(); clearTimeout(timer) }
   }, [pendingIds, busy, context.submission_id, router])
 
-  useEffect(() => {
-    if (!['bw_print', 'colored_print', 'book_binding'].includes(serviceCode)) return
-    const observer = createGuestAnalysisObserver({
-      initiallyObservedActive: observeAsActive.current,
-      readStatus: async (signal) => {
-        const response = await fetch(
-          `/guest/api/order/draft/${context.submission_id}/analysis-status`,
-          { cache: 'no-store', signal },
-        )
-        const body = await readGuestJson(response)
-        if (response.status === 401 || body.state === 'expired') return { state: 'expired' }
-        if (!response.ok) throw new Error('Document analysis status is temporarily unavailable.')
-        const state = body.state
-        if (state !== 'idle' && state !== 'queued' && state !== 'processing' && state !== 'completed' && state !== 'failed') {
-          throw new Error('Invalid analysis status response.')
-        }
-        return { state } as GuestAnalysisStatusResponse
-      },
-      onState: (state) => {
-        setAnalysisState(state)
-        if (state === 'queued' || state === 'processing') observeAsActive.current = true
-        if (state === 'failed') {
-          setAnalysisBusy(false)
-          setMessage('Analysis could not be completed. Please ask SwiftPress staff for assistance.')
-          setMessageTone('error')
-        }
-      },
-      onCompleted: () => {
-        router.replace(`/guest/order/draft/${context.submission_id}/analysis`)
-      },
-      onExpired: () => router.replace('/guest/session-ended'),
-    })
-    observer.start()
-    return () => observer.stop()
-  }, [analysisCycle, canProceedToAnalysis, context.submission_id, router, serviceCode])
-
-  useAnalysisDispatchRecovery(context.submission_id,
-    analysisState === 'queued' || analysisState === 'processing', analysisCycle, recoverGuestAnalysis)
-
-  async function proceedToAnalysis() {
-    if (analysisBusy || busy || !canProceedToAnalysis || context.pending_removals.length > 0) return
+  const proceedToAnalysis = useCallback(async () => {
+    if (analysisInFlight.current || analysisBusy || busy || !canProceedToAnalysis || removalBlocks) return
+    analysisInFlight.current = true
     setAnalysisBusy(true)
     setMessage('')
     setMessageTone('info')
@@ -209,8 +181,63 @@ export function GuestFileUpload({
       setMessage('Document analysis is temporarily unavailable. Please try again shortly.')
       setMessageTone('error')
       setAnalysisBusy(false)
-    }
-  }
+    } finally { analysisInFlight.current = false }
+  }, [analysisBusy, busy, canProceedToAnalysis, removalBlocks, context.submission_id, router])
+
+
+  useEffect(() => {
+    if (!['bw_print', 'colored_print', 'book_binding'].includes(serviceCode)) return
+    const observer = createGuestAnalysisObserver({
+      initiallyObservedActive: observeAsActive.current,
+      readStatus: async (signal) => {
+        const response = await fetch(
+          `/guest/api/order/draft/${context.submission_id}/analysis-status`,
+          { cache: 'no-store', signal },
+        )
+        const body = await readGuestJson(response)
+        if (response.status === 401 || body.state === 'expired') return { state: 'expired' }
+        if (!response.ok) throw new Error('Document analysis status is temporarily unavailable.')
+        const state = body.state
+        if (state !== 'idle' && state !== 'queued' && state !== 'processing' && state !== 'completed' && state !== 'failed') {
+          throw new Error('Invalid analysis status response.')
+        }
+        return { state } as GuestAnalysisStatusResponse
+      },
+      onState: (state) => {
+        setAnalysisState(state)
+        if (unified && state === 'idle' && canProceedToAnalysis && !processing.current && !busy && !removalBlocks) {
+          const key = unifiedAnalysisAttemptKey('guest', context.submission_id, serviceCode, unifiedFileSetKey(context.files))
+          if (autoAttempt.current !== key) {
+            autoAttempt.current = key
+            try {
+              if (claimUnifiedAnalysis(window.sessionStorage, key)) queueMicrotask(() => { void proceedToAnalysis() })
+              else { setMessage('An earlier analysis request needs recovery. Use Retry analysis if needed.'); setMessageTone('warning') }
+            } catch { setMessage('Automatic analysis recovery is unavailable. Use Retry analysis.'); setMessageTone('warning') }
+          }
+        }
+        if (unified && state === 'completed' && canProceedToAnalysis) {
+          setAnalysisBusy(false)
+          try { window.sessionStorage.removeItem(unifiedAnalysisAttemptKey('guest', context.submission_id, serviceCode, unifiedFileSetKey(context.files))) } catch {}
+          if (!completionRefresh.current) { completionRefresh.current = true; router.refresh() }
+        }
+        if (state === 'queued' || state === 'processing') observeAsActive.current = true
+        if (state === 'failed') {
+          setAnalysisBusy(false)
+          setMessage('Analysis could not be completed. Please ask SwiftPress staff for assistance.')
+          setMessageTone('error')
+        }
+      },
+      onCompleted: () => {
+        if (!unified) router.replace(`/guest/order/draft/${context.submission_id}/analysis`)
+      },
+      onExpired: () => router.replace('/guest/session-ended'),
+    })
+    observer.start()
+    return () => observer.stop()
+  }, [analysisCycle, canProceedToAnalysis, context.submission_id, context.files, removalBlocks, router, serviceCode, unified, busy, proceedToAnalysis])
+
+  useAnalysisDispatchRecovery(context.submission_id,
+    analysisState === 'queued' || analysisState === 'processing', analysisCycle, recoverGuestAnalysis)
 
   async function retry(fileId: string) {
     if (busy || processing.current) return
@@ -236,6 +263,7 @@ export function GuestFileUpload({
   async function removeFile(fileId: string) {
     if (busy || analysisBusy || removalInFlight.current) return
     removalInFlight.current = true
+    if (photoLifecycle) notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'pending' })
     removalDialog.current?.close()
     setBusy(true)
     setMessage('Removing file…')
@@ -248,12 +276,14 @@ export function GuestFileUpload({
           ? 'This file can no longer be removed because the order has already moved to the next step.'
           : 'Removal could not be completed yet. Retry removal before uploading a replacement.')
       setMessageTone(status === 'removed' || status === 'already_removed' ? 'info' : 'error')
-      router.refresh()
+      // Unified Photo refreshes once through its changed event below.
+      if (!photoLifecycle || !unified) router.refresh()
     } catch {
       setMessage('Removal could not be completed yet. Retry removal before uploading a replacement.')
       setMessageTone('error')
     } finally {
       removalInFlight.current = false
+      if (photoLifecycle) notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'changed' })
       setBusy(false)
       setSelectedRemovalId(null)
     }
@@ -262,7 +292,7 @@ export function GuestFileUpload({
   const accept = [...context.allowed_extensions.map((value) => `.${value}`), ...context.allowed_mime_types].join(',')
 
   async function choose(file: File | undefined) {
-    if (!file || busy || processing.current || analysisBusy || removalInFlight.current || context.pending_removals.length > 0 || !context.can_upload_more) return
+    if (!file || busy || processing.current || analysisBusy || removalInFlight.current || removalBlocks || !context.can_upload_more) return
     cancelUploadRequested.current = false
     managedAttempt.current = null
     const extension = file.name.includes('.') ? file.name.split('.').pop()?.toLowerCase() ?? '' : ''
@@ -328,10 +358,11 @@ export function GuestFileUpload({
   }
 
   return <>
-  <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="guest-upload-heading">
-    <h2 id="guest-upload-heading" className="text-2xl font-bold text-[#19285f]">Upload files</h2>
-    {context.pending_removals.length > 0 ? <p role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Finish removing the file before continuing. You can retry removal below.</p> : null}
-    {context.can_upload_more && context.pending_removals.length === 0 ? <div onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void choose(event.dataTransfer.files[0]) }} className="mt-5 rounded-xl border-2 border-dashed border-[#b9c4e7] bg-[#edf0ff] p-6 text-center transition hover:border-blue-500 focus-within:ring-2 focus-within:ring-blue-600 sm:p-8">
+  <section className="mt-[18px] rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-7" aria-labelledby="guest-upload-heading">
+    <h2 id="guest-upload-heading" className="text-2xl font-bold text-[#19285f]">{unified && <span aria-hidden="true" className="mr-2.5 inline-grid size-7 place-items-center rounded-full bg-[#0f766e] text-sm text-white">1</span>}{unified ? 'Add files' : 'Upload files'}</h2>
+    {unified && <p className="mt-1.5 text-[13px] leading-5 text-slate-500">Upload files to your fixed-branch Guest order. Validation starts automatically.</p>}
+    {removalBlocks ? <p role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Finish removing the file before continuing. You can retry removal below.</p> : null}
+    {context.can_upload_more && !removalBlocks ? <div onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void choose(event.dataTransfer.files[0]) }} className="mt-5 rounded-xl border-2 border-dashed border-[#b9c4e7] bg-[#edf0ff] p-6 text-center transition hover:border-blue-500 focus-within:ring-2 focus-within:ring-blue-600 sm:p-8">
       <span aria-hidden="true" className="mx-auto flex size-16 items-center justify-center rounded-full bg-[#c5d2ff] text-[#315fdc]">{busy ? <span className="size-7 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" /> : <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-7m-3 3 3-3 3 3"/></svg>}</span>
       <p className="mt-4 font-semibold text-[#19285f]">{busy ? 'Working…' : 'Drag and drop your file here'}</p>
       <p className="mt-2 text-sm text-slate-600">{context.allowed_extensions.map(value => value.toUpperCase()).join(', ')} · Up to <strong>50 MB</strong></p>
@@ -360,7 +391,7 @@ export function GuestFileUpload({
       {context.files.length ? <ul className="mt-4 space-y-3">{context.files.map(file => <li key={file.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 break-words font-semibold text-[#19285f]">{file.original_file_name}</span><div className="flex shrink-0 flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-sm font-semibold ${file.validation_status === 'valid' ? 'bg-emerald-100 text-emerald-800' : file.validation_status === 'invalid' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{guestDisplayLabel(file.validation_status)}</span>{file.validation_status === 'pending' ? <button type="button" disabled={busy || processingFileId === file.id} onClick={() => retry(file.id)} className="rounded px-2 py-1 text-sm font-semibold text-[#4774f6] underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Retry checking</button> : null}<button type="button" disabled={busy || analysisBusy}
   onClick={() => { setSelectedRemovalId(file.id); removalDialog.current?.showModal() }}
   className="min-h-11 rounded-lg px-4 text-sm font-semibold text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50">Remove</button></div></li>)}</ul> : <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">No files uploaded yet.</p>}
-      {context.pending_removals.length > 0 ? <ul className="mt-4 space-y-3" aria-label="Pending removals">
+      {removalBlocks ? <ul className="mt-4 space-y-3" aria-label="Pending removals">
         {context.pending_removals.map(file => <li key={file.id} className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <span className="min-w-0 break-words text-sm font-semibold text-amber-950">{file.original_file_name} · Removal pending</span>
           <button type="button" disabled={busy || analysisBusy} onClick={() => void removeFile(file.id)}
@@ -387,15 +418,15 @@ export function GuestFileUpload({
       </div>
     ) : null}
     <div className="mx-auto mt-6 flex w-full flex-col items-center gap-3 sm:w-[70%]">
-      {['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) ? analysisState === 'completed' ? (
+      {(!unified || (messageTone !== 'info' && analysisState !== 'completed')) && ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) ? analysisState === 'completed' ? (
         <button type="button" onClick={() => router.replace(`/guest/order/draft/${context.submission_id}/analysis`)} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">View document analysis</button>
       ) : (
-        <button type="button" onClick={() => void proceedToAnalysis()} disabled={busy || analysisBusy || context.pending_removals.length > 0 || !canProceedToAnalysis || analysisState === 'queued' || analysisState === 'processing' || analysisState === 'failed'} aria-busy={analysisBusy || analysisState === 'queued' || analysisState === 'processing'} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
-          Proceed to Analysis
+        <button type="button" onClick={() => void proceedToAnalysis()} disabled={busy || analysisBusy || removalBlocks || !canProceedToAnalysis || analysisState === 'queued' || analysisState === 'processing' || analysisState === 'failed'} aria-busy={analysisBusy || analysisState === 'queued' || analysisState === 'processing'} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+          {unified ? 'Retry analysis' : 'Proceed to Analysis'}
         </button>
-      ) : photoReady ? <Link href={`/guest/order/draft/${context.submission_id}/configuration`}
-        aria-disabled={busy || analysisBusy || context.pending_removals.length > 0} tabIndex={busy || analysisBusy || context.pending_removals.length > 0 ? -1 : 0}
-        onClick={(event) => { if (busy || analysisBusy || context.pending_removals.length > 0) event.preventDefault() }}
+      ) : !unified && photoReady ? <Link href={`/guest/order/draft/${context.submission_id}/configuration`}
+        aria-disabled={busy || analysisBusy || removalBlocks} tabIndex={busy || analysisBusy || removalBlocks ? -1 : 0}
+        onClick={(event) => { if (busy || analysisBusy || removalBlocks) event.preventDefault() }}
         className={`flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 ${busy || analysisBusy ? 'pointer-events-none opacity-60' : ''}`}>Configure Photo Print</Link> : null}
       {cancelAction}
     </div>

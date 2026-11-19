@@ -1,0 +1,13 @@
+BEGIN;
+SET LOCAL search_path=extensions,public,pg_catalog;
+SELECT plan(8);
+SELECT ok((SELECT proowner='swiftpress_function_owner'::regrole AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog','lock_timeout=2s'] FROM pg_proc WHERE oid='swiftpress_abandoned_drafts.register_upload(uuid)'::regprocedure),'registration keeps private owner and exact execution settings');
+SELECT ok(NOT has_function_privilege('anon','swiftpress_abandoned_drafts.register_upload(uuid)','EXECUTE'),'anonymous cannot call private registration');
+SELECT ok(NOT has_function_privilege('authenticated','swiftpress_abandoned_drafts.register_upload(uuid)','EXECUTE'),'authenticated cannot call private registration directly');
+SELECT ok(NOT has_function_privilege('service_role','swiftpress_abandoned_drafts.register_upload(uuid)','EXECUTE'),'service role still uses existing protected facades');
+SELECT ok(has_function_privilege('service_role','public.register_managed_guest_draft_file(uuid,text,uuid)','EXECUTE') AND NOT has_function_privilege('anon','public.register_managed_guest_draft_file(uuid,text,uuid)','EXECUTE'),'Guest facade remains service-only');
+SELECT ok((SELECT prosrc LIKE '%submission_scope.service_code=''photo_print''%' AND prosrc LIKE '%removed_photo.deletion_reason=''customer_removed_before_proceed''%' AND prosrc LIKE '%v.admitted_at<=removed_photo.deleted_at%' FROM pg_proc WHERE oid='swiftpress_abandoned_drafts.register_upload(uuid)'::regprocedure),'only Photo explicit-removal admission age is fenced');
+SELECT ok((SELECT prosrc LIKE '%assert_upload_open(p_submission_id)%' OR (prosrc LIKE '%assert_upload_open(v.submission_id)%' AND prosrc LIKE '%FOR UPDATE%') FROM pg_proc WHERE oid='swiftpress_abandoned_drafts.register_upload(uuid)'::regprocedure),'existing parent and attempt locks retained');
+SELECT ok((SELECT strpos(prosrc,'Photo admission predates explicit file removal')>0 AND strpos(prosrc,'Photo admission predates explicit file removal')<strpos(prosrc,'assert_storage_receipt(p_attempt_id)') FROM pg_proc WHERE oid='swiftpress_abandoned_drafts.register_upload(uuid)'::regprocedure),'stale attempt rejected before receipt/registration mutations');
+SELECT * FROM finish();
+ROLLBACK;

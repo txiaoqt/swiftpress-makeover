@@ -1,0 +1,567 @@
+{
+  "baseline": "a9c1c9a5c45431108cd25a6f7a0693f5df1d63c2",
+  "branch": "feature/unified-one-page-order-flow",
+  "frozenCandidatePaths": [
+    {
+      "status": " M",
+      "path": "app/guest/api/uploads/authorize/route.ts",
+      "size": 4582,
+      "sha256": "24d625d96c141020dc07e09501cc2aa02d4006c7fe03d97cfe8a9dd1dda7ffd3",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/guest/api/uploads/register/route.ts",
+      "size": 8390,
+      "sha256": "a57696010c05a641dd10d8d2fd22261bb03c3b591dda3f46f8fe509a0adf1c2d",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/guest/order/draft/[submissionId]/configuration/actions.ts",
+      "size": 14161,
+      "sha256": "d138111401ecadfcd50e5a357f99b5b0eca0b6dad6ac8ac61334d8cae933501a",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/guest/order/draft/[submissionId]/configuration/book-binding-form.tsx",
+      "size": 8851,
+      "sha256": "364ef2b04b053aba8f54e9a040b780456101bdbdc345afe68c20ec5537e219c3",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/guest/order/draft/[submissionId]/configuration/bw-print-form.tsx",
+      "size": 9540,
+      "sha256": "66f7ba669228839d1797497d11a3b156af4d8c2f92ebb0d082af11ae9db125ca",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/guest/order/draft/[submissionId]/configuration/colored-print-form.tsx",
+      "size": 11358,
+      "sha256": "188633a8eefb799d3f13b651a2131b4a180c4f930b8f197582ee68a9411370ad",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/guest/order/draft/[submissionId]/configuration/photo-print-form.tsx",
+      "size": 13764,
+      "sha256": "aaab499e171dfb8c931442e489f2eba412921795836dde2f20c1c46af1a2617b",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/guest/order/draft/[submissionId]/guest-file-upload.tsx",
+      "size": 29611,
+      "sha256": "08a99546f807ea5e363bda6a87aa141ab4928ceadd35edf4d627dae3dec90f62",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/guest/order/draft/[submissionId]/page.tsx",
+      "size": 17119,
+      "sha256": "7d0401ccb7087c6d481301502c424aebade07d7a4ef9c851899b1efa59246b3d",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/order/draft/[submissionId]/configuration/book-binding-configuration-form.tsx",
+      "size": 14256,
+      "sha256": "12ac0277eb131fb072a544f88d47aaf1337396ac208a1eda6f93ba4889343a75",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/order/draft/[submissionId]/configuration/bw-print-configuration-form.tsx",
+      "size": 17108,
+      "sha256": "6878b3557ec485ce1fb9897f8ecbfb02932c3559325acc6f7bb873f866eb17d4",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/order/draft/[submissionId]/configuration/tarpaulin-configuration-form.tsx",
+      "size": 11990,
+      "sha256": "c7f91210e749dcadee450901be8f91c52de0ca01b86965730e4f78968e9b98ef",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/order/draft/[submissionId]/page.tsx",
+      "size": 24106,
+      "sha256": "f435fdf86a8abfdc5389d77bcfc73459fa4f3c985fffd7ec0d5c61d5905a25e1",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/order/draft/[submissionId]/photo-print-setup.tsx",
+      "size": 14870,
+      "sha256": "2ac091cd8fcf96b90b3dac3ad697f458d9aba72a93532fb91f75e619e7b3dac8",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/order/draft/[submissionId]/registered-customer-file-upload.tsx",
+      "size": 45085,
+      "sha256": "718341cb35a442779eb6d03cdf3502f6eddafc67e8f6580d2831f80233254cd2",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "app/staff/orders/create-manual/[submissionId]/page.tsx",
+      "size": 7865,
+      "sha256": "c75678539acee52cdca622315dd80257a22f936990060d171e3d19174ff32d49",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "components/staff/manual-analysis-retry.test.mjs",
+      "size": 4544,
+      "sha256": "37dbaa03848d8df51a479d958761adbd96f0293ce2f66da1c538c6feafd23871",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "components/staff/manual-configuration-form.tsx",
+      "size": 10949,
+      "sha256": "952c3d96987fc49c43f65b258274da24e9a09589be0938fc6a9275f56f0b5f67",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "components/staff/manual-file-intake.tsx",
+      "size": 14357,
+      "sha256": "95869f226c8c52c1e92db782547cec7d1a421164bf7149fadcc3de546f0d35d4",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "components/staff/manual-operational-workspace.tsx",
+      "size": 18721,
+      "sha256": "5f2b8978ab114dde0118d8a6f3acd310b7ae89ff7a57733e5bfd86532788f50c",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "lib/guest/customer-file-removal.test.mjs",
+      "size": 4050,
+      "sha256": "7408fab3514a8f52617450a5ca8e91552494e3ad5feaa59ec7d483ccda0b812c",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "lib/guest/guest-workflow-regression.test.mjs",
+      "size": 33559,
+      "sha256": "51a83c8dde762fce0a209381f48ee540eab7fc57693cb2ae4fcd5be6168f5816",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "lib/order/inventory-transition-compatibility.test.mjs",
+      "size": 20351,
+      "sha256": "b1e2073a974da97a1a3c00abaf26f9c80f6e1563cc026794798a1eeb9035dbf4",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "lib/order/registered-customer-upload-context.ts",
+      "size": 15113,
+      "sha256": "63d553031a87fd536a09f11303d7552922d96be2cb45766e0a4182a336ed5953",
+      "changed": " M"
+    },
+    {
+      "status": " M",
+      "path": "lib/staff/manual-workflow.test.mjs",
+      "size": 21314,
+      "sha256": "939d80dd9e594e342fb69d402e603e0f28b3cbe373ab9fb993e705cd0f175671",
+      "changed": " M"
+    },
+    {
+      "status": "??",
+      "path": "UNIFIED_ORDER_ARCHITECTURE_HANDOFF.md",
+      "size": 397000,
+      "sha256": "f8cfd4fe5c62734dc0f4ef0d3341f2f6486f4856998aa50b4577419f5077714f",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "UNIFIED_ORDER_BLOCKER_REVIEW.md",
+      "size": 262864,
+      "sha256": "6021094a31d43377318c03014fc17f14cb5f65ffdb54c086ad7eea27f389a4bb",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-guest-actions.test.mjs",
+      "size": 8067,
+      "sha256": "18602b7a16aafbc59c1054bfabca2dac6c2b311d15049a1375e8333dae330119",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-guest-proceed.tsx",
+      "size": 1836,
+      "sha256": "49b1816e205326685d597dc96059a15600e30abdd77aaa7d209a39f724f6a23b",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-auth-boundaries-qa.mjs",
+      "size": 5894,
+      "sha256": "666c20266be96e4436e3f9a25b83fc1b47c1541d42133bd6c1744d92018714f5",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-authenticated-qa.mjs",
+      "size": 36690,
+      "sha256": "0cb155edb5334518dd6f3f4a27ac3cb0ad357edd6ec01d03ab4a81872e19196a",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-concurrency-qa.mjs",
+      "size": 9998,
+      "sha256": "8276fee603a6acf81f6b45b93fd448c6138f5cb5580785fce9834a7a2dd59674",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-database-qa.mjs",
+      "size": 3743,
+      "sha256": "b5e2f5edc5e8b2074b593570d62ba44d976156f704b427561d2cd0dc15c209c5",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-fixtures.mjs",
+      "size": 12705,
+      "sha256": "21d450fc5601af00a31c4c1e3fdec0867747fd1beb9415dd872912432eedfae0",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-qa.mjs",
+      "size": 29205,
+      "sha256": "ba6e33280afff3ee755dc728f83fd2f3573605af33231eb509fe1de519e2411a",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-qa.test.mjs",
+      "size": 2111,
+      "sha256": "8f6cf40ed0f8ae9e9d201b06a692003ec709d21566565d49cee77bb8b2d0cd54",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-screenshots.mjs",
+      "size": 4759,
+      "sha256": "308114187d4204358fc0a3f1d75b558a19b90d307dbe59bbe29e919c99297549",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-section.tsx",
+      "size": 877,
+      "sha256": "ea79b97828f086d25651da7dfbd0b1b4e96a8f1589a1a33bcfede4a73bae539b",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-visual.mjs",
+      "size": 5157,
+      "sha256": "c71f77a675c04bbe4040bdc73fca6fa9d0e9eecd61509471baee8b6030e6fe78",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order-workflow.tsx",
+      "size": 23075,
+      "sha256": "8e690f3de98fb53832dc37b1ece80d850675fa0b4a32dadac488b0c375dfeab5",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "components/order/unified-order.test.mjs",
+      "size": 45047,
+      "sha256": "291456071555cc246c9b7fb1f2403a80954174d9fd3af75bb4e0b3bd138a7e55",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "lib/guest/upload-admission-contention.test.mjs",
+      "size": 4859,
+      "sha256": "176346a9110b649d9187c841a01fb3b4f3962b675c657441a222b7e8951691f4",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "lib/order/photo-file-events.ts",
+      "size": 542,
+      "sha256": "d52aae3d5dadfe82b2ddae6cd6254dd0aed770e630c00aee155d5b808a8fad06",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "lib/order/photo-file-lifecycle.test.mjs",
+      "size": 3991,
+      "sha256": "976e98c02fdd8110c511f3813fd5f3e33bee9dadbb7ee374239fbb0c7186de0d",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "lib/order/unified-order-state.ts",
+      "size": 8567,
+      "sha256": "78e707f3bd032bfb090a0979641a74d1cd8a6104118f9492ebc1208c45e8aa69",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "lib/order/unified-refresh.ts",
+      "size": 1211,
+      "sha256": "6af70fbd81238f52cb30d759c3d6b66f87d03c7f34e58a10704a8ca02c7d79aa",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/migrations/20261201183000_guest_photo_initial_configuration_select.sql",
+      "size": 1551,
+      "sha256": "17f9952364cce1884cacb00284cba5840c86b6c83242f374f30bdaea9f81c5c5",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/migrations/20261201184000_unified_identity_plan_reuse.sql",
+      "size": 3772,
+      "sha256": "492f6fb81a89f4c753fd50d8f174907ebc44d1daddef22037cf5edd1f8c95dd1",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/migrations/20261201185000_photo_removal_replacement.sql",
+      "size": 66111,
+      "sha256": "c8135a3a499666a7483422027df7e55ceee4d62d3e2d7a79ac398883a2d2871e",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/migrations/20261201190000_photo_upload_context_scan_reuse.sql",
+      "size": 10177,
+      "sha256": "beae57d84a0713f5f4436ba8ec7d6dc8fae2b265d2eff989bc3b190f711c4b7e",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/migrations/20261201191000_photo_managed_replacement_registration.sql",
+      "size": 6170,
+      "sha256": "1c5b491085b01a6f9bcce09acb29850ceb7aa1b3f13b045e2aaf775e184e53b8",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/migrations/20261201191100_photo_retention_projection.sql",
+      "size": 12099,
+      "sha256": "54c57c7caa6c69fc6f317c95aacb39b7a16e242cac3b138f62fca564cec16aa0",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/migrations/20261201192000_guest_upload_admission_contention.sql",
+      "size": 5084,
+      "sha256": "050d7029d5aae6c4af97c43e77796ba1a07e323e07bf3a87270f19d5ba62574e",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/migrations/20261201193100_photo_removal_admission_fence_v2.sql",
+      "size": 6871,
+      "sha256": "190c31e7132d69a52322e4f7c11f52b9361f979c1596ede7085249a7b3dcb751",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/database/293_guest_photo_initial_configuration_select.test.sql",
+      "size": 2508,
+      "sha256": "3a9f6a40ea3f642f2933ed89719c3619ffbffedc622262a0e06ba0a17b6133a5",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/database/294_unified_identity_plan_reuse.test.sql",
+      "size": 3918,
+      "sha256": "c901d26ebbb99c780c827bcbc41efbdac999764797aaff041a56a50b705148e6",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/database/295_photo_removal_replacement.test.sql",
+      "size": 12412,
+      "sha256": "a75ed951d29e055f7efdd7a5987e159bbd268b4e4878c6b92df54c9903eec03b",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/database/296_photo_upload_context_scan_reuse.test.sql",
+      "size": 3499,
+      "sha256": "99d7320c4d45d53fb8d9a9ef885e98103f79ff761cbd21180b3f02f7de0eaba8",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/database/297_photo_managed_writer_compatibility.test.sql",
+      "size": 3936,
+      "sha256": "c1f97c554214bfeb3f1217fcca250282e317f62a28744777b886834957a3bfe4",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/database/298_guest_upload_admission_contention.test.sql",
+      "size": 3160,
+      "sha256": "c138eaf55764ed43efaa22c1585c233b030fb621766a893d78e123bb25a859a5",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/database/299_photo_removal_admission_fence.test.sql",
+      "size": 2199,
+      "sha256": "2a34755a9cd185118210851bc12a5d5db417bde7d4efe96ebf6b256d0c05ce9b",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/fixtures/295_photo_managed.README.md",
+      "size": 2666,
+      "sha256": "ef2308449351231c315b18a20e0d39330ce8f651673a52798bdd1858f5f5e276",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/fixtures/295_photo_managed.mjs",
+      "size": 7934,
+      "sha256": "64647f8e3eb3e1f4a6856b57caf9f79fab889f05e20a4fc8400362a6ad579e30",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/fixtures/295_photo_managed.sql",
+      "size": 8878,
+      "sha256": "aa62d06930af875bffb020a99ceae2eea96afededb727daeeb9538fb1adcc854",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/replay/photo_writer_managed_lifecycle.mjs",
+      "size": 5276,
+      "sha256": "6993e31855e3ec3a0f18d1090a57dc5b056ed862026f60861db8a01dafb0b8c9",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/replay/photo_writer_provider_qualification.mjs",
+      "size": 9501,
+      "sha256": "ce58c469ab514d874e70a96f21a0d35b23c3188bf5f2118dfb4dc658d87b949b",
+      "changed": "??"
+    },
+    {
+      "status": "??",
+      "path": "supabase/tests/replay/photo_writer_qa_environment.mjs",
+      "size": 2118,
+      "sha256": "ee62e270d278bf6af7138b7e8e9e00945a64d97f5340aa1c5db09e5c01dab070",
+      "changed": "??"
+    }
+  ],
+  "releasePreparation": [
+    {
+      "path": "DEPLOYMENT_EXECUTION_HANDOFF.md",
+      "size": 23354,
+      "sha256": "789edfb85232630621b70e06ea0e9edacc76531833dfaf72211fb883d51a38d7"
+    },
+    {
+      "path": "supabase/operations/unified-order-deployment/01_exact_predecessor_line_endings.sql",
+      "size": 7872,
+      "sha256": "648d7322d60ff0063d2484f34eb186ab054a683dd124bdfb256339ea23cd1d86"
+    },
+    {
+      "path": "supabase/operations/unified-order-deployment/deployment-readiness.test.mjs",
+      "size": 1860,
+      "sha256": "6f55fb93f2a15538ddd87cc4b94280ef6281f08db2e51852fa80bedb6989406f"
+    },
+    {
+      "path": "supabase/operations/unified-order-deployment/POST_DEPLOYMENT_QA.md",
+      "size": 5538,
+      "sha256": "954a685d73b06dad3208252a767768c602ccf59d580aba59d7605600a8d4ec02"
+    },
+    {
+      "path": "supabase/operations/unified-order-deployment/README.md",
+      "size": 7159,
+      "sha256": "f2f335173131043e7e0f17d92af4a9a4a2c867850d810f9ac5299117e4009cb1"
+    },
+    {
+      "path": "supabase/operations/unified-order-deployment/reduced-scope.test.mjs",
+      "size": 4388,
+      "sha256": "dd240561795116c882c0fbd839e00cc1e2718be387c9743df52869c5585c5eca"
+    },
+    {
+      "path": "supabase/operations/unified-order-deployment/REDUCED_SCOPE_RELEASE.md",
+      "size": 8955,
+      "sha256": "105db12b0563834433b4a3893480c3e0174881151ad672fcba44cfcfc0ccf934"
+    },
+    {
+      "path": "supabase/operations/unified-order-deployment/STORAGE_1964_QUALIFICATION.md",
+      "size": 9366,
+      "sha256": "443713b5030c7be53d9d7e0133af41f0acfe5123067f3133c9ba5d83b4718cd6"
+    },
+    {
+      "path": "supabase/operations/unified-order-deployment/verify-line-endings.mjs",
+      "size": 6058,
+      "sha256": "6ff535a9441fe3f01989b56d670f78d6e8bbcc07d5bb834357a13e209af340ad"
+    }
+  ],
+  "migrations": [
+    {
+      "version": "20261201183000",
+      "path": "supabase/migrations/20261201183000_guest_photo_initial_configuration_select.sql",
+      "sha256": "17f9952364cce1884cacb00284cba5840c86b6c83242f374f30bdaea9f81c5c5"
+    },
+    {
+      "version": "20261201184000",
+      "path": "supabase/migrations/20261201184000_unified_identity_plan_reuse.sql",
+      "sha256": "492f6fb81a89f4c753fd50d8f174907ebc44d1daddef22037cf5edd1f8c95dd1"
+    },
+    {
+      "version": "20261201185000",
+      "path": "supabase/migrations/20261201185000_photo_removal_replacement.sql",
+      "sha256": "c8135a3a499666a7483422027df7e55ceee4d62d3e2d7a79ac398883a2d2871e"
+    },
+    {
+      "version": "20261201190000",
+      "path": "supabase/migrations/20261201190000_photo_upload_context_scan_reuse.sql",
+      "sha256": "beae57d84a0713f5f4436ba8ec7d6dc8fae2b265d2eff989bc3b190f711c4b7e"
+    },
+    {
+      "version": "20261201191000",
+      "path": "supabase/migrations/20261201191000_photo_managed_replacement_registration.sql",
+      "sha256": "1c5b491085b01a6f9bcce09acb29850ceb7aa1b3f13b045e2aaf775e184e53b8"
+    },
+    {
+      "version": "20261201191100",
+      "path": "supabase/migrations/20261201191100_photo_retention_projection.sql",
+      "sha256": "54c57c7caa6c69fc6f317c95aacb39b7a16e242cac3b138f62fca564cec16aa0"
+    },
+    {
+      "version": "20261201192000",
+      "path": "supabase/migrations/20261201192000_guest_upload_admission_contention.sql",
+      "sha256": "050d7029d5aae6c4af97c43e77796ba1a07e323e07bf3a87270f19d5ba62574e"
+    },
+    {
+      "version": "20261201193100",
+      "path": "supabase/migrations/20261201193100_photo_removal_admission_fence_v2.sql",
+      "sha256": "190c31e7132d69a52322e4f7c11f52b9361f979c1596ede7085249a7b3dcb751"
+    }
+  ],
+  "manifestSelfExcluded": true,
+  "productionExecutions": false,
+  "qaProjectResumedWithOwnerApproval": true
+}

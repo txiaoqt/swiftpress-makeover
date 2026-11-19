@@ -1,9 +1,13 @@
 'use client'
 
+import { unifiedPhotoSelectionKey } from '../../../../lib/order/unified-order-state'
+
+import { useUnifiedOrder } from '../../../../components/order/unified-order-workflow'
+
 import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 
@@ -13,6 +17,8 @@ import { savePhotoConfiguration } from './photo-actions'
 
 export function PhotoPrintSetup({ configuration, showPricing }: { configuration: PhotoConfiguration; showPricing: boolean }) {
   const router = useRouter()
+  const unified = useUnifiedOrder()
+  const inFlight = useRef(false)
   const initialOption = configuration.options.find((option) => option.code === configuration.selected_option_code)
   const [mode, setMode] = useState<PhotoMode>(initialOption?.category ?? 'package')
   const [optionCode, setOptionCode] = useState(initialOption?.code ?? '')
@@ -22,7 +28,9 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
   const [nameToDisplay, setNameToDisplay] = useState(configuration.name_to_display ?? '')
   const [message, setMessage] = useState('')
   const [messageTone, setMessageTone] = useState<StatusNoticeTone>('info')
-  const [pending, startTransition] = useTransition()
+  const [transitionPending, startTransition] = useTransition()
+  const [inlinePending, setInlinePending] = useState(false)
+  const pending = transitionPending || inlinePending
 
   const options = configuration.options.filter((option) => option.category === mode)
   const selected = options.find((option) => option.code === optionCode)
@@ -32,6 +40,25 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
     ? addOns.reduce((total, code) => total + (selected.configuration.add_ons[code]?.amount ?? 0), 0)
     : 0
   const displayTotal = (displayedBaseRate ?? 0) * quantity + addOnTotal
+  const automaticPreferencesReady = !!selected && Number.isSafeInteger(quantity) && quantity >= 1 &&
+    (mode !== 'loose_print' || !!material) && (!addOns.includes('with_name') || !!nameToDisplay.trim())
+
+  const selection = unifiedPhotoSelectionKey({ submissionId: configuration.submission_id, fileId: configuration.file?.id ?? null,
+    mode, optionCode, material, quantity, addOns: mode === 'package' ? addOns : [], nameToDisplay })
+  const photoChanged = unified?.photoChanged
+  useEffect(() => { photoChanged?.(selection) }, [photoChanged, selection])
+  const reconcilePreferences = unified?.reconcilePreferences
+  const [lastConfiguration, setLastConfiguration] = useState(configuration)
+  if (reconcilePreferences && configuration !== lastConfiguration) {
+    setLastConfiguration(configuration)
+    const option = configuration.options.find(item => item.code === configuration.selected_option_code)
+    setMode(option?.category ?? 'package')
+    setOptionCode(option?.code ?? '')
+    setMaterial(configuration.selected_material)
+    setQuantity(Number(initialQuantity(configuration.quantity)))
+    setAddOns(configuration.selected_add_ons)
+    setNameToDisplay(configuration.name_to_display ?? '')
+  }
 
   function changeMode(nextMode: PhotoMode) {
     setMode(nextMode)
@@ -54,6 +81,8 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
   }
 
   function review() {
+    if (inFlight.current || pending) return
+    if (unified && configuration.file?.validation_status !== 'valid') return
     if (!selected || quantity < 1 || !Number.isSafeInteger(quantity)) {
       setMessageTone('error')
       setMessage('Choose an option and enter a quantity of at least 1.')
@@ -69,7 +98,10 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
       setMessage('Enter the Name to Display exactly as it should be printed.')
       return
     }
-    startTransition(async () => {
+    const request = { selection }
+    if (unified?.start(request) === false) return
+    inFlight.current = true
+    const save = async () => {
       setMessageTone('info')
       setMessage('Calculating the authoritative Photo Print price…')
       try {
@@ -83,16 +115,20 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
           setMessage(result.message)
           return
         }
-        router.push(result.reviewPath)
+        if (unified) unified.saved(request)
+        else router.push(result.reviewPath)
       } catch {
         setMessageTone('error')
         setMessage('SwiftPress could not save this Photo Print configuration. Please try again.')
-      }
-    })
+      } finally { inFlight.current = false; setInlinePending(false); unified?.finish(request) }
+    }
+    if (unified) { setInlinePending(true); void save() }
+    else startTransition(save)
   }
 
   return (
-    <>
+    <form onSubmit={event => { event.preventDefault(); if (!unified || automaticPreferencesReady) review() }}>
+    <fieldset disabled={pending} className="min-w-0 border-0 p-0">
     <section aria-labelledby="photo-configuration-heading" className="mt-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <h2 id="photo-configuration-heading" className="text-2xl font-bold tracking-tight text-[#19285f]">Photo Print Configuration</h2>
       <p className="mt-2 text-sm leading-6 text-slate-600">Choose a package or customize individual photo prints.</p>
@@ -151,7 +187,7 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
         {addOns.includes('with_name') ? <label className="mt-4 block font-semibold text-[#19285f]">Name to Display<input value={nameToDisplay} maxLength={120} required onChange={(event) => setNameToDisplay(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-950 outline-none focus:border-[#315fdc] focus:ring-2 focus:ring-[#315fdc]/20" /><span className="mt-1 block text-xs font-normal text-slate-600">Capitalization will be kept exactly as entered.</span></label> : null}
       </fieldset> : null}
 
-      {selected ? <div className="mt-6 rounded-lg border border-slate-200 bg-white px-4 py-3 sm:px-5">
+      {selected && !unified ? <div className="mt-6 rounded-lg border border-slate-200 bg-white px-4 py-3 sm:px-5">
         <h3 className="font-bold text-[#19285f]">Price preview</h3>
         <div className="mt-2 flex items-center justify-between gap-4 text-lg font-bold"><span>Estimated total</span><span>{formatPhp(displayTotal)}</span></div>
         {mode === 'package' && selected.included_quantity ? <p className="mt-1 text-sm font-semibold text-slate-700">{selected.included_quantity * quantity} pieces</p> : null}
@@ -160,10 +196,11 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
     </section>
 
     <div className="mx-auto mt-4 w-full max-w-xl">
-      <button type="button" onClick={review} disabled={pending || configuration.file?.validation_status !== 'valid'} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : 'Review Photo Print Order'}</button>
+      <button hidden={!!unified && messageTone !== 'error'} type={unified ? 'submit' : 'button'} onClick={unified ? undefined : review} disabled={pending || configuration.file?.validation_status !== 'valid'} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : (unified ? 'Update Itemized Cost' : 'Review Photo Print Order')}</button>
       {configuration.file?.validation_status !== 'valid' ? <p className="mt-3 text-center text-sm text-slate-600">Upload and validate a photo to continue.</p> : null}
-      {message ? <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-3 text-center">{message}</StatusNotice> : null}
+      {message && (!unified || messageTone === 'error' || pending) ? <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-3 text-center">{message}</StatusNotice> : null}
     </div>
-    </>
+    </fieldset>
+    </form>
   )
 }

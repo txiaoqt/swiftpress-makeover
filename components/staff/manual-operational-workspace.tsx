@@ -6,7 +6,11 @@ import { useRouter } from 'next/navigation'
 import { ManualFileIntake } from './manual-file-intake'
 import { ManualConfigurationForm } from './manual-configuration-form'
 import { ManualLockedConfigurationReview } from './manual-locked-configuration-review'
-import { ManualCostSummary, ManualPaymentConfirmation } from './manual-payment-confirmation'
+import { UnifiedPendingPreferences } from '../order/unified-order-workflow'
+import { unifiedFileSetKey, type UnifiedPreferences } from '../../lib/order/unified-order-state'
+import { UnifiedOrderSection } from '../order/unified-order-section'
+import { formatPhp } from '../../lib/order/registered-customer-book-binding-cost'
+import { ManualPaymentConfirmation } from './manual-payment-confirmation'
 import type { ManualDraft } from '../../lib/staff/manual-drafts'
 import { manualUuid,type ManualFileState,type ManualConfiguration,type ManualDocumentPage,type ManualCost,type ManualPaymentReview,type ManualLockedReview } from '../../lib/staff/manual-contract'
 import { manualAnalysisComplete,manualFilesValidated,manualFileStateKey,type ManualWorkflowStage } from '../../lib/staff/manual-workflow'
@@ -40,14 +44,15 @@ export function ManualOperationalWorkspace({draft,files,initialCost,initialRevie
     currentFiles.some(file=>file.analysisStatus==='queued'||file.analysisStatus==='processing'),
     analysisRequestCycle, recoverManualAnalysisAction)
   const stateKey=manualFileStateKey(currentFiles)
+  const stagingKey=unifiedFileSetKey(currentFiles)
+  const [staging,setStaging]=useState<{key:string;value:UnifiedPreferences}>({key:stagingKey,value:{}})
+  const preferences=staging.key===stagingKey?staging.value:{}
   const [feedback,setFeedback]=useState({source:stateKey,text:''})
   const message=feedback.source===stateKey?feedback.text:''
   const setMessage=(text:string,source=stateKey)=>setFeedback({source,text})
   const locked=!!draft.configurationLockedAt||!!cost?.locked
   const ready=manualFilesValidated(currentFiles)&&(photo||manualAnalysisComplete(currentFiles))
   const stage:ManualWorkflowStage=locked?'payment':requestedStage
-  const progress=[{label:'Upload',detail:'Staff upload or customer link'},{label:'Process',detail:'Configure and lock quotation'},{label:'Payment',detail:'Review and confirm payment'}]
-  const current=locked?2:ready&&config?1:0
   async function run(work:()=>Promise<void>){if(inFlight.current||busy)return;inFlight.current=true;setBusy(true);setMessage('');try{await work()}catch(e){setMessage(e instanceof Error?e.message:'This order operation is unavailable.')}finally{inFlight.current=false;setBusy(false)}}
   function back(next:ManualWorkflowStage){if(busy||locked)return;setMessage('');if(next==='upload')setHoldUpload(true);setStage(next)}
   const configuring=useRef(false)
@@ -77,23 +82,30 @@ export function ManualOperationalWorkspace({draft,files,initialCost,initialRevie
   useEffect(()=>{
     if(!ready||locked||holdUpload||uploadUncertain||requestedStage!=='upload'||config||configuring.current)return
     configuring.current=true
+    let disposed=false
     startTransition(async()=>{
       const r=await readManualConfigurationAction(draft.id)
-      if(r.ok){setConfig(r.value);setFeedback(previous=>({...previous,text:''}))}
-      else setFeedback(previous=>({...previous,text:r.message}))
+      if(!disposed){
+        if(r.ok){setConfig(r.value);setFeedback(previous=>({...previous,text:''}))}
+        else setFeedback(previous=>({...previous,text:r.message}))
+      }
       configuring.current=false
     })
-  },[ready,locked,holdUpload,uploadUncertain,requestedStage,draft.id,config])
+    return()=>{disposed=true;configuring.current=false}
+  },[ready,locked,holdUpload,uploadUncertain,requestedStage,draft.id,config,stateKey])
   useEffect(()=>{
     if(locked||stage!=='upload')return
     let disposed=false
     const refresh=()=>{if(document.visibilityState!=='visible'||inFlight.current)return;startTransition(async()=>{
       const r=await readManualFilesAction(draft.id)
-      if(!disposed&&r.ok)setFileRead({source:files,value:r.value})
+      if(!disposed&&r.ok){
+        if(manualFileStateKey(r.value)!==stateKey){setConfig(null);setCostRead({source:initialCost,value:null,fileKey:manualFileStateKey(r.value)})}
+        setFileRead({source:files,value:r.value})
+      }
     })}
     window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',refresh)
     return()=>{disposed=true;window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',refresh)}
-  },[draft.id,locked,stage,files])
+  },[draft.id,locked,stage,files,stateKey,initialCost])
   function retryAnalysis(){if(analysisInFlight.current)return;void run(async()=>{
     const r=await requestManualAnalysisAction(draft.id);if(!r.ok)throw new Error(r.message)
     try{if(!r.value.files.some(file=>file.analysisStatus===null))window.sessionStorage.removeItem('swiftpress:manual-analysis-pending:'+draft.id)}catch{}
@@ -128,9 +140,8 @@ export function ManualOperationalWorkspace({draft,files,initialCost,initialRevie
     try{window.localStorage.removeItem(key)}catch{}leaveClosingAfterSuccess.current=true;leaveDialog.current?.close();router.push('/staff/orders')
   })}
   return <section className="mt-5 space-y-5">
-    <ol aria-label="Manual Order progress" className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:gap-4 sm:p-4">{progress.map((step,index)=><li key={step.label} aria-current={index===current?'step':undefined} className={'flex min-w-0 items-center gap-2 rounded-xl px-2 py-2 sm:gap-3 sm:px-3 '+(index===current?'bg-[#4673FF]/[0.08]':'')}><span aria-label={step.label+': '+(index<current?'completed':index===current?'current':'upcoming')} className={'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold '+(index===current?'bg-[#4673FF] text-white':index<current?'bg-[#009673] text-white':'bg-slate-100 text-[#767F90]')}>{index<current?'✓':index+1}</span><span className="min-w-0"><span className={'block text-xs font-bold sm:text-sm '+(index===current?'text-[#202D70]':'text-[#111C3C]')}>{step.label}</span><span className="hidden text-xs text-[#767F90] sm:block">{step.detail}</span></span></li>)}</ol>
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-      {stage==='upload'&&!locked&&<div className="space-y-6"><ManualFileIntake key={draft.id} id={draft.id} photo={photo} files={currentFiles} onFilesChanged={value=>{if(manualFileStateKey(value)!==manualFileStateKey(currentFiles)){setConfig(null);setCostRead({source:initialCost,value:null,fileKey:manualFileStateKey(value)})}setFiles(value);setHoldUpload(false)}} onUploadUncertainChange={setUploadUncertain} pending={busy} />{message.startsWith('Analysis needs recovery')&&<button type="button" disabled={busy||uploadUncertain} onClick={retryAnalysis} className={button}>Retry Analysis</button>}{!photo&&currentFiles.some(file=>file.analysisStatus!==null)&&<section aria-labelledby="manual-analysis-heading" className="space-y-3"><h3 id="manual-analysis-heading" className="text-lg font-bold text-[#19285f]">Document analysis</h3><ul aria-live="polite" className="divide-y rounded-xl border border-slate-200">{currentFiles.map(file=><li key={file.id} className="p-4 text-sm"><span className="font-semibold">{file.name}</span>: {analysisLabels[file.analysisStatus??'']??'Not started'}{file.totalPages!==null?` · ${file.totalPages} pages`:''}</li>)}</ul></section>}{ready&&config&&<ManualConfigurationForm {...config} onSaved={saved} onBack={()=>back('upload')} onPendingChange={setBusy} onDirty={()=>setCostRead({source:initialCost,value:null,fileKey:stateKey})}/>} {ready&&config&&cost&&!cost.locked&&<section className="mt-6 space-y-4 border-t border-slate-200 pt-6" aria-label="Itemized cost and payment next step"><ManualCostSummary cost={cost}/><button type="button" disabled={busy||uploadUncertain} onClick={proceedToPayment} className="min-h-12 rounded-xl bg-[#4673FF] px-6 py-3 font-bold text-white disabled:opacity-50">Proceed to Payment</button></section>} {ready&&!config&&<button type="button" disabled={busy||uploadUncertain} className={button} onClick={()=>{void run(async()=>{const r=await readManualConfigurationAction(draft.id);if(!r.ok)throw new Error(r.message);setConfig(r.value)})}}>Retry loading configuration</button>}</div>}
+    <div className="min-w-0">
+      {stage==='upload'&&!locked&&<div className="space-y-[18px]"><UnifiedOrderSection step={1} title="File Intake" description="Keep the existing staff upload and Customer QR / Browser Link options."><ManualFileIntake key={draft.id} id={draft.id} photo={photo} files={currentFiles} onFilesChanged={value=>{if(manualFileStateKey(value)!==manualFileStateKey(currentFiles)){setConfig(null);setCostRead({source:initialCost,value:null,fileKey:manualFileStateKey(value)})}setFiles(value);setHoldUpload(false)}} onUploadUncertainChange={setUploadUncertain} pending={busy} />{message.startsWith('Analysis needs recovery')&&<button type="button" disabled={busy||uploadUncertain} onClick={retryAnalysis} className={button}>Retry Analysis</button>}{!photo&&currentFiles.some(file=>file.analysisStatus!==null)&&<section aria-labelledby="manual-analysis-heading" className="space-y-3"><h3 id="manual-analysis-heading" className="text-lg font-bold text-[#19285f]">Document analysis</h3><ul aria-live="polite" className="divide-y rounded-xl border border-slate-200">{currentFiles.map(file=><li key={file.id} className="p-4 text-sm"><span className="font-semibold">{file.name}</span>: {analysisLabels[file.analysisStatus??'']??'Not started'}{file.totalPages!==null?` · ${file.totalPages} pages`:''}</li>)}</ul></section>}</UnifiedOrderSection>{!ready&&<UnifiedPendingPreferences service={draft.serviceCode} staged={preferences} onStage={value=>setStaging({key:stagingKey,value})}/ >}{ready&&config&&<UnifiedOrderSection step={2} title="Service configuration" description="Existing service preferences apply to the whole order."><ManualConfigurationForm {...config} initialPreferences={preferences} onSaved={saved} onBack={()=>back('upload')} onPendingChange={setBusy} onDirty={()=>setCostRead({source:initialCost,value:null,fileKey:stateKey})}/></UnifiedOrderSection>} {ready&&config&&cost&&!cost.locked&&<section className="space-y-4" aria-label="Itemized cost and payment next step"><UnifiedOrderSection step={3} title="Cost Summary" description="Existing authoritative Manual quotation." status={<span className="rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800">Current quote</span>}><div className="overflow-x-auto"><table className="w-full text-left text-xs sm:text-sm"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody className="divide-y divide-slate-200">{cost.items.map(item=><tr key={item.id}><td className="break-words p-3 font-semibold text-[#19285f]">{item.description}</td><td className="p-3 text-right">{item.quantity}</td><td className="p-3 text-right font-bold text-[#19285f]">{formatPhp(item.amount)}</td></tr>)}</tbody></table></div><div className="mt-5 flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>{formatPhp(cost.total)}</span></div></UnifiedOrderSection><div className="mx-auto mt-6 max-w-[540px]"><button type="button" disabled={busy||uploadUncertain} onClick={proceedToPayment} className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-6 py-3 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Lock &amp; Proceed</button><p className="mt-2.5 text-center text-xs leading-5 text-slate-500">Locks this quotation and continues to Payment &amp; Confirmation (Cash / GCash at Counter).</p></div></section>} {!cost&&<><UnifiedOrderSection step={3} title="Cost Summary" description="The authoritative amount appears after valid preferences have been saved."><div role="status" className="flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>Calculating…</span></div></UnifiedOrderSection><div className="mx-auto mt-6 max-w-[540px]"><button type="button" disabled className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-5 font-bold text-white opacity-40">Lock &amp; Proceed</button></div></>} {ready&&!config&&<button type="button" disabled={busy||uploadUncertain} className={button} onClick={()=>{void run(async()=>{const r=await readManualConfigurationAction(draft.id);if(!r.ok)throw new Error(r.message);setConfig(r.value)})}}>Retry loading configuration</button>}</div>}
       {stage==='payment'&&review?.state==='awaiting_payment'&&cost&&<div className="space-y-5"><section aria-label="Uploaded file details"><h2 className="font-bold text-[#19285f]">Uploaded files</h2><ul>{currentFiles.map(file=><li key={file.id}>{file.name}{file.totalPages!==null?` · ${file.totalPages} pages`:''}</li>)}</ul></section><ManualLockedConfigurationReview review={lockedConfiguration}/><ManualPaymentConfirmation review={review} cost={cost}/></div>}
       {stage==='payment'&&review?.state==='confirmed'&&<p>This Manual Order is confirmed. <Link href={'/staff/orders/'+review.orderId} className="font-semibold text-blue-700 underline">Open the canonical order</Link>.</p>}
       {stage==='payment'&&!review&&<section className="space-y-4"><h2 className="text-2xl font-bold text-[#19285f]">Payment</h2><p className="text-sm text-slate-700">The quotation is locked. Load the payment review to continue; configuration can no longer be edited.</p><button type="button" disabled={busy} className={button} onClick={readPayment}>Load payment review</button></section>}

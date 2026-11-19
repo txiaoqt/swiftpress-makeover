@@ -1,5 +1,7 @@
 'use client'
 
+import { useUnifiedOrder } from '../../../../../components/order/unified-order-workflow'
+
 import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
@@ -39,13 +41,14 @@ const optionalPaperStocks: Array<{ value: ColoredPaperStock; label: string }> = 
 
 export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, printablePageKeys }: { initialConfiguration: BwPrintConfiguration | ColoredPrintConfiguration; blankPageKeys: string[]; printablePageKeys: string[] }) {
   const router = useRouter()
+  const unified = useUnifiedOrder()
   const isColored = initialConfiguration.service_code === 'colored_print'
   const inFlight = useRef(false)
-  const [paperSize, setPaperSize] = useState<BwPaperSize | ColoredPaperSize | null>(initialConfiguration.paper_size)
+  const [paperSize, setPaperSize] = useState<BwPaperSize | ColoredPaperSize | null>(unified?.preferences.paperSize ?? initialConfiguration.paper_size)
   const [paperStock, setPaperStock] = useState<ColoredPaperStock | null>(
-    'paper_stock' in initialConfiguration ? initialConfiguration.paper_stock : null,
+    unified?.preferences.paperStock !== undefined ? unified.preferences.paperStock : 'paper_stock' in initialConfiguration ? initialConfiguration.paper_stock : null,
   )
-  const [copies, setCopies] = useState(initialQuantity(initialConfiguration.quantity))
+  const [copies, setCopies] = useState(unified?.preferences.copies ?? initialQuantity(initialConfiguration.quantity))
   const [finishing, setFinishing] = useState<BwFinishingCode>(initialConfiguration.finishing_items[0]?.finishing_code ?? 'none')
   const [folderQuantity, setFolderQuantity] = useState(String(initialConfiguration.finishing_items.find((item) => (item.finishing_code === 'folder' || isPhysicalFinishing(item.finishing_code)))?.quantity ?? 1))
   const blankPages = new Set(blankPageKeys)
@@ -104,6 +107,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
     if (initialConfiguration.finishing_availability !== null && finishing === 'folder') {
       setMessageTone('error'); setMessage('Choose Short or Long for Folder before continuing.'); return
     }
+    unified?.start()
     inFlight.current = true; setSaving(true); setMessageTone('info'); setMessage('Saving preferences and calculating the trusted cost...')
     const targets = Object.entries(lamination).filter(([, quantity]) => quantity > 0).map(([key, quantity]) => {
       const [fileId, page] = key.split(':')
@@ -120,15 +124,16 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
         lamination_targets: finishing === 'lamination' ? targets : [],
       })
       if (result.status === 'error') { setMessageTone('error'); setMessage(result.message); return }
-      router.push(result.reviewPath)
+      if (unified) unified.saved()
+      else router.push(result.reviewPath)
     } catch { setMessageTone('error'); setMessage('Preferences could not be saved. Please try again.') }
-    finally { inFlight.current = false; setSaving(false) }
+    finally { inFlight.current = false; setSaving(false); unified?.finish() }
   }
 
   return <form onSubmit={submit} noValidate>
     <section aria-labelledby="print-preferences-heading" className="mt-8 min-w-0 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <h2 id="print-preferences-heading" className="text-2xl font-bold text-[#19285f]">Print Preferences</h2>
-      <fieldset disabled={saving} className="mt-5 space-y-6">
+      <h2 id="print-preferences-heading" className={unified ? 'sr-only' : 'text-2xl font-bold text-[#19285f]'}>Print Preferences</h2>
+      <fieldset disabled={saving} className={unified ? 'grid gap-6 sm:grid-cols-2' : 'mt-5 space-y-6'}>
         <fieldset>
           <legend className="text-sm font-semibold text-slate-900">Paper Size</legend>
           <div className={`mt-3 grid min-w-0 gap-2 ${isColored ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
@@ -143,14 +148,14 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
           <p className="mt-2 text-xs text-slate-600">Unavailable sizes are disabled for the selected paper.</p>
         </fieldset>
 
-        {isColored ? <fieldset>
+        {isColored ? <fieldset className={unified ? 'order-2 sm:col-span-2' : undefined}>
           <legend className="text-sm font-semibold text-slate-900">Optional Paper</legend>
           <p className="mt-1 text-sm text-slate-600">Leave unselected to use standard bond paper.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">{optionalPaperStocks.map((stock) => <button key={stock.value} type="button" aria-pressed={paperStock === stock.value} onClick={() => changePaperStock(paperStock === stock.value ? null : stock.value)} className={`min-h-11 rounded-lg border px-3 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 ${paperStock === stock.value ? 'border-[#315fdc] bg-[#315fdc] text-white' : 'border-slate-300 bg-white text-slate-900 hover:border-[#315fdc]'}`}>{stock.label}</button>)}</div>
           {paperStock ? <button type="button" onClick={() => changePaperStock(null)} className="mt-2 rounded px-2 py-1 text-sm font-semibold text-[#315fdc] outline-none hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#315fdc]">Clear optional paper</button> : null}
         </fieldset> : null}
 
-        <div>
+        <div className={unified ? 'order-1' : undefined}>
           <label htmlFor="bw-copies" className="text-sm font-semibold text-slate-900">Copies</label>
           <div className="mt-3 flex w-full max-w-56 items-stretch">
             <button type="button" onClick={() => changeCopies(-1)} disabled={Number(copies) <= 1} className="flex size-11 shrink-0 items-center justify-center rounded-l-lg border border-slate-300 bg-white text-xl font-semibold text-[#243b81] outline-none transition-colors hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Decrease copies">−</button>
@@ -159,9 +164,9 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
           </div>
         </div>
 
-        <FinishingSelection value={finishing} onChange={value => setFinishing(value as BwFinishingCode)} availability={initialConfiguration.finishing_availability} quantity={folderQuantity} onQuantityChange={setFolderQuantity} />
+        <div className={unified ? 'order-3 sm:col-span-2' : undefined}><FinishingSelection value={finishing} onChange={value => setFinishing(value as BwFinishingCode)} availability={initialConfiguration.finishing_availability} quantity={folderQuantity} onQuantityChange={setFolderQuantity} /></div>
 
-        {finishing === 'lamination' ? <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-4 sm:p-5">
+        {finishing === 'lamination' ? <div className="order-4 rounded-lg sm:col-span-2 border border-blue-100 bg-blue-50/60 p-4 sm:p-5">
           <h3 className="text-sm font-semibold text-slate-900">Pages to laminate</h3>
           <p className="mt-1 text-sm text-slate-600">Select the pages you want laminated and set the quantity for each.</p>
           <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">{initialConfiguration.files.flatMap((file) => Array.from({ length: file.page_count }, (_, index) => {
@@ -189,7 +194,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
       {message ? <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-5 font-medium">{message}</StatusNotice> : null}
     </section>
     <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
-      <button disabled={saving} aria-busy={saving} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Calculating Cost...' : 'Proceed to Cost Summary'}</button>
+      <button hidden={!!unified && messageTone !== 'error'} disabled={saving} aria-busy={saving} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Calculating Cost...' : unified ? 'Update Itemized Cost' : 'Proceed to Cost Summary'}</button>
     </div>
   </form>
 }

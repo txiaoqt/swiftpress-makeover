@@ -1,4 +1,5 @@
 'use client'
+import type { UnifiedPreferences } from '../../lib/order/unified-order-state'
 import { useEffect,useRef,useState } from 'react'
 import { FinishingSelection } from '../order/finishing-selection'
 import { isPhysicalFinishing } from '../../lib/order/finishing-semantics'
@@ -7,12 +8,12 @@ import type { ManualConfiguration,ManualDocumentPage,ManualCost } from '../../li
 import { saveManualConfigurationAction } from '../../app/staff/orders/create-manual/operational-actions'
 
 const control='mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal text-[#111C3C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4673FF]'
-export function ManualConfigurationForm({configuration:c,pages,onSaved,onBack,onPendingChange,onDirty}:{configuration:ManualConfiguration;pages:ManualDocumentPage[];onSaved:(cost:ManualCost)=>void|Promise<void>;onBack:()=>void;onPendingChange:(pending:boolean)=>void;onDirty:()=>void}) {
+export function ManualConfigurationForm({configuration:c,pages,initialPreferences={},onSaved,onPendingChange,onDirty}:{configuration:ManualConfiguration;pages:ManualDocumentPage[];initialPreferences?:UnifiedPreferences;onSaved:(cost:ManualCost)=>void|Promise<void>;onBack:()=>void;onPendingChange:(pending:boolean)=>void;onDirty:()=>void}) {
   const photo=c.service_code==='photo_print'?c:null,print=c.service_code==='bw_print'||c.service_code==='colored_print'?c:null,book=c.service_code==='book_binding'?c:null
-  const [paper,setPaper]=useState('paper_size'in c?c.paper_size??'':''),[stock,setStock]=useState(c.service_code==='colored_print'?c.paper_stock??'':''),[quantity,setQuantity]=useState(c.quantity)
+  const [paper,setPaper]=useState(initialPreferences.paperSize??('paper_size'in c?c.paper_size??'':'')),[stock,setStock]=useState(initialPreferences.paperStock??(c.service_code==='colored_print'?c.paper_stock??'':'')),[quantity,setQuantity]=useState(initialPreferences.copies!==undefined?Number(initialPreferences.copies):c.quantity)
   const [finishing,setFinishing]=useState(print?.finishing_items[0]?.finishing_code??'none'),[finishingQuantity,setFinishingQuantity]=useState(String(print?.finishing_items.find(x=>x.finishing_code==='folder'||isPhysicalFinishing(x.finishing_code))?.quantity??1))
   const [lamination,setLamination]=useState<Record<string,number>>(()=>Object.fromEntries((print?.finishing_items??[]).filter(x=>x.finishing_code==='lamination').map(x=>[`${x.target_file_id}:${x.target_page_number}`,x.quantity])))
-  const [titleLines,setTitleLines]=useState(book?.book_title_line_count??0),[names,setNames]=useState(book?.book_name_count??0)
+  const [titleLines,setTitleLines]=useState(initialPreferences.titleLines!==undefined?Number(initialPreferences.titleLines):book?.book_title_line_count??0),[names,setNames]=useState(initialPreferences.names!==undefined?Number(initialPreferences.names):book?.book_name_count??0)
   const initialPhoto=photo?.options.find(x=>x.code===photo.selected_option_code)
   const [option,setOption]=useState(initialPhoto?.code??''),[material,setMaterial]=useState(photo?.selected_material??'matte'),[addOns,setAddOns]=useState<string[]>(photo?.selected_add_ons??[]),[name,setName]=useState(photo?.name_to_display??'')
   const [busy,setBusy]=useState(false),[message,setMessage]=useState('');const inFlight=useRef(false)
@@ -29,6 +30,13 @@ export function ManualConfigurationForm({configuration:c,pages,onSaved,onBack,on
       if(!inFlight.current&&form?.checkValidity())form.requestSubmit()
     },1500)
   }
+  useEffect(()=>{
+    if(Object.keys(initialPreferences).length===0)return
+    const timer=setTimeout(()=>{if(!inFlight.current&&formRef.current?.checkValidity())formRef.current.requestSubmit()},1500)
+    return()=>clearTimeout(timer)
+    // Initial staged values are consumed once; later edits use the existing quiet-period path.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[])
   const selectedPhoto=photo?.options.find(x=>x.code===option)
   async function save(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();if(inFlight.current)return
@@ -41,7 +49,7 @@ export function ManualConfigurationForm({configuration:c,pages,onSaved,onBack,on
     inFlight.current=true;setBusy(true);onPendingChange(true);setMessage('')
     try{const r=await saveManualConfigurationAction(c.submission_id,input);if(!r.ok)throw new Error(r.message);await onSaved(r.value)}catch(e){setMessage(e instanceof Error?e.message:'Configuration could not be saved.')}finally{inFlight.current=false;setBusy(false);onPendingChange(false)}
   }
-  return <form ref={formRef} onSubmit={save} onChange={dirty} className="space-y-5 border-t border-slate-200 pt-6"><div><h2 className="text-xl font-bold text-[#111C3C]">Process Order</h2><p className="mt-1 text-sm text-[#767F90]">Configure printing options and update the itemized cost below. The cost updates automatically after valid edits; review the quote before proceeding to payment. Physical production begins only after confirmed payment in the Standard Queue.</p></div><fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2"><legend className="sr-only">Service preferences</legend>
+  return <form ref={formRef} onSubmit={save} onChange={dirty} onClickCapture={event=>{if((event.target as HTMLElement).closest('button')?.type==='button')dirty()}} className="space-y-5 rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5"><div><h2 className="text-xl font-bold text-[#111C3C]">Service preferences</h2><p className="mt-1 text-sm text-[#767F90]">Configure printing options and update the itemized cost below. The cost updates automatically after valid edits; review the quote before proceeding to payment. Physical production begins only after confirmed payment in the Standard Queue.</p></div><fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2"><legend className="sr-only">Service preferences</legend>
     {!photo&&<label className="text-sm font-semibold">Paper size<select required value={paper} onChange={e=>setPaper(e.target.value as typeof paper)} className={control}><option value="">Choose size</option>{['short','a4','long',...(c.service_code==='colored_print'?['a5']:[])].map(p=><option key={p} value={p}>{p.toUpperCase()}</option>)}</select></label>}
     {c.service_code==='colored_print'&&<label className="text-sm font-semibold">Paper stock<select value={stock} onChange={e=>setStock(e.target.value)} className={control}><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
     <label className="text-sm font-semibold">{photo?selectedPhoto?.category==='package'?'Sets':'Pieces':'Copies'}<input type="number" min={1} max={2147483647} required value={Number.isFinite(quantity)?quantity:''} onChange={e=>setQuantity(e.target.valueAsNumber)} className={control}/></label>

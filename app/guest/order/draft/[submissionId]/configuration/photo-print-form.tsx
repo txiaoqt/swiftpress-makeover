@@ -1,8 +1,11 @@
 'use client'
 
+import { useUnifiedOrder } from '../../../../../../components/order/unified-order-workflow'
+
 import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
 import { initialQuantity } from '@/lib/order/positive-quantity'
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
+import { unifiedPhotoSelectionKey } from '../../../../../../lib/order/unified-order-state'
 import { useRouter } from 'next/navigation'
 import { formatPhp } from '../../../../../../lib/order/registered-customer-book-binding-cost'
 import type { PhotoAddOnCode, PhotoConfiguration, PhotoMaterial, PhotoMode } from '../../../../../../lib/order/registered-customer-photo-print'
@@ -11,6 +14,8 @@ import { saveGuestPhotoPrintConfiguration } from './actions'
 
 export function GuestPhotoPrintForm({ configuration, showPricing }: { configuration: PhotoConfiguration; showPricing: boolean }) {
   const router = useRouter()
+  const unified = useUnifiedOrder()
+  const inFlight = useRef(false)
   const initial = configuration.options.find(option => option.code === configuration.selected_option_code)
   const [mode, setMode] = useState<PhotoMode>(initial?.category ?? 'package')
   const [optionCode, setOptionCode] = useState(initial?.code ?? '')
@@ -19,7 +24,26 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
   const [addOns, setAddOns] = useState<PhotoAddOnCode[]>(configuration.selected_add_ons)
   const [name, setName] = useState(configuration.name_to_display ?? '')
   const [message, setMessage] = useState('')
-  const [pending, start] = useTransition()
+  const [transitionPending, start] = useTransition()
+  const [inlinePending, setInlinePending] = useState(false)
+  const pending = transitionPending || inlinePending
+  const selection = unifiedPhotoSelectionKey({ submissionId: configuration.submission_id,
+    fileId: configuration.file?.id ?? null, mode, optionCode, material, quantity,
+    addOns: mode === 'package' ? addOns : [], nameToDisplay: name })
+  const selectionChanged = unified?.selectionChanged
+  useEffect(() => { selectionChanged?.(selection) }, [selectionChanged, selection])
+  const reconcilePreferences = unified?.reconcilePreferences
+  const [lastConfiguration, setLastConfiguration] = useState(configuration)
+  if (reconcilePreferences && configuration !== lastConfiguration) {
+    setLastConfiguration(configuration)
+    const option = configuration.options.find(item => item.code === configuration.selected_option_code)
+    setMode(option?.category ?? 'package')
+    setOptionCode(option?.code ?? '')
+    setMaterial(configuration.selected_material)
+    setQuantity(Number(initialQuantity(configuration.quantity)))
+    setAddOns(configuration.selected_add_ons)
+    setName(configuration.name_to_display ?? '')
+  }
   const options = configuration.options.filter(option => option.category === mode)
   const selected = options.find(option => option.code === optionCode)
   const packageAddOns = configuration.options.find(option => option.category === 'package')?.configuration.add_ons ?? {}
@@ -29,15 +53,25 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
     setAddOns(current => current.includes(code) ? current.filter(item => item !== code) : [...current.filter(item => code === 'formal_attire' ? item !== 'toga' : code === 'toga' ? item !== 'formal_attire' : true), code])
   }
   function review() {
-    start(async () => {
+    if (inFlight.current) return
+    if (!selected || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 2147483647 || (mode === 'loose_print' && !material) || (addOns.includes('with_name') && !name.trim())) { setMessage('Choose a current option, valid quantity and all required photo preferences.'); return }
+    if (unified && configuration.file?.validation_status !== 'valid') return
+    const request = { selection }
+    if (unified?.start(request) === false) return
+    setMessage('')
+    inFlight.current = true
+    const save = async () => {
       try {
         const result = await saveGuestPhotoPrintConfiguration(configuration.submission_id, { mode, optionCode, material: mode === 'loose_print' ? material : null, quantity, addOns: mode === 'package' ? addOns : [], nameToDisplay: mode === 'package' && addOns.includes('with_name') ? name : null })
         if (result.status === 'error') { setMessage(result.message); return }
-        router.push(`/guest/order/draft/${configuration.submission_id}/review`)
-      } catch { setMessage('SwiftPress could not save this Photo Print configuration. Please try again.') }
-    })
+        if (unified) unified.saved(request)
+        else router.push(`/guest/order/draft/${configuration.submission_id}/review`)
+      } catch { setMessage('SwiftPress could not save this Photo Print configuration. Please try again.') } finally { inFlight.current = false; setInlinePending(false); unified?.finish(request) }
+    }
+    if (unified) { setInlinePending(true); void save() }
+    else start(save)
   }
-  return <><section aria-labelledby="guest-photo-heading" className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7">
+  return <form onSubmit={event => { event.preventDefault(); review() }}><fieldset disabled={pending} className="min-w-0 border-0 p-0"><section aria-labelledby="guest-photo-heading" className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7">
     <h2 id="guest-photo-heading" className="text-2xl font-bold text-[#19285f]">Photo Print Configuration</h2>
     <p className="mt-2 text-sm leading-6 text-slate-600">Choose Package or Loose Photo Print. Your uploaded photo stays attached when you switch modes.</p>
     <div role="tablist" aria-label="Photo Print mode" className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-slate-300 bg-slate-50 p-1">{([['package', 'Package'], ['loose_print', 'Loose Photo Print']] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={mode === value} disabled={pending} onClick={() => { setMode(value); setOptionCode(''); setMaterial(null); setAddOns([]) }} className={`min-h-12 rounded-lg px-4 py-3 font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-[#315fdc] ${mode === value ? 'bg-[#4774f6] text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-[#19285f]'}`}>{label}</button>)}</div>
@@ -65,7 +99,7 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
     )}
 
     {mode === 'package' ? <fieldset disabled={pending} className="mt-7 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-6"><legend className="px-1 text-lg font-bold text-[#19285f]">Optional editing add-ons</legend><p className="mt-1 text-sm leading-6 text-slate-600">Each selected add-on is charged once for this one uploaded photo, not per set. With Name can be combined with either Formal Attire or Toga; Formal Attire and Toga cannot be selected together. White Background is required and included.</p><div className="mt-4 grid gap-3">{(['with_name', 'formal_attire', 'toga'] as const).map(code => <label key={code} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 focus-within:ring-2 focus-within:ring-[#315fdc]"><span className="flex items-center gap-3"><input type="checkbox" checked={addOns.includes(code)} onChange={() => toggle(code)} className="size-5" />{guestDisplayLabel(code)}</span>{showPricing ? <span className="font-semibold">+{formatPhp(packageAddOns[code]?.amount ?? 0)}</span> : null}</label>)}</div>{addOns.includes('with_name') ? <label className="mt-4 block font-semibold text-[#19285f]">Name to Display<input disabled={pending} maxLength={120} value={name} onChange={event => setName(event.target.value)} className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc]" /><span className="mt-1 block text-xs font-normal text-slate-600">Capitalization will be kept exactly as entered.</span></label> : null}</fieldset> : null}
-    {selected ? <div className="mt-6 rounded-xl border border-[#c9d3ed] bg-[#f7f8ff] p-5"><h3 className="font-bold text-[#19285f]">Price preview</h3><p className="mt-2 text-sm text-slate-600">Display only. SwiftPress recalculates from protected database rates before Review.</p><div className="mt-3 flex items-center justify-between gap-4 text-lg font-bold text-[#19285f]"><span>Estimated total</span><span className="shrink-0">{formatPhp(displayTotal)}</span></div>{mode === 'package' && selected.included_quantity ? <p className="mt-2 text-sm">Total physical output: <strong>{selected.included_quantity * quantity} pieces</strong></p> : null}</div> : null}
+    {selected && !unified ? <div className="mt-6 rounded-xl border border-[#c9d3ed] bg-[#f7f8ff] p-5"><h3 className="font-bold text-[#19285f]">Price preview</h3><p className="mt-2 text-sm text-slate-600">Display only. SwiftPress recalculates from protected database rates before Review.</p><div className="mt-3 flex items-center justify-between gap-4 text-lg font-bold text-[#19285f]"><span>Estimated total</span><span className="shrink-0">{formatPhp(displayTotal)}</span></div>{mode === 'package' && selected.included_quantity ? <p className="mt-2 text-sm">Total physical output: <strong>{selected.included_quantity * quantity} pieces</strong></p> : null}</div> : null}
     {message ? <p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-center text-sm text-red-950">{message}</p> : null}
-  </section><div className="mx-auto mt-6 w-full sm:w-[70%]"><button type="button" onClick={review} disabled={pending || !optionCode || configuration.file?.validation_status !== 'valid'} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:opacity-60">{pending ? 'Preparing Review…' : 'Review Photo Print Order'}</button></div></>
+  </section><div className="mx-auto mt-6 w-full sm:w-[70%]"><button hidden={!!unified && !message} type="button" onClick={review} disabled={pending || !optionCode || configuration.file?.validation_status !== 'valid'} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:opacity-60">{pending ? 'Preparing Review…' : (unified ? 'Update Itemized Cost' : 'Review Photo Print Order')}</button></div></fieldset></form>
 }

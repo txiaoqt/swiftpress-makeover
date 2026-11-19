@@ -1,5 +1,7 @@
 'use client'
 
+import { useUnifiedOrder } from '../../../../../components/order/unified-order-workflow'
+
 import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
@@ -50,16 +52,17 @@ export function BookBindingConfigurationForm({
   initialConfiguration,
 }: BookBindingConfigurationFormProps) {
   const router = useRouter()
+  const unified = useUnifiedOrder()
   const inFlightRef = useRef(false)
   const [paperSize, setPaperSize] = useState<BookBindingPaperSize | null>(
-    initialConfiguration.paper_size,
+    (unified?.preferences.paperSize === 'a5' ? null : unified?.preferences.paperSize) ?? initialConfiguration.paper_size,
   )
-  const [quantity, setQuantity] = useState(initialQuantity(initialConfiguration.quantity))
+  const [quantity, setQuantity] = useState(unified?.preferences.copies ?? initialQuantity(initialConfiguration.quantity))
   const [titleLineCount, setTitleLineCount] = useState(
-    String(initialConfiguration.book_title_line_count),
+    unified?.preferences.titleLines ?? String(initialConfiguration.book_title_line_count),
   )
   const [nameCount, setNameCount] = useState(
-    String(initialConfiguration.book_name_count),
+    unified?.preferences.names ?? String(initialConfiguration.book_name_count),
   )
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [status, setStatus] = useState<'idle' | 'saving' | 'success' | 'error'>(
@@ -124,6 +127,7 @@ export function BookBindingConfigurationForm({
       return
     }
 
+    unified?.start()
     inFlightRef.current = true
     setFieldErrors({})
     setStatus('saving')
@@ -158,13 +162,15 @@ export function BookBindingConfigurationForm({
       setTitleLineCount(String(result.configuration.book_title_line_count))
       setNameCount(String(result.configuration.book_name_count))
       setStatus('success')
-      setStatusMessage('Configuration saved. Opening your cost breakdown…')
-      router.push(result.reviewPath)
+      setStatusMessage(unified ? 'Configuration saved. Refreshing the itemized cost…' : 'Configuration saved. Opening your cost breakdown…')
+      if (unified) unified.saved()
+      else router.push(result.reviewPath)
     } catch {
       setStatus('error')
       setStatusMessage('Configuration could not be saved. Please try again.')
     } finally {
       inFlightRef.current = false
+      unified?.finish()
     }
   }
 
@@ -281,8 +287,8 @@ export function BookBindingConfigurationForm({
         ) : null}
       </div>
 
-      <button type="submit" disabled={isSaving} aria-busy={isSaving} className="mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
-        {isSaving ? 'Calculating Cost…' : 'Save and Review Cost'}
+      <button hidden={!!unified && status !== 'error'} type="submit" disabled={isSaving} aria-busy={isSaving} className="mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+        {isSaving ? 'Calculating Cost…' : unified ? 'Retry price update' : 'Save and Review Cost'}
       </button>
     </form>
   )

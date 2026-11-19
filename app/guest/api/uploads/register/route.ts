@@ -33,13 +33,16 @@ function parseAuthoritativeUploadContext(
   if (
     context.submission_id !== submissionId ||
     context.can_upload_more !== true ||
-    context.next_file_sequence !== fileSequence ||
-    context.next_storage_object_name !== objectPath
+    (context.photo_lifecycle_version !== 1 && (
+      context.next_file_sequence !== fileSequence ||
+      context.next_storage_object_name !== objectPath))
   ) {
     return null
   }
 
-  return context as UploadContext
+  // A Photo path was reserved before Storage upload. The protected registration
+  // revalidates that exact, unbound attempt; the next context generation has advanced.
+  return { ...context, next_file_sequence: fileSequence, next_storage_object_name: objectPath } as UploadContext
 }
 
 export async function POST(request: Request) {

@@ -1,0 +1,291 @@
+'use client'
+
+import { createContext, useContext, useEffect, useLayoutEffect, useCallback, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
+import { createPortal } from 'react-dom'
+import { proceedBookBindingSubmission } from '../../app/order/draft/[submissionId]/review/actions'
+import type { RegisteredCustomerServiceCode } from '../../lib/order/registered-customer-upload-context'
+import type { UnifiedPreferences, UnifiedPhotoAuthority } from '../../lib/order/unified-order-state'
+import { UnifiedOrderSection } from './unified-order-section'
+import { isValidColoredStockSize } from '../../lib/order/registered-customer-colored-print'
+import { createUnifiedRefreshFlight, type UnifiedRefreshPhase } from '../../lib/order/unified-refresh'
+import { PHOTO_FILE_EVENT, type PhotoFileEvent } from '../../lib/order/photo-file-events'
+
+type PhotoRequest = { selection: string }
+
+type Workflow = {
+  preferences: UnifiedPreferences
+  stage: (preferences: UnifiedPreferences) => void
+  saved: (request?: PhotoRequest) => void
+  invalidate: (customerEdit?: boolean) => void
+  current: boolean
+  frozen: boolean
+  revision: string
+  start: (request?: PhotoRequest) => void | boolean
+  finish: (request?: PhotoRequest) => void
+  photoChanged?: (selection: string) => void
+  selectionChanged?: (selection: string) => void
+  deferWhileRefreshing?: boolean
+  reconcilePreferences?: boolean
+}
+const Context = createContext<Workflow | null>(null)
+export function useUnifiedOrder() { return useContext(Context) }
+
+export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin }: { children: ReactNode; revision: string; photo?: UnifiedPhotoAuthority; tarpaulin?: UnifiedPhotoAuthority }) {
+  const authority = photo ?? tarpaulin
+  return authority ? <UnifiedPhotoWorkflow revision={revision} authority={authority} service={photo ? 'photo' : 'tarpaulin'}>{children}</UnifiedPhotoWorkflow> : <LegacyUnifiedOrderWorkflow revision={revision}>{children}</LegacyUnifiedOrderWorkflow>
+}
+
+/** Only a read of an intermediate empty Photo draft may adopt a newly validated file. */
+function replacementReadScope(previous: string | undefined, next: string) {
+  try {
+    const before: unknown = JSON.parse(previous ?? 'null'), after: unknown = JSON.parse(next)
+    return Array.isArray(before) && Array.isArray(after) && before.length === 3 && after.length === 3 &&
+      typeof before[0] === 'string' && before[0].length > 0 && before[0] === after[0] &&
+      typeof before[1] === 'string' && before[1].length > 0 && before[1] === after[1] &&
+      before[2] === null && typeof after[2] === 'string' && after[2].length > 0
+  } catch { return false }
+}
+
+/** Artwork writes require a matching committed server projection, not a render ID or HTTP response. */
+function UnifiedPhotoWorkflow({ children, revision, authority, service }: { children: ReactNode; revision: string; authority: UnifiedPhotoAuthority; service: string }) {
+  const router = useRouter()
+  const latest = useRef(authority)
+  useLayoutEffect(() => { latest.current = authority }, [authority])
+  const operation = useRef<PhotoRequest | null>(null)
+  const busy = useRef(false)
+  const fileRefreshPending = useRef(false)
+  const [view, setView] = useState<string | null>(authority.configuration)
+  const [state, setState] = useState<{ phase: 'clean' | 'dirty' | 'writing' | 'saved' | 'checking'; edited?: boolean; request?: PhotoRequest; scope?: string; baseline?: UnifiedPhotoAuthority }>({ phase: 'clean' })
+  const [refreshPhase, setRefreshPhase] = useState<UnifiedRefreshPhase>('idle')
+  const flight = useRef<ReturnType<typeof createUnifiedRefreshFlight> | null>(null)
+  const sent = useRef<PhotoRequest | null>(null)
+  useEffect(() => {
+    flight.current = createUnifiedRefreshFlight(() => router.refresh(), setRefreshPhase)
+    return () => { flight.current?.dispose(); flight.current = null }
+  }, [router])
+  useLayoutEffect(() => { flight.current?.committed(authority) }, [authority])
+  useEffect(() => {
+    if (service !== 'photo') return
+    const receive = (event: PhotoFileEvent) => {
+      if (!event || event.submissionId !== JSON.parse(latest.current.scope)[0] ||
+          !['pending', 'changed'].includes(event.phase)) return
+      setState(previous => ({ phase: 'dirty', edited: previous.edited }))
+      if (event.phase === 'changed') fileRefreshPending.current = true
+    }
+    const local = (event: Event) => receive((event as CustomEvent<PhotoFileEvent>).detail)
+    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(PHOTO_FILE_EVENT)
+    if (channel) channel.onmessage = event => receive(event.data as PhotoFileEvent)
+    window.addEventListener(PHOTO_FILE_EVENT, local)
+    return () => { window.removeEventListener(PHOTO_FILE_EVENT, local); channel?.close() }
+  }, [service])
+  useEffect(() => {
+    if (!fileRefreshPending.current || busy.current || refreshPhase !== 'idle' || state.edited) return
+    const baseline = latest.current
+    if (flight.current?.request(baseline)) {
+      fileRefreshPending.current = false
+      setState({ phase: 'checking', baseline, scope: baseline.scope })
+    }
+  }, [state, refreshPhase])
+  const photoChanged = useCallback((selection: string) => setView(selection), [])
+  const invalidate = (customerEdit = true) => { operation.current = null; setState(previous => ({ phase: 'dirty', edited: previous.edited || customerEdit })) }
+  const start = (request?: PhotoRequest) => {
+    if (refreshPhase !== 'idle' || busy.current) return false
+    operation.current = request ?? null
+    busy.current = true
+    setState(previous => ({ phase: 'writing', edited: previous.edited, request, scope: latest.current.scope }))
+  }
+  const saved = (request?: PhotoRequest) => {
+    if (!request || operation.current !== request) return
+    const baseline = latest.current
+    setState(previous => previous.phase === 'writing' && previous.request === request
+      ? { ...previous, phase: 'saved', edited: false, baseline } : previous)
+  }
+  useEffect(() => {
+    if (state.phase !== 'saved' || !state.request || busy.current || sent.current === state.request) return
+    if (flight.current?.request(latest.current)) sent.current = state.request
+  }, [state])
+  const finish = (request?: PhotoRequest) => {
+    if (request && operation.current !== request) return
+    busy.current = false
+    setState(previous => previous.phase === 'writing' ? { phase: 'dirty', edited: previous.edited } : fileRefreshPending.current ? { ...previous } : previous)
+  }
+  useEffect(() => {
+    const reconcile = () => {
+      if (document.visibilityState !== 'visible' || busy.current || refreshPhase !== 'idle' ||
+          state.edited || state.phase === 'writing' || (state.phase === 'saved' && sent.current !== state.request)) return
+      const baseline = latest.current
+      if (flight.current?.request(baseline)) setState({ phase: 'checking', baseline, scope: baseline.scope })
+    }
+    window.addEventListener('focus', reconcile)
+    window.addEventListener('pageshow', reconcile)
+    document.addEventListener('visibilitychange', reconcile)
+    return () => {
+      window.removeEventListener('focus', reconcile)
+      window.removeEventListener('pageshow', reconcile)
+      document.removeEventListener('visibilitychange', reconcile)
+    }
+  }, [refreshPhase, state])
+  const matches = !!view && view === authority.configuration && view === authority.quotation
+  if (service === 'photo' && state.phase === 'checking' && !state.edited && !state.request &&
+      refreshPhase === 'idle' && matches && authority !== state.baseline &&
+      replacementReadScope(state.scope, authority.scope)) {
+    // Pin the committed read to B before rendering it payable. Later responses cannot adopt another file.
+    // Saved mutations never enter this branch and keep their exact request scope below.
+    setState({ ...state, scope: authority.scope })
+  }
+  const reconciled = matches && (state.phase === 'clean' || (
+    (state.phase === 'saved' || state.phase === 'checking') && authority !== state.baseline && authority.scope === state.scope &&
+    (state.phase !== 'saved' || state.request?.selection === view)))
+  const frozen = state.phase === 'writing' || refreshPhase === 'pending'
+  const current = reconciled && !frozen && refreshPhase === 'idle'
+  return <Context.Provider value={{ preferences: {}, stage: () => {}, saved, invalidate, current, frozen, revision, start, finish, photoChanged, selectionChanged: photoChanged, deferWhileRefreshing: true,
+    reconcilePreferences: !state.edited && !frozen && state.phase !== 'saved' }}>
+    <fieldset disabled={frozen} onSubmitCapture={() => invalidate(false)} onChangeCapture={event => { if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'file') invalidate() }} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset>
+    {!current && <div role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700">
+      {refreshPhase === 'stalled' ? 'The saved quotation could not be refreshed. Reload the saved draft to recover before saving more changes or proceeding.' : `Your quotation is unavailable until the saved ${service} settings and authoritative cost agree. You can edit or retry when the current operation finishes.`}
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button type="button" disabled={frozen || refreshPhase === 'stalled'} onClick={() => {
+          const baseline = latest.current
+          if (flight.current?.request(baseline) && state.phase !== 'dirty') setState({ phase: 'checking', baseline, scope: baseline.scope })
+        }} className="min-h-11 rounded border border-slate-300 bg-white px-4 font-semibold disabled:opacity-40">Refresh quotation</button>
+        <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded border border-slate-300 bg-white px-4 font-semibold">Reload saved draft</button>
+      </div>
+      <p className="mt-2 text-xs">Reloading reads saved settings and discards unsaved edits. It does not proceed to payment.</p>
+    </div>}
+  </Context.Provider>
+}
+
+export function LegacyUnifiedOrderWorkflow({ children, revision }: { children: ReactNode; revision: string }) {
+  const router = useRouter()
+  const [preferences, stage] = useState<UnifiedPreferences>({})
+  const [edit, setEdit] = useState<{ dirty: boolean; awaiting: string | null }>({ dirty: false, awaiting: null })
+  const [refreshing, startRefresh] = useTransition()
+  const [writing, setWriting] = useState(false)
+  const current = !edit.dirty || (edit.awaiting !== null && edit.awaiting !== revision)
+  const invalidate = () => setEdit({ dirty: true, awaiting: null })
+  const saved = () => {
+    stage({})
+    setEdit({ dirty: true, awaiting: revision })
+    startRefresh(() => router.refresh())
+  }
+  useEffect(() => {
+    const reconcile = () => {
+      if (document.visibilityState !== 'visible') return
+      if (writing) return
+      setEdit(previous => previous.dirty ? previous : { dirty: true, awaiting: revision })
+      startRefresh(() => router.refresh())
+    }
+    window.addEventListener('focus', reconcile)
+    window.addEventListener('pageshow', reconcile)
+    document.addEventListener('visibilitychange', reconcile)
+    return () => {
+      window.removeEventListener('focus', reconcile)
+      window.removeEventListener('pageshow', reconcile)
+      document.removeEventListener('visibilitychange', reconcile)
+    }
+  }, [revision, router, writing])
+  const frozen = writing || refreshing || edit.awaiting === revision
+  return <Context.Provider value={{ preferences, stage, saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => setWriting(false) }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
+}
+
+/** Owns only presentation timing. The existing form and protected action own validation and writes. */
+export function UnifiedAutoConfiguration({ children }: { children: ReactNode }) {
+  const workflow = useUnifiedOrder()
+  const root = useRef<HTMLFieldSetElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const unsent = useRef(false)
+  const customerScheduled = useRef(false)
+  const quotationCurrent = workflow?.current
+  const authoritativeCurrent = useRef(quotationCurrent)
+  useLayoutEffect(() => { authoritativeCurrent.current = quotationCurrent }, [quotationCurrent])
+  const deferred = !!workflow?.deferWhileRefreshing
+  const submit = useCallback(() => {
+    timer.current = null
+    const form = root.current?.querySelector('form')
+    if (deferred && root.current?.disabled) return // Keep the latest unsent edit, not a failed mutation.
+    unsent.current = false
+    // A mount/reload is a read, not a reason to invalidate an already matching protected quotation.
+    if (deferred && !customerScheduled.current && authoritativeCurrent.current) return
+    if (form && !root.current?.disabled && form.checkValidity()) form.requestSubmit()
+  }, [deferred])
+  const schedule = () => {
+    customerScheduled.current = true
+    workflow?.invalidate()
+    unsent.current = true
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(submit, 1000)
+  }
+  useEffect(() => {
+    unsent.current = true
+    timer.current = setTimeout(submit, 1000)
+    return () => { if (timer.current) clearTimeout(timer.current) }
+  }, [submit])
+  useEffect(() => {
+    if (deferred && !workflow?.frozen && unsent.current && timer.current === null) timer.current = setTimeout(submit, 0)
+  }, [deferred, workflow?.frozen, submit])
+  return <fieldset ref={root} disabled={workflow?.frozen} onSubmitCapture={() => {
+    if (deferred) { unsent.current = false; customerScheduled.current = false; if (timer.current) clearTimeout(timer.current); timer.current = null }
+    workflow?.invalidate(false)
+  }} onChangeCapture={schedule} onClickCapture={event => {
+    const button = (event.target as HTMLElement).closest('button')
+    if (button?.type === 'button' && button.closest('form')) schedule()
+  }} className="min-w-0 border-0 p-0 [&_form>section]:mt-0 [&_form>section]:border-0 [&_form>section]:bg-[#edf0ff] [&_form>section]:shadow-none">
+    <legend className="sr-only">Order preferences</legend>{children}
+  </fieldset>
+}
+
+export function UnifiedPendingPreferences({ service, staged, onStage }: { service: string; staged?: UnifiedPreferences; onStage?: (preferences: UnifiedPreferences) => void }) {
+  const workflow = useUnifiedOrder()
+  if (service === 'photo_print' || service === 'tarpaulin_printing') {
+    return <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Options' : 'Tarpaulin Details'} description="Available after your file passes validation.">
+      <p className="rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5 text-sm leading-6 text-slate-700">
+        {service === 'photo_print' ? 'Upload a valid photo to choose an existing Photo Print option, material, quantity, and available add-ons.' : 'Upload valid artwork to choose the existing tarpaulin dimensions, material, quantity, and finishing options.'}
+      </p>
+    </UnifiedOrderSection>
+  }
+  const preferences = staged ?? workflow?.preferences ?? {}
+  const stage = (next: UnifiedPreferences) => { workflow?.invalidate(); (onStage ?? workflow?.stage)?.({ ...preferences, ...next }) }
+  return <UnifiedOrderSection step={2} title="Print Preferences" description="Preferences apply to the whole order.">
+    <div className="grid gap-6 rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5 sm:grid-cols-2">
+      <fieldset><legend className="text-sm font-semibold">Paper Size</legend><div className="mt-3 grid grid-cols-3 gap-2">{(['short', 'a4', 'long', ...(service === 'colored_print' ? ['a5'] as const : [])] as const).map(size => <button key={size} type="button" disabled={service === 'colored_print' && !isValidColoredStockSize(preferences.paperStock ?? null, size)} aria-pressed={preferences.paperSize === size} onClick={() => stage({ paperSize: size })} className={'min-h-11 rounded-lg border px-3 font-semibold focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 ' + (preferences.paperSize === size ? 'border-[#315fdc] bg-[#315fdc] text-white' : 'border-slate-300 bg-white text-slate-700')}>{size === 'a4' || size === 'a5' ? size.toUpperCase() : size === 'short' ? 'Short' : 'Long'}</button>)}</div></fieldset>
+      <div><label htmlFor="unified-staged-copies" className="text-sm font-semibold">Copies</label><div className="mt-3 flex max-w-56"><button type="button" disabled={!preferences.copies || Number(preferences.copies) <= 1} onClick={() => stage({ copies: String(Math.max(1, Number(preferences.copies) - 1)) })} aria-label="Decrease copies" className="size-11 shrink-0 rounded-l-lg border border-slate-300 bg-white text-xl text-[#315fdc] disabled:opacity-40">&#8722;</button><input id="unified-staged-copies" type="number" min={1} max={2147483647} value={preferences.copies ?? ''} onChange={event => stage({ copies: event.target.value })} className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center" /><button type="button" disabled={Number(preferences.copies) >= 2147483647} onClick={() => stage({ copies: String(Math.min(2147483647, Math.max(1, Number(preferences.copies || 0) + 1))) })} aria-label="Increase copies" className="size-11 shrink-0 rounded-r-lg border border-slate-300 bg-white text-xl text-[#315fdc]">+</button></div></div>
+      {service === 'book_binding' && <>{(['titleLines', 'names'] as const).map(key => <label key={key} className="text-sm font-semibold">{key === 'titleLines' ? 'Title Lines on Cover' : 'Names on Cover'}<input type="number" min={0} max={32767} value={preferences[key] ?? ''} onChange={event => stage({ [key]: event.target.value })} className="mt-3 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3" /></label>)}</>}
+      {service === 'colored_print' && <label className="text-sm font-semibold sm:col-span-2">Optional Paper<select value={preferences.paperStock ?? ''} onChange={event => {
+        const stock = (event.target.value || null) as UnifiedPreferences['paperStock']
+        stage({ paperStock: stock, ...(preferences.paperSize && !isValidColoredStockSize(stock ?? null, preferences.paperSize) ? { paperSize: 'a4' as const } : {}) })
+      }} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
+      {service !== 'book_binding' && <label className="text-sm font-semibold sm:col-span-2">Finishing<select disabled className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-500"><option>Available after analysis</option></select></label>}
+    </div>
+    <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">Selections stay on this page while files are checked. Finishing availability and page-level lamination targets appear after successful analysis. Saved settings remain authoritative after refresh.</p>
+  </UnifiedOrderSection>
+}
+
+export function UnifiedOrderCost({ children, payable, submissionId, service, action }: { children: ReactNode; payable: boolean; submissionId: string; service: RegisteredCustomerServiceCode; action?: ReactNode }) {
+  const workflow = useUnifiedOrder()
+  const router = useRouter()
+  const inFlight = useRef(false)
+  const [locked, setLocked] = useState(false)
+  const [message, setMessage] = useState('')
+  const current = payable && workflow?.current && !workflow.frozen && !locked
+  async function proceed() {
+    if (!current || inFlight.current) return
+    inFlight.current = true
+    if (workflow?.start() === false) { inFlight.current = false; return }
+    setLocked(true)
+    setMessage('Locking your order…')
+    try {
+      const result = await proceedBookBindingSubmission(submissionId, service)
+      if (result.status === 'success') { router.push(result.paymentPath); return }
+      setMessage(result.message)
+    } catch { setMessage('The lock result could not be confirmed. Refresh this draft before continuing.') }
+    // An uncertain lock never re-enables editing or submits a second lock automatically.
+  }
+  return <>
+    <UnifiedOrderSection step={3} title="Itemized Cost" description="Calculated from your current files and preferences by SwiftPress." status={<span className={'shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ' + (current ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{current ? 'Current quote' : 'Cost pending'}</span>}>
+      {current ? children : <div role="status" className="py-5 text-sm text-slate-600"><table className="w-full text-left text-xs"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody><tr><td colSpan={3} className="border border-slate-200 p-4">Awaiting authoritative itemization. Complete validation, analysis and valid preferences to continue.</td></tr></tbody></table><div className="mt-6 flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>Calculating…</span></div></div>}
+    </UnifiedOrderSection>
+    <div className="mx-auto mt-6 max-w-[540px]">{action ? <fieldset disabled={!current}>{action}</fieldset> : <button type="button" disabled={!current || !!action} onClick={() => void proceed()} className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-5 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Proceed to Payment</button>}<p role="status" className="mt-2.5 text-center text-xs leading-5 text-slate-500">{message || 'Available after successful validation, analysis, configuration and authoritative pricing.'}</p></div>
+    {locked && createPortal(<div className="fixed inset-0 z-50 grid place-items-center bg-white/90 p-5" role="status"><div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center"><p>{message}</p><button type="button" onClick={() => window.location.reload()} className="mt-4 min-h-11 rounded-lg border border-slate-300 px-4 font-semibold">Refresh order status</button></div></div>, document.body)}
+  </>
+}

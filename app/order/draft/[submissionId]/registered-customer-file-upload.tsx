@@ -9,8 +9,10 @@ import {
   type DragEvent,
   type ReactNode,
 } from 'react'
+import { claimUnifiedAnalysis, unifiedAnalysisAttemptKey, unifiedFileSetKey } from '../../../../lib/order/unified-order-state'
 import { useAnalysisDispatchRecovery } from '../../../../lib/order/use-analysis-dispatch-recovery'
 import { useRouter } from 'next/navigation'
+import { notifyPhotoFileChange } from '../../../../lib/order/photo-file-events'
 
 import { createClient } from '../../../../lib/supabase/client'
 import { useRegisteredDraftLifecycle, useRegisteredDraftWriteTracking, useRegisteredDraftExclusiveWrites } from '../../../../components/order/registered-draft-participation'
@@ -46,6 +48,9 @@ import {
 
 type RegisteredCustomerFileUploadProps = {
   context: RegisteredCustomerUploadContext
+  unified?: boolean
+  initialAnalysisState?: RegisteredCustomerAnalysisObservationState
+  analysisFiles?: Array<{ file_id: string; analysis: null | { status: string } }>
   cardHeader: ReactNode
   cardFooter: ReactNode
   cancelAction: ReactNode
@@ -105,11 +110,15 @@ function wait(milliseconds: number) {
 
 export function RegisteredCustomerFileUpload({
   context,
+  unified = false,
+  initialAnalysisState = 'idle',
+  analysisFiles = [],
   cardHeader,
   cardFooter,
   cancelAction,
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
+  const autoAnalysisAttempt = useRef('')
   const lifecycleEnabled = useRegisteredDraftLifecycle()
   const writeTrackingEnabled = useRegisteredDraftWriteTracking()
   const exclusiveWritesEnabled = useRegisteredDraftExclusiveWrites()
@@ -150,7 +159,7 @@ export function RegisteredCustomerFileUpload({
   const [isProceeding, setIsProceeding] =
     useState(false)
   const [analysisObservationState, setAnalysisObservationState] =
-    useState<RegisteredCustomerAnalysisObservationState>('idle')
+    useState<RegisteredCustomerAnalysisObservationState>(initialAnalysisState)
   const [analysisObservationCycle, setAnalysisObservationCycle] =
     useState(0)
   useAnalysisDispatchRecovery(context.submission_id,
@@ -173,9 +182,11 @@ export function RegisteredCustomerFileUpload({
       (file) => file.validation_status === 'valid',
     )
 
+  const photoLifecycle = context.photo_lifecycle_version === 1
+  const removalBlocks = !photoLifecycle && context.pending_removals.length > 0
   const canChooseFile =
     context.can_upload_more &&
-    context.pending_removals.length === 0 &&
+    !removalBlocks &&
     operationState === 'idle' &&
     !isProceeding
   const tarpaulinImageAwaitingReconciliation =
@@ -186,7 +197,7 @@ export function RegisteredCustomerFileUpload({
         !reconciledTarpaulinImageIds.has(file.id),
     )
   const canContinueToConfiguration =
-    context.pending_removals.length === 0 &&
+    !removalBlocks &&
     canContinueToTarpaulinConfiguration(
       context,
       reconciledTarpaulinImageIds,
@@ -257,14 +268,22 @@ export function RegisteredCustomerFileUpload({
           operationInFlightRef.current =
             false
           setOperationState('idle')
-          router.refresh()
+          // Photo validation returns from a Server Action. Let the unified
+          // coordinator leave that continuation before refreshing its authority.
+          if (photoLifecycle && unified) {
+            notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'changed' })
+          } else {
+            router.refresh()
+          }
         }
       },
       [
         clearInput,
         context,
+        photoLifecycle,
         router,
         showError,
+        unified,
       ],
     )
 
@@ -409,7 +428,7 @@ export function RegisteredCustomerFileUpload({
       }
       return
     }
-    if (writeTrackingEnabled) {
+    if (writeTrackingEnabled || photoLifecycle) {
       // Persist capability before bytes. No untracked fallback or identity reuse.
       const { data: attemptId, error: admissionError } = await supabase.rpc(
         'admit_registered_draft_write', {
@@ -570,6 +589,7 @@ export function RegisteredCustomerFileUpload({
   async function removeFile(fileId: string) {
     if (operationInFlightRef.current || isProceeding) return
     operationInFlightRef.current = true
+    if (photoLifecycle) notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'pending' })
     setOperationState('removing')
     setErrorMessage('')
     removalDialogRef.current?.close()
@@ -589,8 +609,10 @@ export function RegisteredCustomerFileUpload({
       showError('Removal could not be completed yet. Retry removal before uploading a replacement.')
     } finally {
       operationInFlightRef.current = false
+      if (photoLifecycle) notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'changed' })
       setSelectedRemovalId(null)
-      router.refresh()
+      // The unified Photo coordinator serializes the changed event's refresh.
+      if (!photoLifecycle || !unified) router.refresh()
     }
   }
 
@@ -605,7 +627,7 @@ export function RegisteredCustomerFileUpload({
     }
   }
 
-  async function proceedToAnalysis() {
+  const proceedToAnalysis = useCallback(async () => {
     if (
       proceedInFlightRef.current ||
       !supportsAnalysis
@@ -713,7 +735,7 @@ export function RegisteredCustomerFileUpload({
         setIsProceeding(false)
       }
     }
-  }
+  }, [supportsAnalysis, context.submission_id, showError])
 
   function handleDragOver(
     event: DragEvent<HTMLDivElement>,
@@ -865,6 +887,17 @@ export function RegisteredCustomerFileUpload({
           )
           proceedInFlightRef.current = false
           setIsProceeding(false)
+          if (unified && !removalBlocks && !operationInFlightRef.current &&
+              unifiedFileSetKey(results.files.map(file => ({ id: file.file_id }))) === unifiedFileSetKey(context.files)) {
+            const key = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(context.files))
+            if (autoAnalysisAttempt.current !== key) {
+              autoAnalysisAttempt.current = key
+              try {
+                if (claimUnifiedAnalysis(window.sessionStorage, key)) queueMicrotask(() => { void proceedToAnalysis() })
+                else setStatusMessage('An earlier analysis request needs recovery. Check the files and use Retry analysis if needed.')
+              } catch { setStatusMessage('Automatic analysis recovery is unavailable. Use Retry analysis to continue.') }
+            }
+          }
           return false
         }
 
@@ -882,6 +915,16 @@ export function RegisteredCustomerFileUpload({
         setAnalysisObservationState(nextState)
 
         if (nextState === 'completed') {
+          if (unified) {
+            proceedInFlightRef.current = false
+            setIsProceeding(false)
+            analysisCycleArmedRef.current = false
+            consumeRegisteredCustomerAnalysisCycle(context.submission_id)
+            try { window.sessionStorage.removeItem(unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(context.files))) } catch {}
+            setStatusMessage('All current files have completed validation and analysis.')
+            if (!analysisNavigationStartedRef.current) { analysisNavigationStartedRef.current = true; router.refresh() }
+            return false
+          }
           const shouldRedirect =
             analysisCycleArmedRef.current ||
             isRegisteredCustomerAnalysisCycleArmed(
@@ -924,7 +967,12 @@ export function RegisteredCustomerFileUpload({
     })
   }, [
     analysisObservationCycle,
+    proceedToAnalysis,
     canObserveAnalysis,
+    unified,
+    context.files,
+    removalBlocks,
+    context.service_code,
     context.submission_id,
     router,
     showError,
@@ -932,8 +980,9 @@ export function RegisteredCustomerFileUpload({
 
   return (
     <>
-      <div className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-        {cardHeader}
+      {unified ? cardHeader : null}
+      <div className="mt-[18px] rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-7">
+        {!unified ? cardHeader : null}
 
         <div className="mt-5">
       <section
@@ -945,7 +994,7 @@ export function RegisteredCustomerFileUpload({
               id="file-upload-heading"
               className="text-xl font-bold text-[#19285f]"
             >
-              Add files
+              {unified && <span aria-hidden="true" className="mr-2.5 inline-grid size-7 place-items-center rounded-full bg-[#0f766e] text-sm text-white">1</span>}Add files
             </h2>
           </div>
 
@@ -959,8 +1008,9 @@ export function RegisteredCustomerFileUpload({
           </p>
         </div>
 
-        {context.pending_removals.length > 0 ? <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Finish removing the file before continuing. You can retry removal below.</p> : null}
-        {context.can_upload_more && context.pending_removals.length === 0 ? (
+        {unified && <p className="mt-1.5 text-[13px] leading-5 text-slate-500">Upload your files securely. Validation starts automatically; eligible document analysis follows without another Proceed step.</p>}
+        {removalBlocks ? <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Finish removing the file before continuing. You can retry removal below.</p> : null}
+        {context.can_upload_more && !removalBlocks ? (
           <div
             onDragOver={handleDragOver}
             onDragLeave={
@@ -988,7 +1038,7 @@ export function RegisteredCustomerFileUpload({
 
             <label
               htmlFor="registered-customer-file"
-              className={`flex min-h-28 items-center gap-4 rounded-lg border-2 border-dashed px-5 py-5 outline-none transition sm:px-6 ${
+              className={`flex min-h-28 flex-wrap items-center gap-4 rounded-lg border-2 border-dashed px-5 py-5 outline-none transition sm:px-6 ${
                 isDragging
                   ? 'border-[#315fdc] bg-[#e3e9ff]'
                   : 'border-[#b9c4e7] bg-[#edf0ff]'
@@ -1021,6 +1071,7 @@ export function RegisteredCustomerFileUpload({
                   · Up to <strong>50 MB</strong> each
                 </span>
               </span>
+              <span className="inline-flex min-h-11 items-center rounded-lg border border-[#9ab0fc] bg-white px-4 text-sm font-bold text-[#315fdc] sm:ml-auto">Choose file</span>
             </label>
           </div>
         ) : (
@@ -1062,13 +1113,13 @@ export function RegisteredCustomerFileUpload({
             <div
               role="status"
               aria-busy="true"
-              className="mt-6 flex flex-col items-center justify-center text-center"
+              className="mt-4 flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-left"
             >
               <span
                 aria-hidden="true"
-                className="size-8 animate-spin rounded-full border-4 border-slate-200 border-t-[#4774f6]"
+                className="size-5 shrink-0 animate-spin rounded-full border-2 border-blue-200 border-t-[#4774f6]"
               />
-              <p className="mt-3 text-sm font-medium text-slate-700">
+              <p className="text-sm font-medium text-[#254879]">
                 {analysisObservationState === 'queued'
                   ? 'Analysis is starting…'
                   : 'Analysis is in progress…'}
@@ -1169,10 +1220,7 @@ export function RegisteredCustomerFileUpload({
                     }`}
                   >
                     {
-                      validationLabels[
-                        file
-                          .validation_status
-                      ]
+                      unified && ['queued', 'processing'].includes(analysisFiles.find(result => result.file_id === file.id)?.analysis?.status ?? '') ? 'Analyzing…' : validationLabels[file.validation_status]
                     }
                   </span>
                   <button type="button" disabled={isBusy || isProceeding}
@@ -1193,7 +1241,7 @@ export function RegisteredCustomerFileUpload({
             No files added yet.
           </div>
         )}
-        {context.pending_removals.length > 0 ? (
+        {removalBlocks ? (
           <ul className="mt-4 space-y-3" aria-label="Pending removals">
             {context.pending_removals.map((file) => (
               <li key={file.id} className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1226,16 +1274,16 @@ export function RegisteredCustomerFileUpload({
 
       </div>
 
-      {context.pending_removals.length === 0 ? cardFooter : null}
+      {!removalBlocks ? cardFooter : null}
 
       <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
-      {context.service_code === 'tarpaulin_printing' ? <button type="button"
+      {!unified && context.service_code === 'tarpaulin_printing' ? <button type="button"
         disabled={isBusy || !canContinueToConfiguration}
         onClick={() => router.push(`/order/draft/${context.submission_id}/configuration`)}
         className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white disabled:opacity-50">
         Continue to Configuration
       </button> : null}
-      {context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print' ? (
+      {(!unified || (statusMessage.includes('recovery') || !!errorMessage)) && (context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print') ? (
         <button
           type="button"
           onClick={() =>
@@ -1244,7 +1292,7 @@ export function RegisteredCustomerFileUpload({
           disabled={
             isBusy ||
             isProceeding ||
-            context.pending_removals.length > 0 ||
+            removalBlocks ||
             analysisObservationState === 'failed' ||
             context.files.length === 0 ||
             context.files.some(
@@ -1262,7 +1310,7 @@ export function RegisteredCustomerFileUpload({
               : 'Starting analysis…'
             : analysisObservationState === 'failed'
               ? 'Analysis could not be completed'
-              : 'Proceed to Analysis'}
+              : unified ? 'Retry analysis' : 'Proceed to Analysis'}
         </button>
       ) : null}
         {cancelAction}

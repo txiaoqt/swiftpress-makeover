@@ -32,15 +32,27 @@ export async function POST(request: Request) {
       p_access_token: credentials.token, p_submission_id: submissionId,
       p_original_file_name: declaration.originalFileName, p_mime_type: declaration.mimeType, p_size_bytes: declaration.sizeBytes,
     }).abortSignal(AbortSignal.timeout(5_000))
+    if (issued.error?.code === 'PT409' || issued.error?.code === '55P03') {
+      return NextResponse.json({ message: 'This order is being updated. Please retry shortly.' }, { status: 409 })
+    }
+    if (issued.error?.code === '55000') {
+      return NextResponse.json({ message: 'This upload setup has changed. Refresh before trying again.' }, { status: 409 })
+    }
     const admission = issued.error ? null : attachManagedUploadEndpoint(issued.data)
     if (!admission) return NextResponse.json({ message: 'Secure upload is temporarily unavailable.' }, { status: 503 })
     return NextResponse.json(admission, { headers: { 'Cache-Control': 'no-store' } })
   }
-  if (process.env.SWIFTPRESS_DRAFT_WRITE_TRACKING_ENABLED === 'true') {
+  if (process.env.SWIFTPRESS_DRAFT_WRITE_TRACKING_ENABLED === 'true' || value.photo_lifecycle_version === 1) {
     const admission = await admin.rpc('admit_guest_draft_write', {
       p_session_id: credentials.sessionId, p_access_token: credentials.token,
       p_submission_id: submissionId, p_object_path: value.next_storage_object_name,
     }).abortSignal(AbortSignal.timeout(5_000))
+    if (admission.error?.code === 'PT409') {
+      return NextResponse.json({ message: 'This order is being updated. Please retry shortly.' }, { status: 409 })
+    }
+    if (admission.error?.code === '55000') {
+      return NextResponse.json({ message: 'This upload setup has changed. Refresh before trying again.' }, { status: 409 })
+    }
     if (admission.error || typeof admission.data !== 'string') {
       return NextResponse.json({ message: 'Secure upload is temporarily unavailable.' }, { status: 503 })
     }

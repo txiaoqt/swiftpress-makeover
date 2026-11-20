@@ -119,7 +119,7 @@ export function RegisteredCustomerFileUpload({
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
   const autoAnalysisAttempt = useRef('')
-  const lifecycleEnabled = useRegisteredDraftLifecycle()
+  useRegisteredDraftLifecycle()
   const writeTrackingEnabled = useRegisteredDraftWriteTracking()
   const exclusiveWritesEnabled = useRegisteredDraftExclusiveWrites()
   const recoverySeen = useRef<string | null>(null)
@@ -853,10 +853,10 @@ export function RegisteredCustomerFileUpload({
       if (claimUnifiedAnalysis(window.sessionStorage, key)) {
         queueMicrotask(() => { void proceedToAnalysis() })
       } else {
-        setStatusMessage('Use Retry analysis if your document is still waiting.')
+        queueMicrotask(() => setStatusMessage('Use Retry analysis if your document is still waiting.'))
       }
     } catch {
-      setStatusMessage('Use Retry analysis to continue.')
+      queueMicrotask(() => setStatusMessage('Use Retry analysis to continue.'))
     }
   }, [unified, context.service_code, context.submission_id, context.files, canObserveAnalysis,
       removalBlocks, analysisObservationState, proceedToAnalysis])

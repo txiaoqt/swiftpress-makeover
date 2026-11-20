@@ -15,6 +15,7 @@ export function TarpaulinConfigurationForm({ catalog, fileId = null }: { catalog
   const router = useRouter()
   const unified = useUnifiedOrder()
   const staged = unified?.tarpaulinDraft
+  const stageTarpaulin = unified?.stageTarpaulin
   const unsavedEdit = useRef(false)
   const inFlight = useRef(false)
   const [quantity, setQuantity] = useState(staged?.quantity ?? Number(initialQuantity(catalog.draft?.quantity, catalog.settings.maximum_quantity)))
@@ -30,8 +31,8 @@ export function TarpaulinConfigurationForm({ catalog, fileId = null }: { catalog
   const [hemming, setHemming] = useState(staged?.hemming ?? catalog.draft?.hemming ?? false)
   useEffect(() => {
     if (!unsavedEdit.current) return
-    unified?.stageTarpaulin?.({ sizeId, materialId, quantity, landscape, layout, instructions, eyelets, hemming })
-  }, [unified?.stageTarpaulin, sizeId, materialId, quantity, landscape, layout, instructions, eyelets, hemming])
+    stageTarpaulin?.({ sizeId, materialId, quantity, landscape, layout, instructions, eyelets, hemming })
+  }, [stageTarpaulin, sizeId, materialId, quantity, landscape, layout, instructions, eyelets, hemming])
 
   const selection = unifiedTarpaulinSelectionKey(catalog.submission_id, fileId, {
     size_id: sizeId, material_id: materialId, landscape, quantity, eyelets: eyelets as 'four_corner_eyelets' | 'perimeter_eyelets',

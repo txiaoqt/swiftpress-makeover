@@ -108,7 +108,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
       setMessageTone('error'); setMessage('Choose Short or Long for Folder before continuing.'); return
     }
     unified?.start()
-    inFlight.current = true; setSaving(true); setMessageTone('info'); setMessage('Saving preferences and calculating the trusted cost...')
+    inFlight.current = true; setSaving(true); setMessageTone('info'); setMessage('Saving…')
     const targets = Object.entries(lamination).filter(([, quantity]) => quantity > 0).map(([key, quantity]) => {
       const [fileId, page] = key.split(':')
       return { file_id: fileId, page_number: Number(page), quantity }
@@ -192,9 +192,10 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
         </div> : null}
       </fieldset>
       {message ? <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-5 font-medium">{message}</StatusNotice> : null}
+      {unified ? <button type="submit" disabled={saving} aria-busy={saving} className="mx-auto mt-5 flex h-9 w-[70%] max-w-[420px] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{saving ? 'Saving…' : 'Save'}</button> : null}
     </section>
-    <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
-      <button hidden={!!unified && messageTone !== 'error'} disabled={saving} aria-busy={saving} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Calculating Cost...' : unified ? 'Update Itemized Cost' : 'Proceed to Cost Summary'}</button>
-    </div>
+    {!unified ? <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
+      <button disabled={saving} aria-busy={saving} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Calculating Cost...' : 'Proceed to Cost Summary'}</button>
+    </div> : null}
   </form>
 }

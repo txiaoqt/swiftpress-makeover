@@ -11,7 +11,7 @@ for (const service of ['photo_print', 'tarpaulin_printing']) {
     const Pending = load('components/order/unified-order-workflow.tsx').UnifiedPendingPreferences
     const html = renderToStaticMarkup(React.createElement(Pending, { service }))
     assert.match(html, service === 'photo_print' ? /Photo Print Options/ : /Tarpaulin Details/)
-    assert.match(html, /after your file passes validation/)
+    assert.match(html, /Add a file to continue/)
     assert.doesNotMatch(html, /Paper Size|Increase copies|Available after analysis|<input|<select|<button/)
   })
 }
@@ -104,8 +104,8 @@ for (const service of ['bw_print', 'colored_print', 'book_binding', 'photo_print
 for (const role of ['registered', 'guest']) {
   test(`${role}: analysis pending exposes independent controls without invoking gated configuration reads`, async () => {
     const { html, calls } = await renderDraft(role, fixture('bw_print', 'processing'))
-    assert.match(html, /Selections stay on this page/)
-    assert.match(html, /Calculating/)
+    assert.match(html, /Print Preferences/)
+    assert.match(html, /Your order cost will appear here/)
     assert.doesNotMatch(html, /Synthetic authoritative line/)
     assert.ok(!calls.some(call => call.endsWith('_configuration')))
     assert.match(html, role === 'guest' ? /<fieldset disabled="">[\s\S]*Proceed to Payment/ : /disabled=""[^>]*>Proceed to Payment/)
@@ -207,6 +207,39 @@ test('an old server render cannot clear newer edits; only a post-save refresh ad
   assert.equal(state.frozen, false)
   state.invalidate()
   assert.equal(render('read-4').current, false)
+})
+
+test('document explicit Save never submits on mount or preference clicks', () => {
+  const timers = new Map()
+  const effects = []
+  let serial = 0, invalidations = 0, submissions = 0
+  const originalSet = globalThis.setTimeout, originalClear = globalThis.clearTimeout
+  globalThis.setTimeout = callback => { timers.set(++serial, callback); return serial }
+  globalThis.clearTimeout = key => timers.delete(key)
+  try {
+    const rootRef = { current: null }
+    const refs = [rootRef, { current: null }, { current: false }, { current: false }]
+    let refIndex = 0
+    const react = {
+      ...React,
+      useCallback: callback => callback,
+      useContext: () => ({ invalidate: () => invalidations++, frozen: false }),
+      useRef: initial => refs[refIndex++] ?? { current: initial },
+      useEffect: callback => effects.push(callback),
+      useLayoutEffect: callback => callback(),
+    }
+    const { load } = fixtureLoader(fixture(), { react })
+    const tree = load('components/order/unified-order-workflow.tsx').UnifiedAutoConfiguration({ children: null, explicitSave: true })
+    rootRef.current = { disabled: false, querySelector: () => ({ checkValidity: () => true, requestSubmit: () => submissions++ }) }
+    for (const effect of effects) effect()
+    for (let i = 0; i < 8; i++) tree.props.onChangeCapture()
+    tree.props.onClickCapture({ target: { closest: () => ({ type: 'button', closest: () => ({}) }) } })
+    assert.equal(invalidations, 9)
+    assert.equal(timers.size, 0, 'editing document preferences must not schedule an autosave')
+    assert.equal(submissions, 0)
+    tree.props.onSubmitCapture()
+    assert.equal(submissions, 0, 'only an actual Save button submits the form')
+  } finally { globalThis.setTimeout = originalSet; globalThis.clearTimeout = originalClear }
 })
 
 test('typing cancels the initial automatic save and debounces to one valid submission; cleanup cancels work', () => {

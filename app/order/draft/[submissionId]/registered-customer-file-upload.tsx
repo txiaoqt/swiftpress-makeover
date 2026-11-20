@@ -89,7 +89,7 @@ const statusLabels: Partial<
   registering:
     'Adding the file to your order setup…',
   validating:
-    'SwiftPress is validating your file automatically…',
+    'Checking your file…',
   recovering:
     'Recovering an incomplete upload…',
   refreshing:
@@ -239,7 +239,7 @@ export function RegisteredCustomerFileUpload({
         setStatusMessage(
           isCanonicalReconciliation
             ? 'SwiftPress is reconciling the validated Tarpaulin artwork.'
-            : 'SwiftPress is validating your file automatically.',
+            : 'Checking your file…',
         )
         setOperationState(
           isCanonicalReconciliation ? 'recovering' : 'validating',
@@ -841,6 +841,26 @@ export function RegisteredCustomerFileUpload({
     validateRegisteredFile,
   ])
 
+  // B&W-only: dispatch as soon as a validated file is visible. The observer
+  // shares this one-time key and cannot submit a duplicate analysis request.
+  useEffect(() => {
+    if (!unified || context.service_code !== 'bw_print' || !canObserveAnalysis ||
+        removalBlocks || operationInFlightRef.current || analysisObservationState !== 'idle') return
+    const key = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(context.files))
+    if (autoAnalysisAttempt.current === key) return
+    autoAnalysisAttempt.current = key
+    try {
+      if (claimUnifiedAnalysis(window.sessionStorage, key)) {
+        queueMicrotask(() => { void proceedToAnalysis() })
+      } else {
+        setStatusMessage('Use Retry analysis if your document is still waiting.')
+      }
+    } catch {
+      setStatusMessage('Use Retry analysis to continue.')
+    }
+  }, [unified, context.service_code, context.submission_id, context.files, canObserveAnalysis,
+      removalBlocks, analysisObservationState, proceedToAnalysis])
+
   useEffect(() => {
     if (!canObserveAnalysis) {
       return
@@ -1007,8 +1027,6 @@ export function RegisteredCustomerFileUpload({
               : 's'}
           </p>
         </div>
-
-        {unified && <p className="mt-1.5 text-[13px] leading-5 text-slate-500">Upload your files securely. Validation starts automatically; eligible document analysis follows without another Proceed step.</p>}
         {removalBlocks ? <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Finish removing the file before continuing. You can retry removal below.</p> : null}
         {context.can_upload_more && !removalBlocks ? (
           <div

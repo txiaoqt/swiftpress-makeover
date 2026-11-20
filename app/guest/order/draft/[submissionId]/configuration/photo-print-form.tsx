@@ -19,7 +19,7 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
   const initial = configuration.options.find(option => option.code === configuration.selected_option_code)
   const [mode, setMode] = useState<PhotoMode>(initial?.category ?? 'package')
   const [optionCode, setOptionCode] = useState(initial?.code ?? '')
-  const [material, setMaterial] = useState<PhotoMaterial | null>(configuration.selected_material)
+  const [material, setMaterial] = useState<PhotoMaterial | null>(configuration.selected_material ?? (initial?.category === 'loose_print' ? 'matte' : null))
   const [quantity, setQuantity] = useState(Number(initialQuantity(configuration.quantity)))
   const [addOns, setAddOns] = useState<PhotoAddOnCode[]>(configuration.selected_add_ons)
   const [name, setName] = useState(configuration.name_to_display ?? '')
@@ -39,7 +39,7 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
     const option = configuration.options.find(item => item.code === configuration.selected_option_code)
     setMode(option?.category ?? 'package')
     setOptionCode(option?.code ?? '')
-    setMaterial(configuration.selected_material)
+    setMaterial(configuration.selected_material ?? (option?.category === 'loose_print' ? 'matte' : null))
     setQuantity(Number(initialQuantity(configuration.quantity)))
     setAddOns(configuration.selected_add_ons)
     setName(configuration.name_to_display ?? '')
@@ -74,7 +74,7 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
   return <form onSubmit={event => { event.preventDefault(); review() }}><fieldset disabled={pending} className="min-w-0 border-0 p-0"><section aria-labelledby="guest-photo-heading" className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7">
     <h2 id="guest-photo-heading" className="text-2xl font-bold text-[#19285f]">Photo Print Configuration</h2>
     <p className="mt-2 text-sm leading-6 text-slate-600">Choose Package or Loose Photo Print. Your uploaded photo stays attached when you switch modes.</p>
-    <div role="tablist" aria-label="Photo Print mode" className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-slate-300 bg-slate-50 p-1">{([['package', 'Package'], ['loose_print', 'Loose Photo Print']] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={mode === value} disabled={pending} onClick={() => { setMode(value); setOptionCode(''); setMaterial(null); setAddOns([]) }} className={`min-h-12 rounded-lg px-4 py-3 font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-[#315fdc] ${mode === value ? 'bg-[#4774f6] text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-[#19285f]'}`}>{label}</button>)}</div>
+    <div role="tablist" aria-label="Photo Print mode" className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-slate-300 bg-slate-50 p-1">{([['package', 'Package'], ['loose_print', 'Loose Photo Print']] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={mode === value} disabled={pending} onClick={() => { setMode(value); setOptionCode(''); setMaterial(value === 'loose_print' ? 'matte' : null); setAddOns([]); unified?.invalidate() }} className={`min-h-12 rounded-lg px-4 py-3 font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-[#315fdc] ${mode === value ? 'bg-[#4774f6] text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-[#19285f]'}`}>{label}</button>)}</div>
 
     {mode === 'package' ? (
       <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(15rem,0.65fr)] lg:items-start">
@@ -91,7 +91,7 @@ export function GuestPhotoPrintForm({ configuration, showPricing }: { configurat
       <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.8fr)] lg:items-start">
         <fieldset disabled={pending} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-6"><legend className="sr-only">Photo option</legend><h3 className="text-lg font-bold text-[#19285f]">Select a photo size</h3><div className="mt-4 grid gap-3 sm:grid-cols-2">{options.map(option => {
           const rate = option.rates.find(item => item.material === material)
-          return <label key={option.code} className={`flex min-h-24 cursor-pointer gap-3 rounded-xl border bg-white p-4 transition focus-within:ring-2 focus-within:ring-[#315fdc] ${optionCode === option.code ? 'border-[#4774f6] shadow-sm' : 'border-slate-200 hover:border-slate-300'}`}><input type="radio" name="photo_option" checked={optionCode === option.code} onChange={() => setOptionCode(option.code)} className="mt-1 size-5 shrink-0" /><span><strong className="block text-[#19285f]">{option.display_name}</strong><span className="mt-1 block text-sm text-slate-600">{option.description}</span>{showPricing ? <span className="mt-2 block text-sm font-semibold">{rate ? formatPhp(rate.amount) : 'Choose material for price'}</span> : null}</span></label>
+          return <label key={option.code} className={`flex min-h-24 cursor-pointer gap-3 rounded-xl border bg-white p-4 transition focus-within:ring-2 focus-within:ring-[#315fdc] ${optionCode === option.code ? 'border-[#4774f6] shadow-sm' : 'border-slate-200 hover:border-slate-300'}`}><input type="radio" name="photo_option" checked={optionCode === option.code} onChange={() => setOptionCode(option.code)} className="mt-1 size-5 shrink-0" /><span><strong className="block text-[#19285f]">{option.display_name}</strong><span className="mt-1 block text-sm text-slate-600">{option.description}</span>{showPricing ? <span className="mt-2 block text-sm font-semibold">{rate ? formatPhp(rate.amount) : ''}</span> : null}</span></label>
         })}</div></fieldset>
         <div className="space-y-5"><fieldset disabled={pending} className="rounded-xl border border-slate-200 bg-slate-50 p-5"><legend className="sr-only">Photo paper</legend><h3 className="text-lg font-bold text-[#19285f]">Photo paper</h3><div className="mt-3 grid gap-3">{([['glossy', 'Glossy Photo Paper'], ['matte', 'Matte Photo Paper']] as const).map(([value, label]) => <label key={value} className={`flex min-h-12 items-center gap-3 rounded-lg border bg-white px-4 focus-within:ring-2 focus-within:ring-[#315fdc] ${material === value ? 'border-[#4774f6]' : 'border-slate-200'}`}><input type="radio" name="photo_material" checked={material === value} onChange={() => setMaterial(value)} className="size-5" />{label}</label>)}</div></fieldset>
         <label className="block rounded-xl border border-slate-200 bg-slate-50 p-5 font-semibold text-[#19285f]">Pieces<PositiveQuantityInput min={1} disabled={pending} value={quantity}  className="mt-3 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc]" onValueChange={value => { setQuantity(Number(value)) }} /></label></div>

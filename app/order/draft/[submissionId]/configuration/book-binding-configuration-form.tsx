@@ -131,7 +131,7 @@ export function BookBindingConfigurationForm({
     inFlightRef.current = true
     setFieldErrors({})
     setStatus('saving')
-    setStatusMessage('Saving your Book Binding configuration…')
+    setStatusMessage('Saving…')
 
     try {
       const result = await saveRegisteredCustomerBookBindingConfiguration(
@@ -162,7 +162,7 @@ export function BookBindingConfigurationForm({
       setTitleLineCount(String(result.configuration.book_title_line_count))
       setNameCount(String(result.configuration.book_name_count))
       setStatus('success')
-      setStatusMessage(unified ? 'Configuration saved. Refreshing the itemized cost…' : 'Configuration saved. Opening your cost breakdown…')
+      setStatusMessage(unified ? 'Saved. Updating your order cost…' : 'Configuration saved. Opening your cost breakdown…')
       if (unified) unified.saved()
       else router.push(result.reviewPath)
     } catch {
@@ -287,8 +287,8 @@ export function BookBindingConfigurationForm({
         ) : null}
       </div>
 
-      <button hidden={!!unified && status !== 'error'} type="submit" disabled={isSaving} aria-busy={isSaving} className="mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
-        {isSaving ? 'Calculating Cost…' : unified ? 'Retry price update' : 'Save and Review Cost'}
+      <button type="submit" disabled={isSaving} aria-busy={isSaving} className={unified ? "mx-auto mt-5 flex h-9 w-[70%] max-w-[420px] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10" : "mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"}>
+        {isSaving ? 'Saving…' : unified ? 'Save' : 'Save and Review Cost'}
       </button>
     </form>
   )

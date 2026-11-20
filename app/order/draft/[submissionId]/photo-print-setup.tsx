@@ -22,7 +22,7 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
   const initialOption = configuration.options.find((option) => option.code === configuration.selected_option_code)
   const [mode, setMode] = useState<PhotoMode>(initialOption?.category ?? 'package')
   const [optionCode, setOptionCode] = useState(initialOption?.code ?? '')
-  const [material, setMaterial] = useState<PhotoMaterial | null>(configuration.selected_material)
+  const [material, setMaterial] = useState<PhotoMaterial | null>(configuration.selected_material ?? (initialOption?.category === 'loose_print' ? 'matte' : null))
   const [quantity, setQuantity] = useState(Number(initialQuantity(configuration.quantity)))
   const [addOns, setAddOns] = useState<PhotoAddOnCode[]>(configuration.selected_add_ons)
   const [nameToDisplay, setNameToDisplay] = useState(configuration.name_to_display ?? '')
@@ -54,7 +54,7 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
     const option = configuration.options.find(item => item.code === configuration.selected_option_code)
     setMode(option?.category ?? 'package')
     setOptionCode(option?.code ?? '')
-    setMaterial(configuration.selected_material)
+    setMaterial(configuration.selected_material ?? (option?.category === 'loose_print' ? 'matte' : null))
     setQuantity(Number(initialQuantity(configuration.quantity)))
     setAddOns(configuration.selected_add_ons)
     setNameToDisplay(configuration.name_to_display ?? '')
@@ -64,7 +64,8 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
     setMode(nextMode)
     setOptionCode('')
     setQuantity(1)
-    setMaterial(null)
+    setMaterial(nextMode === 'loose_print' ? 'matte' : null)
+    unified?.invalidate()
     setAddOns([])
     setNameToDisplay('')
     setMessage('')
@@ -155,7 +156,7 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
                   <span className="block font-bold text-[#19285f]">{option.display_name}</span>
                   <span className="mt-1 block text-sm leading-5 text-slate-600">{option.description}</span>
                 </span>
-                {showPricing ? <span className="shrink-0 pl-2 text-right text-sm font-semibold text-slate-900">{rate ? formatPhp(rate.amount) : mode === 'loose_print' ? 'Choose material' : ''}</span> : null}
+                {showPricing ? <span className="shrink-0 pl-2 text-right text-sm font-semibold text-slate-900">{rate ? formatPhp(rate.amount) : ''}</span> : null}
               </label>
             })}
           </div>

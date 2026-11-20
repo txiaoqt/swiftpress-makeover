@@ -143,7 +143,7 @@ function UnifiedPhotoWorkflow({ children, revision, authority, service }: { chil
     reconcilePreferences: !state.edited && !frozen && state.phase !== 'saved' }}>
     <fieldset disabled={frozen} onSubmitCapture={() => invalidate(false)} onChangeCapture={event => { if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'file') invalidate() }} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset>
     {!current && <div role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700">
-      {refreshPhase === 'stalled' ? 'The saved quotation could not be refreshed. Reload the saved draft to recover before saving more changes or proceeding.' : `Your quotation is unavailable until the saved ${service} settings and authoritative cost agree. You can edit or retry when the current operation finishes.`}
+      {refreshPhase === 'stalled' ? 'We could not refresh the price. Reload your order to continue.' : 'Your changes are being checked. Please try again when the update finishes.'} settings and authoritative cost agree. You can edit or retry when the current operation finishes.`}
       <div className="mt-3 flex flex-wrap gap-3">
         <button type="button" disabled={frozen || refreshPhase === 'stalled'} onClick={() => {
           const baseline = latest.current
@@ -190,7 +190,7 @@ export function LegacyUnifiedOrderWorkflow({ children, revision }: { children: R
 }
 
 /** Owns only presentation timing. The existing form and protected action own validation and writes. */
-export function UnifiedAutoConfiguration({ children }: { children: ReactNode }) {
+export function UnifiedAutoConfiguration({ children, explicitSave = false }: { children: ReactNode; explicitSave?: boolean }) {
   const workflow = useUnifiedOrder()
   const root = useRef<HTMLFieldSetElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -210,20 +210,22 @@ export function UnifiedAutoConfiguration({ children }: { children: ReactNode }) 
     if (form && !root.current?.disabled && form.checkValidity()) form.requestSubmit()
   }, [deferred])
   const schedule = () => {
-    customerScheduled.current = true
     workflow?.invalidate()
+    if (explicitSave) return
+    customerScheduled.current = true
     unsent.current = true
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(submit, 1000)
   }
   useEffect(() => {
+    if (explicitSave) return
     unsent.current = true
     timer.current = setTimeout(submit, 1000)
     return () => { if (timer.current) clearTimeout(timer.current) }
-  }, [submit])
+  }, [submit, explicitSave])
   useEffect(() => {
-    if (deferred && !workflow?.frozen && unsent.current && timer.current === null) timer.current = setTimeout(submit, 0)
-  }, [deferred, workflow?.frozen, submit])
+    if (!explicitSave && deferred && !workflow?.frozen && unsent.current && timer.current === null) timer.current = setTimeout(submit, 0)
+  }, [deferred, workflow?.frozen, submit, explicitSave])
   return <fieldset ref={root} disabled={workflow?.frozen} onSubmitCapture={() => {
     if (deferred) { unsent.current = false; customerScheduled.current = false; if (timer.current) clearTimeout(timer.current); timer.current = null }
     workflow?.invalidate(false)
@@ -238,7 +240,7 @@ export function UnifiedAutoConfiguration({ children }: { children: ReactNode }) 
 export function UnifiedPendingPreferences({ service, staged, onStage }: { service: string; staged?: UnifiedPreferences; onStage?: (preferences: UnifiedPreferences) => void }) {
   const workflow = useUnifiedOrder()
   if (service === 'photo_print' || service === 'tarpaulin_printing') {
-    return <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Options' : 'Tarpaulin Details'} description="Available after your file passes validation.">
+    return <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Options' : 'Tarpaulin Details'} description="Add a file to continue.">
       <p className="rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5 text-sm leading-6 text-slate-700">
         {service === 'photo_print' ? 'Upload a valid photo to choose an existing Photo Print option, material, quantity, and available add-ons.' : 'Upload valid artwork to choose the existing tarpaulin dimensions, material, quantity, and finishing options.'}
       </p>
@@ -246,7 +248,7 @@ export function UnifiedPendingPreferences({ service, staged, onStage }: { servic
   }
   const preferences = staged ?? workflow?.preferences ?? {}
   const stage = (next: UnifiedPreferences) => { workflow?.invalidate(); (onStage ?? workflow?.stage)?.({ ...preferences, ...next }) }
-  return <UnifiedOrderSection step={2} title="Print Preferences" description="Preferences apply to the whole order.">
+  return <UnifiedOrderSection step={2} title="Print Preferences" description="Choose your printing options.">
     <div className="grid gap-6 rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5 sm:grid-cols-2">
       <fieldset><legend className="text-sm font-semibold">Paper Size</legend><div className="mt-3 grid grid-cols-3 gap-2">{(['short', 'a4', 'long', ...(service === 'colored_print' ? ['a5'] as const : [])] as const).map(size => <button key={size} type="button" disabled={service === 'colored_print' && !isValidColoredStockSize(preferences.paperStock ?? null, size)} aria-pressed={preferences.paperSize === size} onClick={() => stage({ paperSize: size })} className={'min-h-11 rounded-lg border px-3 font-semibold focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 ' + (preferences.paperSize === size ? 'border-[#315fdc] bg-[#315fdc] text-white' : 'border-slate-300 bg-white text-slate-700')}>{size === 'a4' || size === 'a5' ? size.toUpperCase() : size === 'short' ? 'Short' : 'Long'}</button>)}</div></fieldset>
       <div><label htmlFor="unified-staged-copies" className="text-sm font-semibold">Copies</label><div className="mt-3 flex max-w-56"><button type="button" disabled={!preferences.copies || Number(preferences.copies) <= 1} onClick={() => stage({ copies: String(Math.max(1, Number(preferences.copies) - 1)) })} aria-label="Decrease copies" className="size-11 shrink-0 rounded-l-lg border border-slate-300 bg-white text-xl text-[#315fdc] disabled:opacity-40">&#8722;</button><input id="unified-staged-copies" type="number" min={1} max={2147483647} value={preferences.copies ?? ''} onChange={event => stage({ copies: event.target.value })} className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center" /><button type="button" disabled={Number(preferences.copies) >= 2147483647} onClick={() => stage({ copies: String(Math.min(2147483647, Math.max(1, Number(preferences.copies || 0) + 1))) })} aria-label="Increase copies" className="size-11 shrink-0 rounded-r-lg border border-slate-300 bg-white text-xl text-[#315fdc]">+</button></div></div>
@@ -255,9 +257,8 @@ export function UnifiedPendingPreferences({ service, staged, onStage }: { servic
         const stock = (event.target.value || null) as UnifiedPreferences['paperStock']
         stage({ paperStock: stock, ...(preferences.paperSize && !isValidColoredStockSize(stock ?? null, preferences.paperSize) ? { paperSize: 'a4' as const } : {}) })
       }} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
-      {service !== 'book_binding' && <label className="text-sm font-semibold sm:col-span-2">Finishing<select disabled className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-500"><option>Available after analysis</option></select></label>}
+      {service !== 'book_binding' && <label className="text-sm font-semibold sm:col-span-2">Finishing<select disabled className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-500"><option>Options available after file check</option></select></label>}
     </div>
-    <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">Selections stay on this page while files are checked. Finishing availability and page-level lamination targets appear after successful analysis. Saved settings remain authoritative after refresh.</p>
   </UnifiedOrderSection>
 }
 
@@ -282,10 +283,10 @@ export function UnifiedOrderCost({ children, payable, submissionId, service, act
     // An uncertain lock never re-enables editing or submits a second lock automatically.
   }
   return <>
-    <UnifiedOrderSection step={3} title="Itemized Cost" description="Calculated from your current files and preferences by SwiftPress." status={<span className={'shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ' + (current ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{current ? 'Current quote' : 'Cost pending'}</span>}>
-      {current ? children : <div role="status" className="py-5 text-sm text-slate-600"><table className="w-full text-left text-xs"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody><tr><td colSpan={3} className="border border-slate-200 p-4">Awaiting authoritative itemization. Complete validation, analysis and valid preferences to continue.</td></tr></tbody></table><div className="mt-6 flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>Calculating…</span></div></div>}
+    <UnifiedOrderSection step={3} title="Itemized Cost" description="Review your order cost." status={<span className={'shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ' + (current ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{current ? 'Current quote' : 'Cost pending'}</span>}>
+      {current ? children : <div role="status" className="py-5 text-sm text-slate-600"><table className="w-full text-left text-xs"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody><tr><td colSpan={3} className="border border-slate-200 p-4">Your order cost will appear here.</td></tr></tbody></table><div className="mt-6 flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>—</span></div></div>}
     </UnifiedOrderSection>
-    <div className="mx-auto mt-6 max-w-[540px]">{action ? <fieldset disabled={!current}>{action}</fieldset> : <button type="button" disabled={!current || !!action} onClick={() => void proceed()} className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-5 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Proceed to Payment</button>}<p role="status" className="mt-2.5 text-center text-xs leading-5 text-slate-500">{message || 'Available after successful validation, analysis, configuration and authoritative pricing.'}</p></div>
+    <div className="mx-auto mt-6 max-w-[540px]">{action ? <fieldset disabled={!current}>{action}</fieldset> : <button type="button" disabled={!current || !!action} onClick={() => void proceed()} className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-5 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Proceed to Payment</button>}{message || (!current && payable) ? <p role="status" className="mt-2.5 text-center text-xs leading-5 text-slate-500">{message || 'Save your changes to update the cost.'}</p> : null}</div>
     {locked && createPortal(<div className="fixed inset-0 z-50 grid place-items-center bg-white/90 p-5" role="status"><div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center"><p>{message}</p><button type="button" onClick={() => window.location.reload()} className="mt-4 min-h-11 rounded-lg border border-slate-300 px-4 font-semibold">Refresh order status</button></div></div>, document.body)}
   </>
 }

@@ -14,18 +14,25 @@ import { unifiedTarpaulinSelectionKey } from '../../../../../lib/order/unified-o
 export function TarpaulinConfigurationForm({ catalog, fileId = null }: { catalog: TarpaulinCatalog; fileId?: string | null }) {
   const router = useRouter()
   const unified = useUnifiedOrder()
+  const staged = unified?.tarpaulinDraft
+  const unsavedEdit = useRef(false)
   const inFlight = useRef(false)
-  const [quantity, setQuantity] = useState(Number(initialQuantity(catalog.draft?.quantity, catalog.settings.maximum_quantity)))
+  const [quantity, setQuantity] = useState(staged?.quantity ?? Number(initialQuantity(catalog.draft?.quantity, catalog.settings.maximum_quantity)))
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [sizeId, setSizeId] = useState(catalog.draft?.size_id ?? catalog.sizes[0]?.id ?? '')
-  const [materialId, setMaterialId] = useState(catalog.draft?.material_id ?? catalog.materials.find((m) => m.is_default)?.id ?? '')
-  const [landscape, setLandscape] = useState(catalog.draft?.landscape ?? false)
-  const [layout, setLayout] = useState(catalog.draft?.layout_design ?? false)
-  const [instructions, setInstructions] = useState(catalog.draft?.layout_design_instructions ?? '')
-  const [eyelets, setEyelets] = useState(catalog.draft?.eyelets ?? catalog.addons.find(a =>
+  const [sizeId, setSizeId] = useState(staged?.sizeId ?? catalog.draft?.size_id ?? catalog.sizes[0]?.id ?? '')
+  const [materialId, setMaterialId] = useState(staged?.materialId ?? catalog.draft?.material_id ?? catalog.materials.find((m) => m.is_default)?.id ?? '')
+  const [landscape, setLandscape] = useState(staged?.landscape ?? catalog.draft?.landscape ?? false)
+  const [layout, setLayout] = useState(staged?.layout ?? catalog.draft?.layout_design ?? false)
+  const [instructions, setInstructions] = useState(staged?.instructions ?? catalog.draft?.layout_design_instructions ?? '')
+  const [eyelets, setEyelets] = useState(staged?.eyelets ?? catalog.draft?.eyelets ?? catalog.addons.find(a =>
     ['four_corner_eyelets', 'perimeter_eyelets'].includes(a.code) && a.is_default)?.code ?? '')
-  const [hemming, setHemming] = useState(catalog.draft?.hemming ?? false)
+  const [hemming, setHemming] = useState(staged?.hemming ?? catalog.draft?.hemming ?? false)
+  useEffect(() => {
+    if (!unsavedEdit.current) return
+    unified?.stageTarpaulin?.({ sizeId, materialId, quantity, landscape, layout, instructions, eyelets, hemming })
+  }, [unified?.stageTarpaulin, sizeId, materialId, quantity, landscape, layout, instructions, eyelets, hemming])
+
   const selection = unifiedTarpaulinSelectionKey(catalog.submission_id, fileId, {
     size_id: sizeId, material_id: materialId, landscape, quantity, eyelets: eyelets as 'four_corner_eyelets' | 'perimeter_eyelets',
     hemming, layout_design: layout, layout_design_instructions: layout ? instructions : null,
@@ -46,7 +53,12 @@ export function TarpaulinConfigurationForm({ catalog, fileId = null }: { catalog
         eyelets: form.get('eyelets') as 'four_corner_eyelets' | 'perimeter_eyelets',
         hemming: form.get('hemming') === 'on', layout_design: layout, layout_design_instructions: layout ? instructions : null,
       })
-      if (result.reviewPath) { if (unified) unified.saved(request); else router.push(result.reviewPath) }
+      if (result.reviewPath) {
+        unsavedEdit.current = false
+        unified?.clearTarpaulin?.()
+        if (unified) unified.saved(request)
+        else router.push(result.reviewPath)
+      }
       else setMessage(result.error ?? 'Unable to save configuration.')
     } catch { setMessage('Unable to save configuration. Please try again.') }
     finally { inFlight.current = false; setBusy(false); unified?.finish(request) }
@@ -56,7 +68,7 @@ export function TarpaulinConfigurationForm({ catalog, fileId = null }: { catalog
     // Capture the accepted controls before start() disables the form. Inline writes
     // must settle independently of React's form-action/reset transition and RSC refresh.
     void submit(new FormData(event.currentTarget))
-  } : undefined} onChange={() => setMessage('')} aria-busy={busy}>
+  } : undefined} onChange={() => { unsavedEdit.current = true; setMessage('') }} aria-busy={busy}>
     <div className="mt-8 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
     <section aria-labelledby="tarpaulin-details-heading">
       <h2 id="tarpaulin-details-heading" className="text-2xl font-bold text-[#19285f]">Tarpaulin Details</h2>

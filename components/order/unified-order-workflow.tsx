@@ -12,6 +12,15 @@ import { createUnifiedRefreshFlight, type UnifiedRefreshPhase } from '../../lib/
 import { PHOTO_FILE_EVENT, type PhotoFileEvent } from '../../lib/order/photo-file-events'
 
 type PhotoRequest = { selection: string }
+type TarpaulinDraft = {
+  sizeId: string; materialId: string; quantity: number; landscape: boolean
+  layout: boolean; instructions: string; eyelets: string; hemming: boolean
+}
+type TarpaulinStaging = {
+  tarpaulinDraft: TarpaulinDraft | null
+  stageTarpaulin: (draft: TarpaulinDraft) => void
+  clearTarpaulin: () => void
+}
 
 type Workflow = {
   preferences: UnifiedPreferences
@@ -27,13 +36,24 @@ type Workflow = {
   selectionChanged?: (selection: string) => void
   deferWhileRefreshing?: boolean
   reconcilePreferences?: boolean
+  tarpaulinDraft?: TarpaulinDraft | null
+  stageTarpaulin?: (draft: TarpaulinDraft) => void
+  clearTarpaulin?: () => void
 }
 const Context = createContext<Workflow | null>(null)
 export function useUnifiedOrder() { return useContext(Context) }
 
 export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin }: { children: ReactNode; revision: string; photo?: UnifiedPhotoAuthority; tarpaulin?: UnifiedPhotoAuthority }) {
+  // This parent stays mounted while file validation switches the active workflow.
+  // Keep unsaved Tarpaulin edits here rather than in the transient form component.
+  const [tarpaulinDraft, setTarpaulinDraft] = useState<TarpaulinDraft | null>(null)
+  const stageTarpaulin = useCallback((draft: TarpaulinDraft) => setTarpaulinDraft(draft), [])
+  const clearTarpaulin = useCallback(() => setTarpaulinDraft(null), [])
+  const staging = { tarpaulinDraft, stageTarpaulin, clearTarpaulin }
   const authority = photo ?? tarpaulin
-  return authority ? <UnifiedPhotoWorkflow revision={revision} authority={authority} service={photo ? 'photo' : 'tarpaulin'}>{children}</UnifiedPhotoWorkflow> : <LegacyUnifiedOrderWorkflow revision={revision}>{children}</LegacyUnifiedOrderWorkflow>
+  return authority
+    ? <UnifiedPhotoWorkflow revision={revision} authority={authority} service={photo ? 'photo' : 'tarpaulin'} staging={staging}>{children}</UnifiedPhotoWorkflow>
+    : <LegacyUnifiedOrderWorkflow revision={revision} staging={staging}>{children}</LegacyUnifiedOrderWorkflow>
 }
 
 /** Only a read of an intermediate empty Photo draft may adopt a newly validated file. */
@@ -48,7 +68,7 @@ function replacementReadScope(previous: string | undefined, next: string) {
 }
 
 /** Artwork writes require a matching committed server projection, not a render ID or HTTP response. */
-function UnifiedPhotoWorkflow({ children, revision, authority, service }: { children: ReactNode; revision: string; authority: UnifiedPhotoAuthority; service: string }) {
+function UnifiedPhotoWorkflow({ children, revision, authority, service, staging }: { children: ReactNode; revision: string; authority: UnifiedPhotoAuthority; service: string; staging: TarpaulinStaging }) {
   const router = useRouter()
   const latest = useRef(authority)
   useLayoutEffect(() => { latest.current = authority }, [authority])
@@ -140,10 +160,10 @@ function UnifiedPhotoWorkflow({ children, revision, authority, service }: { chil
   const frozen = state.phase === 'writing' || refreshPhase === 'pending'
   const current = reconciled && !frozen && refreshPhase === 'idle'
   return <Context.Provider value={{ preferences: {}, stage: () => {}, saved, invalidate, current, frozen, revision, start, finish, photoChanged, selectionChanged: photoChanged, deferWhileRefreshing: true,
-    reconcilePreferences: !state.edited && !frozen && state.phase !== 'saved' }}>
+    reconcilePreferences: !state.edited && !frozen && state.phase !== 'saved', ...staging }}>
     <fieldset disabled={frozen} onSubmitCapture={() => invalidate(false)} onChangeCapture={event => { if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'file') invalidate() }} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset>
     {!current && <div role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700">
-      {refreshPhase === 'stalled' ? 'We could not refresh the price. Reload your order to continue.' : 'Your changes are being checked. Please try again when the update finishes.'} settings and authoritative cost agree. You can edit or retry when the current operation finishes.`}
+      {refreshPhase === 'stalled' ? 'We could not refresh the price. Reload your order to continue.' : 'Your changes are being checked. Please try again when the update finishes.'}
       <div className="mt-3 flex flex-wrap gap-3">
         <button type="button" disabled={frozen || refreshPhase === 'stalled'} onClick={() => {
           const baseline = latest.current
@@ -156,7 +176,7 @@ function UnifiedPhotoWorkflow({ children, revision, authority, service }: { chil
   </Context.Provider>
 }
 
-export function LegacyUnifiedOrderWorkflow({ children, revision }: { children: ReactNode; revision: string }) {
+export function LegacyUnifiedOrderWorkflow({ children, revision, staging }: { children: ReactNode; revision: string; staging?: TarpaulinStaging }) {
   const router = useRouter()
   const [preferences, stage] = useState<UnifiedPreferences>({})
   const [edit, setEdit] = useState<{ dirty: boolean; awaiting: string | null }>({ dirty: false, awaiting: null })
@@ -186,7 +206,7 @@ export function LegacyUnifiedOrderWorkflow({ children, revision }: { children: R
     }
   }, [revision, router, writing])
   const frozen = writing || refreshing || edit.awaiting === revision
-  return <Context.Provider value={{ preferences, stage, saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => setWriting(false) }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
+  return <Context.Provider value={{ preferences, stage, saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => setWriting(false), ...staging }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
 }
 
 /** Owns only presentation timing. The existing form and protected action own validation and writes. */

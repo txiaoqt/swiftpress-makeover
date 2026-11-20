@@ -305,6 +305,33 @@ for (const role of ['registered', 'guest']) test(`${role}: automatic analysis st
 })
 
 
+test('Tarpaulin selections survive an unavailable-file workflow transition and clear only after Save', () => {
+  const slots = []
+  let cursor = 0
+  const mockReact = {
+    ...React,
+    useState(initial) {
+      const index = cursor++
+      if (!(index in slots)) slots[index] = initial
+      return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value }]
+    },
+    useCallback: callback => callback,
+  }
+  const { load } = fixtureLoader(fixture('tarpaulin_printing'), { react: mockReact })
+  const Wrapper = load('components/order/unified-order-workflow.tsx').UnifiedOrderWorkflow
+  const render = tarpaulin => {
+    cursor = 0
+    return Wrapper({ children: null, revision: 'stable', tarpaulin })
+  }
+  const options = { sizeId: id(8), materialId: id(9), quantity: 3, landscape: true,
+    layout: false, instructions: '', eyelets: 'four_corner_eyelets', hemming: true }
+  render(null).props.staging.stageTarpaulin(options)
+  const restored = render({ scope: 'draft:branch:file-B', configuration: null, quotation: null })
+  assert.deepEqual(restored.props.staging.tarpaulinDraft, options)
+  restored.props.staging.clearTarpaulin()
+  assert.equal(render(null).props.staging.tarpaulinDraft, null)
+})
+
 test('Photo reconciliation requires latest intent, scoped authoritative data and a post-save read even with unchanged revision', () => {
   const slots = [], refs = [], callbacks = [], effects = []
   let cursor = 0, refCursor = 0, callbackCursor = 0, refreshes = 0, authority
@@ -421,30 +448,30 @@ test('Photo checking may pin a matching replacement after no-file, but never rel
     let f = setup(), value = f.render(); value.photoChanged('B:three')
     value = f.render(replacement)
     assert.equal(value.current, false, 'the render requesting a scope checkpoint cannot immediately authorize')
-    assert.equal(f.slots[1].scope, scope('B'))
+    assert.equal(f.slots[2].scope, scope('B'))
     value = f.render(); assert.equal(value.current, true, 'committed matching replacement recovers without another focus/reload')
     value.photoChanged('A:two'); value = f.render({ scope: scope('A'), configuration: 'A:two', quotation: 'A:two' })
     assert.equal(value.current, false, 'a late prior-file response cannot replace the pinned read identity')
-    assert.equal(f.slots[1].scope, scope('B'))
+    assert.equal(f.slots[2].scope, scope('B'))
     for (const bad of [
       { ...replacement, quotation: null }, { ...replacement, quotation: 'old' },
       { ...replacement, scope: scope('B', 'foreign') }, { ...replacement, scope: scope('B', 'draft', 'foreign') },
       { ...replacement, scope: 'malformed' },
     ]) {
       f = setup(); value = f.render(); value.photoChanged('B:three'); value = f.render(bad); value = f.render()
-      assert.equal(value.current, false); assert.equal(f.slots[1].scope, scope(null))
+      assert.equal(value.current, false); assert.equal(f.slots[2].scope, scope(null))
     }
-    f = setup(); value = f.render(); value.photoChanged('B:three'); f.slots[2] = 'pending'
-    value = f.render(replacement); assert.equal(value.current, false); assert.equal(f.slots[1].scope, scope(null))
-    f.slots[2] = 'idle'; value = f.render(); value = f.render(); assert.equal(value.current, true)
+    f = setup(); value = f.render(); value.photoChanged('B:three'); f.slots[3] = 'pending'
+    value = f.render(replacement); assert.equal(value.current, false); assert.equal(f.slots[2].scope, scope(null))
+    f.slots[3] = 'idle'; value = f.render(); value = f.render(); assert.equal(value.current, true)
     f = setup(); value = f.render(); value.invalidate(); value.photoChanged('customer-four')
     value = f.render(replacement); value = f.render(); assert.equal(value.current, false); assert.equal(value.reconcilePreferences, false)
-    assert.equal(f.slots[1].phase, 'dirty', 'a read cannot erase a newer customer edit')
+    assert.equal(f.slots[2].phase, 'dirty', 'a read cannot erase a newer customer edit')
     f = setup(); value = f.render(); value.photoChanged('B:three'); const write = { selection: 'B:three' }
     value.start(write); value = f.render(replacement); assert.equal(value.current, false); assert.equal(value.frozen, true)
-    assert.equal(f.slots[1].scope, scope(null), 'a concurrent mutation retains its actual request scope')
+    assert.equal(f.slots[2].scope, scope(null), 'a concurrent mutation retains its actual request scope')
     value.saved(write); value.finish(write); value = f.render({ ...replacement }); value = f.render()
-    assert.equal(value.current, false); assert.equal(f.slots[1].phase, 'saved'); assert.equal(f.slots[1].scope, scope(null), 'saved mutations must never use read-only scope adoption')
+    assert.equal(value.current, false); assert.equal(f.slots[2].phase, 'saved'); assert.equal(f.slots[2].scope, scope(null), 'saved mutations must never use read-only scope adoption')
   } finally { globalThis.window = oldWindow; globalThis.document = oldDocument }
 })
 

@@ -13,6 +13,7 @@ import { claimUnifiedAnalysis, unifiedAnalysisAttemptKey, unifiedFileSetKey } fr
 import { useAnalysisDispatchRecovery } from '../../../../lib/order/use-analysis-dispatch-recovery'
 import { useRouter } from 'next/navigation'
 import { notifyPhotoFileChange } from '../../../../lib/order/photo-file-events'
+import { OrderProcessingStatus } from '../../../../components/order/order-processing-status'
 
 import { createClient } from '../../../../lib/supabase/client'
 import { useRegisteredDraftLifecycle, useRegisteredDraftWriteTracking, useRegisteredDraftExclusiveWrites } from '../../../../components/order/registered-draft-participation'
@@ -1148,37 +1149,10 @@ export function RegisteredCustomerFileUpload({
               Cancel upload
             </button>
           ) : null}
-          {analysisObservationState === 'queued' ||
-          analysisObservationState === 'processing' ? (
-            <div
-              role="status"
-              aria-busy="true"
-              className="mt-4 flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-left"
-            >
-              <span
-                aria-hidden="true"
-                className="size-5 shrink-0 animate-spin rounded-full border-2 border-blue-200 border-t-[#4774f6]"
-              />
-              <p className="text-sm font-medium text-[#254879]">
-                {analysisObservationState === 'queued'
-                  ? 'Analysis is starting…'
-                  : 'Analysis is in progress…'}
-              </p>
-            </div>
-          ) : statusMessage ||
-          statusLabels[
-            operationState
-          ] ? (
-            <p
-              role="status"
-              className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm font-medium text-blue-950"
-            >
-              {statusMessage ||
-                statusLabels[
-                  operationState
-                ]}
-            </p>
-          ) : null}
+          {analysisObservationState === 'queued' || analysisObservationState === 'processing' ?
+            <OrderProcessingStatus className="mt-4" indicator="spinner" label={analysisObservationState === 'queued' ? 'Starting analysis' : 'Analysis in progress'} /> :
+            statusMessage || statusLabels[operationState] ?
+            <OrderProcessingStatus className="mt-4" indicator={operationState !== 'idle' && operationState !== 'halted' ? 'dots' : 'none'} label={statusMessage || statusLabels[operationState] || ''} /> : null}
         </div>
 
         {errorMessage ? (

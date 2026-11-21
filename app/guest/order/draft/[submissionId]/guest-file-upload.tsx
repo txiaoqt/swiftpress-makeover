@@ -1,6 +1,7 @@
 'use client'
 import { claimUnifiedAnalysis, unifiedAnalysisAttemptKey, unifiedFileSetKey } from '../../../../../lib/order/unified-order-state'
 import { useAnalysisDispatchRecovery } from '../../../../../lib/order/use-analysis-dispatch-recovery'
+import { OrderProcessingStatus } from '../../../../../components/order/order-processing-status'
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -372,20 +373,9 @@ export function GuestFileUpload({
       className="mt-4 min-h-12 rounded-lg border border-slate-300 px-4 font-semibold text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-600">
       Cancel upload
     </button> : null}
-    {message ? message === pendingCheckingMessage ? (
-      <div role="status" className="mt-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-left">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-100 text-amber-700">
-          <svg viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8">
-            <circle cx="12" cy="12" r="8.5" />
-            <path d="M12 7.5v5l3 1.75" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-        <div className="min-w-0">
-          <p className="font-semibold text-amber-950">Checking your file</p>
-          <p className="mt-0.5 text-sm leading-6 text-amber-900">SwiftPress is verifying your file. This may take a moment. You can retry manually if needed.</p>
-        </div>
-      </div>
-    ) : <p role={messageTone === 'error' ? 'alert' : 'status'} className={`mt-4 rounded-xl border p-4 text-sm ${messageTone === 'error' ? 'border-red-200 bg-red-50 text-red-900' : messageTone === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-blue-200 bg-blue-50 text-blue-950'}`}>{message}</p> : null}
+    {message ? message === pendingCheckingMessage ? <OrderProcessingStatus className="mt-4" label="Checking your file" />
+      : messageTone === 'info' ? <OrderProcessingStatus className="mt-4" indicator={busy || processingFileId !== null || message.includes('…') ? 'dots' : 'none'} label={message} />
+      : <p role={messageTone === 'error' ? 'alert' : 'status'} className={`mt-4 rounded-xl border p-4 text-sm ${messageTone === 'error' ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-950'}`}>{message}</p> : null}
     <div className="mt-8 border-t border-slate-200 pt-7"><h2 className="text-2xl font-bold text-[#19285f]">Current Files</h2><p className="mt-2 text-sm text-slate-600">SwiftPress checks uploaded files automatically.</p>
       {context.files.length ? <ul className="mt-4 space-y-3">{context.files.map(file => <li key={file.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 break-words font-semibold text-[#19285f]">{file.original_file_name}</span><div className="flex shrink-0 flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-sm font-semibold ${file.validation_status === 'valid' ? 'bg-emerald-100 text-emerald-800' : file.validation_status === 'invalid' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{guestDisplayLabel(file.validation_status)}</span>{file.validation_status === 'pending' ? <button type="button" disabled={busy || processingFileId === file.id} onClick={() => retry(file.id)} className="rounded px-2 py-1 text-sm font-semibold text-[#4774f6] underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Retry checking</button> : null}<button type="button" disabled={busy || analysisBusy}
   onClick={() => { setSelectedRemovalId(file.id); removalDialog.current?.showModal() }}
@@ -410,12 +400,8 @@ export function GuestFileUpload({
         className="min-h-11 rounded-lg bg-red-700 px-4 font-semibold text-white focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50">Remove file</button>
     </div>
   </dialog>
-    {analysisBusy || analysisState === 'queued' || analysisState === 'processing' ? (
-      <div role="status" className="mx-auto mt-6 flex w-full items-center justify-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm font-semibold text-[#19285f] sm:w-[70%]">
-        <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-blue-200 border-t-[#4774f6]" />
-        {analysisState === 'processing' ? 'Analyzing your document...' : analysisState === 'queued' ? 'Analyzing your document...' : 'Document analysis is starting...'}
-      </div>
-    ) : null}
+    {analysisBusy || analysisState === 'queued' || analysisState === 'processing' ?
+      <OrderProcessingStatus className="mt-6 justify-center" indicator="spinner" label={analysisState === 'processing' ? 'Analysis in progress' : 'Starting analysis'} /> : null}
     <div className="mx-auto mt-6 flex w-full flex-col items-center gap-3 sm:w-[70%]">
       {(!unified || (messageTone !== 'info' && analysisState !== 'completed')) && ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) ? analysisState === 'completed' ? (
         <button type="button" onClick={() => router.replace(`/guest/order/draft/${context.submission_id}/analysis`)} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">View document analysis</button>

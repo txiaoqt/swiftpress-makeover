@@ -1,4 +1,5 @@
 'use client'
+import { OrderProcessingStatus } from '@/components/order/order-processing-status'
 
 import { useUnifiedOrder } from '../../../../../components/order/unified-order-workflow'
 
@@ -281,7 +282,7 @@ export function BookBindingConfigurationForm({
 
       <div aria-live="polite" aria-atomic="true">
         {statusMessage ? (
-          <p role={status === 'error' ? 'alert' : 'status'} className={`mt-5 rounded-lg border p-4 text-sm font-medium ${status === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : status === 'error' ? 'border-red-200 bg-red-50 text-red-900' : 'border-blue-200 bg-blue-50 text-blue-950'}`}>
+          status === 'saving' ? <OrderProcessingStatus className="mt-5" label="Saving" /> : <p role={status === 'error' ? 'alert' : 'status'} className={`mt-5 rounded-lg border p-4 text-sm font-medium ${status === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-900'}`}>
             {statusMessage}
           </p>
         ) : null}

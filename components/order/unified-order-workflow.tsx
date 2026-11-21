@@ -162,17 +162,13 @@ function UnifiedPhotoWorkflow({ children, revision, authority, service, staging 
   return <Context.Provider value={{ preferences: {}, stage: () => {}, saved, invalidate, current, frozen, revision, start, finish, photoChanged, selectionChanged: photoChanged, deferWhileRefreshing: true,
     reconcilePreferences: !state.edited && !frozen && state.phase !== 'saved', ...staging }}>
     <fieldset disabled={frozen} onSubmitCapture={() => invalidate(false)} onChangeCapture={event => { if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'file') invalidate() }} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset>
-    {!current && <div role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700">
-      {refreshPhase === 'stalled' ? 'We could not refresh the price. Reload your order to continue.' : 'Your changes are being checked. Please try again when the update finishes.'}
-      <div className="mt-3 flex flex-wrap gap-3">
-        <button type="button" disabled={frozen || refreshPhase === 'stalled'} onClick={() => {
-          const baseline = latest.current
-          if (flight.current?.request(baseline) && state.phase !== 'dirty') setState({ phase: 'checking', baseline, scope: baseline.scope })
-        }} className="min-h-11 rounded border border-slate-300 bg-white px-4 font-semibold disabled:opacity-40">Refresh quotation</button>
-        <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded border border-slate-300 bg-white px-4 font-semibold">Reload saved draft</button>
-      </div>
-      <p className="mt-2 text-xs">Reloading reads saved settings and discards unsaved edits. It does not proceed to payment.</p>
-    </div>}
+    {refreshPhase === 'stalled' ? <div role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+      <p>We could not update your order cost. Reload the order before continuing.</p>
+      <button type="button" className="mt-3 min-h-11 rounded-md border border-amber-300 bg-white px-4 font-semibold text-amber-950"
+        onClick={() => { if (!state.edited || window.confirm('Reloading will discard unsaved changes. Reload this order?')) window.location.reload() }}>
+        Reload order
+      </button>
+    </div> : null}
   </Context.Provider>
 }
 

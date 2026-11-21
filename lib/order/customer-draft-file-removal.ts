@@ -114,7 +114,13 @@ export async function removeCustomerDraftFile(
     } catch {
       return 'retryable'
     }
-    if (analyzed.error) return analyzed.error.code === '28000' ? 'unavailable' : 'retryable'
+    if (analyzed.error) {
+      if (analyzed.error.code === '28000') return 'unavailable'
+      // Application-first rollout: the original RPC already established that
+      // removal is protected. If CR-08 is not installed yet, keep that denial.
+      if (analyzed.error.code === 'PGRST202' || analyzed.error.code === '42883') return 'protected'
+      return 'retryable'
+    }
     if (!record(analyzed.data)) return 'retryable'
     if (logicalRemoval(analyzed.data, submissionId, fileId)) return 'removed'
     if (analyzed.data.status === 'already_removed') return 'already_removed'

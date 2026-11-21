@@ -699,3 +699,49 @@ test('CR-09 processing states use one compact indicator without notice boxes', (
   assert.doesNotMatch(analysis, /animate-pulse|Analysis in progress…/)
 })
 
+for (const actorCase of [
+  { name: 'Registered', actor: { kind: 'registered', customerId: id(4) },
+    originalRpc: 'prepare_registered_customer_draft_file_removal',
+    analyzedRpc: 'prepare_registered_customer_analyzed_file_removal' },
+  { name: 'Guest', actor: { kind: 'guest', sessionId: id(4), token: 'a'.repeat(64) },
+    originalRpc: 'prepare_guest_draft_file_removal',
+    analyzedRpc: 'prepare_guest_analyzed_file_removal' },
+]) {
+  for (const missingCode of ['PGRST202', '42883']) {
+    test(`CR08 ${actorCase.name}: pre-migration missing analyzed RPC (${missingCode}) preserves protected removal`, async () => {
+      const calls = []
+      const { load } = fixtureLoader(fixture(), {
+        rpc: name => {
+          calls.push(name)
+          if (name === actorCase.originalRpc) return { data: { status: 'protected' }, error: null }
+          if (name === actorCase.analyzedRpc) return { data: null, error: { code: missingCode } }
+          throw new Error('Unexpected removal RPC')
+        },
+        modules: {
+          [resolve(root, 'lib/files/draft-write-safety.ts')]: { retainDraftFileForUnresolvedWrites: async () => false },
+          [resolve(root, 'lib/files/draft-object-identity.ts')]: { matchesDraftObject: () => true },
+        },
+      })
+      const { removeCustomerDraftFile } = load('lib/order/customer-draft-file-removal.ts')
+      assert.equal(await removeCustomerDraftFile(actorCase.actor, id(1), id(2)), 'protected')
+      assert.deepEqual(calls, [actorCase.originalRpc, actorCase.analyzedRpc])
+    })
+  }
+  for (const [errorCode, expectedResult] of [['28000', 'unavailable'], ['42501', 'retryable']]) {
+    test(`CR08 ${actorCase.name}: analyzed RPC ${errorCode} stays ${expectedResult}`, async () => {
+      const { load } = fixtureLoader(fixture(), {
+        rpc: name => name === actorCase.originalRpc
+          ? { data: { status: 'protected' }, error: null }
+          : name === actorCase.analyzedRpc
+            ? { data: null, error: { code: errorCode } }
+            : undefined,
+        modules: {
+          [resolve(root, 'lib/files/draft-write-safety.ts')]: { retainDraftFileForUnresolvedWrites: async () => false },
+          [resolve(root, 'lib/files/draft-object-identity.ts')]: { matchesDraftObject: () => true },
+        },
+      })
+      assert.equal(await load('lib/order/customer-draft-file-removal.ts')
+        .removeCustomerDraftFile(actorCase.actor, id(1), id(2)), expectedResult)
+    })
+  }
+}

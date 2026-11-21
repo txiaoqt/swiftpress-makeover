@@ -686,3 +686,16 @@ test('Guest Photo binds inline reconciliation to the accepted selection and pres
     assert.deepEqual(pushes, mode === 'standalone' ? [`/guest/order/draft/${data.configuration.submission_id}/review`] : [])
   }
 })
+
+test('CR-09 processing states use one compact indicator without notice boxes', () => {
+  const { load } = fixtureLoader(fixture())
+  const { OrderProcessingStatus } = load('components/order/order-processing-status.tsx')
+  const dots = renderToStaticMarkup(React.createElement(OrderProcessingStatus, { label: 'Saving…' }))
+  const analysis = renderToStaticMarkup(React.createElement(OrderProcessingStatus, { label: 'Analysis in progress…', indicator: 'spinner' }))
+  assert.match(dots, /Saving/)
+  assert.match(dots, /animate-pulse/)
+  assert.doesNotMatch(dots, /border-blue-200 bg-blue-50|animate-spin/)
+  assert.match(analysis, /animate-spin/)
+  assert.doesNotMatch(analysis, /animate-pulse|Analysis in progress…/)
+})
+

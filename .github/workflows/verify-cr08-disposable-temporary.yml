@@ -144,23 +144,32 @@ jobs:
                    AND tablename='messages' AND policyname='swiftpress_mr05_emitter_insert');
           SELECT rolname, rolcanlogin, rolinherit FROM pg_roles WHERE rolname='swiftpress_mr05_broadcast_owner';
           SQL
-          # Original 20261020232112 supplied precisely these column INSERT privileges.
-          # Realtime's disposable bootstrap may remove this provider-owned table ACL.
-          # Recover only that exact historical authorization, never weaken later guards.
+          # Historical migration 20261020232112 authorized this exact column ACL.
+          # Use the table's actual provider owner in this disposable database;
+          # postgres is not the provider table grantor in local Supabase.
+          TABLE_OWNER="$(docker exec "$DB_CID" psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1 \
+            -c "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='realtime.messages'::regclass")"
+          case "$TABLE_OWNER" in
+            supabase_realtime_admin|supabase_admin) echo "Verified provider-owned Realtime table: $TABLE_OWNER" ;;
+            *) echo "Unexpected Realtime table owner: $TABLE_OWNER" >&2; exit 1 ;;
+          esac
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           DO $preflight$
           BEGIN
             IF NOT has_schema_privilege('swiftpress_mr05_broadcast_owner','realtime','USAGE')
               OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='realtime'
                 AND tablename='messages' AND policyname='swiftpress_mr05_emitter_insert')
-              OR to_regprocedure('public.swiftpress_mr05_emit(text,text,text)') IS NULL
               OR NOT EXISTS (SELECT 1 FROM pg_proc
                 WHERE oid='public.swiftpress_mr05_emit(text,text,text)'::regprocedure
                   AND proowner='swiftpress_mr05_broadcast_owner'::regrole)
             THEN RAISE EXCEPTION 'MR05 isolated predecessor is not valid; do not restore ACL' USING ERRCODE='55000'; END IF;
           END $preflight$;
+          SQL
+          docker exec -i "$DB_CID" psql -X -U "$TABLE_OWNER" -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           GRANT INSERT (id,payload,event,topic,private,extension)
             ON realtime.messages TO swiftpress_mr05_broadcast_owner;
+          SQL
+          docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           DO $verify$
           BEGIN
             IF NOT has_column_privilege('swiftpress_mr05_broadcast_owner',

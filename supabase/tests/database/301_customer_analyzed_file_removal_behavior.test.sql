@@ -32,11 +32,11 @@ INSERT INTO public.file_analyses(id,file_id,service_code,status,engine_version,t
  ('00000000-0000-4000-8000-000000301301','00000000-0000-4000-8000-000000301201','bw_print','completed','fixture-301',1,now(),now()),
  ('00000000-0000-4000-8000-000000301302','00000000-0000-4000-8000-000000301202','bw_print','completed','fixture-301',1,now(),now()),
  ('00000000-0000-4000-8000-000000301303','00000000-0000-4000-8000-000000301203','colored_print','completed','fixture-301',1,now(),now());
-INSERT INTO public.file_page_analyses(file_analysis_id,page_number,tier_code_snapshot,tier_name_snapshot,has_graphic,black_coverage_pct,colored_coverage_pct) VALUES
- ('00000000-0000-4000-8000-000000301301',1,'bw_text','B&W Text',false,10,0),
- ('00000000-0000-4000-8000-000000301302',1,'bw_text','B&W Text',false,10,0);
-INSERT INTO public.submission_cost_items(submission_id,item_type,service_code,description,quantity,unit_amount)
- VALUES ('00000000-0000-4000-8000-000000301101','document_page','bw_print','Stale document quote',2,10);
+INSERT INTO public.file_page_analyses(id,file_analysis_id,page_number,tier_code_snapshot,tier_name_snapshot,has_graphic,black_coverage_pct,colored_coverage_pct) VALUES
+ ('00000000-0000-4000-8000-000000301401','00000000-0000-4000-8000-000000301301',1,'bw_text','B&W Text',false,10,0),
+ ('00000000-0000-4000-8000-000000301402','00000000-0000-4000-8000-000000301302',1,'bw_text','B&W Text',false,10,0);
+INSERT INTO public.submission_cost_items(id,submission_id,item_type,service_code,description,quantity,unit_amount)
+ VALUES ('00000000-0000-4000-8000-000000301501','00000000-0000-4000-8000-000000301101','document_page','bw_print','Stale document quote',2,10);
 INSERT INTO public.submission_finishing_items(submission_id,finishing_code,quantity)
  VALUES ('00000000-0000-4000-8000-000000301101','staple',1);
 UPDATE public.order_submissions SET total_pages=2,subtotal_amount=20,total_amount=20,

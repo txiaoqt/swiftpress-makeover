@@ -15,15 +15,47 @@ INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,r
 INSERT INTO public.profiles(id,full_name,role,is_active) VALUES
  ('00000000-0000-4000-8000-000000301010','CR08 fixture owner','customer',true),
  ('00000000-0000-4000-8000-000000301011','CR08 fixture foreign','customer',true);
+-- CR-08 Guest fixture uses the same protected staff-onboarding contract as production.
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+VALUES('00000000-0000-4000-8000-000000301901','authenticated','authenticated',
+ 'cr08-301-admin@example.invalid','','{}','{}',now(),now());
+INSERT INTO public.profiles(id,full_name,role,branch_id,is_active)
+VALUES('00000000-0000-4000-8000-000000301901','CR08 synthetic Branch Admin',
+ 'branch_admin','00000000-0000-4000-8000-000000301001',true);
+SET LOCAL ROLE swiftpress_super_admin_branch_owner;
+UPDATE public.branches SET staff_onboarding=public.swiftpress_staff_onboarding_assignment(
+ staff_onboarding,'00000000-0000-4000-8000-000000301901',
+ '00000000-0000-4000-8000-000000301911')
+WHERE id='00000000-0000-4000-8000-000000301001';
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+SELECT public.swiftpress_record_staff_onboarding(
+ '00000000-0000-4000-8000-000000301901','00000000-0000-4000-8000-000000301001',
+ '00000000-0000-4000-8000-000000301911','00000000-0000-4000-8000-000000301921','accepted');
+SELECT public.swiftpress_record_staff_onboarding(
+ '00000000-0000-4000-8000-000000301901','00000000-0000-4000-8000-000000301001',
+ '00000000-0000-4000-8000-000000301911','00000000-0000-4000-8000-000000301921','setup');
+SELECT public.swiftpress_record_staff_onboarding(
+ '00000000-0000-4000-8000-000000301901','00000000-0000-4000-8000-000000301001',
+ '00000000-0000-4000-8000-000000301911','00000000-0000-4000-8000-000000301921','signout');
+SELECT public.swiftpress_record_staff_onboarding(
+ '00000000-0000-4000-8000-000000301901','00000000-0000-4000-8000-000000301001',
+ '00000000-0000-4000-8000-000000301911','00000000-0000-4000-8000-000000301922','login');
+RESET ROLE;
+SELECT CASE WHEN (SELECT is_active AND staff_onboarding->>'state'='completed' FROM public.branches
+ WHERE id='00000000-0000-4000-8000-000000301001')
+ THEN 'onboarded' ELSE 1/0::text END;
+
 INSERT INTO public.guest_sessions(id,branch_id,access_token_hash,status,submission_expires_at) VALUES
  ('00000000-0000-4000-8000-000000301020','00000000-0000-4000-8000-000000301001',
   extensions.crypt(repeat('a',64),extensions.gen_salt('bf',4)),'open',now()+interval '2 hours');
 INSERT INTO public.order_submissions(id,branch_id,customer_id,service_code,order_type,status,branch_locked_at,expires_at) VALUES
  ('00000000-0000-4000-8000-000000301101','00000000-0000-4000-8000-000000301001',
  '00000000-0000-4000-8000-000000301010','bw_print','registered','draft',now(),now()+interval '2 hours');
-INSERT INTO public.order_submissions(id,branch_id,guest_session_id,service_code,order_type,status,expires_at) VALUES
+INSERT INTO public.order_submissions(id,branch_id,guest_session_id,service_code,order_type,status,branch_locked_at,expires_at) VALUES
  ('00000000-0000-4000-8000-000000301102','00000000-0000-4000-8000-000000301001',
- '00000000-0000-4000-8000-000000301020','colored_print','walk_in','draft',now()+interval '2 hours');
+ '00000000-0000-4000-8000-000000301020','colored_print','walk_in','draft',now(),now()+interval '2 hours');
 INSERT INTO public.order_files(id,submission_id,file_sequence,storage_scope,original_file_name,mime_type,extension,size_bytes,original_bucket,original_object_path,validation_status,page_count) VALUES
  ('00000000-0000-4000-8000-000000301201','00000000-0000-4000-8000-000000301101',1,'registered','remove-me.pdf','application/pdf','pdf',100,'order-files','registered/00000000-0000-4000-8000-000000301010/00000000-0000-4000-8000-000000301101/1','valid',1),
  ('00000000-0000-4000-8000-000000301202','00000000-0000-4000-8000-000000301101',2,'registered','keep-me.pdf','application/pdf','pdf',100,'order-files','registered/00000000-0000-4000-8000-000000301010/00000000-0000-4000-8000-000000301101/2','valid',1),

@@ -109,8 +109,10 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
-          REVOKE INHERIT OPTION FOR swiftpress_registered_order_owner FROM postgres;
-          REVOKE INHERIT OPTION FOR swiftpress_function_owner FROM postgres;
+          -- Remove ONLY the duplicate temporary grants issued by postgres.
+          -- The preexisting grants from supabase_admin must survive byte-for-byte.
+          REVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres;
+          REVOKE swiftpress_function_owner FROM postgres GRANTED BY postgres;
           SQL
           docker exec "$DB_CID" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 -c "SELECT roleid::regrole::text,member::regrole::text,grantor::regrole::text,CASE WHEN admin_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN inherit_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN set_option THEN 'TRUE' ELSE 'FALSE' END FROM pg_auth_members WHERE member = 'postgres'::regrole AND roleid IN ('swiftpress_registered_order_owner'::regrole,'swiftpress_function_owner'::regrole) ORDER BY 1,2" > /tmp/swiftpress-cr08-owner-after.tsv
           diff -u /tmp/swiftpress-cr08-owner-before.tsv /tmp/swiftpress-cr08-owner-after.tsv

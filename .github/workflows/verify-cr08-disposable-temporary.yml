@@ -1,4 +1,4 @@
-name: Temporary CR08 Strict Isolated Database Verification
+name: Temporary CR08 Focused Database Verification
 on:
   push:
     branches:
@@ -124,10 +124,14 @@ jobs:
             THEN RAISE EXCEPTION 'Temporary inherited owner authority was not revoked' USING ERRCODE='55000'; END IF;
           END $postrestore$;
           SQL
-      - name: Complete remaining isolated migrations and verify CR08 security
+      - name: Run focused CR08 migration against pre-followup baseline
         run: |
           set -euo pipefail
-          mv /tmp/swiftpress-cr08-pending/*.sql supabase/migrations/
+          # Targeted CR08 test only: do not bypass the unrelated MR-05 guard.
+          # Keep later historical migrations out of this disposable test checkout.
+          target=/tmp/swiftpress-cr08-pending/20261201194500_customer_analyzed_draft_file_removal.sql
+          test -f "$target"
+          mv "$target" supabase/migrations/
           ./node_modules/.bin/supabase migration up --local --yes
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           DO $checks$

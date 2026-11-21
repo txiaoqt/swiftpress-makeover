@@ -49,7 +49,11 @@ CREATE POLICY submission_finishing_file_removal_document_invalidation
 -- Completed-analysis retirement has a DISTINCT reason, so existing pending
 -- Storage cleanup barriers never treat it as an unfinished pre-analysis removal.
 ALTER POLICY order_files_file_removal_update ON public.order_files TO swiftpress_file_removal_owner
-  USING (order_id IS NULL AND (deleted_at IS NULL OR deletion_reason='customer_removed_before_proceed')
+  -- FOR UPDATE must be able to lock a previously retired analyzed file so
+  -- the protected wrapper can return its exact idempotent logical_removed receipt.
+  -- Access stays confined to the dedicated non-login removal owner.
+  USING (order_id IS NULL AND (deleted_at IS NULL
+      OR deletion_reason IN ('customer_removed_before_proceed','customer_removed_after_analysis'))
     AND EXISTS (SELECT 1 FROM public.order_submissions s WHERE s.id=order_files.submission_id))
   WITH CHECK (order_id IS NULL AND deleted_at IS NOT NULL
     AND deletion_reason IN ('customer_removed_before_proceed','customer_removed_after_analysis')

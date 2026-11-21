@@ -1,4 +1,4 @@
-name: Temporary CR08 Focused Database Verification
+name: Temporary CR08 Full-Lineage Diagnostic Verification
 on:
   push:
     branches:
@@ -124,14 +124,30 @@ jobs:
             THEN RAISE EXCEPTION 'Temporary inherited owner authority was not revoked' USING ERRCODE='55000'; END IF;
           END $postrestore$;
           SQL
-      - name: Run focused CR08 migration against pre-followup baseline
+      - name: Diagnose historical MR05 producer prerequisites at last successful boundary
         run: |
           set -euo pipefail
-          # Targeted CR08 test only: do not bypass the unrelated MR-05 guard.
-          # Keep later historical migrations out of this disposable test checkout.
-          target=/tmp/swiftpress-cr08-pending/20261201194500_customer_analyzed_draft_file_removal.sql
-          test -f "$target"
-          mv "$target" supabase/migrations/
+          for file in /tmp/swiftpress-cr08-pending/*.sql; do
+            name="${file##*/}"
+            if [[ "$name" < '20261201140000_six_post_deployment_qa.sql' ]]; then
+              mv "$file" supabase/migrations/
+            fi
+          done
+          ./node_modules/.bin/supabase migration up --local --yes
+          docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT 'MR05 schema USAGE' AS check_name,
+                 has_schema_privilege('swiftpress_mr05_broadcast_owner','realtime','USAGE') AS passed
+          UNION ALL SELECT 'MR05 payload INSERT',
+                 has_column_privilege('swiftpress_mr05_broadcast_owner','realtime.messages','payload','INSERT')
+          UNION ALL SELECT 'MR05 emitter INSERT policy',
+                 EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='realtime'
+                   AND tablename='messages' AND policyname='swiftpress_mr05_emitter_insert');
+          SELECT rolname, rolcanlogin, rolinherit FROM pg_roles WHERE rolname='swiftpress_mr05_broadcast_owner';
+          SQL
+      - name: Complete full historical replay and verify CR08 security
+        run: |
+          set -euo pipefail
+          mv /tmp/swiftpress-cr08-pending/*.sql supabase/migrations/
           ./node_modules/.bin/supabase migration up --local --yes
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           DO $checks$

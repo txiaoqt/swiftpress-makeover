@@ -51,18 +51,25 @@ jobs:
             test ! -e "supabase/migrations/${staged[$i]}"
             mv "supabase/migrations/${original[$i]}" "supabase/migrations/${staged[$i]}"
           done
-          # CI checkout only: replay an earlier migration with its existing owner authority.
+          # CI checkout only: earlier migrations were written for an already
+          # authorized owner role. Apply and revoke that prerequisite inside
+          # each LOCAL migration transaction; canonical Git files stay intact.
           python3 - <<'PY'
           from pathlib import Path
-          p = Path('supabase/migrations/20261201100000_manual_counter_gcash_acceptance.sql')
-          src = p.read_text()
-          assert src.count('DO $migration$') == 1
-          assert src.count('$migration$;\nCOMMIT;') == 1
-          src = src.replace('DO $migration$',
-            'GRANT swiftpress_registered_order_owner TO postgres WITH ADMIN FALSE, INHERIT TRUE, SET TRUE GRANTED BY postgres;\nDO $migration$', 1)
-          src = src.replace('$migration$;\nCOMMIT;',
-            '$migration$;\nREVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres;\nCOMMIT;', 1)
-          p.write_text(src)
+          names = (
+            '20261201100000_manual_counter_gcash_acceptance.sql',
+            '20261201110000_mr08_bulk_only_order_cancellation.sql',
+          )
+          for name in names:
+            p = Path('supabase/migrations') / name
+            src = p.read_text()
+            assert src.count('DO $migration$') == 1, name
+            assert src.count('$migration$;\nCOMMIT;') == 1, name
+            src = src.replace('DO $migration$',
+              'GRANT swiftpress_registered_order_owner TO postgres WITH ADMIN FALSE, INHERIT TRUE, SET TRUE GRANTED BY postgres;\nDO $migration$', 1)
+            src = src.replace('$migration$;\nCOMMIT;',
+              '$migration$;\nREVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres;\nCOMMIT;', 1)
+            p.write_text(src)
           PY
       - name: Start isolated Supabase stack and replay all local migrations
         run: ./node_modules/.bin/supabase start -x studio,logflare,vector,supavisor,imgproxy,mailpit,edge-runtime

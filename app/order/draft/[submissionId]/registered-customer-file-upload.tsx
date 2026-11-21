@@ -156,6 +156,9 @@ export function RegisteredCustomerFileUpload({
     useState('')
   const [statusMessage, setStatusMessage] =
     useState('')
+  // Photo only: show selected file while upload/validation is still in-flight;
+  // do not pretend the file is already registered or valid.
+  const [photoPendingName, setPhotoPendingName] = useState<string | null>(null)
   const [isDragging, setIsDragging] =
     useState(false)
   const [isProceeding, setIsProceeding] =
@@ -399,7 +402,7 @@ export function RegisteredCustomerFileUpload({
     }
 
     const supabase = createClient()
-
+    if (context.service_code === 'photo_print') setPhotoPendingName(file.name)
     setOperationState('uploading')
 
     if (exclusiveWritesEnabled) {
@@ -1250,6 +1253,12 @@ export function RegisteredCustomerFileUpload({
               ),
             )}
           </ol>
+        ) : photoPendingName && context.service_code === 'photo_print' &&
+          (isBusy || operationInFlightRef.current) ? (
+          <div role="status" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+            <span className="break-all font-semibold text-slate-900">{photoPendingName}</span>
+            <span className="ml-2 text-slate-600">Being added to your order</span>
+          </div>
         ) : (
           <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
             No files added yet.

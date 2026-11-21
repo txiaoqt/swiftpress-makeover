@@ -3,6 +3,7 @@ import test from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { fixture, fixtureLoader, id, labels, renderDraft, root } from './unified-order-fixtures.mjs'
 
 for (const service of ['photo_print', 'tarpaulin_printing']) {
@@ -265,6 +266,15 @@ test('typing cancels the initial automatic save and debounces to one valid submi
     valid = false; element.props.onChangeCapture(); fire(); assert.equal(submissions, 1)
     valid = true; element.props.onChangeCapture(); cleanup(); assert.equal(timers.size, 0)
   } finally { globalThis.setTimeout = oldSet; globalThis.clearTimeout = oldClear }
+})
+
+test('registered B&W validation handoff checks the fresh file set and offers a usable Retry action', () => {
+  const source = readFileSync(resolve(root, 'app/order/draft/[submissionId]/registered-customer-file-upload.tsx'), 'utf8')
+  assert.match(source, /bwValidated = unified && context\.service_code === 'bw_print' && result\.status === 'valid'/)
+  assert.match(source, /startBwAnalysisAfterValidationRef\.current\?\.\(\)/)
+  assert.match(source, /get_registered_customer_upload_context/)
+  assert.match(source, /startUnifiedBwAnalysis\(fresh\.files\)/)
+  assert.match(source, /statusMessage\.includes\('Retry analysis'\)/)
 })
 
 for (const role of ['registered', 'guest']) test(`${role}: automatic analysis starts once, preserves uncertain remounts and admits a later file set`, async () => {

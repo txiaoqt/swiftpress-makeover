@@ -119,6 +119,7 @@ export function RegisteredCustomerFileUpload({
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
   const autoAnalysisAttempt = useRef('')
+  const startBwAnalysisAfterValidationRef = useRef<(() => Promise<void>) | null>(null)
   useRegisteredDraftLifecycle()
   const writeTrackingEnabled = useRegisteredDraftWriteTracking()
   const exclusiveWritesEnabled = useRegisteredDraftExclusiveWrites()
@@ -245,11 +246,13 @@ export function RegisteredCustomerFileUpload({
           isCanonicalReconciliation ? 'recovering' : 'validating',
         )
 
+        let bwValidated = false
         try {
           const result = await requestRegisteredCustomerFileValidation(
             context.submission_id,
             fileId,
           )
+          bwValidated = unified && context.service_code === 'bw_print' && result.status === 'valid'
           if (
             result.status === 'valid' &&
             isTarpaulinDirectImage
@@ -274,6 +277,9 @@ export function RegisteredCustomerFileUpload({
             notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'changed' })
           } else {
             router.refresh()
+          }
+          if (bwValidated) {
+            queueMicrotask(() => { void startBwAnalysisAfterValidationRef.current?.() })
           }
         }
       },
@@ -841,25 +847,43 @@ export function RegisteredCustomerFileUpload({
     validateRegisteredFile,
   ])
 
-  // B&W-only: dispatch as soon as a validated file is visible. The observer
-  // shares this one-time key and cannot submit a duplicate analysis request.
-  useEffect(() => {
-    if (!unified || context.service_code !== 'bw_print' || !canObserveAnalysis ||
-        removalBlocks || operationInFlightRef.current || analysisObservationState !== 'idle') return
-    const key = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(context.files))
+  const startUnifiedBwAnalysis = useCallback((files: ReadonlyArray<{ id: string }>) => {
+    if (!unified || context.service_code !== 'bw_print' || files.length === 0) return
+    const key = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(files))
     if (autoAnalysisAttempt.current === key) return
     autoAnalysisAttempt.current = key
     try {
       if (claimUnifiedAnalysis(window.sessionStorage, key)) {
         queueMicrotask(() => { void proceedToAnalysis() })
       } else {
-        queueMicrotask(() => setStatusMessage('Use Retry analysis if your document is still waiting.'))
+        queueMicrotask(() => setStatusMessage('An earlier analysis request needs recovery. Select Retry analysis to continue.'))
       }
     } catch {
-      queueMicrotask(() => setStatusMessage('Use Retry analysis to continue.'))
+      queueMicrotask(() => setStatusMessage('Automatic analysis is unavailable. Select Retry analysis to continue.'))
     }
-  }, [unified, context.service_code, context.submission_id, context.files, canObserveAnalysis,
-      removalBlocks, analysisObservationState, proceedToAnalysis])
+  }, [unified, context.service_code, context.submission_id, proceedToAnalysis])
+
+  useEffect(() => {
+    startBwAnalysisAfterValidationRef.current = async () => {
+      if (!unified || context.service_code !== 'bw_print') return
+      const { data, error } = await createClient().rpc('get_registered_customer_upload_context', {
+        p_submission_id: context.submission_id,
+      })
+      const fresh = error ? null : parseRegisteredCustomerUploadContext(data, context.submission_id)
+      if (!fresh || fresh.pending_removals.length > 0 || fresh.files.length === 0 ||
+          fresh.files.some(file => file.validation_status !== 'valid')) return
+      startUnifiedBwAnalysis(fresh.files)
+    }
+    return () => { startBwAnalysisAfterValidationRef.current = null }
+  }, [unified, context.service_code, context.submission_id, startUnifiedBwAnalysis])
+
+  // B&W-only: verified valid file set triggers analysis automatically.
+  useEffect(() => {
+    if (!unified || context.service_code !== 'bw_print' || !canObserveAnalysis ||
+        removalBlocks || operationInFlightRef.current || analysisObservationState !== 'idle') return
+    startUnifiedBwAnalysis(context.files)
+  }, [unified, context.service_code, context.files, canObserveAnalysis,
+      removalBlocks, analysisObservationState, startUnifiedBwAnalysis])
 
   useEffect(() => {
     if (!canObserveAnalysis) {
@@ -909,14 +933,7 @@ export function RegisteredCustomerFileUpload({
           setIsProceeding(false)
           if (unified && !removalBlocks && !operationInFlightRef.current &&
               unifiedFileSetKey(results.files.map(file => ({ id: file.file_id }))) === unifiedFileSetKey(context.files)) {
-            const key = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(context.files))
-            if (autoAnalysisAttempt.current !== key) {
-              autoAnalysisAttempt.current = key
-              try {
-                if (claimUnifiedAnalysis(window.sessionStorage, key)) queueMicrotask(() => { void proceedToAnalysis() })
-                else setStatusMessage('An earlier analysis request needs recovery. Check the files and use Retry analysis if needed.')
-              } catch { setStatusMessage('Automatic analysis recovery is unavailable. Use Retry analysis to continue.') }
-            }
+            startUnifiedBwAnalysis(context.files)
           }
           return false
         }
@@ -988,6 +1005,7 @@ export function RegisteredCustomerFileUpload({
   }, [
     analysisObservationCycle,
     proceedToAnalysis,
+    startUnifiedBwAnalysis,
     canObserveAnalysis,
     unified,
     context.files,
@@ -1301,7 +1319,7 @@ export function RegisteredCustomerFileUpload({
         className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white disabled:opacity-50">
         Continue to Configuration
       </button> : null}
-      {(!unified || (statusMessage.includes('recovery') || !!errorMessage)) && (context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print') ? (
+      {(!unified || (statusMessage.includes('recovery') || statusMessage.includes('Retry analysis') || !!errorMessage)) && (context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print') ? (
         <button
           type="button"
           onClick={() =>

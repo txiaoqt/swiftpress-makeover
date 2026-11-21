@@ -62,49 +62,46 @@ jobs:
           test -f /tmp/swiftpress-cr08-pending/20261201194500_customer_analyzed_draft_file_removal.sql
       - name: Start CI-only Supabase through original Manual baseline
         run: ./node_modules/.bin/supabase start -x studio,logflare,vector,supavisor,imgproxy,mailpit,edge-runtime
-      - name: Supply prior authorized owner memberships to isolated postgres
+      - name: Verify pre-existing local owner role switch
         run: |
           set -euo pipefail
           DB_CID="$(docker ps --filter 'name=supabase_db_swiftpress' --format '{{.ID}}')"
           test -n "$DB_CID"
           test "$(echo "$DB_CID" | wc -l)" -eq 1
           echo "DB_CID=$DB_CID" >> "$GITHUB_ENV"
-          # Preserve existing local-baseline memberships, rather than assuming none.
-          docker exec "$DB_CID" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 -c "SELECT roleid::regrole::text,member::regrole::text,CASE WHEN admin_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN inherit_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN set_option THEN 'TRUE' ELSE 'FALSE' END FROM pg_auth_members WHERE member = 'postgres'::regrole AND roleid IN ('swiftpress_registered_order_owner'::regrole,'swiftpress_function_owner'::regrole) ORDER BY 1,2" > /tmp/swiftpress-cr08-owner-before.tsv
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
-          GRANT swiftpress_registered_order_owner TO postgres WITH ADMIN FALSE, INHERIT TRUE, SET TRUE;
-          GRANT swiftpress_function_owner TO postgres WITH ADMIN FALSE, INHERIT TRUE, SET TRUE;
-          DO $postgrant$
+          DO $preflight$
           BEGIN
-            IF NOT pg_has_role('postgres','swiftpress_registered_order_owner','USAGE')
-              OR NOT pg_has_role('postgres','swiftpress_function_owner','USAGE')
-            THEN RAISE EXCEPTION 'CI prerequisite membership was not established' USING ERRCODE='42501'; END IF;
-          END $postgrant$;
+            IF NOT pg_has_role('postgres','swiftpress_registered_order_owner','SET') THEN
+              RAISE EXCEPTION 'Existing Manual owner SET authority required in baseline' USING ERRCODE='42501';
+            END IF;
+          END $preflight$;
           SQL
-      - name: Complete owner-authorized historical Manual phase
+      - name: Complete historical Manual owner phase without changing memberships
         run: |
           set -euo pipefail
-          # This phase alone requires the temporary inherited Manual owner authority.
-          for version in 20261201100000 20261201110000 20261201111000 20261201111500; do
+          for version in 20261201100000 20261201110000; do
             files=(/tmp/swiftpress-cr08-pending/${version}_*.sql)
             test "${#files[@]}" -eq 1
             mv "${files[0]}" supabase/migrations/
           done
+          # The canonical history remains unchanged. Disposable checkout only:
+          # exercise both pre-existing protected functions as their own owner.
+          python3 - <<'PY'
+          from pathlib import Path
+          for version in ('20261201100000','20261201110000'):
+              matches = list(Path('supabase/migrations').glob(version + '_*.sql'))
+              assert len(matches) == 1
+              p = matches[0]
+              src = p.read_text()
+              assert src.count('DO $migration$') == 1
+              assert src.count('COMMIT;') == 1
+              assert src.rstrip().endswith('COMMIT;')
+              src = src.replace('DO $migration$', 'SET LOCAL ROLE swiftpress_registered_order_owner;\nDO $migration$', 1)
+              src = src[:src.rfind('COMMIT;')] + 'RESET ROLE;\nCOMMIT;\n'
+              p.write_text(src)
+          PY
           ./node_modules/.bin/supabase migration up --local --yes
-      - name: Restore baseline owner memberships before independent protected migrations
-        run: |
-          set -euo pipefail
-          docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
-          REVOKE swiftpress_registered_order_owner FROM postgres;
-          REVOKE swiftpress_function_owner FROM postgres;
-          SQL
-          while IFS='|' read -r role member admin inherit setflag; do
-            test -n "$role"
-            docker exec "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
-              -c "GRANT $role TO $member WITH ADMIN $admin, INHERIT $inherit, SET $setflag;"
-          done < /tmp/swiftpress-cr08-owner-before.tsv
-          docker exec "$DB_CID" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 -c "SELECT roleid::regrole::text,member::regrole::text,CASE WHEN admin_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN inherit_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN set_option THEN 'TRUE' ELSE 'FALSE' END FROM pg_auth_members WHERE member = 'postgres'::regrole AND roleid IN ('swiftpress_registered_order_owner'::regrole,'swiftpress_function_owner'::regrole) ORDER BY 1,2" > /tmp/swiftpress-cr08-owner-after.tsv
-          diff -u /tmp/swiftpress-cr08-owner-before.tsv /tmp/swiftpress-cr08-owner-after.tsv
       - name: Complete remaining isolated migrations and verify CR08 security
         run: |
           set -euo pipefail

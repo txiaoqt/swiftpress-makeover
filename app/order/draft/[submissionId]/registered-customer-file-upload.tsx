@@ -1155,7 +1155,7 @@ export function RegisteredCustomerFileUpload({
           {analysisObservationState === 'queued' || analysisObservationState === 'processing' ?
             <OrderProcessingStatus className="mt-4" indicator="spinner" label={analysisObservationState === 'queued' ? 'Starting analysis' : 'Analysis in progress'} /> :
             statusMessage || statusLabels[operationState] ?
-            <OrderProcessingStatus className="mt-4" indicator={operationState !== 'idle' && operationState !== 'halted' ? 'dots' : 'none'} label={statusMessage || statusLabels[operationState] || ''} /> : null}
+            <OrderProcessingStatus className="mt-4" indicator={isProceeding || (operationState !== 'idle' && operationState !== 'halted') ? 'dots' : 'none'} label={statusMessage || statusLabels[operationState] || ''} /> : null}
         </div>
 
         {errorMessage ? (
@@ -1253,8 +1253,7 @@ export function RegisteredCustomerFileUpload({
               ),
             )}
           </ol>
-        ) : photoPendingName && context.service_code === 'photo_print' &&
-          (isBusy || operationInFlightRef.current) ? (
+        ) : photoPendingName && context.service_code === 'photo_print' && isBusy ? (
           <div role="status" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
             <span className="break-all font-semibold text-slate-900">{photoPendingName}</span>
             <span className="ml-2 text-slate-600">Being added to your order</span>

@@ -67,7 +67,7 @@ export function GuestBwPrintForm({ configuration, blankPageKeys, printablePageKe
           }))}</div></fieldset> : null}
         </fieldset>
         {state.message ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-900">{state.message}</p> : null}
-        {unified ? <button type="submit" disabled={pending} className="mx-auto mt-5 flex h-9 w-[70%] max-w-[420px] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{pending ? 'Saving…' : 'Save'}</button> : null}
+        {unified ? <button type="submit" disabled={pending} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{pending ? 'Saving…' : 'Save'}</button> : null}
       </form>
     </section>
     {!unified && <div className="mx-auto mt-6 w-full sm:w-[70%]"><button form={formId} disabled={pending} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? 'Calculating authoritative cost…' : 'Save and Review Cost'}</button></div>}

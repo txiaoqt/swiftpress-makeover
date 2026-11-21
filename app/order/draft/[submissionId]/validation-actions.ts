@@ -69,6 +69,14 @@ export async function requestRegisteredCustomerFileValidation(
     return { status: 'unavailable' }
   }
 
+  // CR-10: a trusted validator response already names this authorized file.
+  // Photo must never block its screen update on a redundant second context RPC.
+  // The subsequent server render still determines whether the file is valid
+  // and whether any quotation may be offered for payment.
+  if (context.service_code === 'photo_print') {
+    return { status: validatorResult.status }
+  }
+
   const { data: refreshedData, error: refreshedError } =
     await supabase.rpc(
       'get_registered_customer_upload_context',

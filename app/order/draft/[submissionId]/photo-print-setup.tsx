@@ -10,6 +10,7 @@ import { initialQuantity } from '@/lib/order/positive-quantity'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
+import { OrderProcessingStatus } from '@/components/order/order-processing-status'
 
 import { formatPhp } from '../../../../lib/order/registered-customer-book-binding-cost'
 import { photoAddOnLabel, type PhotoAddOnCode, type PhotoConfiguration, type PhotoMaterial, type PhotoMode } from '../../../../lib/order/registered-customer-photo-print'
@@ -199,7 +200,7 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
     <div className="mx-auto mt-4 w-full max-w-xl">
       <button hidden={!!unified && messageTone !== 'error'} type={unified ? 'submit' : 'button'} onClick={unified ? undefined : review} disabled={pending || configuration.file?.validation_status !== 'valid'} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : (unified ? 'Update Itemized Cost' : 'Review Photo Print Order')}</button>
       {configuration.file?.validation_status !== 'valid' ? <p className="mt-3 text-center text-sm text-slate-600">Upload and validate a photo to continue.</p> : null}
-      {message && (!unified || messageTone === 'error' || pending) ? <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-3 text-center">{message}</StatusNotice> : null}
+      {message && (!unified || messageTone === 'error' || pending) ? pending && messageTone === 'info' ? <OrderProcessingStatus className="mt-3 justify-center" label="Updating your order cost" /> : <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-3 text-center">{message}</StatusNotice> : null}
     </div>
     </fieldset>
     </form>

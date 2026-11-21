@@ -51,6 +51,135 @@ jobs:
             test ! -e "supabase/migrations/${staged[$i]}"
             mv "supabase/migrations/${original[$i]}" "supabase/migrations/${staged[$i]}"
           done
+          # Only the disposable checkout: the existing Manual migration requires
+          # the predecessor's function-owner USAGE to replay. Restore it in its
+          # own transaction; the committed migration is never modified.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('supabase/migrations/20261201100000_manual_counter_gcash_acceptance.sql')
+          s = p.read_text()
+          assert s.count('DO $migration
+        run: ./node_modules/.bin/supabase start -x studio,logflare,vector,supavisor,imgproxy,mailpit,edge-runtime
+      - name: Assert migration, privilege and role invariants
+        run: |
+          set -euo pipefail
+          DB_CID="$(docker ps --filter 'name=supabase_db_swiftpress' --format '{{.ID}}')"
+          test -n "$DB_CID"
+          test "$(echo "$DB_CID" | wc -l)" -eq 1
+          echo "DB_CID=$DB_CID" >> "$GITHUB_ENV"
+          docker exec "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $checks$
+          BEGIN
+            IF (SELECT count(*) FROM supabase_migrations.schema_migrations)<318
+              OR (SELECT max(version) FROM supabase_migrations.schema_migrations) <> '20261201194500'
+              OR NOT has_function_privilege('service_role','public.prepare_registered_customer_analyzed_file_removal(uuid,uuid,uuid)','EXECUTE')
+              OR has_function_privilege('authenticated','public.prepare_registered_customer_analyzed_file_removal(uuid,uuid,uuid)','EXECUTE')
+              OR has_function_privilege('anon','public.prepare_guest_analyzed_file_removal(uuid,text,uuid,uuid)','EXECUTE')
+              OR (SELECT rolcanlogin OR rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='swiftpress_file_removal_owner')
+            THEN RAISE EXCEPTION 'CR08 isolated security invariant failed' USING ERRCODE='55000'; END IF;
+          END $checks$;
+          SQL
+      - name: Run retained file-removal regression suite
+        run: |
+          set -euo pipefail
+          file=supabase/tests/database/186_customer_draft_file_removal.test.sql
+          output="$(docker exec -i "$DB_CID" psql -X -U supabase_admin -d postgres -At -v ON_ERROR_STOP=1 < "$file" 2>&1)" || {
+            printf '%s\n' "$output" | tail -n 100
+            exit 1
+          }
+          if printf '%s\n' "$output" | grep -Eq '^not ok [0-9]+|Looks like you failed|ERROR:'; then
+            printf '%s\n' "$output" | grep -E '^not ok [0-9]+|Looks like you failed|ERROR:' || true
+            exit 1
+          fi
+          test "$(printf '%s\n' "$output" | grep -Ec '^ok [0-9]+( |$)' || true)" -gt 0
+          echo "Original protected removal suite passed"
+      - name: Stop isolated local stack
+        if: always()
+        run: ./node_modules/.bin/supabase stop --no-backup || true
+) == 1
+          assert s.count('$migration$;\nCOMMIT;') == 1
+          s = s.replace('DO $migration
+        run: ./node_modules/.bin/supabase start -x studio,logflare,vector,supavisor,imgproxy,mailpit,edge-runtime
+      - name: Assert migration, privilege and role invariants
+        run: |
+          set -euo pipefail
+          DB_CID="$(docker ps --filter 'name=supabase_db_swiftpress' --format '{{.ID}}')"
+          test -n "$DB_CID"
+          test "$(echo "$DB_CID" | wc -l)" -eq 1
+          echo "DB_CID=$DB_CID" >> "$GITHUB_ENV"
+          docker exec "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $checks$
+          BEGIN
+            IF (SELECT count(*) FROM supabase_migrations.schema_migrations)<318
+              OR (SELECT max(version) FROM supabase_migrations.schema_migrations) <> '20261201194500'
+              OR NOT has_function_privilege('service_role','public.prepare_registered_customer_analyzed_file_removal(uuid,uuid,uuid)','EXECUTE')
+              OR has_function_privilege('authenticated','public.prepare_registered_customer_analyzed_file_removal(uuid,uuid,uuid)','EXECUTE')
+              OR has_function_privilege('anon','public.prepare_guest_analyzed_file_removal(uuid,text,uuid,uuid)','EXECUTE')
+              OR (SELECT rolcanlogin OR rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='swiftpress_file_removal_owner')
+            THEN RAISE EXCEPTION 'CR08 isolated security invariant failed' USING ERRCODE='55000'; END IF;
+          END $checks$;
+          SQL
+      - name: Run retained file-removal regression suite
+        run: |
+          set -euo pipefail
+          file=supabase/tests/database/186_customer_draft_file_removal.test.sql
+          output="$(docker exec -i "$DB_CID" psql -X -U supabase_admin -d postgres -At -v ON_ERROR_STOP=1 < "$file" 2>&1)" || {
+            printf '%s\n' "$output" | tail -n 100
+            exit 1
+          }
+          if printf '%s\n' "$output" | grep -Eq '^not ok [0-9]+|Looks like you failed|ERROR:'; then
+            printf '%s\n' "$output" | grep -E '^not ok [0-9]+|Looks like you failed|ERROR:' || true
+            exit 1
+          fi
+          test "$(printf '%s\n' "$output" | grep -Ec '^ok [0-9]+( |$)' || true)" -gt 0
+          echo "Original protected removal suite passed"
+      - name: Stop isolated local stack
+        if: always()
+        run: ./node_modules/.bin/supabase stop --no-backup || true
+,
+              'GRANT swiftpress_registered_order_owner TO postgres WITH ADMIN FALSE, INHERIT TRUE, SET TRUE GRANTED BY postgres;\nDO $migration
+        run: ./node_modules/.bin/supabase start -x studio,logflare,vector,supavisor,imgproxy,mailpit,edge-runtime
+      - name: Assert migration, privilege and role invariants
+        run: |
+          set -euo pipefail
+          DB_CID="$(docker ps --filter 'name=supabase_db_swiftpress' --format '{{.ID}}')"
+          test -n "$DB_CID"
+          test "$(echo "$DB_CID" | wc -l)" -eq 1
+          echo "DB_CID=$DB_CID" >> "$GITHUB_ENV"
+          docker exec "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $checks$
+          BEGIN
+            IF (SELECT count(*) FROM supabase_migrations.schema_migrations)<318
+              OR (SELECT max(version) FROM supabase_migrations.schema_migrations) <> '20261201194500'
+              OR NOT has_function_privilege('service_role','public.prepare_registered_customer_analyzed_file_removal(uuid,uuid,uuid)','EXECUTE')
+              OR has_function_privilege('authenticated','public.prepare_registered_customer_analyzed_file_removal(uuid,uuid,uuid)','EXECUTE')
+              OR has_function_privilege('anon','public.prepare_guest_analyzed_file_removal(uuid,text,uuid,uuid)','EXECUTE')
+              OR (SELECT rolcanlogin OR rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='swiftpress_file_removal_owner')
+            THEN RAISE EXCEPTION 'CR08 isolated security invariant failed' USING ERRCODE='55000'; END IF;
+          END $checks$;
+          SQL
+      - name: Run retained file-removal regression suite
+        run: |
+          set -euo pipefail
+          file=supabase/tests/database/186_customer_draft_file_removal.test.sql
+          output="$(docker exec -i "$DB_CID" psql -X -U supabase_admin -d postgres -At -v ON_ERROR_STOP=1 < "$file" 2>&1)" || {
+            printf '%s\n' "$output" | tail -n 100
+            exit 1
+          }
+          if printf '%s\n' "$output" | grep -Eq '^not ok [0-9]+|Looks like you failed|ERROR:'; then
+            printf '%s\n' "$output" | grep -E '^not ok [0-9]+|Looks like you failed|ERROR:' || true
+            exit 1
+          fi
+          test "$(printf '%s\n' "$output" | grep -Ec '^ok [0-9]+( |$)' || true)" -gt 0
+          echo "Original protected removal suite passed"
+      - name: Stop isolated local stack
+        if: always()
+        run: ./node_modules/.bin/supabase stop --no-backup || true
+, 1)
+          s = s.replace('$migration$;\nCOMMIT;',
+              '$migration$;\nREVOKE swiftpress_registered_order_owner FROM postgres GRANTED BY postgres;\nCOMMIT;', 1)
+          p.write_text(s)
+          PY
       - name: Start isolated Supabase stack and replay all local migrations
         run: ./node_modules/.bin/supabase start -x studio,logflare,vector,supavisor,imgproxy,mailpit,edge-runtime
       - name: Assert migration, privilege and role invariants

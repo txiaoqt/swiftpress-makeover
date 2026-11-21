@@ -81,12 +81,17 @@ jobs:
             THEN RAISE EXCEPTION 'CI prerequisite membership was not established' USING ERRCODE='42501'; END IF;
           END $postgrant$;
           SQL
-      - name: Complete pending migrations in isolated database
+      - name: Complete owner-authorized historical Manual phase
         run: |
           set -euo pipefail
-          mv /tmp/swiftpress-cr08-pending/*.sql supabase/migrations/
+          # This phase alone requires the temporary inherited Manual owner authority.
+          for version in 20261201100000 20261201110000 20261201111000 20261201111500; do
+            files=(/tmp/swiftpress-cr08-pending/${version}_*.sql)
+            test "${#files[@]}" -eq 1
+            mv "${files[0]}" supabase/migrations/
+          done
           ./node_modules/.bin/supabase migration up --local --yes
-      - name: Restore owner memberships and verify migration
+      - name: Restore baseline owner memberships before independent protected migrations
         run: |
           set -euo pipefail
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
@@ -100,6 +105,11 @@ jobs:
           done < /tmp/swiftpress-cr08-owner-before.tsv
           docker exec "$DB_CID" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 -c "SELECT roleid::regrole::text,member::regrole::text,CASE WHEN admin_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN inherit_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN set_option THEN 'TRUE' ELSE 'FALSE' END FROM pg_auth_members WHERE member = 'postgres'::regrole AND roleid IN ('swiftpress_registered_order_owner'::regrole,'swiftpress_function_owner'::regrole) ORDER BY 1,2" > /tmp/swiftpress-cr08-owner-after.tsv
           diff -u /tmp/swiftpress-cr08-owner-before.tsv /tmp/swiftpress-cr08-owner-after.tsv
+      - name: Complete remaining isolated migrations and verify CR08 security
+        run: |
+          set -euo pipefail
+          mv /tmp/swiftpress-cr08-pending/*.sql supabase/migrations/
+          ./node_modules/.bin/supabase migration up --local --yes
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           DO $checks$
           BEGIN

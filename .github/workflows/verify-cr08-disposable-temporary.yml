@@ -172,9 +172,16 @@ jobs:
             SELECT rolname || ':login=' || rolcanlogin || ':superuser=' || rolsuper
               FROM pg_roles WHERE rolname IN ('supabase_realtime_admin','postgres','supabase_admin')
               ORDER BY rolname;"
-          docker exec -i "$DB_CID" bash -lc 'PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -X -h 127.0.0.1 -U supabase_realtime_admin -d postgres -v ON_ERROR_STOP=1' <<'SQL'
+          # Supabase's local bootstrap marks the provider Realtime owner NOLOGIN.
+          # A separate disposable login with superuser authority must execute as
+          # that precise owner; never relax the owner role or table policy.
+          docker exec -i "$DB_CID" bash -lc 'PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -X -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1' <<'SQL'
+          SET ROLE supabase_realtime_admin;
+          SELECT CASE WHEN current_user='supabase_realtime_admin'
+            THEN 'provider owner assumed' ELSE 'unexpected owner' END;
           GRANT INSERT (id,payload,event,topic,private,extension)
             ON realtime.messages TO swiftpress_mr05_broadcast_owner;
+          RESET ROLE;
           SQL
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           DO $verify$

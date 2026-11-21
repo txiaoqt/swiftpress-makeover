@@ -102,7 +102,24 @@ export async function removeCustomerDraftFile(
   if (!record(prepared.data)) return 'retryable'
   if (logicalRemoval(prepared.data, submissionId, fileId)) return 'removed'
   if (prepared.data.status === 'already_removed') return 'already_removed'
-  if (prepared.data.status === 'protected') return 'protected'
+  if (prepared.data.status === 'protected') {
+    // CR-08: only a completed document analysis may use the separate protected
+    // transaction. Photo/Tarpaulin and all other protected states stay denied.
+    const analyzedRpc = actor.kind === 'registered'
+      ? 'prepare_registered_customer_analyzed_file_removal'
+      : 'prepare_guest_analyzed_file_removal'
+    let analyzed
+    try {
+      analyzed = await admin.rpc(analyzedRpc, argumentsFor(actor, submissionId, fileId))
+    } catch {
+      return 'retryable'
+    }
+    if (analyzed.error) return analyzed.error.code === '28000' ? 'unavailable' : 'retryable'
+    if (!record(analyzed.data)) return 'retryable'
+    if (logicalRemoval(analyzed.data, submissionId, fileId)) return 'removed'
+    if (analyzed.data.status === 'already_removed') return 'already_removed'
+    return analyzed.data.status === 'protected' ? 'protected' : 'retryable'
+  }
   if (prepared.data.status !== 'prepared') return 'retryable'
   return cleanupPrepared(actor, submissionId, fileId, prepared.data)
 }

@@ -43,9 +43,16 @@ SELECT public.swiftpress_record_staff_onboarding(
  '00000000-0000-4000-8000-000000301901','00000000-0000-4000-8000-000000301001',
  '00000000-0000-4000-8000-000000301911','00000000-0000-4000-8000-000000301922','login');
 RESET ROLE;
-SELECT CASE WHEN (SELECT is_active AND staff_onboarding->>'state'='completed' FROM public.branches
- WHERE id='00000000-0000-4000-8000-000000301001')
- THEN 'onboarded' ELSE 1/0::text END;
+DO $verify_cr08_onboarding$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM public.branches
+   WHERE id='00000000-0000-4000-8000-000000301001'
+     AND is_active AND staff_onboarding->>'state'='completed'
+     AND public.swiftpress_branch_is_open(id,clock_timestamp())) THEN
+   RAISE EXCEPTION 'CR08-301 requires legitimately active synthetic branch';
+ END IF;
+END
+$verify_cr08_onboarding$;
 
 INSERT INTO public.guest_sessions(id,branch_id,access_token_hash,status,submission_expires_at) VALUES
  ('00000000-0000-4000-8000-000000301020','00000000-0000-4000-8000-000000301001',

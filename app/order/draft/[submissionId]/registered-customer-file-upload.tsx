@@ -271,15 +271,19 @@ export function RegisteredCustomerFileUpload({
           operationInFlightRef.current =
             false
           setOperationState('idle')
+          // Read the fresh validated B&W file set and queue analysis before
+          // the refresh can unmount this upload component.
+          if (bwValidated) {
+            try { await startBwAnalysisAfterValidationRef.current?.() } catch {
+              setStatusMessage('Automatic analysis is unavailable. Select Retry analysis to continue.')
+            }
+          }
           // Photo validation returns from a Server Action. Let the unified
           // coordinator leave that continuation before refreshing its authority.
           if (photoLifecycle && unified) {
             notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'changed' })
           } else {
             router.refresh()
-          }
-          if (bwValidated) {
-            queueMicrotask(() => { void startBwAnalysisAfterValidationRef.current?.() })
           }
         }
       },

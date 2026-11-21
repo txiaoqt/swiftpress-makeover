@@ -70,7 +70,7 @@ jobs:
           test "$(echo "$DB_CID" | wc -l)" -eq 1
           echo "DB_CID=$DB_CID" >> "$GITHUB_ENV"
           # Preserve existing local-baseline memberships, rather than assuming none.
-          docker exec "$DB_CID" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 -c "SELECT roleid::regrole::text,member::regrole::text,admin_option,inherit_option,set_option FROM pg_auth_members WHERE member IN ('postgres'::regrole,'supabase_admin'::regrole) AND roleid IN ('swiftpress_registered_order_owner'::regrole,'swiftpress_function_owner'::regrole) ORDER BY 1,2" > /tmp/swiftpress-cr08-owner-before.tsv
+          docker exec "$DB_CID" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 -c "SELECT roleid::regrole::text,member::regrole::text,CASE WHEN admin_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN inherit_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN set_option THEN 'TRUE' ELSE 'FALSE' END FROM pg_auth_members WHERE member IN ('postgres'::regrole,'supabase_admin'::regrole) AND roleid IN ('swiftpress_registered_order_owner'::regrole,'swiftpress_function_owner'::regrole) ORDER BY 1,2" > /tmp/swiftpress-cr08-owner-before.tsv
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           GRANT swiftpress_registered_order_owner TO postgres,supabase_admin WITH ADMIN FALSE, INHERIT TRUE, SET TRUE;
           GRANT swiftpress_function_owner TO postgres,supabase_admin WITH ADMIN FALSE, INHERIT TRUE, SET TRUE;
@@ -100,7 +100,7 @@ jobs:
             docker exec "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
               -c "GRANT $role TO $member WITH ADMIN $admin, INHERIT $inherit, SET $setflag;"
           done < /tmp/swiftpress-cr08-owner-before.tsv
-          docker exec "$DB_CID" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 -c "SELECT roleid::regrole::text,member::regrole::text,admin_option,inherit_option,set_option FROM pg_auth_members WHERE member IN ('postgres'::regrole,'supabase_admin'::regrole) AND roleid IN ('swiftpress_registered_order_owner'::regrole,'swiftpress_function_owner'::regrole) ORDER BY 1,2" > /tmp/swiftpress-cr08-owner-after.tsv
+          docker exec "$DB_CID" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 -c "SELECT roleid::regrole::text,member::regrole::text,CASE WHEN admin_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN inherit_option THEN 'TRUE' ELSE 'FALSE' END,CASE WHEN set_option THEN 'TRUE' ELSE 'FALSE' END FROM pg_auth_members WHERE member IN ('postgres'::regrole,'supabase_admin'::regrole) AND roleid IN ('swiftpress_registered_order_owner'::regrole,'swiftpress_function_owner'::regrole) ORDER BY 1,2" > /tmp/swiftpress-cr08-owner-after.tsv
           diff -u /tmp/swiftpress-cr08-owner-before.tsv /tmp/swiftpress-cr08-owner-after.tsv
           docker exec -i "$DB_CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           DO $checks$

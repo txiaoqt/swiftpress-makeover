@@ -1,0 +1,53 @@
+name: Temporary CR08-11 Feature Verification
+on:
+  push:
+    branches:
+      - feature/unified-one-page-order-flow
+permissions:
+  contents: read
+jobs:
+  feature_verification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-verification-placeholder
+      NEXT_PUBLIC_SITE_URL: https://swiftpress.example.invalid
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: offline-verification-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Unified ordering tests
+        if: always()
+        run: node --test components/order/unified-order.test.mjs components/order/unified-guest-actions.test.mjs
+      - name: TypeScript
+        if: always()
+        run: npx tsc --noEmit
+      - name: Focused ESLint
+        if: always()
+        run: |
+          npx eslint --max-warnings 0 \
+            components/order/order-processing-status.tsx \
+            components/order/unified-order-workflow.tsx \
+            components/order/unified-order.test.mjs \
+            'app/order/draft/[submissionId]/registered-customer-file-upload.tsx' \
+            'app/guest/order/draft/[submissionId]/guest-file-upload.tsx' \
+            'app/order/draft/[submissionId]/configuration/bw-print-configuration-form.tsx' \
+            'app/order/draft/[submissionId]/configuration/book-binding-configuration-form.tsx' \
+            'app/guest/order/draft/[submissionId]/configuration/bw-print-form.tsx' \
+            'app/guest/order/draft/[submissionId]/configuration/colored-print-form.tsx' \
+            'app/guest/order/draft/[submissionId]/configuration/book-binding-form.tsx' \
+            'app/order/draft/[submissionId]/photo-print-setup.tsx'
+      - name: Production-style build
+        if: always()
+        run: npm run build

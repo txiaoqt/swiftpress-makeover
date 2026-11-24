@@ -246,7 +246,7 @@ export function GuestFileUpload({
     return () => observer.stop()
   }, [analysisCycle, canProceedToAnalysis, context.submission_id, context.files, removalBlocks, router, serviceCode, unified, busy, analysisBusy, proceedToAnalysis])
 
-  useAnalysisDispatchRecovery(context.submission_id,
+  const recoveryExhausted = useAnalysisDispatchRecovery(context.submission_id,
     analysisState === 'queued' || analysisState === 'processing', analysisCycle, recoverGuestAnalysis)
 
   async function retry(fileId: string) {
@@ -411,6 +411,7 @@ export function GuestFileUpload({
   </dialog>
     {analysisBusy || analysisState === 'queued' || analysisState === 'processing' ?
       <OrderProcessingStatus className="mt-6 justify-center" indicator="spinner" label={analysisState === 'processing' ? 'Analysis in progress' : 'Starting analysis'} /> : null}
+     {unified && recoveryExhausted && <p role="status" className="mt-2 text-xs text-orange-700">Analysis is taking longer than expected. Refresh to check its status or contact staff.</p>}
     <div className="mx-auto mt-6 flex w-full flex-col items-center gap-3 sm:w-[70%]">
       {(!unified || (messageTone !== 'info' && analysisState !== 'completed')) && ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) ? analysisState === 'completed' ? (
         <button type="button" onClick={() => router.replace(`/guest/order/draft/${context.submission_id}/analysis`)} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">View document analysis</button>

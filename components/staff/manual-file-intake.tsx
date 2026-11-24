@@ -37,8 +37,18 @@ export function ManualFileIntake({id,photo,files,onFilesChanged,onUploadUncertai
   const busy=working||pending
   useEffect(()=>{
     let cancelled=false
-    try {setUncertain(!!window.sessionStorage.getItem(recoveryKey))} catch {setUncertain(true)}
-    if(method!=='customer'){return}
+    queueMicrotask(()=>{
+      if(cancelled)return
+      try {setUncertain(!!window.sessionStorage.getItem(recoveryKey))} catch {setUncertain(true)}
+    })
+    return()=>{cancelled=true}
+    // Restore the browser marker once per draft, without a network request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[id])
+  useEffect(()=>{
+    if(method!=='customer')return
+    let cancelled=false
+    queueMicrotask(()=>{if(!cancelled)setLinkReadPending(true)})
     const started=performance.now()
     void readManualLinkAction(id).then(async result=>{
       if(!result.ok)throw new Error(result.message)

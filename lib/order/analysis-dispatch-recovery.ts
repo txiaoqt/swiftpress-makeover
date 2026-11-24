@@ -1,4 +1,6 @@
 // Bounded recovery of an active request; never scan idle database jobs.
+export const activeAnalysisRecoveryDelays = [30_000, 120_000, 150_000, 150_000] as const
+
 export function scheduleAnalysisDispatchRetry(options: {
   recover: (queuedOnly?: boolean) => Promise<unknown>
   schedule: (callback: () => void, delay: number) => number
@@ -6,7 +8,7 @@ export function scheduleAnalysisDispatchRetry(options: {
   progress?: { next: number }
 }) {
   const progress = options.progress ?? { next: 0 }
-  const delays = options.progress ? [30_000, 120_000, 150_000, 150_000] : [30_000]
+  const delays = options.progress ? activeAnalysisRecoveryDelays : [30_000]
   let stopped = false
   let timer: number | null = null
   function scheduleNext() {

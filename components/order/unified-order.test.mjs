@@ -85,7 +85,10 @@ for (const role of ['registered', 'guest']) {
       assert.match(html, service === 'photo_print' ? /Photo Print/ : service === 'tarpaulin_printing' ? /Tarpaulin Details/ : /Paper Size/)
       assert.ok(calls.includes(`${role === 'guest' ? 'get_guest' : 'get_registered_customer'}_${service === 'tarpaulin_printing' ? 'tarpaulin' : service}_configuration`))
       assert.doesNotMatch(html, /Proceed to Analysis|Continue to Configuration/)
-      assert.match(html, /Synthetic authoritative line/)
+      if (['bw_print','colored_print','book_binding'].includes(service)) {
+        assert.match(html, /Your order cost will appear here/)
+        assert.doesNotMatch(html, /Synthetic authoritative line/)
+      } else assert.match(html, /Synthetic authoritative line/)
     })
   }
 }

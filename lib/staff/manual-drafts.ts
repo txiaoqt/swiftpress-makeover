@@ -109,7 +109,20 @@ export async function createManualDraft(serviceCode: unknown, requestId: unknown
     p_creation_request_id: requestId,
   })
   if (error) {
-    if (error.code === 'PT409') throw new Error('The branch, service, or request is no longer eligible. Refresh and review the draft list.')
+    if (error.code === 'PT409') {
+      switch (error.message) {
+        case 'Manual ordering is unavailable outside branch operating hours':
+          throw new Error('Manual orders can only be created during branch operating hours.')
+        case 'Manual service is unavailable':
+          throw new Error('This service is currently unavailable for walk-in orders.')
+        case 'Creation request identity was reused with different meaning':
+          throw new Error('This request conflicts with an existing draft. Review active drafts.')
+        case 'Manual creation result is unavailable; reconcile the same request identity':
+          throw new Error('Creation could not be confirmed. Retry or review active drafts.')
+        default:
+          throw new Error('Manual order is currently unavailable. Refresh and review active drafts.')
+      }
+    }
     throw new Error('Manual creation result is uncertain. Retry with the same request identity or review active drafts.')
   }
   if (!isManualDraftId(data)) throw new Error('Manual creation result is uncertain. Retry with the same request identity or review active drafts.')

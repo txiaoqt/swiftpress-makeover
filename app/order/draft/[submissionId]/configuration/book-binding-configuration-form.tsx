@@ -80,6 +80,7 @@ export function BookBindingConfigurationForm({
     const current = Number(quantity)
     const next = Number.isSafeInteger(current) ? Math.min(2147483647, Math.max(1, current + delta)) : 1
     setQuantity(String(next))
+    unified?.stage?.({ copies: String(next) })
     setFieldErrors((errors) => ({ ...errors, quantity: undefined }))
     resetOperationFeedback()
   }
@@ -196,6 +197,7 @@ export function BookBindingConfigurationForm({
                       checked={paperSize === option.value}
                       onChange={() => {
                         setPaperSize(option.value)
+                        unified?.stage?.({ paperSize: option.value })
                         setFieldErrors((errors) => ({ ...errors, paper_size: undefined }))
                         resetOperationFeedback()
                       }}
@@ -221,6 +223,7 @@ export function BookBindingConfigurationForm({
                 value={titleLineCount}
                 onChange={(event) => {
                   setTitleLineCount(event.target.value)
+                  unified?.stage?.({ titleLines: event.target.value })
                   setFieldErrors((errors) => ({ ...errors, book_title_line_count: undefined }))
                   resetOperationFeedback()
                 }}
@@ -246,7 +249,7 @@ export function BookBindingConfigurationForm({
 
                   aria-invalid={Boolean(fieldErrors.quantity)}
                   aria-describedby={fieldErrors.quantity ? 'quantity-error' : undefined}
-                  className="min-h-12 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60" onValueChange={value => { setQuantity(value); setFieldErrors((errors) => ({ ...errors, quantity: undefined })); resetOperationFeedback() }} />
+                  className="min-h-12 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center font-semibold text-slate-950 outline-none focus-visible:z-10 focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60" onValueChange={value => { setQuantity(value); unified?.stage?.({ copies: value }); setFieldErrors((errors) => ({ ...errors, quantity: undefined })); resetOperationFeedback() }} />
                 <button type="button" onClick={() => changeQuantity(1)} disabled={isSaving} aria-label="Increase copies" className="flex size-12 shrink-0 items-center justify-center rounded-r-lg border border-slate-300 bg-white text-2xl font-semibold text-[#243b81] outline-none transition hover:bg-slate-50 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">+</button>
               </div>
               {fieldErrors.quantity ? <p id="quantity-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.quantity}</p> : null}
@@ -263,6 +266,7 @@ export function BookBindingConfigurationForm({
                 value={nameCount}
                 onChange={(event) => {
                   setNameCount(event.target.value)
+                  unified?.stage?.({ names: event.target.value })
                   setFieldErrors((errors) => ({ ...errors, book_name_count: undefined }))
                   resetOperationFeedback()
                 }}

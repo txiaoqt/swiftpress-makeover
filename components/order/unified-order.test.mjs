@@ -96,8 +96,8 @@ for (const service of ['bw_print', 'colored_print', 'book_binding', 'photo_print
     const { load } = fixtureLoader(data)
     const Form = load('components/staff/manual-configuration-form.tsx').ManualConfigurationForm
     const html = renderToStaticMarkup(React.createElement(Form, { configuration: { ...data.configuration, finishing_availability: null }, pages: [{ file_id: id(2), page_number: 1, is_blank: false }], onSaved() {}, onBack() {}, onPendingChange() {}, onDirty() {} }))
-    assert.match(html, /Update Itemized Cost/)
-    assert.match(html, service === 'photo_print' ? /Photo option/ : /Paper size/)
+    assert.match(html, />Save<\/button>/)
+    assert.match(html, service === 'photo_print' ? /Photo option/ : /Paper Size/)
     assert.doesNotMatch(html, /Print Sides|pages-to-print/)
   })
 }
@@ -114,7 +114,10 @@ for (const role of ['registered', 'guest']) {
   test(`${role}: a quotation for a different file set fails closed`, async () => {
     const data = fixture()
     data.quote.files = [{ ...data.file, id: id(99) }]
-    await assert.rejects(renderDraft(role, data), /inconsistent.*quotation/i)
+    const { html } = await renderDraft(role, data)
+    assert.match(html, /Refresh order/)
+    assert.doesNotMatch(html, /Synthetic authoritative line/)
+    assert.match(html, role === 'guest' ? /<fieldset disabled="">[\s\S]*Proceed to Payment/ : /disabled=""[^>]*>Proceed to Payment/)
   })
   test(`${role}: inconsistent supplied line totals fail closed`, async () => {
     const data = fixture()
@@ -268,16 +271,16 @@ test('typing cancels the initial automatic save and debounces to one valid submi
   } finally { globalThis.setTimeout = oldSet; globalThis.clearTimeout = oldClear }
 })
 
-test('registered B&W validation handoff checks the fresh file set and offers a usable Retry action', () => {
+test('registered all-AFA validation handoff checks the fresh file set and offers a usable Retry action', () => {
   const source = readFileSync(resolve(root, 'app/order/draft/[submissionId]/registered-customer-file-upload.tsx'), 'utf8')
-  assert.match(source, /bwValidated = unified && context\.service_code === 'bw_print' && result\.status === 'valid'/)
-  assert.match(source, /startBwAnalysisAfterValidationRef\.current\?\.\(\)/)
+  assert.match(source, /documentValidated = unified && isUnifiedDocumentService\(context\.service_code\) && result\.status === 'valid'/)
+  assert.match(source, /startDocumentAnalysisAfterValidationRef\.current\?\.\(\)/)
   assert.match(source, /get_registered_customer_upload_context/)
-  assert.match(source, /startUnifiedBwAnalysis\(fresh\.files\)/)
+  assert.match(source, /startUnifiedDocumentAnalysis\(fresh\.files\)/)
   assert.match(source, /statusMessage\.includes\('Retry analysis'\)/)
 })
 
-for (const role of ['registered', 'guest']) test(`${role}: automatic analysis starts once, preserves uncertain remounts and admits a later file set`, async () => {
+for (const role of ['registered', 'guest']) for (const service of ['bw_print', 'colored_print', 'book_binding']) test(`${role} ${service}: automatic analysis starts once, preserves uncertain remounts and admits a later file set`, async () => {
   const oldWindow = globalThis.window
   const entries = new Map()
   globalThis.window = { sessionStorage: { getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value), removeItem: key => entries.delete(key) }, requestAnimationFrame: callback => callback(), setTimeout, clearTimeout }
@@ -299,10 +302,10 @@ for (const role of ['registered', 'guest']) test(`${role}: automatic analysis st
       [resolve(root, 'lib/guest/guest-analysis-observation.ts')]: { createGuestAnalysisObserver: options => { observer = options; return { start() {}, stop() {} } } },
       [resolve(root, role === 'registered' ? 'app/order/draft/[submissionId]/analysis-actions.ts' : 'app/guest/order/draft/[submissionId]/analysis-actions.ts')]: serviceActions,
     }
-    const { load } = fixtureLoader(fixture(), { react: mockReact, reactFile: uploader.split('/').at(-1), modules })
+    const { load } = fixtureLoader(fixture(service), { react: mockReact, reactFile: uploader.split('/').at(-1), modules })
     const Component = load(uploader)[role === 'registered' ? 'RegisteredCustomerFileUpload' : 'GuestFileUpload']
-    const context = fixture().context
-    const render = () => { cursor = 0; effects = []; Component({ context, unified: true, serviceCode: 'bw_print', canProceedToAnalysis: true, photoReady: false }); effects.at(-1)() }
+    const context = fixture(service).context
+    const render = () => { cursor = 0; effects = []; Component({ context, unified: true, serviceCode: service, canProceedToAnalysis: true, photoReady: false }); effects.at(-1)() }
     const idle = () => role === 'registered' ? observer.onStatus({ submission_id: id(1), files: context.files.map(file => ({ file_id: file.id, analysis: null })) }) : observer.onState('idle')
     render(); idle(); idle()
     await new Promise(resolve => setImmediate(resolve))
@@ -744,4 +747,28 @@ for (const actorCase of [
         .removeCustomerDraftFile(actorCase.actor, id(1), id(2)), expectedResult)
     })
   }
+}
+
+for (const role of ['registered', 'guest']) {
+  for (const [service, message] of [
+    ['bw_print', 'SwiftPress B&W analysis is incomplete'],
+    ['colored_print', 'SwiftPress Colored analysis is incomplete'],
+    ['book_binding', 'SwiftPress Book Binding analysis is incomplete'],
+  ]) test(`${role} ${service}: late incomplete analysis keeps uploader and payment safely blocked`, async () => {
+    const data = fixture(service)
+    const { html, calls } = await renderDraft(role, data, {
+      rpc: name => name.endsWith('_configuration') ? { data: null, error: { code: '55000', message } } : undefined,
+    })
+    assert.match(html, /Add files/)
+    assert.match(html, /Refresh order/)
+    assert.match(html, /Your order cost will appear here/)
+    assert.doesNotMatch(html, /Synthetic authoritative line/)
+    assert.ok(!calls.some(name => name.endsWith('_cost_preview')))
+    assert.match(html, role === 'guest' ? /<fieldset disabled="">[\s\S]*Proceed to Payment/ : /disabled=""[^>]*>Proceed to Payment/)
+  })
+  test(`${role}: protected authorization failure is not treated as an analysis race`, async () => {
+    await assert.rejects(renderDraft(role, fixture('bw_print'), {
+      rpc: name => name.endsWith('_configuration') ? { data: null, error: { code: '42501', message: 'permission denied' } } : undefined,
+    }), /could not load/i)
+  })
 }

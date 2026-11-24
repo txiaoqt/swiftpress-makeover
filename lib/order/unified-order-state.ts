@@ -1,6 +1,16 @@
 import type { PhotoConfiguration, PhotoCostPreview, PhotoMode, PhotoMaterial, PhotoAddOnCode } from './registered-customer-photo-print'
 import type { TarpaulinCatalog, TarpaulinCost, TarpaulinSelection } from './registered-customer-tarpaulin'
 
+/** Only the three document services require AFA in unified customer ordering. */
+export function isUnifiedDocumentService(service: string): boolean {
+  return service === 'bw_print' || service === 'colored_print' || service === 'book_binding'
+}
+
+/** A protected configuration RPC can legitimately see a newly admitted file. */
+export function isUnifiedAnalysisIncomplete(error: { code?: string; message?: string } | null | undefined): boolean {
+  return error?.code === '55000' && ['SwiftPress B&W analysis is incomplete', 'SwiftPress Colored analysis is incomplete', 'SwiftPress Book Binding analysis is incomplete'].includes(error.message ?? '')
+}
+
 /** Frontend identities only. Never persist credentials, files or quotations. */
 export function unifiedFileSetKey(files: ReadonlyArray<{ id: string }>): string {
   return JSON.stringify(files.map(file => file.id).sort())

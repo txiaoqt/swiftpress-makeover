@@ -1,9 +1,9 @@
 
 import { randomUUID } from 'node:crypto'
 import { readRegisteredCustomerPaymentState } from './payment/actions'
-import { UnifiedOrderWorkflow, UnifiedAutoConfiguration, UnifiedPendingPreferences, UnifiedOrderCost } from '../../../../components/order/unified-order-workflow'
+import { UnifiedOrderWorkflow, UnifiedAutoConfiguration, UnifiedPendingPreferences, UnifiedOrderCost, UnifiedDraftReadRecovery } from '../../../../components/order/unified-order-workflow'
 import { UnifiedOrderSection } from '../../../../components/order/unified-order-section'
-import { unifiedFileSetKey, unifiedQuoteMatchesConfiguration, unifiedPhotoAuthority, unifiedTarpaulinAuthority } from '../../../../lib/order/unified-order-state'
+import { unifiedFileSetKey, unifiedQuoteMatchesConfiguration, unifiedPhotoAuthority, unifiedTarpaulinAuthority, isUnifiedAnalysisIncomplete } from '../../../../lib/order/unified-order-state'
 import { registeredCustomerAnalysisObservationState } from '../../../../lib/order/registered-customer-analysis-observation'
 import { parseRegisteredCustomerAnalysisStatus } from '../../../../lib/order/registered-customer-analysis-status'
 import { parseBwPrintConfiguration, parseBwAnalysisResults, parseBwCostPreview } from '../../../../lib/order/registered-customer-bw-print'
@@ -238,21 +238,32 @@ export default async function DraftUploadPage({
   const status = statusResult && !statusResult.error ? parseRegisteredCustomerAnalysisStatus(statusResult.data) : null
   const sameFiles = (ids: string[]) => unifiedFileSetKey(ids.map(id => ({ id }))) === unifiedFileSetKey(context.files)
   const analyzed = !!status && status.submission_id === submissionId && sameFiles(status.files.map(file => file.file_id)) && status.files.every(file => file.analysis?.status === 'completed')
-  const ready = validFiles && (!documentService || analyzed)
+  let ready = validFiles && (!documentService || analyzed)
+  let deferredConfiguration = false
   let form = null
   let quote = null
   let currentConfiguration: unknown = null
-  if (ready) {
+  configurationRead: if (ready) {
     const code = context.service_code
     const configurationRpc = code === 'tarpaulin_printing' ? 'get_registered_customer_tarpaulin_configuration' : `get_registered_customer_${code}_configuration`
     const configurationResult = code === 'photo_print' ? photoConfiguration! : await supabase.rpc(configurationRpc, args)
+    // A later protected read can observe an additional file before its AFA completes.
+    if (documentService && isUnifiedAnalysisIncomplete(configurationResult.error)) {
+      deferredConfiguration = true
+      break configurationRead
+    }
     if (configurationResult.error) throw new Error('SwiftPress could not load the authoritative configuration.')
     currentConfiguration = configurationResult.data
     if (code === 'bw_print' || code === 'colored_print') {
       const configuration = code === 'bw_print' ? parseBwPrintConfiguration(configurationResult.data) : parseColoredPrintConfiguration(configurationResult.data)
       const analysisResult = await supabase.rpc(`get_registered_customer_${code}_analysis_results`, args)
       const analysis = analysisResult.error ? null : code === 'bw_print' ? parseBwAnalysisResults(analysisResult.data) : parseColoredAnalysisResults(analysisResult.data)
-      if (!configuration || configuration.submission_id !== submissionId || !sameFiles(configuration.files.map(file => file.id)) || !analysis || analysis.submission_id !== submissionId || !sameFiles(analysis.files.map(file => file.file_id))) throw new Error('SwiftPress could not verify current printing preferences.')
+      if (isUnifiedAnalysisIncomplete(analysisResult.error)) { deferredConfiguration = true; break configurationRead }
+      if (!configuration || configuration.submission_id !== submissionId || !analysis || analysis.submission_id !== submissionId) throw new Error('SwiftPress could not verify current printing preferences.')
+      if (!sameFiles(configuration.files.map(file => file.id)) || !sameFiles(analysis.files.map(file => file.file_id))) {
+        deferredConfiguration = true
+        break configurationRead
+      }
       const blankPageKeys = analysis.files.flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
       const printablePageKeys = analysis.files.flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => !page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
       form = <BwPrintConfigurationForm key={JSON.stringify(configuration)} initialConfiguration={configuration} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} />
@@ -268,9 +279,15 @@ export default async function DraftUploadPage({
       form = <TarpaulinConfigurationForm catalog={catalog} fileId={context.files[0]?.id ?? null} />
     }
     const previewResult = await supabase.rpc(code === 'tarpaulin_printing' ? 'get_registered_customer_tarpaulin_cost_preview' : `get_registered_customer_${code}_cost_preview`, args)
+    if (documentService && isUnifiedAnalysisIncomplete(previewResult.error)) { deferredConfiguration = true; break configurationRead }
     if (!previewResult.error) {
       quote = code === 'bw_print' ? parseBwCostPreview(previewResult.data) : code === 'colored_print' ? parseColoredCostPreview(previewResult.data) : code === 'book_binding' ? parseBookBindingCostPreview(previewResult.data) : code === 'photo_print' ? parsePhotoCostPreview(previewResult.data) : parseTarpaulinCost(previewResult.data)
-      if (!quote || quote.submission_id !== submissionId || quote.service.code !== code || !sameFiles(quote.files.map(file => 'id' in file ? file.id : file.file_id))) throw new Error('SwiftPress received an inconsistent quotation.')
+      if (!quote || quote.submission_id !== submissionId || quote.service.code !== code) throw new Error('SwiftPress received an inconsistent quotation.')
+      if (!sameFiles(quote.files.map(file => 'id' in file ? file.id : file.file_id))) {
+        if (!documentService) throw new Error('SwiftPress received an inconsistent quotation.')
+        deferredConfiguration = true
+        break configurationRead
+      }
       if (!unifiedQuoteMatchesConfiguration(currentConfiguration, quote) || quote.branch.id !== context.branch_id) throw new Error('Preferences and quotation changed while loading. Refresh this draft.')
       if (quote.is_locked || quote.status === 'payment_pending') redirect(`/order/draft/${submissionId}/payment`)
       // Check supplied line totals, without deriving prices from browser rates.
@@ -278,6 +295,12 @@ export default async function DraftUploadPage({
       const lines = quote.cost_items.map(item => amountCentavos(item.line_amount))
       if (total === null || lines.some(line => line === null) || lines.reduce<number>((sum, line) => sum + (line ?? 0), 0) !== total) throw new Error('SwiftPress received inconsistent quotation totals.')
     }
+  }
+  if (deferredConfiguration) {
+    ready = false
+    form = null
+    quote = null
+    currentConfiguration = null
   }
   const pageCosts = quote && (context.service_code === 'bw_print' || context.service_code === 'colored_print') ? consolidateCustomerPageCosts(quote) : { state: 'legacy' as const }
   if (pageCosts.state === 'invalid') throw new Error('SwiftPress received inconsistent page costs.')
@@ -295,7 +318,7 @@ export default async function DraftUploadPage({
         </nav>
         <header className="mb-6 text-center"><p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-600">{serviceResult.data.display_name.trim()}</p><h1 className="mt-1.5 text-[27px] font-bold tracking-tight text-[#19285f] sm:text-[34px]">Order Setup</h1><p className="mt-1.5 text-[15px] leading-6 text-slate-600">Add your files and choose your printing options.</p></header>
         <UnifiedOrderWorkflow key={`${submissionId}:${context.service_code}`} revision={randomUUID()} photo={context.service_code === 'photo_print' ? unifiedPhotoAuthority(context.branch_id, parsedPhotoConfiguration!, ready ? quote as PhotoCostPreview | null : null) : undefined} tarpaulin={tarpaulinCatalog ? unifiedTarpaulinAuthority(context.branch_id, tarpaulinCatalog, quote as ReturnType<typeof parseTarpaulinCost>, context.files) : undefined}>
-          <RegisteredCustomerFileUpload key={`${context.file_count}:${context.next_storage_object_name ?? 'full'}`} context={context} unified initialAnalysisState={status ? registeredCustomerAnalysisObservationState(status) : 'idle'} analysisFiles={status?.files} cardHeader={(                <div key="printing-branch" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <RegisteredCustomerFileUpload key={`${documentService ? unifiedFileSetKey(context.files) : context.file_count}:${context.next_storage_object_name ?? 'full'}`} context={context} unified initialAnalysisState={status ? registeredCustomerAnalysisObservationState(status) : 'idle'} analysisFiles={status?.files} cardHeader={(                <div key="printing-branch" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Printing branch
@@ -338,6 +361,7 @@ export default async function DraftUploadPage({
                   )}
                 </div>
               </div>)} cardFooter={null} cancelAction={null} />
+          {deferredConfiguration ? <UnifiedDraftReadRecovery /> : null}
           {form ? <UnifiedOrderSection step={2} title={context.service_code === 'photo_print' ? 'Photo Print Preferences' : context.service_code === 'tarpaulin_printing' ? 'Tarpaulin Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={context.service_code === 'photo_print' ? 'photo' : 'ready'} explicitSave={documentService}>{form}</UnifiedAutoConfiguration></UnifiedOrderSection> : documentService ? <UnifiedPendingPreferences service={context.service_code} /> : context.service_code === 'photo_print' ? <UnifiedOrderSection step={2} title="Photo Print Preferences" description="Configure your package or loose prints while the image is validated."><UnifiedAutoConfiguration key="photo"><PhotoPrintSetup configuration={parsedPhotoConfiguration!} showPricing={branding!.show_pricing} /></UnifiedAutoConfiguration></UnifiedOrderSection> : <UnifiedOrderSection step={2} title="Tarpaulin Preferences" description="Choose your tarpaulin options after adding a file."><p className="text-sm text-slate-600">Add and validate your artwork to load the current options.</p></UnifiedOrderSection>}
           {validFiles ? <details className="mt-[18px] min-w-0 rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer font-semibold text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-600">Preview your print-ready files</summary>{context.files.map(file => <div key={file.id}>{context.service_code === 'tarpaulin_printing' && ['png', 'jpg', 'jpeg'].includes(file.extension) ? <SecureArtifactPreview fileId={file.id} fileName={file.original_file_name} mimeType={file.mime_type} centeredOpenAction /> : context.service_code !== 'photo_print' ? <CanonicalPdfPreview fileId={file.id} fileName={file.original_file_name} /> : <p className="break-words py-3 text-sm">{file.original_file_name}</p>}</div>)}</details> : null}
           <UnifiedOrderCost payable={ready && !!quote} submissionId={submissionId} service={context.service_code}>

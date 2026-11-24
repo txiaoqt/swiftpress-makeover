@@ -6,10 +6,10 @@ import { createAdminClient } from '../../../../../lib/supabase/admin'
 import { createClient } from '../../../../../lib/supabase/server'
 import { guestServiceLabel } from '../../../../../lib/guest/presentation'
 import { randomUUID } from 'node:crypto'
-import { UnifiedOrderWorkflow, UnifiedAutoConfiguration, UnifiedPendingPreferences, UnifiedOrderCost } from '../../../../../components/order/unified-order-workflow'
+import { UnifiedOrderWorkflow, UnifiedAutoConfiguration, UnifiedPendingPreferences, UnifiedOrderCost, UnifiedDraftReadRecovery } from '../../../../../components/order/unified-order-workflow'
 import { UnifiedOrderSection } from '../../../../../components/order/unified-order-section'
 import { UnifiedGuestProceed } from '../../../../../components/order/unified-guest-proceed'
-import { unifiedFileSetKey, unifiedQuoteMatchesConfiguration, unifiedPhotoAuthority } from '../../../../../lib/order/unified-order-state'
+import { unifiedFileSetKey, unifiedQuoteMatchesConfiguration, unifiedPhotoAuthority, isUnifiedAnalysisIncomplete } from '../../../../../lib/order/unified-order-state'
 import { readGuestAnalysisOverview } from '../../../../../lib/guest/guest-analysis-overview'
 import { parseRegisteredCustomerBookBindingConfiguration } from '../../../../../lib/order/registered-customer-book-binding-configuration'
 import { parseBwPrintConfiguration, parseBwAnalysisResults, parseBwCostPreview } from '../../../../../lib/order/registered-customer-bw-print'
@@ -82,13 +82,19 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
   const overview = analysisReady ? await readGuestAnalysisOverview(credentials, submissionId, admin) : null
   if (overview?.errorCode === '28000') redirect('/guest/session-ended')
   const completed = !!overview?.results && overview.results.submission_id === submissionId && overview.results.service_code === service && overview.results.state === 'completed' && sameFiles(overview.results.files.map(file => file.file_id))
-  const ready = photoReady || completed
+  let ready = photoReady || completed
+  let deferredConfiguration = false
   let form = null
   let quote = null
   let currentConfiguration: unknown = null
-  if (ready || service === 'photo_print') {
+  configurationRead: if (ready || service === 'photo_print') {
     const result = await admin.rpc(`get_guest_${service}_configuration`, args)
     if (result.error?.code === '28000') redirect('/guest/session-ended')
+    // A later protected read can observe an additional file before its AFA completes.
+    if (documentService && isUnifiedAnalysisIncomplete(result.error)) {
+      deferredConfiguration = true
+      break configurationRead
+    }
     if (result.error) throw new Error('SwiftPress could not load Guest preferences.')
     currentConfiguration = result.data
     if (service === 'bw_print' || service === 'colored_print') {
@@ -96,7 +102,12 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
       const response = await admin.rpc(`get_guest_${service}_analysis_results`, args)
       if (response.error?.code === '28000') redirect('/guest/session-ended')
       const analysis = response.error ? null : service === 'bw_print' ? parseBwAnalysisResults(response.data) : parseColoredAnalysisResults(response.data)
-      if (!configuration || configuration.submission_id !== submissionId || !sameFiles(configuration.files.map(file => file.id)) || !analysis || analysis.submission_id !== submissionId || !sameFiles(analysis.files.map(file => file.file_id))) throw new Error('SwiftPress could not verify Guest printing preferences.')
+      if (isUnifiedAnalysisIncomplete(response.error)) { deferredConfiguration = true; break configurationRead }
+      if (!configuration || configuration.submission_id !== submissionId || !analysis || analysis.submission_id !== submissionId) throw new Error('SwiftPress could not verify Guest printing preferences.')
+      if (!sameFiles(configuration.files.map(file => file.id)) || !sameFiles(analysis.files.map(file => file.file_id))) {
+        deferredConfiguration = true
+        break configurationRead
+      }
       const blankPageKeys = analysis.files.flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
       const printablePageKeys = analysis.files.flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => !page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
       form = service === 'bw_print' ? <GuestBwPrintForm configuration={configuration as ReturnType<typeof parseBwPrintConfiguration> & {}} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} /> : <GuestColoredPrintForm configuration={configuration as ReturnType<typeof parseColoredPrintConfiguration> & {}} printablePageKeys={printablePageKeys} />
@@ -113,9 +124,15 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
     if (ready) {
       const preview = await admin.rpc(`get_guest_${service}_cost_preview`, args)
       if (preview.error?.code === '28000') redirect('/guest/session-ended')
+      if (documentService && isUnifiedAnalysisIncomplete(preview.error)) { deferredConfiguration = true; break configurationRead }
       if (!preview.error) {
         quote = service === 'bw_print' ? parseBwCostPreview(preview.data) : service === 'colored_print' ? parseColoredCostPreview(preview.data) : service === 'photo_print' ? parsePhotoCostPreview(preview.data) : parseBookBindingCostPreview(preview.data)
-        if (!quote || quote.submission_id !== submissionId || quote.service.code !== service || !sameFiles(quote.files.map(file => file.id))) throw new Error('SwiftPress received an inconsistent Guest quotation.')
+        if (!quote || quote.submission_id !== submissionId || quote.service.code !== service) throw new Error('SwiftPress received an inconsistent Guest quotation.')
+        if (!sameFiles(quote.files.map(file => file.id))) {
+          if (!documentService) throw new Error('SwiftPress received an inconsistent Guest quotation.')
+          deferredConfiguration = true
+          break configurationRead
+        }
         if (!unifiedQuoteMatchesConfiguration(currentConfiguration, quote) || quote.branch.id !== submission.branch_id) throw new Error('Guest preferences and quotation changed while loading. Refresh this draft.')
         if (quote.is_locked || quote.status === 'payment_pending') redirect(`/guest/order/draft/${submissionId}/payment`)
         const total = amountCentavos(quote.total_amount)
@@ -123,6 +140,12 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
         if (total === null || lines.some(line => line === null) || lines.reduce<number>((sum,line) => sum + (line ?? 0), 0) !== total) throw new Error('SwiftPress received inconsistent Guest totals.')
       }
     }
+  }
+  if (deferredConfiguration) {
+    ready = false
+    form = null
+    quote = null
+    currentConfiguration = null
   }
   const pageCosts = quote && ['bw_print', 'colored_print'].includes(service) ? consolidateCustomerPageCosts(quote) : { state: 'legacy' as const }
   if (pageCosts.state === 'invalid') throw new Error('SwiftPress received inconsistent Guest page costs.')
@@ -135,7 +158,8 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
     <header className="mb-6 text-center"><p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-600">{title}</p><h1 id="guest-draft-heading" className="mt-1.5 text-[27px] font-bold tracking-tight text-[#19285f] sm:text-[34px]">Order Setup</h1><p className="mt-1.5 text-[15px] leading-6 text-slate-600">Add your files and choose your printing options.</p></header>
     <section className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm" aria-label="Printing branch"><div><p className="text-[11px] font-bold uppercase tracking-[0.13em] text-slate-500">Printing branch</p><p className="mt-1 font-bold text-[#19285f]">{guestBranch.name}</p><p className="mt-1 text-sm text-slate-600">Fixed to this Guest QR session</p></div><span className="shrink-0 rounded-full bg-[#eaf0ff] px-3 py-1.5 text-xs font-bold text-[#315fdc]">Fixed branch</span></section>
     <UnifiedOrderWorkflow key={`${submissionId}:${service}`} revision={randomUUID()} photo={photoAuthority}>
-      <GuestFileUpload context={uploadContext} unified exclusiveUploads={process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true'} serviceCode={service} canProceedToAnalysis={analysisReady} photoReady={photoReady} cancelAction={null} />
+      <GuestFileUpload key={documentService ? unifiedFileSetKey(uploadContext.files) : submissionId} context={uploadContext} unified exclusiveUploads={process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true'} serviceCode={service} canProceedToAnalysis={analysisReady} photoReady={photoReady} cancelAction={null} />
+      {deferredConfiguration ? <UnifiedDraftReadRecovery /> : null}
       {form ? <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={service === 'photo_print' ? 'photo' : ready ? 'ready' : 'pending'} explicitSave={documentService}><div className="[&_section]:mt-0 [&_section]:border-0 [&_section]:p-0 [&_section]:shadow-none [&_form]:mt-0">{form}</div></UnifiedAutoConfiguration></UnifiedOrderSection> : <UnifiedPendingPreferences service={service} />}
       {ready && documentService ? <details className="mt-[18px] rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer font-semibold text-[#19285f]">Preview your print-ready files</summary><GuestCanonicalPreview files={uploadContext.files} /></details> : null}
       <UnifiedOrderCost payable={ready && !!quote} submissionId={submissionId} service={service} action={<UnifiedGuestProceed submissionId={submissionId} service={service} />}>

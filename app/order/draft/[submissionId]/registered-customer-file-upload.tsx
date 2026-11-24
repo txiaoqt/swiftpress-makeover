@@ -9,7 +9,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from 'react'
-import { claimUnifiedAnalysis, unifiedAnalysisAttemptKey, unifiedFileSetKey } from '../../../../lib/order/unified-order-state'
+import { claimUnifiedAnalysis, unifiedAnalysisAttemptKey, unifiedFileSetKey, isUnifiedDocumentService } from '../../../../lib/order/unified-order-state'
 import { useAnalysisDispatchRecovery } from '../../../../lib/order/use-analysis-dispatch-recovery'
 import { useRouter } from 'next/navigation'
 import { notifyPhotoFileChange } from '../../../../lib/order/photo-file-events'
@@ -28,7 +28,7 @@ import {
   registeredCustomerAnalysisObservationState,
   type RegisteredCustomerAnalysisObservationState,
 } from '../../../../lib/order/registered-customer-analysis-observation'
-import { observeRegisteredCustomerAnalysis } from '../../../../lib/order/registered-customer-analysis-status'
+import { observeRegisteredCustomerAnalysis, parseRegisteredCustomerAnalysisStatus } from '../../../../lib/order/registered-customer-analysis-status'
 import {
   formatBytes,
   canContinueToTarpaulinConfiguration,
@@ -120,7 +120,7 @@ export function RegisteredCustomerFileUpload({
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
   const autoAnalysisAttempt = useRef('')
-  const startBwAnalysisAfterValidationRef = useRef<(() => Promise<void>) | null>(null)
+  const startDocumentAnalysisAfterValidationRef = useRef<(() => Promise<void>) | null>(null)
   useRegisteredDraftLifecycle()
   const writeTrackingEnabled = useRegisteredDraftWriteTracking()
   const exclusiveWritesEnabled = useRegisteredDraftExclusiveWrites()
@@ -250,13 +250,13 @@ export function RegisteredCustomerFileUpload({
           isCanonicalReconciliation ? 'recovering' : 'validating',
         )
 
-        let bwValidated = false
+        let documentValidated = false
         try {
           const result = await requestRegisteredCustomerFileValidation(
             context.submission_id,
             fileId,
           )
-          bwValidated = unified && context.service_code === 'bw_print' && result.status === 'valid'
+          documentValidated = unified && isUnifiedDocumentService(context.service_code) && result.status === 'valid'
           if (
             result.status === 'valid' &&
             isTarpaulinDirectImage
@@ -275,10 +275,10 @@ export function RegisteredCustomerFileUpload({
           operationInFlightRef.current =
             false
           setOperationState('idle')
-          // Read the fresh validated B&W file set and queue analysis before
+          // Read the fresh validated document file set and queue analysis before
           // the refresh can unmount this upload component.
-          if (bwValidated) {
-            try { await startBwAnalysisAfterValidationRef.current?.() } catch {
+          if (documentValidated) {
+            try { await startDocumentAnalysisAfterValidationRef.current?.() } catch {
               setStatusMessage('Automatic analysis is unavailable. Select Retry analysis to continue.')
             }
           }
@@ -855,8 +855,8 @@ export function RegisteredCustomerFileUpload({
     validateRegisteredFile,
   ])
 
-  const startUnifiedBwAnalysis = useCallback((files: ReadonlyArray<{ id: string }>) => {
-    if (!unified || context.service_code !== 'bw_print' || files.length === 0) return
+  const startUnifiedDocumentAnalysis = useCallback((files: ReadonlyArray<{ id: string }>) => {
+    if (!unified || !supportsAnalysis || files.length === 0 || proceedInFlightRef.current || operationInFlightRef.current) return
     const key = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(files))
     if (autoAnalysisAttempt.current === key) return
     autoAnalysisAttempt.current = key
@@ -869,29 +869,34 @@ export function RegisteredCustomerFileUpload({
     } catch {
       queueMicrotask(() => setStatusMessage('Automatic analysis is unavailable. Select Retry analysis to continue.'))
     }
-  }, [unified, context.service_code, context.submission_id, proceedToAnalysis])
+  }, [unified, supportsAnalysis, context.service_code, context.submission_id, proceedToAnalysis])
 
   useEffect(() => {
-    startBwAnalysisAfterValidationRef.current = async () => {
-      if (!unified || context.service_code !== 'bw_print') return
+    startDocumentAnalysisAfterValidationRef.current = async () => {
+      if (!unified || !supportsAnalysis) return
       const { data, error } = await createClient().rpc('get_registered_customer_upload_context', {
         p_submission_id: context.submission_id,
       })
       const fresh = error ? null : parseRegisteredCustomerUploadContext(data, context.submission_id)
       if (!fresh || fresh.pending_removals.length > 0 || fresh.files.length === 0 ||
           fresh.files.some(file => file.validation_status !== 'valid')) return
-      startUnifiedBwAnalysis(fresh.files)
+      const analysis = await createClient().rpc('get_registered_customer_file_analysis_status', {
+        p_submission_id: context.submission_id,
+      })
+      const status = analysis.error ? null : parseRegisteredCustomerAnalysisStatus(analysis.data)
+      if (!status || status.submission_id !== context.submission_id || unifiedFileSetKey(status.files.map(file => ({ id: file.file_id }))) !== unifiedFileSetKey(fresh.files) || registeredCustomerAnalysisObservationState(status) !== 'idle') return
+      startUnifiedDocumentAnalysis(fresh.files)
     }
-    return () => { startBwAnalysisAfterValidationRef.current = null }
-  }, [unified, context.service_code, context.submission_id, startUnifiedBwAnalysis])
+    return () => { startDocumentAnalysisAfterValidationRef.current = null }
+  }, [unified, supportsAnalysis, context.service_code, context.submission_id, startUnifiedDocumentAnalysis])
 
-  // B&W-only: verified valid file set triggers analysis automatically.
+  // Every AFA service: verified valid file set triggers analysis automatically.
   useEffect(() => {
-    if (!unified || context.service_code !== 'bw_print' || !canObserveAnalysis ||
+    if (!unified || !supportsAnalysis || !canObserveAnalysis ||
         removalBlocks || operationInFlightRef.current || analysisObservationState !== 'idle') return
-    startUnifiedBwAnalysis(context.files)
-  }, [unified, context.service_code, context.files, canObserveAnalysis,
-      removalBlocks, analysisObservationState, startUnifiedBwAnalysis])
+    startUnifiedDocumentAnalysis(context.files)
+  }, [unified, supportsAnalysis, context.files, canObserveAnalysis,
+      removalBlocks, analysisObservationState, startUnifiedDocumentAnalysis])
 
   useEffect(() => {
     if (!canObserveAnalysis) {
@@ -930,9 +935,17 @@ export function RegisteredCustomerFileUpload({
       },
       onStatus: (results) => {
         if (analysisNavigationStartedRef.current) return false
+        // A different live file set must not complete or dispatch the old projection.
+        if (unified && unifiedFileSetKey(results.files.map(file => ({ id: file.file_id }))) !== unifiedFileSetKey(context.files)) {
+          if (operationInFlightRef.current) return true
+          analysisNavigationStartedRef.current = true
+          router.refresh()
+          return false
+        }
         const nextState = registeredCustomerAnalysisObservationState(results)
 
         if (nextState === 'idle') {
+          if (unified && (proceedInFlightRef.current || operationInFlightRef.current)) return true
           analysisCycleArmedRef.current = false
           consumeRegisteredCustomerAnalysisCycle(
             context.submission_id,
@@ -941,7 +954,7 @@ export function RegisteredCustomerFileUpload({
           setIsProceeding(false)
           if (unified && !removalBlocks && !operationInFlightRef.current &&
               unifiedFileSetKey(results.files.map(file => ({ id: file.file_id }))) === unifiedFileSetKey(context.files)) {
-            startUnifiedBwAnalysis(context.files)
+            startUnifiedDocumentAnalysis(context.files)
           }
           return false
         }
@@ -1013,7 +1026,7 @@ export function RegisteredCustomerFileUpload({
   }, [
     analysisObservationCycle,
     proceedToAnalysis,
-    startUnifiedBwAnalysis,
+    startUnifiedDocumentAnalysis,
     canObserveAnalysis,
     unified,
     context.files,

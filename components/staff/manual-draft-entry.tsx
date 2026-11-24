@@ -2,7 +2,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition } from 'react'
 
 import {
@@ -32,7 +31,6 @@ export function ManualDraftEntry({
   nextCursor,
   branchId,
 }: ManualDraftWorkspace & { branchId: string }) {
-  const router = useRouter()
 
   const [service, setService] = useState<ManualService>('bw_print')
   const [message, setMessage] = useState('')
@@ -139,25 +137,14 @@ export function ManualDraftEntry({
 
     refreshActiveDrafts.current = refreshList
 
-    const refresh = () => {
-      void refreshList()
-    }
-
     // Preserve the existing entry/return reconciliation.
-    refresh()
-
-    window.addEventListener('focus', refresh)
-    window.addEventListener('pageshow', refresh)
-    document.addEventListener('visibilitychange', refresh)
+    // Initial server render already contains the list. Do not issue background Server Actions that can restore an obsolete router tree.
 
     return () => {
       disposed = true
       refreshSequence.current += 1
       refreshing.current = false
       refreshActiveDrafts.current = async () => false
-      window.removeEventListener('focus', refresh)
-      window.removeEventListener('pageshow', refresh)
-      document.removeEventListener('visibilitychange', refresh)
     }
   }, [available, branchId, drafts, nextCursor])
 
@@ -307,11 +294,14 @@ export function ManualDraftEntry({
             // The durable database identity remains available.
           }
 
-          router.push(`/staff/orders/create-manual/${result.id}`)
+          refreshSequence.current += 1
           navigating = true
+          window.location.assign(`/staff/orders/create-manual/${result.id}`)
         } else {
           setMessage(result.message)
         }
+      } catch {
+        setMessage('Creation could not be confirmed. Retry with the same request or open the saved draft.')
       } finally {
         if (!navigating) creating.current = false
       }

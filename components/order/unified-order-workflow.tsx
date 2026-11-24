@@ -10,6 +10,8 @@ import { UnifiedOrderSection } from './unified-order-section'
 import { isValidColoredStockSize } from '../../lib/order/registered-customer-colored-print'
 import { createUnifiedRefreshFlight, type UnifiedRefreshPhase } from '../../lib/order/unified-refresh'
 import { PHOTO_FILE_EVENT, type PhotoFileEvent } from '../../lib/order/photo-file-events'
+import { useDocumentPreferences } from '../../lib/order/use-document-preferences'
+import type { DocumentPreferenceScope } from '../../lib/order/document-preferences'
 
 type PhotoRequest = { selection: string }
 type TarpaulinDraft = {
@@ -24,6 +26,7 @@ type TarpaulinStaging = {
 
 type Workflow = {
   preferences: UnifiedPreferences
+  preferencesReady?: boolean
   stage: (preferences: UnifiedPreferences) => void
   saved: (request?: PhotoRequest) => void
   invalidate: (customerEdit?: boolean) => void
@@ -43,7 +46,7 @@ type Workflow = {
 const Context = createContext<Workflow | null>(null)
 export function useUnifiedOrder() { return useContext(Context) }
 
-export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin }: { children: ReactNode; revision: string; photo?: UnifiedPhotoAuthority; tarpaulin?: UnifiedPhotoAuthority }) {
+export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin, documentScope }: { children: ReactNode; revision: string; photo?: UnifiedPhotoAuthority; tarpaulin?: UnifiedPhotoAuthority; documentScope?: DocumentPreferenceScope }) {
   // This parent stays mounted while file validation switches the active workflow.
   // Keep unsaved Tarpaulin edits here rather than in the transient form component.
   const [tarpaulinDraft, setTarpaulinDraft] = useState<TarpaulinDraft | null>(null)
@@ -53,7 +56,8 @@ export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin }: {
   const authority = photo ?? tarpaulin
   return authority
     ? <UnifiedPhotoWorkflow revision={revision} authority={authority} service={photo ? 'photo' : 'tarpaulin'} staging={staging}>{children}</UnifiedPhotoWorkflow>
-    : <LegacyUnifiedOrderWorkflow revision={revision} staging={staging}>{children}</LegacyUnifiedOrderWorkflow>
+    : documentScope ? <DocumentUnifiedOrderWorkflow revision={revision} staging={staging} scope={documentScope}>{children}</DocumentUnifiedOrderWorkflow>
+      : <LegacyUnifiedOrderWorkflow revision={revision} staging={staging}>{children}</LegacyUnifiedOrderWorkflow>
 }
 
 /** Only a read of an intermediate empty Photo draft may adopt a newly validated file. */
@@ -172,16 +176,24 @@ function UnifiedPhotoWorkflow({ children, revision, authority, service, staging 
   </Context.Provider>
 }
 
-export function LegacyUnifiedOrderWorkflow({ children, revision, staging }: { children: ReactNode; revision: string; staging?: TarpaulinStaging }) {
+function DocumentUnifiedOrderWorkflow({ children, revision, staging, scope }: { children: ReactNode; revision: string; staging: TarpaulinStaging; scope: DocumentPreferenceScope }) {
+  const retained = useDocumentPreferences(scope)
+  return <LegacyUnifiedOrderWorkflow revision={revision} staging={staging} retained={retained}>{children}</LegacyUnifiedOrderWorkflow>
+}
+
+export function LegacyUnifiedOrderWorkflow({ children, revision, staging, retained }: { children: ReactNode; revision: string; staging?: TarpaulinStaging; retained?: ReturnType<typeof useDocumentPreferences> }) {
   const router = useRouter()
-  const [preferences, stage] = useState<UnifiedPreferences>({})
+  const [localPreferences, stageLocal] = useState<UnifiedPreferences>({})
+  const preferences = retained?.preferences ?? localPreferences
+  const preferencesReady = retained?.ready ?? true
   const [edit, setEdit] = useState<{ dirty: boolean; awaiting: string | null }>({ dirty: false, awaiting: null })
   const [refreshing, startRefresh] = useTransition()
   const [writing, setWriting] = useState(false)
-  const current = !edit.dirty || (edit.awaiting !== null && edit.awaiting !== revision)
+  const current = preferencesReady && Object.keys(preferences).length === 0 && (!edit.dirty || (edit.awaiting !== null && edit.awaiting !== revision))
   const invalidate = () => setEdit({ dirty: true, awaiting: null })
+  const stage = (next: UnifiedPreferences) => { invalidate(); if (retained) retained.stage(next); else stageLocal(previous => ({ ...previous, ...next })) }
   const saved = () => {
-    stage({})
+    if (retained) retained.clear(); else stageLocal({})
     setEdit({ dirty: true, awaiting: revision })
     startRefresh(() => router.refresh())
   }
@@ -201,8 +213,8 @@ export function LegacyUnifiedOrderWorkflow({ children, revision, staging }: { ch
       document.removeEventListener('visibilitychange', reconcile)
     }
   }, [revision, router, writing])
-  const frozen = writing || refreshing || edit.awaiting === revision
-  return <Context.Provider value={{ preferences, stage, saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => setWriting(false), ...staging }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
+  const frozen = !preferencesReady || writing || refreshing || edit.awaiting === revision
+  return <Context.Provider value={{ preferences, preferencesReady, stage, saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => setWriting(false), ...staging }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
 }
 
 /** Owns only presentation timing. The existing form and protected action own validation and writes. */
@@ -242,7 +254,7 @@ export function UnifiedAutoConfiguration({ children, explicitSave = false }: { c
   useEffect(() => {
     if (!explicitSave && deferred && !workflow?.frozen && unsent.current && timer.current === null) timer.current = setTimeout(submit, 0)
   }, [deferred, workflow?.frozen, submit, explicitSave])
-  return <fieldset ref={root} disabled={workflow?.frozen} onSubmitCapture={() => {
+  return <fieldset key={workflow?.preferencesReady === false ? 'restoring' : 'ready'} ref={root} disabled={workflow?.frozen} onSubmitCapture={() => {
     if (deferred) { unsent.current = false; customerScheduled.current = false; if (timer.current) clearTimeout(timer.current); timer.current = null }
     workflow?.invalidate(false)
   }} onChangeCapture={schedule} onClickCapture={event => {
@@ -263,7 +275,7 @@ export function UnifiedDraftReadRecovery() {
   </div>
 }
 
-export function UnifiedPendingPreferences({ service, staged, onStage }: { service: string; staged?: UnifiedPreferences; onStage?: (preferences: UnifiedPreferences) => void }) {
+export function UnifiedPendingPreferences({ service, staged, onStage, disabled = false }: { service: string; staged?: UnifiedPreferences; onStage?: (preferences: UnifiedPreferences) => void; disabled?: boolean }) {
   const workflow = useUnifiedOrder()
   if (service === 'photo_print' || service === 'tarpaulin_printing') {
     return <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Options' : 'Tarpaulin Details'} description="Add a file to continue.">
@@ -273,9 +285,9 @@ export function UnifiedPendingPreferences({ service, staged, onStage }: { servic
     </UnifiedOrderSection>
   }
   const preferences = staged ?? workflow?.preferences ?? {}
-  const stage = (next: UnifiedPreferences) => { workflow?.invalidate(); (onStage ?? workflow?.stage)?.({ ...preferences, ...next }) }
+  const stage = (next: UnifiedPreferences) => { if (disabled || workflow?.frozen) return; workflow?.invalidate(); (onStage ?? workflow?.stage)?.(next) }
   return <UnifiedOrderSection step={2} title="Print Preferences" description="Choose your printing options.">
-    <div className="grid gap-6 rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5 sm:grid-cols-2">
+    <fieldset disabled={disabled || workflow?.preferencesReady === false} className="grid min-w-0 gap-6 rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5 sm:grid-cols-2"><legend className="sr-only">Pending document preferences</legend>
       <fieldset><legend className="text-sm font-semibold">Paper Size</legend><div className="mt-3 grid grid-cols-3 gap-2">{(['short', 'a4', 'long', ...(service === 'colored_print' ? ['a5'] as const : [])] as const).map(size => <button key={size} type="button" disabled={service === 'colored_print' && !isValidColoredStockSize(preferences.paperStock ?? null, size)} aria-pressed={preferences.paperSize === size} onClick={() => stage({ paperSize: size })} className={'min-h-11 rounded-lg border px-3 font-semibold focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 ' + (preferences.paperSize === size ? 'border-[#315fdc] bg-[#315fdc] text-white' : 'border-slate-300 bg-white text-slate-700')}>{size === 'a4' || size === 'a5' ? size.toUpperCase() : size === 'short' ? 'Short' : 'Long'}</button>)}</div></fieldset>
       <div><label htmlFor="unified-staged-copies" className="text-sm font-semibold">Copies</label><div className="mt-3 flex max-w-56"><button type="button" disabled={!preferences.copies || Number(preferences.copies) <= 1} onClick={() => stage({ copies: String(Math.max(1, Number(preferences.copies) - 1)) })} aria-label="Decrease copies" className="size-11 shrink-0 rounded-l-lg border border-slate-300 bg-white text-xl text-[#315fdc] disabled:opacity-40">&#8722;</button><input id="unified-staged-copies" type="number" min={1} max={2147483647} value={preferences.copies ?? ''} onChange={event => stage({ copies: event.target.value })} className="min-h-11 min-w-0 flex-1 border-y border-slate-300 bg-white px-3 text-center" /><button type="button" disabled={Number(preferences.copies) >= 2147483647} onClick={() => stage({ copies: String(Math.min(2147483647, Math.max(1, Number(preferences.copies || 0) + 1))) })} aria-label="Increase copies" className="size-11 shrink-0 rounded-r-lg border border-slate-300 bg-white text-xl text-[#315fdc]">+</button></div></div>
       {service === 'book_binding' && <>{(['titleLines', 'names'] as const).map(key => <label key={key} className="text-sm font-semibold">{key === 'titleLines' ? 'Title Lines on Cover' : 'Names on Cover'}<input type="number" min={0} max={32767} value={preferences[key] ?? ''} onChange={event => stage({ [key]: event.target.value })} className="mt-3 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3" /></label>)}</>}
@@ -284,7 +296,7 @@ export function UnifiedPendingPreferences({ service, staged, onStage }: { servic
         stage({ paperStock: stock, ...(preferences.paperSize && !isValidColoredStockSize(stock ?? null, preferences.paperSize) ? { paperSize: 'a4' as const } : {}) })
       }} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
       {service !== 'book_binding' && <label className="text-sm font-semibold sm:col-span-2">Finishing<select disabled className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-500"><option>Options available after file check</option></select></label>}
-    </div>
+    </fieldset>
   </UnifiedOrderSection>
 }
 

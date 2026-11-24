@@ -67,6 +67,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
   function updateCopies(next: number) {
     if (!Number.isSafeInteger(next) || next < 1 || next > postgresIntegerMaximum) return
     setCopies(String(next))
+    unified?.stage?.({ copies: String(next) })
     setLamination((current) => Object.fromEntries(Object.entries(current).map(([key, quantity]) => [key, Math.min(quantity, next)])))
   }
 
@@ -95,11 +96,10 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
   }
 
   function changePaperStock(nextStock: ColoredPaperStock | null) {
+    const nextSize = paperSize && isValidColoredStockSize(nextStock, paperSize as ColoredPaperSize) ? paperSize : nextStock === null ? 'short' : 'a4'
     setPaperStock(nextStock)
-    setPaperSize((current) => {
-      if (current && isValidColoredStockSize(nextStock, current as ColoredPaperSize)) return current
-      return nextStock === null ? 'short' : 'a4'
-    })
+    setPaperSize(nextSize)
+    unified?.stage?.({ paperStock: nextStock, paperSize: nextSize })
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -141,7 +141,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, blankPageKeys, 
             {(isColored ? coloredPaperSizes : paperSizes).map((option) => {
               const disabled = isColored && !isValidColoredStockSize(paperStock, option.value as ColoredPaperSize)
               return <label key={option.value} className={`min-w-0 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
-                <input className="peer sr-only" type="radio" name="paper_size" disabled={disabled} checked={paperSize === option.value} onChange={() => setPaperSize(option.value)} />
+                <input className="peer sr-only" type="radio" name="paper_size" disabled={disabled} checked={paperSize === option.value} onChange={() => { setPaperSize(option.value); unified?.stage?.({ paperSize: option.value, ...(isColored ? { paperStock } : {}) }) }} />
                 <span className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 outline-none transition-colors peer-checked:border-[#315fdc] peer-checked:bg-[#315fdc] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[#315fdc] peer-focus-visible:ring-offset-2 peer-disabled:border-slate-200 peer-disabled:bg-slate-100 peer-disabled:text-slate-400">{option.label}</span>
               </label>
             })}

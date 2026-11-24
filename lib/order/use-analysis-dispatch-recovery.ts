@@ -1,28 +1,41 @@
 'use client'
-import { startTransition, useEffect, useRef } from 'react'
-import { scheduleAnalysisDispatchRetry } from './analysis-dispatch-recovery'
+import { startTransition, useEffect, useRef, useState } from 'react'
+import { activeAnalysisRecoveryDelays, scheduleAnalysisDispatchRetry } from './analysis-dispatch-recovery'
 
 export function useAnalysisDispatchRecovery(submissionId: string, pending: boolean,
   requestCycle: number, recover: (submissionId: string, queuedOnly?: boolean) => Promise<unknown>) {
-  const attempted = useRef('')
-  // On navigation/return, the server admits only already-requested unfinished
-  // analyses. An ordinary upload with no analysis identity cannot start work.
+  const progress = useRef({ key: '', next: 0 })
+  const inFlight = useRef<Promise<unknown> | null>(null)
+  const [exhaustedKey, setExhaustedKey] = useState<string | null>(null)
+  const key = `${submissionId}:${requestCycle}`
   useEffect(() => {
-    startTransition(async () => { await recover(submissionId).catch(() => undefined) })
+    if (inFlight.current) return
+    startTransition(async () => {
+      const request = Promise.resolve().then(() => recover(submissionId)).catch(() => undefined)
+      inFlight.current = request
+      try { await request } finally { if (inFlight.current === request) inFlight.current = null }
+    })
   }, [submissionId, recover])
   useEffect(() => {
-    const key = `${submissionId}:${requestCycle}`
-    if (!pending || attempted.current === key) return
-    return scheduleAnalysisDispatchRetry({
-      recover: () => new Promise<void>((resolve) => {
-        attempted.current = key
-        startTransition(async () => {
-          await recover(submissionId, true).catch(() => undefined)
-          resolve()
-        })
-      }),
+    if (progress.current.key !== key) progress.current = { key, next: 0 }
+    if (!pending) return
+    let disposed = false
+    const stop = scheduleAnalysisDispatchRetry({
+      progress: progress.current,
+      recover: async (queuedOnly) => {
+        while (inFlight.current) await inFlight.current
+        if (disposed || progress.current.key !== key) return
+        const request = Promise.resolve().then(() => recover(submissionId, queuedOnly)).catch(() => undefined)
+        inFlight.current = request
+        try { await request } finally {
+          if (inFlight.current === request) inFlight.current = null
+          if (!disposed && progress.current.key === key && progress.current.next >= activeAnalysisRecoveryDelays.length) setExhaustedKey(key)
+        }
+      },
       schedule: (callback, delay) => window.setTimeout(callback, delay),
       cancel: (timer) => window.clearTimeout(timer),
     })
-  }, [submissionId, pending, requestCycle, recover])
+    return () => { disposed = true; stop() }
+  }, [submissionId, pending, requestCycle, recover, key])
+  return pending && exhaustedKey === key
 }

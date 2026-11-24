@@ -125,9 +125,23 @@ class AnalysisOrchestrator:
                 cancellation_checkpoint=checkpoint,
             )
             checkpoint()
-            self._gateway.complete_analysis(
-                context.analysis_id, context.worker_id, result
-            )
+            try:
+                self._gateway.complete_analysis(
+                    context.analysis_id, context.worker_id, result
+                )
+            except GatewayUnavailable as error:
+                # Only a definite PostgreSQL statement cancellation may retry
+                # the same calculated result. A lost/ambiguous response must
+                # follow the existing authoritative reconciliation path.
+                cause = error.__cause__
+                if cause is None or str(getattr(cause, "code", None)) != "57014":
+                    raise
+                checkpoint()
+                # The existing completion RPC fences the current worker and
+                # unexpired lease. No document reprocessing or new admission.
+                self._gateway.complete_analysis(
+                    context.analysis_id, context.worker_id, result
+                )
         except AnalysisCancelled:
             return self.cancel(context)
         except WorkerStopping:

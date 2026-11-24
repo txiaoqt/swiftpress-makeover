@@ -130,3 +130,21 @@ def test_shutdown_checkpoint_never_completes(settings) -> None:
     else:
         raise AssertionError("shutdown must interrupt the owned attempt")
     assert all(call[0] != "complete" for call in gateway.calls)
+
+
+def test_definite_completion_timeout_retries_same_result_once(settings):
+    from app.supabase_gateway import GatewayUnavailable
+    class TimeoutError57014(Exception):
+        code = "57014"
+    class TimeoutGateway(Gateway):
+        def complete_analysis(self, analysis_id, worker_id, result):
+            super().complete_analysis(analysis_id, worker_id, result)
+            if sum(call[0] == "complete" for call in self.calls) == 1:
+                raise GatewayUnavailable("completion unavailable") from TimeoutError57014()
+            return analysis_id
+    gateway, processor = TimeoutGateway(), Processor()
+    subject = AnalysisOrchestrator(gateway, settings, {"book_binding": processor})
+    assert subject.execute_claimed(context()).status is AnalyzeOutcome.COMPLETED
+    attempts = [call[1] for call in gateway.calls if call[0] == "complete"]
+    assert len(attempts) == 2 and attempts[0] == attempts[1]
+    assert processor.checkpoints == 1

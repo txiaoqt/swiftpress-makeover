@@ -86,3 +86,24 @@ jobs:
         run: python -m pip install -r requirements.txt -r ../file-validator/requirements.txt
       - name: Full analyzer regression suite
         run: python -m pytest -q
+
+  browser:
+    if: github.ref == 'refs/heads/feature/unified-one-page-order-flow'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Install isolated browser test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/swiftpress-browser-qa" --no-audit --no-fund esbuild@0.25.12 @playwright/test@1.56.1
+          "$RUNNER_TEMP/swiftpress-browser-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real React browser lifecycle (synthetic server only)
+        run: |
+          SWIFTPRESS_BROWSER_QA_TOOLS="$RUNNER_TEMP/swiftpress-browser-qa/node_modules" node components/order/unified-order-followup-browser-qa.mjs

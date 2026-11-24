@@ -57,6 +57,7 @@ export function GuestFileUpload({
   const removalBlocks = !photoLifecycle && context.pending_removals.length > 0
   const autoAttempt = useRef('')
   const completionRefresh = useRef(false)
+  const changedFileSetRefresh = useRef<string | null>(null)
   const analysisInFlight = useRef(false)
   const input = useRef<HTMLInputElement>(null)
   const removalDialog = useRef<HTMLDialogElement>(null)
@@ -198,6 +199,14 @@ export function GuestFileUpload({
         const body = await readGuestJson(response)
         if (response.status === 401 || body.state === 'expired') return { state: 'expired' }
         if (!response.ok) throw new Error('Document analysis status is temporarily unavailable.')
+        if (unified && typeof body.fileSet === 'string' && body.fileSet !== unifiedFileSetKey(context.files)) {
+          // The observer cannot accept a completion for a stale upload projection.
+          if (!busy && !processing.current && changedFileSetRefresh.current !== body.fileSet) {
+            changedFileSetRefresh.current = body.fileSet
+            router.refresh()
+          }
+          throw new Error('The draft file set is changing.')
+        }
         const state = body.state
         if (state !== 'idle' && state !== 'queued' && state !== 'processing' && state !== 'completed' && state !== 'failed') {
           throw new Error('Invalid analysis status response.')
@@ -206,7 +215,7 @@ export function GuestFileUpload({
       },
       onState: (state) => {
         setAnalysisState(state)
-        if (unified && state === 'idle' && canProceedToAnalysis && !processing.current && !busy && !removalBlocks) {
+        if (unified && state === 'idle' && canProceedToAnalysis && !processing.current && !busy && !analysisBusy && !analysisInFlight.current && !removalBlocks) {
           const key = unifiedAnalysisAttemptKey('guest', context.submission_id, serviceCode, unifiedFileSetKey(context.files))
           if (autoAttempt.current !== key) {
             autoAttempt.current = key
@@ -235,7 +244,7 @@ export function GuestFileUpload({
     })
     observer.start()
     return () => observer.stop()
-  }, [analysisCycle, canProceedToAnalysis, context.submission_id, context.files, removalBlocks, router, serviceCode, unified, busy, proceedToAnalysis])
+  }, [analysisCycle, canProceedToAnalysis, context.submission_id, context.files, removalBlocks, router, serviceCode, unified, busy, analysisBusy, proceedToAnalysis])
 
   useAnalysisDispatchRecovery(context.submission_id,
     analysisState === 'queued' || analysisState === 'processing', analysisCycle, recoverGuestAnalysis)

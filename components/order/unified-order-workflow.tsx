@@ -253,6 +253,16 @@ export function UnifiedAutoConfiguration({ children, explicitSave = false }: { c
   </fieldset>
 }
 
+/** Recovery is a read only: no price, save, or payment authority is granted. */
+export function UnifiedDraftReadRecovery() {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
+  return <div role="status" className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-slate-700">
+    <p>Your files or analysis status changed while loading. Your order remains saved. We will show the current preferences and price after checking the updated file set.</p>
+    <button type="button" disabled={pending} onClick={() => startTransition(() => router.refresh())} className="mt-3 min-h-11 rounded-md border border-blue-300 bg-white px-4 font-semibold text-[#315fdc] disabled:opacity-50">{pending ? 'Refreshing order…' : 'Refresh order'}</button>
+  </div>
+}
+
 export function UnifiedPendingPreferences({ service, staged, onStage }: { service: string; staged?: UnifiedPreferences; onStage?: (preferences: UnifiedPreferences) => void }) {
   const workflow = useUnifiedOrder()
   if (service === 'photo_print' || service === 'tarpaulin_printing') {

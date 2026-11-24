@@ -167,7 +167,7 @@ export function RegisteredCustomerFileUpload({
     useState<RegisteredCustomerAnalysisObservationState>(initialAnalysisState)
   const [analysisObservationCycle, setAnalysisObservationCycle] =
     useState(0)
-  useAnalysisDispatchRecovery(context.submission_id,
+  const recoveryExhausted = useAnalysisDispatchRecovery(context.submission_id,
     analysisObservationState === 'queued' || analysisObservationState === 'processing',
     analysisObservationCycle, recoverRegisteredCustomerAnalysis)
   const [reconciledTarpaulinImageIds, setReconciledTarpaulinImageIds] =
@@ -1169,6 +1169,7 @@ export function RegisteredCustomerFileUpload({
             <OrderProcessingStatus className="mt-4" indicator="spinner" label={analysisObservationState === 'queued' ? 'Starting analysis' : 'Analysis in progress'} /> :
             statusMessage || statusLabels[operationState] ?
             <OrderProcessingStatus className="mt-4" indicator={isProceeding || (operationState !== 'idle' && operationState !== 'halted') ? 'dots' : 'none'} label={statusMessage || statusLabels[operationState] || ''} /> : null}
+          {unified && recoveryExhausted && <p role="status" className="mt-2 text-xs text-orange-700">Analysis is taking longer than expected. Refresh to check its status or contact staff.</p>}
         </div>
 
         {errorMessage ? (

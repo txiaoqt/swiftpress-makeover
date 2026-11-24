@@ -36,7 +36,7 @@ import {GuestBookBindingForm} from "./app/guest/order/draft/[submissionId]/confi
 import {ManualOperationalWorkspace} from "./components/staff/manual-operational-workspace";
 import {ManualUploadPortal} from "./components/staff/manual-upload-portal";
 const f=window.__fixture, role=f.role, service=f.service;
-window.__qa={refreshRequests:0};
+window.__qa={refreshRequests:0,holdRefresh:false};
 function Customer(){
   const [ready,setReady]=useState(f.ready),[revision,setRevision]=useState(0);
   window.__qa.complete=()=>{setReady(true);setRevision(n=>n+1)};
@@ -66,7 +66,7 @@ const bundle = await build({
       plugin.onLoad({filter:/.*/,namespace:'fixture'}, args=>{
         let contents
         if(args.path==='actions')contents=actionNames.map(name=>'export async function '+name+'(...args){return await call("'+name+'",args)}').join('\n')+'\nasync function call(name,args){const result=await fetch("/qa-action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,args:args.map(a=>a instanceof FormData?Object.fromEntries(a):a)})});if(!result.ok)throw Error("Unexpected fixture action "+name);return result.json()}'
-        else if(args.path==='next/navigation')contents='const router={refresh(){window.__qa.refreshRequests++},push(){throw Error("Unexpected navigation")},replace(){throw Error("Unexpected navigation")}};export const useRouter=()=>router;'
+        else if(args.path==='next/navigation')contents='const router={refresh(){window.__qa.refreshRequests++;if(!window.__qa.holdRefresh)queueMicrotask(()=>window.__qa.commitRead?.())},push(){throw Error("Unexpected navigation")},replace(){throw Error("Unexpected navigation")}};export const useRouter=()=>router;'
         else if(args.path==='next/link')contents='import React from "react";export default function Link({href,children,...props}){return React.createElement("a",{href,...props},children)}'
         else contents='import React from "react";export default function Image({unoptimized,priority,...props}){return React.createElement("img",props)}'
         return {contents,loader:'js',resolveDir:root}
@@ -133,6 +133,7 @@ async function journey(name,task){
   const context=await browser.newContext()
   await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort())
   const page=await context.newPage()
+  page.setDefaultTimeout(8000)
   const errors=[]
   page.on('pageerror',error=>errors.push(error.message))
   try{await task(page,context);assert.deepEqual(errors,[]);console.log('PASS '+name)}
@@ -140,9 +141,10 @@ async function journey(name,task){
   finally{await context.close()}
 }
 const services=['bw_print','colored_print','book_binding']
+const paperStock=page=>page.locator('select:has(option[value="c2s_matte_150"])')
 async function stage(page,service){
   if(service==='colored_print'){
-    await page.getByLabel('Optional Paper',{exact:true}).selectOption('c2s_matte_150')
+    await paperStock(page).selectOption('c2s_matte_150')
     await page.getByRole('button',{name:'A5',exact:true}).click()
   }else await page.getByRole('button',{name:'A4',exact:true}).click()
   await page.getByLabel('Copies',{exact:true}).fill('3')
@@ -157,7 +159,7 @@ async function checkReady(page,role,service){
   else await expect(page.getByRole('radio',{name:size,exact:true})).toBeChecked()
   await expect(page.getByLabel('Copies',{exact:true})).toHaveValue('3')
   if(service==='colored_print'){
-    if(role==='manual')await expect(page.getByLabel('Optional Paper',{exact:true})).toHaveValue('c2s_matte_150')
+    if(role==='manual')await expect(paperStock(page)).toHaveValue('c2s_matte_150')
     else await expect(page.getByRole('button',{name:/C2S Matte/})).toHaveAttribute('aria-pressed','true')
   }
   if(service==='book_binding'){
@@ -180,12 +182,15 @@ try{
     await stage(page,service)
     assert.equal(state.saves.length,0)
     await expect(page.getByRole('button',{name:'Proceed to Payment'})).toBeDisabled()
-    // Change to the ready server projection by remounting the actual workflow in the same tab.
+    // Analysis completion in place, then reload the same draft.
+    await page.evaluate(()=>window.__qa.complete())
+    await checkReady(page,role,service)
     await page.goto(origin+'/?ready=1')
     await checkReady(page,role,service)
     const proceed=page.getByRole('button',{name:'Proceed to Payment'})
     await expect(proceed).toBeDisabled()
     assert.equal(state.saves.length,0)
+    await page.evaluate(()=>{window.__qa.holdRefresh=true;window.__qa.refreshRequests=0})
     await page.getByRole('button',{name:'Save',exact:true}).click()
     await expect.poll(()=>state.saves.length).toBe(1)
     checkSaved(service)

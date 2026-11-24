@@ -6,7 +6,10 @@ import { createClient } from '../supabase/server'
 // unless both protected identity checks succeed.
 export async function requireBranchAdmin() {
   const supabase = await createClient()
-  const { data: claims } = await supabase.auth.getClaims()
+  const { data: claims, error: claimsError } = await supabase.auth.getClaims()
+  if (claimsError && (claimsError.status === 0 || (claimsError.status ?? 0) >= 500 || claimsError.name === 'AuthRetryableFetchError')) {
+    throw new Error('Session verification is temporarily unavailable. Please retry.')
+  }
   if (!claims?.claims?.sub) redirect('/login')
 
   const [{ data: role, error: roleError }, { data: branchId, error: branchError }] = await Promise.all([

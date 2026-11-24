@@ -448,9 +448,23 @@ export function ManualDraftEntry({
           {message && (
             <p
               role="status"
-              className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-[#111C3C]"
+              className="mt-2 flex items-start gap-1.5 text-xs leading-5 text-orange-700"
             >
-              {message}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="mt-0.5 size-3.5 shrink-0"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5" />
+                <path d="M12 7.5h.01" />
+              </svg>
+              <span>{message}</span>
             </p>
           )}
         </div>

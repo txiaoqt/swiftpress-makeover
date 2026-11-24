@@ -21,7 +21,7 @@ const button='min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 tex
 function RetryIcon({label,disabled,onClick}:{label:string;disabled:boolean;onClick:()=>void}){
   return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="group relative grid size-9 shrink-0 place-items-center rounded-md text-[#315fdc] hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4"><path d="M20 11a8 8 0 1 1-2.35-5.65L21 8M21 3v5h-5"/></svg><span aria-hidden="true" className="pointer-events-none absolute right-0 top-full z-10 hidden w-max max-w-52 rounded bg-slate-800 px-2 py-1 text-xs font-normal text-white group-hover:block group-focus-visible:block">{label}</span></button>
 }
-export function ManualFileIntake({id,photo,files,onFilesChanged,onUploadUncertainChange,pending}:{id:string;photo:boolean;files:ManualFileState[];onFilesChanged:(files:ManualFileState[])=>void;onUploadUncertainChange?:(uncertain:boolean)=>void;pending:boolean}) {
+export function ManualFileIntake({id,photo,files,onFilesChanged,onUploadUncertainChange,onCustomerLinkDeadline,pending}:{id:string;photo:boolean;files:ManualFileState[];onFilesChanged:(files:ManualFileState[])=>void;onUploadUncertainChange?:(uncertain:boolean)=>void;onCustomerLinkDeadline?:(value:{draftId:string;deadline:number})=>void;pending:boolean}) {
   const [method,setMethod]=useState<'staff'|'customer'>('staff')
   const [canCancel,setCanCancel]=useState(false)
   const [progress,setProgress]=useState('Uploading file')
@@ -60,6 +60,11 @@ export function ManualFileIntake({id,photo,files,onFilesChanged,onUploadUncertai
     // File/analysis updates must not reissue or renew the original credential.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[id,method])
+  // Share only the monotonic deadline, not the customer URL or credential.
+  // Keep the last deadline on expiry so the staff observer can make its final read.
+  useEffect(()=>{
+    if(link)onCustomerLinkDeadline?.({draftId:id,deadline:link.deadline})
+  },[id,link,onCustomerLinkDeadline])
   useEffect(()=>{
     if(!link)return
     const timeout=window.setTimeout(()=>setLink(null),Math.max(0,link.deadline-performance.now()))

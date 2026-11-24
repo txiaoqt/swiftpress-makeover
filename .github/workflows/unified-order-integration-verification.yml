@@ -8,8 +8,30 @@ permissions:
   contents: read
 concurrency:
   group: unified-order-integration-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-verification-placeholder
+      NEXT_PUBLIC_SITE_URL: https://swiftpress.example.invalid
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: offline-verification-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9e69b1f8c2dc3993ac8ae62be040d60c51e0aa97
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Baseline all application regressions
+        run: find app components lib -type f -name '*.test.mjs' -print0 | xargs -0 node --test
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -1,0 +1,70 @@
+name: Unified Order Follow-up QA
+
+on:
+  push:
+    branches:
+      - feature/unified-one-page-order-flow
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    if: github.ref == 'refs/heads/feature/unified-one-page-order-flow'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-verification-placeholder
+      NEXT_PUBLIC_SITE_URL: https://swiftpress.example.invalid
+      SUPABASE_URL: http://127.0.0.1:54321
+      SUPABASE_SERVICE_ROLE_KEY: offline-verification-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        id: install
+        run: npm ci --no-audit --no-fund
+      - name: Relevant existing regression suites
+        if: always() && steps.install.outcome == 'success'
+        run: node --test components/order/*.test.mjs components/staff/manual-analysis-retry.test.mjs lib/order/*.test.mjs lib/guest/*.test.mjs lib/staff/manual*.test.mjs
+      - name: TypeScript project check
+        if: always() && steps.install.outcome == 'success'
+        run: npx tsc --noEmit
+      - name: ESLint
+        if: always() && steps.install.outcome == 'success'
+        run: npm run lint -- --max-warnings 0
+      - name: Production-style build with loopback placeholders
+        if: always() && steps.install.outcome == 'success'
+        run: npm run build
+  analyzer:
+    if: github.ref == 'refs/heads/feature/unified-one-page-order-flow'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/file-analyzer
+    env:
+      SUPABASE_URL: http://127.0.0.1:54321
+      SUPABASE_SERVICE_ROLE_KEY: offline-verification-placeholder
+      SWIFTPRESS_AFA_SHARED_SECRET: offline-verification-placeholder
+      SWIFTPRESS_AFA_ENGINE_VERSION: afa-book-binding-test-v1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned analyzer dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Full analyzer regression suite
+        run: python -m pytest -q

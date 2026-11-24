@@ -96,8 +96,8 @@ for (const service of ['bw_print', 'colored_print', 'book_binding', 'photo_print
     const { load } = fixtureLoader(data)
     const Form = load('components/staff/manual-configuration-form.tsx').ManualConfigurationForm
     const html = renderToStaticMarkup(React.createElement(Form, { configuration: { ...data.configuration, finishing_availability: null }, pages: [{ file_id: id(2), page_number: 1, is_blank: false }], onSaved() {}, onBack() {}, onPendingChange() {}, onDirty() {} }))
-    assert.match(html, /Update Itemized Cost/)
-    assert.match(html, service === 'photo_print' ? /Photo option/ : /Paper size/)
+    assert.match(html, />Save<\/button>/)
+    assert.match(html, service === 'photo_print' ? /Photo option/ : /Paper Size/)
     assert.doesNotMatch(html, /Print Sides|pages-to-print/)
   })
 }

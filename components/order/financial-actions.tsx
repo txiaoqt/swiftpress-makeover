@@ -31,7 +31,7 @@ export function FinancialActions({state,role,onRecorded,onState}: {state:Financi
   {role==='branch_admin' && state.balance_due && state.order_status==='ready_for_claiming' && !state.settled && !state.collection_blocked && state.deposit_paid_centavos===state.deposit_centavos && state.deposit_centavos>0 ? <form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);const method=data.get('method');if(method!=='cash'&&method!=='gcash_counter')return
    requestId.current??=crypto.randomUUID();void perform(()=>collectCounterBalance(orderId,method,requestId.current!))}} className="rounded-xl border border-slate-200 p-4">
    <h3 className="font-bold text-[#19285f]">Collect Remaining Balance</h3><p className="mt-1 text-sm text-slate-600">Remaining Balance: {formatPhp(state.remaining_centavos/100)}. Confirm only after receiving this full amount at the assigned branch.</p>
-   <label className="mt-3 block text-sm font-semibold">Payment Method<select name="method" required className="ml-3 rounded-lg border border-slate-300 p-2"><option value="cash">Cash</option><option value="gcash_counter">Counter GCash</option></select></label>
+   <label className="mt-3 block text-sm font-semibold">Payment Method<select name="method" required className="order-select min-h-11 ml-3 rounded-lg border border-slate-300 p-2"><option value="cash">Cash</option><option value="gcash_counter">Counter GCash</option></select></label>
    <label className="mt-3 flex gap-2 text-sm"><input type="checkbox" required/>I have received the full remaining payment.</label>
    <button className={button+' mt-3'} disabled={pending}>{pending?'Recording payment...':'Record Received Balance'}</button>
   </form>:null}

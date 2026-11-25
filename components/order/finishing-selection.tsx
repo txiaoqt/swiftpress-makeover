@@ -25,7 +25,7 @@ export function FinishingSelection({ value, onChange, availability, quantity, on
   const available = physical ? availability?.find(row => row.code === value) : undefined
   return <div className="min-w-0">
     <label htmlFor={id} className="block text-sm font-semibold text-slate-900">Finishing</label>
-    <select id={id} value={group} onChange={event => selectGroup(event.target.value)} className={control}>{groups.filter(([code]) => !legacy || !['expanding_envelope','brown_envelope'].includes(code)).map(([code,label]) => <option key={code} value={code}>{label}</option>)}</select>
+    <select id={id} value={group} onChange={event => selectGroup(event.target.value)} className={`order-select ${control}`}>{groups.filter(([code]) => !legacy || !['expanding_envelope','brown_envelope'].includes(code)).map(([code,label]) => <option key={code} value={code}>{label}</option>)}</select>
     <input type="hidden" name="finishing_code" value={value} />
     <input type="hidden" name="finishing_capability" value={legacy ? 'legacy' : 'physical'} />
     {legacy && value === 'folder' ? <div className="mt-4">

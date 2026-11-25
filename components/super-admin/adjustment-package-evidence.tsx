@@ -81,7 +81,7 @@ export function AdjustmentPackageEvidence({ item, direction, quantity, adjustmen
       <legend className="px-1 text-xs font-semibold">Group {index + 1} — {group.kind === 'unopened' ? 'Unopened' : 'Opened'} {packageUnit.replaceAll('_',' ')}</legend>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs font-semibold">Package condition
-          <select className={field} value={group.kind} onChange={event => change(group.id, { kind: event.target.value as Group['kind'] })}>
+          <select className={`order-select ${field}`} value={group.kind} onChange={event => change(group.id, { kind: event.target.value as Group['kind'] })}>
             <option value="unopened">Unopened</option><option value="opened">Opened</option>
           </select>
         </label>

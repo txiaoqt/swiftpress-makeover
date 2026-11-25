@@ -46,14 +46,14 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
     {transfer && <input type="hidden" name="transfer_id" value={transfer.id} />}
     {operation === 'request' && <>
       <label className="block text-sm font-semibold">Source branch
-        <select className={control} name="source_branch_id" required defaultValue="">
+        <select className={`order-select ${control}`} name="source_branch_id" required defaultValue="">
           <option value="" disabled>Select source branch</option>
           {catalog.branches.filter(branch => branch.id !== branchId).map(branch =>
             <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </select>
       </label>
       <label className="block text-sm font-semibold">Inventory item
-        <select className={control} name="inventory_item_id" value={selectedItemId}
+        <select className={`order-select ${control}`} name="inventory_item_id" value={selectedItemId}
           onChange={event => setSelectedItemId(event.target.value)} required>
           {catalog.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
@@ -65,7 +65,7 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
       </p>}
     </>}
     {operation === 'decide' && <label className="block text-sm font-semibold">Decision
-      <select name="decision" className={control} required defaultValue="approve">
+      <select name="decision" className={`order-select ${control}`} required defaultValue="approve">
         <option value="approve">Approve full requested quantity</option><option value="reject">Reject</option>
       </select>
     </label>}

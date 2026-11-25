@@ -118,7 +118,7 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
             : transfer.status === 'requested' && transfer.source_branch_id === branchId ? ['decide']
               : transfer.status === 'requested' && transfer.destination_branch_id === branchId ? ['cancel'] : []
           return <article key={transfer.id} className="rounded-xl border border-slate-200 bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-bold text-[#19285f]">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="min-w-0 text-lg font-bold text-[#19285f] [overflow-wrap:anywhere]">
               {transfer.item_name}</h3><span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-bold capitalize text-teal-800">
                 {transfer.status.replaceAll('_', ' ')}</span></div>
             <p className="mt-2 text-sm text-slate-700">{transfer.source_branch_name} → {transfer.destination_branch_name}</p>

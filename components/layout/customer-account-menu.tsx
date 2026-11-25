@@ -93,7 +93,7 @@ export function CustomerAccountMenu({
 
   return (
     <>
-      <div ref={menuContainerRef} className="relative">
+      <div ref={menuContainerRef} className="sm:relative">
         <button
           ref={triggerRef}
           type="button"
@@ -112,7 +112,7 @@ export function CustomerAccountMenu({
           <div
             id="customer-account-menu"
             role="menu"
-            className="absolute right-0 z-50 mt-2 w-52 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 text-slate-900 shadow-lg"
+            className="absolute right-5 z-50 mt-2 w-52 sm:right-0 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 text-slate-900 shadow-lg"
           >
             <Link
               href="/account"

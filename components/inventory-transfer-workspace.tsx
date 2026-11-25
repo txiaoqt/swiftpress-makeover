@@ -46,14 +46,14 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
     {transfer && <input type="hidden" name="transfer_id" value={transfer.id} />}
     {operation === 'request' && <>
       <label className="block text-sm font-semibold">Source branch
-        <select className={control} name="source_branch_id" required defaultValue="">
+        <select className={`order-select ${control}`} name="source_branch_id" required defaultValue="">
           <option value="" disabled>Select source branch</option>
           {catalog.branches.filter(branch => branch.id !== branchId).map(branch =>
             <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </select>
       </label>
       <label className="block text-sm font-semibold">Inventory item
-        <select className={control} name="inventory_item_id" value={selectedItemId}
+        <select className={`order-select ${control}`} name="inventory_item_id" value={selectedItemId}
           onChange={event => setSelectedItemId(event.target.value)} required>
           {catalog.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
@@ -65,7 +65,7 @@ function Form({ role, operation, transfer, operationKey, catalog, branchId }: {
       </p>}
     </>}
     {operation === 'decide' && <label className="block text-sm font-semibold">Decision
-      <select name="decision" className={control} required defaultValue="approve">
+      <select name="decision" className={`order-select ${control}`} required defaultValue="approve">
         <option value="approve">Approve full requested quantity</option><option value="reject">Reject</option>
       </select>
     </label>}
@@ -118,7 +118,7 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
             : transfer.status === 'requested' && transfer.source_branch_id === branchId ? ['decide']
               : transfer.status === 'requested' && transfer.destination_branch_id === branchId ? ['cancel'] : []
           return <article key={transfer.id} className="rounded-xl border border-slate-200 bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-bold text-[#19285f]">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="min-w-0 text-lg font-bold text-[#19285f] [overflow-wrap:anywhere]">
               {transfer.item_name}</h3><span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-bold capitalize text-teal-800">
                 {transfer.status.replaceAll('_', ' ')}</span></div>
             <p className="mt-2 text-sm text-slate-700">{transfer.source_branch_name} → {transfer.destination_branch_name}</p>
@@ -140,7 +140,7 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
               <PhysicalPackageReceipt transferId={transfer.id}
                 operationKey={operationKeys[`${transfer.id}:receipt`]}
                 discrepancyOperationKey={operationKeys[`${transfer.id}:discrepancy`]} />}
-            <details className="mt-4"><summary className="cursor-pointer font-semibold text-teal-800">Audit history</summary>
+            <details className="mt-4"><summary className="order-disclosure cursor-pointer font-semibold text-teal-800">Audit history</summary>
               <ol className="mt-2 space-y-2 text-sm text-slate-700">{transfer.events.map(event =>
                 <li key={event.operation_id}>{new Date(event.created_at).toLocaleString('en-PH')} · {event.event_type.replaceAll('_', ' ')}
                   {event.quantity_base > 0 && ` · ${event.quantity_base} ${transfer.base_unit}`}

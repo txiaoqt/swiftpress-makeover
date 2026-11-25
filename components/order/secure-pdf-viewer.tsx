@@ -183,8 +183,8 @@ export function SecurePdfViewer({ capabilities, displayFileName, expanded = fals
 
   const controlClass = 'inline-flex size-10 shrink-0 items-center justify-center rounded-md text-[#143d55] outline-none transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#315fdc] disabled:cursor-not-allowed disabled:opacity-40'
 
-  return <section aria-label={`Secure PDF viewer for ${displayFileName}`} className={`overflow-hidden rounded-xl border bg-white ${expanded ? 'h-[calc(100vh-7rem)] min-h-[38rem] border-[#4774f6]' : 'h-[42rem] border-slate-300'}`}>
-    <div className="flex min-h-14 items-center border-b border-slate-300 px-2 sm:px-3">
+  return <section aria-label={`Secure PDF viewer for ${displayFileName}`} className={`flex min-w-0 max-w-full flex-col overflow-hidden rounded-xl border bg-white ${expanded ? 'h-[calc(100vh-7rem)] min-h-[38rem] border-[#4774f6]' : 'h-[42rem] border-slate-300'}`}>
+    <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-y-1 border-b border-slate-300 px-2 sm:px-3">
       <button type="button" className={controlClass} aria-label={sidebarOpen ? 'Hide page thumbnails' : 'Show page thumbnails'} aria-pressed={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)}><Icon name="menu" /></button>
       <div className="ml-1 flex items-center gap-1 border-l border-slate-300 pl-2">
         <button type="button" className={controlClass} aria-label="Previous page" disabled={!pdf || pageNumber <= 1} onClick={() => goToPage(pageNumber - 1)}><Icon name="previous" /></button>
@@ -193,7 +193,7 @@ export function SecurePdfViewer({ capabilities, displayFileName, expanded = fals
         <span className="min-w-10 text-sm text-slate-700">/ {totalPages || '–'}</span>
         <button type="button" className={controlClass} aria-label="Next page" disabled={!pdf || pageNumber >= totalPages} onClick={() => goToPage(pageNumber + 1)}><Icon name="next" /></button>
       </div>
-      <div className="ml-auto flex items-center gap-0.5">
+      <div className="ml-auto flex max-w-full flex-wrap items-center gap-0.5">
         <button type="button" className={controlClass} aria-label="Zoom out" disabled={!pdf || scale <= 0.5} onClick={() => changeScale(-0.1)}><Icon name="minus" /></button>
         <span aria-live="polite" className="hidden min-w-14 text-center text-sm text-slate-700 sm:inline">{Math.round(scale * 100)}%</span>
         <button type="button" className={controlClass} aria-label="Zoom in" disabled={!pdf || scale >= 2} onClick={() => changeScale(0.1)}><Icon name="plus" /></button>
@@ -202,8 +202,8 @@ export function SecurePdfViewer({ capabilities, displayFileName, expanded = fals
         {capabilities.canExpand && !expanded ? <Link href={`/files/${fileId}/viewer${finalizedOrderId ? `?orderId=${encodeURIComponent(finalizedOrderId)}` : ''}`} target="_blank" className={controlClass} aria-label={`Open expanded viewer for ${displayFileName}`}><Icon name="expand" /></Link> : null}
       </div>
     </div>
-    <div className="flex h-[calc(100%-3.5rem)] min-h-0">
-      {sidebarOpen ? <aside aria-label="Page thumbnails" className="w-40 shrink-0 overflow-y-auto border-r border-slate-300 bg-white p-3 sm:w-48">
+    <div className="flex min-h-0 min-w-0 flex-1">
+      {sidebarOpen ? <aside aria-label="Page thumbnails" className="w-40 max-w-[32%] shrink-0 overflow-y-auto border-r border-slate-300 bg-white p-3 sm:w-48">
         {pdf ? <ol className="space-y-4">{Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => <li key={page}>
           <button type="button" aria-label={`Go to page ${page}`} aria-current={page === pageNumber ? 'page' : undefined} onClick={() => goToPage(page)} className={`w-full rounded-md p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-[#315fdc] ${page === pageNumber ? 'bg-blue-50 ring-1 ring-[#4774f6]' : 'hover:bg-slate-100'}`}>
             <span className="mb-1 block text-xs text-slate-600">{page}</span>

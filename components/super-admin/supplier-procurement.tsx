@@ -51,7 +51,7 @@ export function SupplierProcurement({ selectedBranchId, branches, items, onClose
       <button type="button" onClick={onClose} aria-label="Close supplier form" className="flex size-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">×</button>
     </div>
     <label className="block text-sm font-semibold text-slate-700">Branch
-      <select className={`${field} mt-1`} value={branchId} required
+      <select className={`${field} mt-1 order-select`} value={branchId} required
         onChange={event => { setBranchId(event.target.value); setRows([{ id: 1, itemId: '', quantity: '' }]); setNextId(2) }}>
         <option value="" disabled>{branches.length === 0 ? 'No active branches' : 'Select branch'}</option>
         {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
@@ -70,7 +70,7 @@ export function SupplierProcurement({ selectedBranchId, branches, items, onClose
         const invalid = row.quantity.trim() !== '' && !wholeQuantity.test(row.quantity.trim())
         return <div key={row.id} className="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_2rem] items-center gap-2">
           <label className="min-w-0"><span className="sr-only">Inventory Item</span>
-            <select aria-label="Inventory Item" className={field} required value={row.itemId}
+            <select aria-label="Inventory Item" className={`order-select ${field}`} required value={row.itemId}
               onChange={event => setRows(previous => previous.map(candidate => candidate.id === row.id ? { ...candidate, itemId: event.target.value } : candidate))}>
               <option value="">Select item</option>
               {available.filter(candidate => candidate.inventory_item_id === row.itemId || !selectedIds.has(candidate.inventory_item_id))

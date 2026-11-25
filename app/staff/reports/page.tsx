@@ -638,7 +638,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
 
     <Section number={1} title="Key Performance Indicators" subtitle="Selected-period activity and current branch snapshot." compact>
       <div className="flex flex-col gap-4">
-      <div className="grid items-stretch gap-3 xl:h-[188px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(320px,0.95fr)]">
+      <div className="grid items-stretch gap-3 xl:min-h-[188px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(320px,0.95fr)]">
         <section aria-labelledby="orders-received-analytics-heading" className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
           <div><p className="text-sm font-semibold text-slate-600">Orders Received</p><h3 id="orders-received-analytics-heading" className="mt-1 text-3xl font-extrabold tabular-nums text-[#1f3177]">{report.kpis.ordersReceived}</h3></div>
           <div className="mt-2 min-h-0 flex-1"><DailyTrendChart kind="orders" points={report.dailySales.map((row) => ({ date: row.date, value: row.ordersReceived }))} /></div>

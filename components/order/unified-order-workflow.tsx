@@ -294,8 +294,8 @@ export function UnifiedPendingPreferences({ service, staged, onStage, disabled =
       {service === 'colored_print' && <label className="text-sm font-semibold sm:col-span-2">Optional Paper<select value={preferences.paperStock ?? ''} onChange={event => {
         const stock = (event.target.value || null) as UnifiedPreferences['paperStock']
         stage({ paperStock: stock, ...(preferences.paperSize && !isValidColoredStockSize(stock ?? null, preferences.paperSize) ? { paperSize: 'a4' as const } : {}) })
-      }} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
-      {service !== 'book_binding' && <label className="text-sm font-semibold sm:col-span-2">Finishing<select disabled className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-500"><option>Options available after file check</option></select></label>}
+      }} className="order-select mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
+      {service !== 'book_binding' && <label className="text-sm font-semibold sm:col-span-2">Finishing<select disabled className="order-select mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-500"><option>Options available after file check</option></select></label>}
     </fieldset>
   </UnifiedOrderSection>
 }

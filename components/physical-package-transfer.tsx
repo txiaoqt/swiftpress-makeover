@@ -236,7 +236,7 @@ function PhysicalPackageDiscrepancy({ transferId, receipt, operationKey }: {
   const canSubmit = !pending && state.status !== 'success' &&
     observedValid && reason.trim().length >= 10 && reason.trim().length <= 200 && confirmed
   return <details className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3">
-    <summary className="cursor-pointer font-semibold text-amber-950">Report physical receipt discrepancy</summary>
+    <summary className="order-disclosure cursor-pointer font-semibold text-amber-950">Report physical receipt discrepancy</summary>
     <form action={submit} className="mt-3 space-y-3">
       <p className="text-sm text-amber-950">Enter what was actually received, not what the manifest claims.
         This report does not change stock or verify packages. It creates an auditable exception for resolution.</p>
@@ -247,7 +247,7 @@ function PhysicalPackageDiscrepancy({ transferId, receipt, operationKey }: {
       {groups.map((group, index) => <fieldset key={group.id} className="space-y-2 rounded-md border border-amber-200 bg-white p-3">
         <legend className="text-sm font-semibold">Observed group {index + 1}</legend>
         <label className="block text-xs font-semibold">Package condition
-          <select className={field} value={group.unopened ? 'sealed' : 'opened'}
+          <select className={`order-select ${field}`} value={group.unopened ? 'sealed' : 'opened'}
             onChange={e => change(group.id, { unopened: e.target.value === 'sealed',
               count: e.target.value === 'sealed' ? '1' : '1',
               remaining: e.target.value === 'sealed' ? group.capacity : group.remaining })}>

@@ -128,7 +128,7 @@ export function PhysicalPackageReturn({ transferId, operationKey }: {
           className="rounded-md border border-teal-200 bg-white p-3">
           <legend className="text-sm font-semibold">Physically counted package group {index + 1}</legend>
           <label className="block text-xs font-semibold">Condition
-            <select className={field} value={group.unopened ? 'unopened' : 'opened'}
+            <select className={`order-select ${field}`} value={group.unopened ? 'unopened' : 'opened'}
               onChange={event => change(group.id, { unopened: event.target.value === 'unopened',
                 count: '1', remaining: '' })}>
               <option value="unopened">Unopened</option><option value="opened">Opened</option>

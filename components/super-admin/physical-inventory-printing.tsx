@@ -63,7 +63,7 @@ function PrinterInk({ configuration, pool, requestId }: { configuration: Physica
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{configuration.items.filter(item => codes.includes(item.code) && item.is_active).map(item => <PackageEditor key={item.id} item={item} ink />)}</div>
     </div> : null}
     <details className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-      <summary className="cursor-pointer rounded font-semibold text-teal-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-700">{active ? 'Edit ink usage estimates' : 'Configure ink and starting stock'}</summary>
+      <summary className="order-disclosure cursor-pointer rounded font-semibold text-teal-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-700">{active ? 'Edit ink usage estimates' : 'Configure ink and starting stock'}</summary>
       <form action={action} className="mt-4 space-y-5" aria-busy={pending}>
         <input type="hidden" name="expected_calibration" value={JSON.stringify(expected)} /><input type="hidden" name="pool" value={pool} /><input type="hidden" name="request_id" value={requestId} />
         <p className="text-sm text-slate-600">{v5 ? 'Leave estimates blank to use the system default. Enter a value to customize.' : 'Enter the ink usage estimates for each channel.'}</p>
@@ -82,7 +82,7 @@ function PrinterInk({ configuration, pool, requestId }: { configuration: Physica
             </div>
             <p className="text-sm text-slate-600">{v5 ? 'Blank pages use no ink. B&W uses Black only. Color uses equal K/C/M/Y estimates.' : 'B&W and Colored use coverage ÷ 5 × copies.'}</p>
             {v5 ? <details className="rounded-lg border border-slate-200 bg-white p-3">
-              <summary className="cursor-pointer rounded text-sm font-semibold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-teal-700">Default Ink Tiers <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Provisional</span></summary>
+              <summary className="order-disclosure cursor-pointer rounded text-sm font-semibold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-teal-700">Default Ink Tiers <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Provisional</span></summary>
               <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm tabular-nums"><caption className="sr-only">System provisional estimates in mL per page</caption><thead><tr>{['Tier','B&W Black','Color / Channel','Color Total'].map(title => <th key={title} scope="col" className="px-2 py-2">{title}</th>)}</tr></thead><tbody>{['Minimum 0–25%', 'Quarter >25–50%', 'Half >50–75%', 'Whole >75–100%'].map((tier, index) => <tr key={tier} className="border-t border-slate-100"><th scope="row" className="px-2 py-2 font-medium">{tier}</th><td className="px-2 py-2">{(Number(defaults?.black_ml_per_coverage_equivalent) * (index + 1)).toFixed(4)} mL</td><td className="px-2 py-2">{(Number(defaults?.equal_cmy_ml_per_channel_coverage_equivalent) * (index + 1)).toFixed(4)} mL</td><td className="px-2 py-2">{(Number(defaults?.equal_cmy_ml_per_channel_coverage_equivalent) * 4 * (index + 1)).toFixed(4)} mL</td></tr>)}</tbody></table></div>
               <p className="mt-3 text-xs leading-5 text-slate-600">Blank pages use no ink. B&W uses Black only. Actual color uses equal K/C/M/Y provisional estimates. Book Binding allocates half the total to Black and one sixth to each C/M/Y channel.</p>
             </details> : null}
@@ -122,7 +122,7 @@ function PackageEditor({ item, ink = false }: { item: PhysicalInventoryItem; ink
     ? `1 ${inventoryUnitLabel(confirmed.reporting_unit)} = ${inventoryQuantity(confirmed.capacity)} ${ink ? 'mL' : inventoryUnit(item.base_unit, confirmed.capacity)}`
     : 'Package not configured'
   return <details className={ink ? 'min-w-0 rounded-xl border border-teal-200 bg-teal-50/50 p-3' : 'border-t border-slate-200 py-3 first:border-t-0'}>
-    <summary className="cursor-pointer rounded text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
+    <summary className="order-disclosure cursor-pointer rounded text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
       <span className="font-semibold text-[#17365d]">{item.display_name}</span>
       {ink && confirmed.reporting_unit ? <span className="mt-1 block text-xs text-slate-600">{inventoryUnitLabel(confirmed.reporting_unit)} · {inventoryQuantity(confirmed.capacity)} mL</span> : null}
       <span className="mt-1 block text-xs text-slate-600">{ink ? conversion : `${baseLabel} · ${conversion}`}</span>
@@ -147,7 +147,7 @@ export function PhysicalInventoryPrinting({ configuration, requestIds }: { confi
       {configuration ? <div className="mt-4 space-y-3">{materialGroups.map(group => {
         const items = group.codes.flatMap(code => configuration.items.filter(item => item.is_active && item.code === code))
         return <details key={group.title} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <summary className="cursor-pointer rounded text-sm font-semibold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-teal-700">{group.title}</summary>
+          <summary className="order-disclosure cursor-pointer rounded text-sm font-semibold text-[#17365d] outline-none focus-visible:ring-2 focus-visible:ring-teal-700">{group.title}</summary>
           <div className="mt-3 rounded-lg bg-white px-3">{items.map(item => nonInkPackageCodes.includes(item.code)
             ? <PackageEditor key={item.id} item={item} />
             : <div key={item.id} className="border-t border-slate-200 py-3 first:border-t-0"><p className="text-sm font-semibold text-[#17365d]">{item.display_name}</p><p className="mt-1 text-xs text-slate-600">{inventoryUnitLabel(item.base_unit)} · Fixed unit</p></div>)}{items.length === 0 ? <p className="py-3 text-sm text-slate-500">No active items.</p> : null}</div>

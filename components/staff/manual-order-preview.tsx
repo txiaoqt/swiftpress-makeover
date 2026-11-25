@@ -114,7 +114,7 @@ export function ManualOrderPreview() {
                       {(['Copies', 'Title Lines on Cover', 'Names on Cover', 'Number of sets', 'Pieces'] as readonly string[]).includes(label) ? (
                         <input type="text" disabled placeholder="Unavailable in preview" className="mt-2 block min-h-11 w-full min-w-0 cursor-not-allowed rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm font-normal text-slate-500 placeholder:text-slate-500" />
                       ) : (
-                        <select disabled defaultValue="" className="mt-2 block min-h-11 w-full min-w-0 cursor-not-allowed rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm font-normal text-slate-500">
+                        <select disabled defaultValue="" className="order-select mt-2 block min-h-11 w-full min-w-0 cursor-not-allowed rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm font-normal text-slate-500">
                           <option value="">Unavailable in preview</option>
                         </select>
                       )}

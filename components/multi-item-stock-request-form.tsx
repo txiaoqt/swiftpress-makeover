@@ -100,7 +100,7 @@ export function MultiItemStockRequestForm({ operationKey, catalog, branchId }: {
     <input type="hidden" name="operation_id" value={state.key}/>
     <input type="hidden" name="items" value={JSON.stringify(payload)}/>
     <label className="block text-sm font-semibold">Source branch
-      <select required className={control} name="source_branch_id" value={sourceId}
+      <select required className={`order-select ${control}`} name="source_branch_id" value={sourceId}
         onFocus={() => refreshAvailability(sourceId)}
         onChange={event => {
           const nextSource = event.target.value
@@ -131,7 +131,7 @@ export function MultiItemStockRequestForm({ operationKey, catalog, branchId }: {
             className="min-h-9 rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">Remove</button>
         </div>
         <label className="block text-sm font-semibold">Inventory item
-          <select className={control} required value={line.itemId}
+          <select className={`order-select ${control}`} required value={line.itemId}
             onChange={event => setLines(previous => previous.map(candidate => candidate.id === line.id ?
               { ...candidate, itemId: event.target.value, quantity: '' } : candidate))}>
             {catalog.items.filter(candidate => candidate.id === line.itemId || !chosen.has(candidate.id))

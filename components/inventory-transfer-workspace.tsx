@@ -140,7 +140,7 @@ export function InventoryTransferWorkspace({ role, branchId, transfers, catalog,
               <PhysicalPackageReceipt transferId={transfer.id}
                 operationKey={operationKeys[`${transfer.id}:receipt`]}
                 discrepancyOperationKey={operationKeys[`${transfer.id}:discrepancy`]} />}
-            <details className="mt-4"><summary className="cursor-pointer font-semibold text-teal-800">Audit history</summary>
+            <details className="mt-4"><summary className="order-disclosure cursor-pointer font-semibold text-teal-800">Audit history</summary>
               <ol className="mt-2 space-y-2 text-sm text-slate-700">{transfer.events.map(event =>
                 <li key={event.operation_id}>{new Date(event.created_at).toLocaleString('en-PH')} · {event.event_type.replaceAll('_', ' ')}
                   {event.quantity_base > 0 && ` · ${event.quantity_base} ${transfer.base_unit}`}

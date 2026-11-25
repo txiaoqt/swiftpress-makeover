@@ -34,15 +34,50 @@ a {
   text-decoration: none;
 }
 
+#standard-pricing select[name="is_provisional"],
 select.order-select {
   appearance: none;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   padding-inline-end: 2.5rem;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23475569' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
 }
 @media (forced-colors: active) {
+  #standard-pricing select[name="is_provisional"],
   select.order-select { appearance: auto; background-image: none; }
+}
+
+
+/* Native disclosures retain their details/summary interaction and reserve icon space. */
+summary.order-disclosure {
+  position: relative;
+  display: block;
+  list-style: none;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding-inline-end: 2.5rem;
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+summary.order-disclosure::-webkit-details-marker {
+  display: none;
+}
+summary.order-disclosure::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 1rem;
+  inset-block-start: 50%;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+details[open] > summary.order-disclosure::after {
+  transform: translateY(-30%) rotate(225deg);
 }
 
 ::selection {

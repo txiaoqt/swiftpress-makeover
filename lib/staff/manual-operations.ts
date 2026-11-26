@@ -12,11 +12,14 @@ import { getManualDraft, isManualDraftId } from './manual-drafts'
 import { manualRecord, parseManualFiles, parseManualPaymentReview, parseManualLockedReview, type ManualConfiguration, type ManualCost, type ManualLockedReview, type ManualPaymentReview } from './manual-contract'
 import { validateRegisteredManualFile } from './manual-validation'
 import { manualAnalysisComplete, manualFilesValidated } from './manual-workflow'
+import { readWithRecovery } from '../backend/read-recovery'
 
 export class ManualContractUnavailable extends Error {}
 export async function manualRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
   const { supabase } = await requireBranchAdmin()
-  const { data, error } = await supabase.rpc(name,args)
+  const { data, error } = name === 'get_manual_service_configuration' || name === 'get_manual_document_pages'
+    ? await readWithRecovery(name, () => supabase.rpc(name,args))
+    : await supabase.rpc(name,args)
   if (error) {
     if (name === 'get_manual_service_configuration' || name === 'get_manual_document_pages') {
       // Deliberately exclude SQL messages, request arguments and user/file IDs.
@@ -114,6 +117,10 @@ export async function recoverManualAnalysis(submissionId: string, queuedOnly = f
   if (!draft || draft.status !== 'draft' || draft.configurationLockedAt || draft.serviceCode === 'photo_print') return
   const files = await readManualFiles(submissionId)
   if (!manualFilesValidated(files) || files.some(file => file.analysisStatus === 'failed')) return
+  if (!queuedOnly && files.some(file => file.analysisStatus === null)) {
+    const result = await proceedManualAnalysis(submissionId)
+    return result.files.length > 0 && result.files.every(file => file.analysisStatus !== null)
+  }
   await Promise.all(files.filter(file => file.analysisStatus === 'queued' || (!queuedOnly && file.analysisStatus === 'processing'))
     .map(file => analyzeRegisteredCustomerFile(file.id)))
 }

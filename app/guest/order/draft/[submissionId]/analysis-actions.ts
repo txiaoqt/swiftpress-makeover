@@ -8,6 +8,7 @@ import {
 } from '../../../../../lib/order/registered-customer-analyzer-client'
 import { readGuestAnalysisOverview } from '../../../../../lib/guest/guest-analysis-overview'
 import { createAdminClient } from '../../../../../lib/supabase/admin'
+import { admitAnalysisFiles } from '../../../../../lib/order/analysis-admission'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -30,7 +31,8 @@ Promise<GuestAnalysisServiceReadinessResult> {
     p_session_id: credentials.sessionId,
     p_access_token: credentials.token,
   })
-  if (validation.error || !validation.data) return { status: 'expired' }
+  if (validation.error) return { status: validation.error.code === '28000' ? 'expired' : 'unavailable' }
+  if (!validation.data) return { status: 'expired' }
   return { status: await checkRegisteredCustomerAnalyzerReadiness() }
 }
 
@@ -79,13 +81,17 @@ export async function proceedToGuestAnalysis(
   )))
   if (canonical.some((result) => result.error || !result.data)) return { status: 'blocked' }
 
-  const starts = await Promise.all(initial.files.map(async (file) => {
+  if (!await admitAnalysisFiles('guest', initial.files.filter(file => file.analysis === null).map(file => file.file_id))) {
+    return { status: 'unavailable' }
+  }
+
+  await Promise.all(initial.files.map(async (file) => {
     if (file.analysis?.status === 'completed') return true
     const result = await analyzeRegisteredCustomerFile(file.file_id)
     return result.available
   }))
-  if (starts.some((available) => !available)) return { status: 'unavailable' }
-
+  // A lost dispatch reply is not proof of failed admission. Read persisted
+  // identities even when the external request could not be confirmed.
   const reconciledRead = await readGuestAnalysisOverview(credentials, normalizedSubmissionId)
   if (reconciledRead.errorCode === '28000') return { status: 'expired' }
   const reconciled = reconciledRead.results
@@ -100,7 +106,7 @@ export async function proceedToGuestAnalysis(
   return { status: 'ready' }
 }
 
-export async function recoverGuestAnalysis(submissionId: unknown, queuedOnly = false): Promise<void> {
+export async function recoverGuestAnalysis(submissionId: unknown, queuedOnly = false): Promise<boolean | void> {
   const id = normalizeSubmissionId(submissionId)
   if (!id) return
   const credentials = await readGuestCredentials()
@@ -116,6 +122,9 @@ export async function recoverGuestAnalysis(submissionId: unknown, queuedOnly = f
   const results = overview.results
   if (overview.errorCode || !results || results.submission_id !== id || results.service_code !== context.service_code || results.files.length === 0 ||
       results.files.some(file => file.validation_status !== 'valid' || file.analysis?.status === 'failed')) return
+  if (!queuedOnly && results.files.some(file => file.analysis === null)) {
+    return (await proceedToGuestAnalysis(id)).status === 'ready'
+  }
   await Promise.all(results.files.filter(file => file.analysis?.status === 'queued' ||
     (!queuedOnly && file.analysis?.status === 'processing')).map(file => analyzeRegisteredCustomerFile(file.file_id)))
 }

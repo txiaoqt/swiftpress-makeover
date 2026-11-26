@@ -27,7 +27,7 @@ test('validated files auto-admit once and remount reads queued state without re-
   new Function('exports','require','module',ts.transpileModule(readFileSync(new URL('./manual-operational-workspace.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(loaded.exports,key=>deps[key],loaded)
   const props={draft:{id:'00000000-0000-4000-8000-000000000101',serviceCode:'book_binding',configurationLockedAt:null},files:[file],initialCost:null,initialReview:null}
   const render=()=>{cursor=0;return loaded.exports.ManualOperationalWorkspace(props)}
-  render();assert.deepEqual(cycles.at(-1),{id:props.draft.id,pending:false,cycle:0})
+  render();assert.deepEqual(cycles.at(-1),{id:props.draft.id,pending:true,cycle:0})
   effects[0]();await Promise.resolve();await Promise.resolve();await Promise.resolve()
   assert.equal(requests,1)
   effects=[];render();assert.equal(cycles.at(-1).cycle,1);assert.equal(cycles.at(-1).pending,true)

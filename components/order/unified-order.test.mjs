@@ -288,7 +288,8 @@ for (const role of ['registered', 'guest']) for (const service of ['bw_print', '
   const entries = new Map()
   globalThis.window = { sessionStorage: { getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value), removeItem: key => entries.delete(key) }, requestAnimationFrame: callback => callback(), setTimeout, clearTimeout }
   try {
-    let slots = [], cursor = 0, effects = [], observer, requests = 0
+    let slots = [], cursor = 0, effects = [], observer, requests = 0, refreshes = 0
+    const recovery = []
     const mockReact = { ...React,
       useState: initial => { const index = cursor++; if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial; return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value }] },
       useRef: initial => { const index = cursor++; return slots[index] ?? (slots[index] = { current: initial }) },
@@ -299,13 +300,13 @@ for (const role of ['registered', 'guest']) for (const service of ['bw_print', '
     } : { checkGuestAnalysisServiceReadiness: async () => ({ status: 'ready' }), proceedToGuestAnalysis: async () => { requests++; return { status: 'ready' } }, recoverGuestAnalysis() {} }
     const uploader = role === 'registered' ? 'app/order/draft/[submissionId]/registered-customer-file-upload.tsx' : 'app/guest/order/draft/[submissionId]/guest-file-upload.tsx'
     const modules = {
-      [resolve(root, 'lib/order/use-analysis-dispatch-recovery.ts')]: { useAnalysisDispatchRecovery() {} },
+      [resolve(root, 'lib/order/use-analysis-dispatch-recovery.ts')]: { useAnalysisDispatchRecovery: (_id, pending) => recovery.push(pending) },
       [resolve(root, 'components/order/registered-draft-participation.tsx')]: { useRegisteredDraftLifecycle: () => false, useRegisteredDraftWriteTracking: () => false, useRegisteredDraftExclusiveWrites: () => false },
       [resolve(root, 'lib/order/registered-customer-analysis-status.ts')]: { observeRegisteredCustomerAnalysis: options => { observer = options; return () => {} } },
       [resolve(root, 'lib/guest/guest-analysis-observation.ts')]: { createGuestAnalysisObserver: options => { observer = options; return { start() {}, stop() {} } } },
       [resolve(root, role === 'registered' ? 'app/order/draft/[submissionId]/analysis-actions.ts' : 'app/guest/order/draft/[submissionId]/analysis-actions.ts')]: serviceActions,
     }
-    const { load } = fixtureLoader(fixture(service), { react: mockReact, reactFile: uploader.split('/').at(-1), modules })
+    const { load } = fixtureLoader(fixture(service), { react: mockReact, reactFile: uploader.split('/').at(-1), modules, router: { refresh: () => refreshes++ } })
     const Component = load(uploader)[role === 'registered' ? 'RegisteredCustomerFileUpload' : 'GuestFileUpload']
     const context = fixture(service).context
     const render = () => { cursor = 0; effects = []; Component({ context, unified: true, serviceCode: service, canProceedToAnalysis: true, photoReady: false }); effects.at(-1)() }
@@ -317,6 +318,19 @@ for (const role of ['registered', 'guest']) for (const service of ['bw_print', '
     slots = []; render(); idle(); await new Promise(resolve => setImmediate(resolve)); assert.equal(requests, 1)
     context.files = [...context.files, { ...context.files[0], id: id(5), file_sequence: 2 }]
     slots = []; render(); idle(); await new Promise(resolve => setImmediate(resolve)); assert.equal(requests, 2)
+    const completed = () => role === 'registered' ? observer.onStatus({ submission_id: id(1),
+      files: context.files.map(file => ({ file_id: file.id, analysis: { status: 'completed' } })) }) : observer.onState('completed')
+    completed(); const previousRefreshes = refreshes
+    render(); completed(); assert.equal(refreshes, previousRefreshes)
+    // Keep component state across a route refresh, then add another file. A
+    // retained browser marker must not keep the previous completion gate armed.
+    context.files = [...context.files, { ...context.files[0], id: id(6), file_sequence: 3 }]
+    const policy = load('lib/order/unified-order-state.ts')
+    entries.set(policy.unifiedAnalysisAttemptKey(role, context.submission_id, service, policy.unifiedFileSetKey(context.files)), 'pending')
+    render(); idle(); render()
+    assert.equal(recovery.at(-1), true)
+    assert.equal(requests, 2)
+    completed(); assert.equal(refreshes, previousRefreshes + 1)
   } finally { globalThis.window = oldWindow }
 })
 

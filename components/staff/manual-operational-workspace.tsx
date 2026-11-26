@@ -8,6 +8,7 @@ import { ManualConfigurationForm } from './manual-configuration-form'
 import { ManualLockedConfigurationReview } from './manual-locked-configuration-review'
 import { UnifiedPendingPreferences } from '../order/unified-order-workflow'
 import { useDocumentPreferences } from '../../lib/order/use-document-preferences'
+import { unifiedFileSetKey } from '../../lib/order/unified-order-state'
 import { UnifiedOrderSection } from '../order/unified-order-section'
 import { OrderProcessingStatus } from '../order/order-processing-status'
 import { formatPhp } from '../../lib/order/registered-customer-book-binding-cost'
@@ -48,8 +49,10 @@ export function ManualOperationalWorkspace({draft,files,initialCost,initialRevie
   const customerLinkDeadline=customerLink?.draftId===draft.id?customerLink.deadline:null
   const analysisAttempt=useRef(''),analysisInFlight=useRef(false)
   const recoveryExhausted=useAnalysisDispatchRecovery(draft.id,
-    currentFiles.some(file=>file.analysisStatus==='queued'||file.analysisStatus==='processing'),
-    analysisRequestCycle, recoverManualAnalysisAction)
+    !photo && !draft.configurationLockedAt && !cost?.locked && !uploadUncertain && manualFilesValidated(currentFiles) &&
+      !currentFiles.some(file=>file.analysisStatus==='failed') &&
+      currentFiles.some(file=>file.analysisStatus===null||file.analysisStatus==='queued'||file.analysisStatus==='processing'),
+    analysisRequestCycle, recoverManualAnalysisAction, () => router.refresh(), unifiedFileSetKey(currentFiles), !photo)
   const stateKey=manualFileStateKey(currentFiles)
   const [feedback,setFeedback]=useState({source:stateKey,text:''})
   const message=feedback.source===stateKey?feedback.text:''

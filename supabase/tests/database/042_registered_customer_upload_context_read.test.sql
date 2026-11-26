@@ -125,47 +125,29 @@ SELECT is(
   'protected-owner Registered setup-file SELECT policy exists with the approved command and role'
 );
 
+-- SRPC moves the exact predicate into a private STABLE invoker boundary.
+-- Retain every original semantic check; Test 302 independently compares the
+-- frozen original expression with the installed boundary across caller contexts.
+WITH effective_predicate AS (
+  SELECT CASE WHEN pg_get_expr(polqual,polrelid) IN (
+      'swiftpress_srpc_rls_e51dcf0edc40(order_files.*)',
+      'public.swiftpress_srpc_rls_e51dcf0edc40(order_files.*)')
+    THEN pg_get_functiondef('public.swiftpress_srpc_rls_e51dcf0edc40(public.order_files)'::regprocedure)
+    ELSE pg_get_expr(polqual,polrelid) END AS expression
+  FROM pg_catalog.pg_policy
+  WHERE polrelid='public.order_files'::regclass
+    AND polname='order_files_protected_owner_select_registered_setup'
+)
 SELECT ok(
-  (
-    SELECT
-      pg_catalog.pg_get_expr(
-        policy_record.polqual,
-        policy_record.polrelid
-      ) LIKE '%current_user_role()%'
-      AND pg_catalog.pg_get_expr(
-        policy_record.polqual,
-        policy_record.polrelid
-      ) LIKE '%storage_scope%'
-      AND pg_catalog.pg_get_expr(
-        policy_record.polqual,
-        policy_record.polrelid
-      ) LIKE '%registered%'
-      AND pg_catalog.pg_get_expr(
-        policy_record.polqual,
-        policy_record.polrelid
-      ) LIKE '%order_id IS NULL%'
-      AND pg_catalog.pg_get_expr(
-        policy_record.polqual,
-        policy_record.polrelid
-      ) LIKE '%order_submissions%'
-      AND pg_catalog.pg_get_expr(
-        policy_record.polqual,
-        policy_record.polrelid
-      ) LIKE '%status%'
-      AND pg_catalog.pg_get_expr(
-        policy_record.polqual,
-        policy_record.polrelid
-      ) LIKE '%draft%'
-      AND pg_catalog.pg_get_expr(
-        policy_record.polqual,
-        policy_record.polrelid
-      ) LIKE '%configuration_locked_at IS NULL%'
-    FROM pg_catalog.pg_policy AS policy_record
-    WHERE policy_record.polrelid =
-      'public.order_files'::regclass
-      AND policy_record.polname =
-        'order_files_protected_owner_select_registered_setup'
-  ),
+  (SELECT expression LIKE '%current_user_role()%'
+    AND expression LIKE '%storage_scope%'
+    AND expression LIKE '%registered%'
+    AND expression LIKE '%order_id IS NULL%'
+    AND expression LIKE '%order_submissions%'
+    AND expression LIKE '%status%'
+    AND expression LIKE '%draft%'
+    AND expression LIKE '%configuration_locked_at IS NULL%'
+   FROM effective_predicate),
   'setup-file SELECT policy preserves customer, Registered, pre-order, mutable-submission semantics'
 );
 

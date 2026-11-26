@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import logging
+import random
 import time
 
 from typing import Any
 from uuid import UUID
 
 from pydantic import TypeAdapter, ValidationError
+from httpx import TransportError
 from supabase import Client, create_client
 
 from .canonical_artifact import CanonicalArtifactError, resolve_canonical_artifact
@@ -49,6 +51,28 @@ def _error_code(error: Exception) -> str | None:
     )
 
 
+def classify_rpc_failure(error: Exception) -> str:
+    code = _error_code(error) or ""
+    if code == "57014": return "statement_timeout"
+    if code == "40001": return "serialization_failure"
+    if code == "40P01": return "deadlock"
+    if code == "55P03": return "lock_contention"
+    if code in {"PGRST202", "42883", "PGRST205"}: return "missing_contract"
+    if code in {"28000", "28P01", "PGRST301", "PGRST302"}: return "invalid_session"
+    if code == "42501": return "authorization"
+    if code.startswith("22"): return "invalid_input"
+    if code in {"P0002", "55000", "PT409", "23505", "23514"}: return "business_state"
+    if code.startswith("08") or isinstance(error, (TimeoutError, ConnectionError, TransportError)): return "uncertain_transport"
+    if code in {"PGRST000", "PGRST001", "PGRST002", "PGRST003"}: return "temporary_unavailability"
+    return "unknown_failure"
+
+
+def transaction_rolled_back(error: Exception | None) -> bool:
+    # Only genuine PostgreSQL transaction/statement abort responses. A transport
+    # failure, PT409, missing function or malformed reply is never rollback proof.
+    return error is not None and _error_code(error) in {"57014", "40001", "40P01", "55P03"}
+
+
 class SupabaseGateway:
     """Sole service-role boundary for protected RPC state and private artifacts."""
 
@@ -61,23 +85,35 @@ class SupabaseGateway:
         self._combined_claim_missing_until = 0.0
 
     def _execute(self, name: str, parameters: dict[str, object]) -> Any:
-        try:
-            return self._client.rpc(name, parameters).execute().data
-        except Exception as error:
-            code = _error_code(error)
-            category = (
-                "statement_timeout" if code == "57014" else
-                "missing_contract" if code in {"PGRST202", "42883"} else
-                "authorization" if code in {"42501", "28000"} else
-                "business_state" if code in {"P0002", "55000", "PT409"} else
-                "dependency_unavailable"
-            )
-            LOGGER.warning("protected analyzer RPC failed", extra={
-                "operation": name, "failure_category": category,
-            })
-            if code == "P0002":
-                raise AnalysisNotEligible("analysis is not eligible") from error
-            raise GatewayUnavailable(f"{name} is unavailable") from error
+        read_only = name in {"get_registered_customer_file_analysis_state", "get_guest_file_analysis_state"}
+        for attempt in range(2):
+            started = time.monotonic()
+            try:
+                return self._client.rpc(name, parameters).execute().data
+            except Exception as error:
+                code = _error_code(error)
+                category = classify_rpc_failure(error)
+                correlation = {}
+                for key in ("p_analysis_id", "p_event_id"):
+                    try:
+                        correlation[key[2:]] = str(UUID(str(parameters.get(key))))
+                    except (ValueError, TypeError, AttributeError):
+                        pass
+                LOGGER.warning("protected analyzer RPC failed", extra={
+                    "operation": name, "failure_category": category,
+                    "duration_ms": round((time.monotonic() - started) * 1000, 1),
+                    "attempt": attempt + 1,
+                    **correlation,
+                })
+                if read_only and attempt == 0 and category in {
+                    "statement_timeout", "serialization_failure", "deadlock", "lock_contention",
+                    "uncertain_transport", "temporary_unavailability",
+                }:
+                    time.sleep(random.uniform(0.1, 0.25))
+                    continue
+                if code == "P0002":
+                    raise AnalysisNotEligible("analysis is not eligible") from error
+                raise GatewayUnavailable(f"{name} is unavailable") from error
 
     def queue_analysis(self, file_id: UUID) -> UUID:
         parameters = {"p_file_id": str(file_id)}

@@ -15,6 +15,10 @@ export async function requireRegisteredCustomer() {
 
   const subject = claimsData?.claims?.sub
 
+  if (claimsError && (claimsError.status === 0 || (claimsError.status ?? 0) >= 500 || claimsError.name === 'AuthRetryableFetchError')) {
+    throw new Error('Session verification is temporarily unavailable. Please retry.')
+  }
+
   if (
     claimsError ||
     typeof subject !== 'string' ||
@@ -38,10 +42,8 @@ export async function requireRegisteredCustomer() {
     'current_user_role',
   )
 
-  if (
-    profileRoleError ||
-    profileRole !== 'customer'
-  ) {
+  if (profileRoleError) throw new Error('Customer access could not be checked. Please retry when the service is available.')
+  if (profileRole !== 'customer') {
     redirect('/auth/error')
   }
 

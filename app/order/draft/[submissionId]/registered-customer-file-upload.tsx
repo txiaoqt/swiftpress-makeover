@@ -141,6 +141,7 @@ export function RegisteredCustomerFileUpload({
     useRef(false)
   const analysisNavigationStartedRef =
     useRef(false)
+  const analysisObservedFileSetRef = useRef(unifiedFileSetKey(context.files))
   const analysisCycleArmedRef =
     useRef(false)
   const analysisCycleSubmissionIdRef =
@@ -167,9 +168,37 @@ export function RegisteredCustomerFileUpload({
     useState<RegisteredCustomerAnalysisObservationState>(initialAnalysisState)
   const [analysisObservationCycle, setAnalysisObservationCycle] =
     useState(0)
+  const reconciliationKey = `${context.submission_id}:${unifiedFileSetKey(context.files)}`
+  const reconciliationAttemptKey = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(context.files))
+  const [pendingReconciliationKey, setPendingReconciliationKey] = useState<string | null>(null)
+  const reconciliationPending = pendingReconciliationKey === reconciliationKey
+  const setReconciliationPending = useCallback((pending: boolean) => {
+    setPendingReconciliationKey(current => pending ? reconciliationKey : current === reconciliationKey ? null : current)
+    try {
+      if (pending) window.sessionStorage.setItem(reconciliationAttemptKey, 'reconciliation-pending')
+      else if (window.sessionStorage.getItem(reconciliationAttemptKey) === 'reconciliation-pending') {
+        window.sessionStorage.setItem(reconciliationAttemptKey, 'pending')
+      }
+    } catch {}
+  }, [reconciliationKey, reconciliationAttemptKey])
+  useEffect(() => {
+    let disposed = false
+    try {
+      if (context.service_code === 'colored_print' && window.sessionStorage.getItem(reconciliationAttemptKey) === 'reconciliation-pending') {
+        queueMicrotask(() => { if (!disposed) setPendingReconciliationKey(reconciliationKey) })
+      }
+    } catch {}
+    return () => { disposed = true }
+  }, [context.service_code, reconciliationKey, reconciliationAttemptKey])
   const recoveryExhausted = useAnalysisDispatchRecovery(context.submission_id,
-    analysisObservationState === 'queued' || analysisObservationState === 'processing',
-    analysisObservationCycle, recoverRegisteredCustomerAnalysis)
+    (analysisObservationState === 'queued' || analysisObservationState === 'processing' ||
+      (unified && analysisObservationState === 'idle' &&
+        ['bw_print', 'colored_print', 'book_binding'].includes(context.service_code) &&
+        context.files.length > 0 && context.files.every(file => file.validation_status === 'valid'))) &&
+      context.pending_removals.length === 0,
+    analysisObservationCycle, recoverRegisteredCustomerAnalysis, () => router.refresh(), unifiedFileSetKey(context.files),
+    isUnifiedDocumentService(context.service_code) && context.pending_removals.length === 0,
+    { pending: reconciliationPending, onResult: setReconciliationPending })
   const [reconciledTarpaulinImageIds, setReconciledTarpaulinImageIds] =
     useState<Set<string>>(() => new Set())
 
@@ -684,10 +713,14 @@ export function RegisteredCustomerFileUpload({
             'Analysis service is ready. Starting document analysis…',
           )
 
+          // Keep an uncertain Colored reconciliation alive even if a sibling
+          // finishes independently before this action's response is observed.
+          if (context.service_code === 'colored_print') setReconciliationPending(true)
           const result =
             await proceedToRegisteredCustomerAnalysis(
               context.submission_id,
             )
+          if (result.status !== 'unavailable') setReconciliationPending(false)
 
           if (
             result.status === 'ready'
@@ -749,7 +782,7 @@ export function RegisteredCustomerFileUpload({
         setIsProceeding(false)
       }
     }
-  }, [supportsAnalysis, context.submission_id, showError])
+  }, [supportsAnalysis, context.submission_id, context.service_code, setReconciliationPending, showError])
 
   function handleDragOver(
     event: DragEvent<HTMLDivElement>,
@@ -903,6 +936,12 @@ export function RegisteredCustomerFileUpload({
       return
     }
 
+    const fileSet = unifiedFileSetKey(context.files)
+    if (unified && analysisObservedFileSetRef.current !== fileSet) {
+      analysisObservedFileSetRef.current = fileSet
+      analysisNavigationStartedRef.current = false
+    }
+
     if (
       analysisCycleSubmissionIdRef.current !==
       context.submission_id
@@ -946,6 +985,7 @@ export function RegisteredCustomerFileUpload({
 
         if (nextState === 'idle') {
           if (unified && (proceedInFlightRef.current || operationInFlightRef.current)) return true
+          setAnalysisObservationState('idle')
           analysisCycleArmedRef.current = false
           consumeRegisteredCustomerAnalysisCycle(
             context.submission_id,
@@ -973,12 +1013,19 @@ export function RegisteredCustomerFileUpload({
         setAnalysisObservationState(nextState)
 
         if (nextState === 'completed') {
+          if (reconciliationPending) {
+            setStatusMessage('Analysis recovery is checking your current documents.')
+            return false
+          }
           if (unified) {
             proceedInFlightRef.current = false
             setIsProceeding(false)
             analysisCycleArmedRef.current = false
             consumeRegisteredCustomerAnalysisCycle(context.submission_id)
-            try { window.sessionStorage.removeItem(unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(context.files))) } catch {}
+            try {
+              if (window.sessionStorage.getItem(reconciliationAttemptKey) === 'reconciliation-pending') return false
+              window.sessionStorage.removeItem(reconciliationAttemptKey)
+            } catch {}
             setStatusMessage('All current files have completed validation and analysis.')
             if (!analysisNavigationStartedRef.current) { analysisNavigationStartedRef.current = true; router.refresh() }
             return false
@@ -1025,6 +1072,8 @@ export function RegisteredCustomerFileUpload({
     })
   }, [
     analysisObservationCycle,
+    reconciliationPending,
+    reconciliationAttemptKey,
     proceedToAnalysis,
     startUnifiedDocumentAnalysis,
     canObserveAnalysis,

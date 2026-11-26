@@ -88,4 +88,7 @@ export async function closeManualDraftAction(id:string,requestId:string) {
   })
 }
 
-export async function recoverManualAnalysisAction(id:string, queuedOnly = false) { return staff(()=>recoverManualAnalysis(id, queuedOnly)) }
+export async function recoverManualAnalysisAction(id:string, queuedOnly = false) {
+  const result = await staff(()=>recoverManualAnalysis(id, queuedOnly))
+  return result.ok && result.value === true
+}

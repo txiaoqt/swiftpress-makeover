@@ -21,6 +21,7 @@ function loadAction({
   canonical = true,
   analyzerAvailable = true,
   pendingRemoval = false,
+  credentialError = null,
   uploadService = { service_code: initial?.service_code ?? 'bw_print' },
 } = {}) {
   let resultReads = 0
@@ -32,7 +33,7 @@ function loadAction({
       if (name === 'get_guest_upload_context') return {
         data: { ...uploadService, pending_removals: pendingRemoval ? [{ id: fileId }] : [] }, error: null,
       }
-      if (name === 'validate_guest_access_token') return { data: {}, error: null }
+      if (name === 'validate_guest_access_token') return { data: {}, error: credentialError }
       if (name === 'get_guest_canonical_preview_artifact') {
         return canonical ? { data: { file_id: fileId }, error: null } : { data: null, error: { code: 'P0002' } }
       }
@@ -77,6 +78,7 @@ function loadAction({
       },
       '../../../../../lib/guest/guest-analysis-overview': overview,
       '../../../../../lib/supabase/admin': { createAdminClient: () => admin },
+      '../../../../../lib/order/analysis-admission': { admitAnalysisFiles: async () => true },
     })[name],
   })
   return { exports, analyzerCalls, rpcCalls, resultReads: () => resultReads }
@@ -198,6 +200,23 @@ test('normal Proceed uses overview twice and never calls the generic RPC', async
   assert.equal(action.rpcCalls.filter(([name]) => name === 'get_guest_file_analysis_results').length, 0)
 })
 
+test('a lost analyzer reply observes committed admission instead of abandoning the observer', async () => {
+  const action = loadAction({ initial: results(), analyzerAvailable: false,
+    reconciled: results('bw_print', 'valid', { status: 'queued', total_pages: null }) })
+  assert.equal((await action.exports.proceedToGuestAnalysis(submissionId)).status, 'ready')
+  assert.equal(action.resultReads(), 2)
+  assert.equal(action.analyzerCalls.length, 1)
+  const absent = loadAction({ initial: results(), analyzerAvailable: false })
+  assert.equal((await absent.exports.proceedToGuestAnalysis(submissionId)).status, 'unavailable')
+})
+
+test('temporary credential validation failure never masquerades as session expiration', async () => {
+  const unavailable = loadAction({ credentialError: { code: '57014' } })
+  assert.equal((await unavailable.exports.checkGuestAnalysisServiceReadiness()).status, 'unavailable')
+  const expired = loadAction({ credentialError: { code: '28000' } })
+  assert.equal((await expired.exports.checkGuestAnalysisServiceReadiness()).status, 'expired')
+})
+
 for (const code of ['PGRST202', '42883']) {
   test(`Proceed with old DB falls back only for ${code}`, async () => {
     const action = loadAction({ missingOverviewCode: code,
@@ -225,7 +244,7 @@ for (const status of [null, 'queued', 'processing', 'completed', 'failed']) {
     })
     const returned = loadAction({ initial })
     await returned.exports.recoverGuestAnalysis(submissionId)
-    assert.equal(returned.analyzerCalls.length, status === 'queued' || status === 'processing' ? 1 : 0)
+    assert.equal(returned.analyzerCalls.length, status === null || status === 'queued' || status === 'processing' ? 1 : 0)
     const retry = loadAction({ initial })
     await retry.exports.recoverGuestAnalysis(submissionId, true)
     assert.equal(retry.analyzerCalls.length, status === 'queued' ? 1 : 0)

@@ -22,6 +22,7 @@ from .processors.colored_print_v7 import ColoredPrintV7Processor, COMMERCIAL_TIE
 from .processors.colored_print_v8 import ColoredPrintV8Processor, COMMERCIAL_TIER_POLICY as V8_COMMERCIAL_TIER_POLICY
 from .settings import Settings
 from .supabase_gateway import AnalysisNotEligible, GatewayUnavailable, SupabaseGateway
+from .supabase_gateway import transaction_rolled_back
 
 
 class WorkerStopping(RuntimeError):
@@ -130,11 +131,11 @@ class AnalysisOrchestrator:
                     context.analysis_id, context.worker_id, result
                 )
             except GatewayUnavailable as error:
-                # Only a definite PostgreSQL statement cancellation may retry
+                # Only a definite PostgreSQL transaction abort may retry
                 # the same calculated result. A lost/ambiguous response must
                 # follow the existing authoritative reconciliation path.
                 cause = error.__cause__
-                if cause is None or str(getattr(cause, "code", None)) != "57014":
+                if not transaction_rolled_back(cause):
                     raise
                 checkpoint()
                 # The existing completion RPC fences the current worker and

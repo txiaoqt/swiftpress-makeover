@@ -57,6 +57,7 @@ export function GuestFileUpload({
   const removalBlocks = !photoLifecycle && context.pending_removals.length > 0
   const autoAttempt = useRef('')
   const completionRefresh = useRef(false)
+  const observedFileSet = useRef(unifiedFileSetKey(context.files))
   const changedFileSetRefresh = useRef<string | null>(null)
   const analysisInFlight = useRef(false)
   const input = useRef<HTMLInputElement>(null)
@@ -189,6 +190,11 @@ export function GuestFileUpload({
 
   useEffect(() => {
     if (!['bw_print', 'colored_print', 'book_binding'].includes(serviceCode)) return
+    const fileSet = unifiedFileSetKey(context.files)
+    if (unified && observedFileSet.current !== fileSet) {
+      observedFileSet.current = fileSet
+      completionRefresh.current = false
+    }
     const observer = createGuestAnalysisObserver({
       initiallyObservedActive: observeAsActive.current,
       readStatus: async (signal) => {
@@ -247,7 +253,11 @@ export function GuestFileUpload({
   }, [analysisCycle, canProceedToAnalysis, context.submission_id, context.files, removalBlocks, router, serviceCode, unified, busy, analysisBusy, proceedToAnalysis])
 
   const recoveryExhausted = useAnalysisDispatchRecovery(context.submission_id,
-    analysisState === 'queued' || analysisState === 'processing', analysisCycle, recoverGuestAnalysis)
+    ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) &&
+    (analysisState === 'queued' || analysisState === 'processing' ||
+      (unified && analysisState === 'idle' && canProceedToAnalysis)) && !removalBlocks,
+    analysisCycle, recoverGuestAnalysis, () => router.refresh(), unifiedFileSetKey(context.files),
+    ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode))
 
   async function retry(fileId: string) {
     if (busy || processing.current) return

@@ -1,3 +1,5 @@
+> Current release update: the Human authorized deployment on December 5. The corrected application/services and twelve migrations are hosted. See [deployment evidence](reliability-deployment-evidence.md). The local-review record below preserves its original checkpoint. A live readiness defect added finding F43 and was corrected in 150e28f.
+
 # System reliability correction: local review handoff
 
 Branch: `system-reliability-correction`. Baseline: `c1fdda16ec88cd0ec6b87903fa76852f5131545e`.

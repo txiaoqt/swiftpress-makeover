@@ -2,9 +2,9 @@
   "branch": "system-reliability-correction",
   "baseline": "c1fdda16ec88cd0ec6b87903fa76852f5131545e",
   "task_complete": false,
-  "hosted_mutations": false,
-  "committed": false,
-  "deployed": false,
+  "hosted_mutations": true,
+  "committed": true,
+  "deployed": true,
   "findings": [
     {
       "id": "F01",
@@ -422,6 +422,16 @@
       "source": "supabase/migrations/20261205030000_system_reliability_branch_policy_initplans.sql",
       "correction_status": "verified_local",
       "correction_evidence": "207 permanent real-policy checks pass, including role/JWT/branch parity and prepared-query revocation. Same helpers, grants, memberships, policy roles/modes and explicit queue WITH CHECK preserved. Balanced local dashboard median 470.556ms to 107.536ms. All 81 final concurrent staff/customer page loads pass after queue growth, including expired-token refresh, independent device logout and cross-role account switching."
+    },
+    {
+      "id": "F43",
+      "severity": "Medium",
+      "evidence_status": "Reproduced during live release readiness check",
+      "scope": "Analyzer API dependency readiness",
+      "finding_and_limit": "Initial readiness probe attempted receive/peek authority and a retired Interactive queue, although DispatchEvent supports only the active General sender route. Validator was ready while Analyzer returned 503.",
+      "source": "services/file-analyzer/app/service_bus.py",
+      "correction_status": "verified_hosted",
+      "correction_evidence": "Sender-link open checks the active General queue without publish/receive and without new permissions. Four focused exact-image tests and 577 default Analyzer tests passed; live authenticated readiness changed from 503 to 200. Follow-up commit 150e28fdc51faa420f18edceefe4b3ad9e0dd062."
     }
   ],
   "verification": {
@@ -529,10 +539,10 @@
       "fail": 0
     },
     "analyzer": {
-      "default_pass": 576,
+      "default_pass": 577,
       "default_opt_in_skipped": 10,
       "all_opt_in_cases_separately_passed": 10,
-      "unique_cases_qualified_across_batches": 586,
+      "unique_cases_qualified_across_batches": 587,
       "capacity_file_pass": 10,
       "long_continuation_file_pass": 7,
       "real_database_race_file_pass": 3,
@@ -619,7 +629,7 @@
   },
   "evidence_directory": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\swiftpress-audit-c1fdda1-20261203",
   "temporarily_paused_historical_qa_containers": 0,
-  "updated_at_utc": "2026-12-05T05:05:10.631963+00:00",
+  "updated_at_utc": "2026-12-05T05:44:04.752657+00:00",
   "release_acceptance": false,
   "migrations": [
     "20261203155618_system_reliability_manual_analysis_recovery.sql",
@@ -635,7 +645,7 @@
     "20261205023000_system_reliability_estimate_scan_reuse.sql",
     "20261205030000_system_reliability_branch_policy_initplans.sql"
   ],
-  "acceptance_note": "Local confirmed-defect corrections and qualification only. Architecture review, Human Git/deployment closure, hosted provider/preview binding verification, broker delivery, representative hosted load, physical-device/native event and outage acceptance remain. Historical original dead-letter/authorization triggers cannot be proven from retained evidence. No commit, push or deployment.",
+  "acceptance_note": "Human explicitly authorized review followed by deployment on December 5, 2026. Website, API, Validator, active General worker and all twelve exact-version additive migrations are deployed. Technical smoke checks passed; no zero-error or complete production-user acceptance claim. PayMongo was not disabled.",
   "local_resource_restoration": {
     "state": "completed",
     "historical_qa_containers_restored": 28,
@@ -646,5 +656,38 @@
   },
   "local_implementation_complete": true,
   "local_verification_in_progress": false,
-  "completion_scope": "Confirmed-defect local implementation and documented local qualification complete; whole-system hosted release acceptance remains separate and incomplete."
+  "completion_scope": "Confirmed-defect corrections deployed and technical live smoke checks passed. Full physical-device/load/outage/payment acceptance and historical operational dispositions remain separate.",
+  "deployment": {
+    "human_authorized": true,
+    "pull_request": "https://github.com/OVnicole/swiftpress/pull/35",
+    "canonical_branch": "database-architecture",
+    "initial_application_commit": "e1b61d0cc8fe9435bc58e5d870d0ef491254f2d5",
+    "service_followup_commit": "150e28fdc51faa420f18edceefe4b3ad9e0dd062",
+    "application_deployment": "dpl_7gQ5XdF4efY19z5Tr5FnfQNGaH9a",
+    "application_url": "https://swiftpress-staging.vercel.app",
+    "application_promoted": true,
+    "analyzer_digest": "sha256:67f5a964f82c991df230b3653ae58e40458b7de629c7f4542bea9d30a8248976",
+    "validator_digest": "sha256:246b033dadc916864d29daa4a49c2a8bc954c9e311d41788f167d2d0db61dda9",
+    "worker_revision": "ca-swiftpress-afa-gen-wp-stg--0000006",
+    "correction_migrations_applied": 12,
+    "migration_journal_count": 334,
+    "public_tables": 43,
+    "public_functions": 608,
+    "final_dry_run_pending": 0,
+    "azure_existing_configuration_preserved": true,
+    "api_ready_http": 200,
+    "validator_ready_http": 200,
+    "public_unauthenticated_route_checks_pass": 7,
+    "read_only_role_contexts_pass": 5,
+    "read_only_rpc_calls_pass": 11,
+    "branch_contexts_pass": 3,
+    "new_website_error_fatal_log_matches": 0,
+    "worker_ready": true,
+    "queue_active_messages": 0,
+    "queue_dead_letters": 1,
+    "paymongo_changed": false,
+    "real_payment_charged": false,
+    "production_synthetic_users_or_orders_created": false,
+    "scope_note": "Readonly database role/JWT smoke checks are not live browser sign-in or payment journeys. Canonical integration and final deployment references are tracked in PR 35 and the closure response."
+  }
 }

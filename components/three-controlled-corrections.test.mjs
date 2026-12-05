@@ -52,7 +52,7 @@ test('supplier procurement remains manual, editable, and branch scoped', () => {
   assert.doesNotMatch(form, /fetch\(|supabase\.rpc\(/)
   assert.match(inventory, /stockFilter/)
   assert.match(inventory, /scrollIntoView/)
-  assert.match(inventory, /selectedBranch && procurementOpen/)
+  assert.match(inventory, /procurementOpen && <div[\s\S]*?<SupplierProcurement[\s\S]*?selectedBranchId=\{selectedBranch\}/)
 })
 
 test('Tarpaulin compatibility migration is additive and does not rewrite historical snapshots', () => {

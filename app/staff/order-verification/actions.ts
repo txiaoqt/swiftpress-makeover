@@ -95,7 +95,7 @@ export async function matchClaimOrderAction(input: ClaimInput): Promise<ClaimAct
   if (verified?.match) return { ok: true, order: verified.match }
   return {
     ok: false,
-    error: verified?.reason === 'ambiguous'
+    error: verified?.reason === 'unavailable' ? 'Claim verification is temporarily unavailable. Please retry; the credential has not been rejected.' : verified?.reason === 'ambiguous'
       ? 'More than one Ready order uses this PIN. Scan the customer QR code instead.'
       : 'Claim verification failed. Check the customer’s claim credential.',
   }
@@ -103,7 +103,7 @@ export async function matchClaimOrderAction(input: ClaimInput): Promise<ClaimAct
 
 export async function verifyAndReleaseOrderAction(input: ClaimInput, expectedOrderId: string): Promise<ReleaseActionResult> {
   const verified = await verifyCredential(input, expectedOrderId)
-  if (!verified?.match) return { ok: false, error: 'Claim verification failed. Check the customer’s claim credential.' }
+  if (!verified?.match) return { ok: false, error: verified?.reason === 'unavailable' ? 'Claim verification is temporarily unavailable. Please retry before releasing this order.' : 'Claim verification failed. Check the customer’s claim credential.' }
 
   const rpcNames: Record<ServiceCode, string> = {
     bw_print: 'release_bw_print_order', colored_print: 'release_colored_print_order',
@@ -124,7 +124,7 @@ export async function verifyAndReleaseOrderAction(input: ClaimInput, expectedOrd
   if (release.error?.code === '55000') {
     return { ok: false, error: 'This order could not be released. Refresh and check its release requirements before trying again.' }
   }
-  if (release.error) return { ok: false, error: 'This order cannot be released right now.' }
+  if (release.error) return { ok: false, error: 'Release could not be confirmed. Refresh the order and release log before trying again.' }
 
   revalidatePath('/staff/order-verification')
   revalidatePath('/staff/release-records')

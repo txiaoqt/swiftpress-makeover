@@ -1,7 +1,8 @@
 import Link from 'next/link'
 
+import { getDashboardInsights } from '../../lib/staff/dashboard-insights'
 import { BranchOrderTable } from '../../components/staff/branch-order-table'
-import { getBranchAdminReport, normalizeReportPeriod } from '../../lib/staff/branch-admin-reports'
+import { normalizeReportPeriod } from '../../lib/staff/branch-admin-reports'
 import { getBranchAdminContext, getBranchDashboard } from '../../lib/staff/branch-admin-workspace'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
@@ -52,7 +53,7 @@ function OrdersTrend({ points }: { points: Array<{ date: string; ordersReceived:
   const baseline = top + chartHeight
   const area = coordinates.length === 0 ? '' : `M ${coordinates[0].x} ${baseline} L ${polyline} L ${coordinates.at(-1)?.x ?? left} ${baseline} Z`
 
-  return <svg role="img" aria-label={`Daily orders received for the past ${points.length} days`} viewBox={`0 0 ${width} ${height}`} className="h-auto w-full xl:h-full"><title>Daily orders received for the selected period</title>{coordinates.map((point) => <line key={point.date} x1={point.x} y1={top} x2={point.x} y2={baseline} stroke="#eef2f7" strokeWidth="1"/>)}{ticks.map((value) => { const y = top + chartHeight - (value / maximum) * chartHeight; return <g key={value}><line x1={left} y1={y} x2={width - right} y2={y} stroke={value === 0 ? '#cbd5e1' : '#e2e8f0'} strokeWidth="1"/><text x={left - 9} y={y + 4} textAnchor="end" className="fill-slate-400 text-[10px]">{value}</text></g> })}{area ? <path d={area} fill="#bfdbfe" fillOpacity="0.38"/> : null}<polyline points={polyline} fill="none" stroke="#315fdc" strokeWidth="2.75" strokeLinejoin="round" strokeLinecap="round"/>{coordinates.map((point) => <circle key={point.date} cx={point.x} cy={point.y} r="4" fill="#315fdc" stroke="white" strokeWidth="2"><title>{point.date}: {point.ordersReceived} orders</title></circle>)}{coordinates.map((point, index) => points.length <= 7 || index === 0 || index === points.length - 1 || index % 5 === 0 ? <text key={point.date} x={point.x} y={height - 9} textAnchor="middle" className="fill-slate-500 text-[10px]">{new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${point.date}T00:00:00Z`))}</text> : null)}</svg>
+  return <svg role="img" aria-label={`Daily orders received for the past ${points.length} days`} viewBox={`0 0 ${width} ${height}`} className="h-auto w-full xl:h-full"><title>Daily orders received for the selected period</title>{coordinates.map((point) => <line key={point.date} x1={point.x} y1={top} x2={point.x} y2={baseline} stroke="#eef2f7" strokeWidth="1"/>)}{ticks.map((value) => { const y = top + chartHeight - (value / maximum) * chartHeight; return <g key={value}><line x1={left} y1={y} x2={width - right} y2={y} stroke={value === 0 ? '#cbd5e1' : '#e2e8f0'} strokeWidth="1"/><text x={left - 9} y={y + 4} textAnchor="end" className="fill-slate-400 text-[10px]">{value}</text></g> })}{area ? <path d={area} fill="#bfdbfe" fillOpacity="0.38"/> : null}<polyline points={polyline} fill="none" stroke="#315fdc" strokeWidth="2.75" strokeLinejoin="round" strokeLinecap="round"/>{coordinates.map((point) => <circle key={point.date} cx={point.x} cy={point.y} r="4" fill="#315fdc" stroke="white" strokeWidth="2"><title>{`${point.date}: ${point.ordersReceived} orders`}</title></circle>)}{coordinates.map((point, index) => points.length <= 7 || index === 0 || index === points.length - 1 || index % 5 === 0 ? <text key={point.date} x={point.x} y={height - 9} textAnchor="middle" className="fill-slate-500 text-[10px]">{new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${point.date}T00:00:00Z`))}</text> : null)}</svg>
 }
 
 export default async function BranchDashboardPage({ searchParams }: { searchParams: SearchParams }) {
@@ -62,7 +63,7 @@ export default async function BranchDashboardPage({ searchParams }: { searchPara
   const trendLabel = `Last ${trendDays} days`
   const today = manilaDateKey()
   const reportPeriod = normalizeReportPeriod({ period: 'custom', from: shiftDate(today, -(trendDays - 1)), to: today })
-  const [, dashboard, report] = await Promise.all([getBranchAdminContext(), getBranchDashboard(), getBranchAdminReport(reportPeriod)])
+  const [, dashboard, report] = await Promise.all([getBranchAdminContext(), getBranchDashboard(), getDashboardInsights(reportPeriod)])
   const cards = [
     { label: 'Active Orders', value: dashboard.counts.active, note: 'Across all active statuses', kind: 'active' as const, href: '/staff/orders?status=pending', icon: 'bg-blue-50 text-blue-700' },
     { label: 'Pending Orders', value: dashboard.counts.pending, note: 'Awaiting confirmation', kind: 'pending' as const, href: '/staff/orders?status=pending', icon: 'bg-amber-50 text-amber-700' },
@@ -70,11 +71,11 @@ export default async function BranchDashboardPage({ searchParams }: { searchPara
     { label: 'Ready for Claiming', value: dashboard.counts.readyForClaiming, note: 'Awaiting customer', kind: 'ready' as const, href: '/staff/orders?status=ready_for_claiming', icon: 'bg-emerald-50 text-emerald-700' },
   ]
   const statusOverview = [
-    { label: 'Pending', value: report.orderOperations.currentStatusCounts.pending, color: 'bg-amber-500', stroke: '#f59e0b' },
-    { label: 'Confirmed', value: report.orderOperations.currentStatusCounts.confirmed, color: 'bg-blue-600', stroke: '#2563eb' },
-    { label: 'Processing', value: report.orderOperations.currentStatusCounts.processing, color: 'bg-blue-400', stroke: '#60a5fa' },
-    { label: 'Ready for Claiming', value: report.orderOperations.currentStatusCounts.readyForClaiming, color: 'bg-emerald-500', stroke: '#10b981' },
-    { label: 'Completed', value: report.orderOperations.currentStatusCounts.completed, color: 'bg-slate-500', stroke: '#64748b' },
+    { label: 'Pending', value: report.statusCounts.pending, color: 'bg-amber-500', stroke: '#f59e0b' },
+    { label: 'Confirmed', value: report.statusCounts.confirmed, color: 'bg-blue-600', stroke: '#2563eb' },
+    { label: 'Processing', value: report.statusCounts.processing, color: 'bg-blue-400', stroke: '#60a5fa' },
+    { label: 'Ready for Claiming', value: report.statusCounts.readyForClaiming, color: 'bg-emerald-500', stroke: '#10b981' },
+    { label: 'Completed', value: report.statusCounts.completed, color: 'bg-slate-500', stroke: '#64748b' },
   ]
   const totalOrders = statusOverview.reduce((total, status) => total + status.value, 0)
   let segmentOffset = 0
@@ -84,12 +85,7 @@ export default async function BranchDashboardPage({ searchParams }: { searchPara
     segmentOffset += percentage
     return segment
   })
-  const inventoryCounts = {
-    total: report.inventoryStatus.length,
-    inStock: report.inventoryStatus.filter((item) => item.stockStatus === 'in_stock').length,
-    lowStock: report.inventoryStatus.filter((item) => item.stockStatus === 'low_stock').length,
-    outOfStock: report.inventoryStatus.filter((item) => item.stockStatus === 'out_of_stock').length,
-  }
+  const inventoryCounts = report.inventoryCounts
   const inventoryRows = [
     { label: 'In Stock', value: inventoryCounts.inStock, color: 'bg-emerald-500' },
     { label: 'Low Stock', value: inventoryCounts.lowStock, color: 'bg-amber-500' },

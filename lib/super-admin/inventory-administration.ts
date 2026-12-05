@@ -141,11 +141,22 @@ export async function getInventoryAdministration(branchId: string | null, page: 
   if (branchId !== null && !id(branchId)) throw new Error('Invalid branch selection.')
   if (!integer(page) || page < 1) throw new Error('Invalid transaction page.')
   const { supabase } = await requireSuperAdmin()
-  const [inventory, transactions, reconciliation] = await Promise.all([
-    supabase.rpc('get_super_admin_inventory', { p_branch_id: branchId }),
-    supabase.rpc('get_super_admin_inventory_transactions', { p_branch_id: branchId, p_page: page }),
-    supabase.rpc('get_super_admin_inventory_reconciliation', { p_branch_id: branchId }),
-  ])
+  // One protected statement snapshot prevents contradictory stock/ledger views.
+  // App-first compatibility accepts only an actually absent additive contract.
+  const workspace = await supabase.rpc('get_super_admin_inventory_workspace', { p_branch_id: branchId, p_page: page })
+  let inventory, transactions, reconciliation
+  if (workspace.error?.code === 'PGRST202' || workspace.error?.code === '42883') {
+    [inventory, transactions, reconciliation] = await Promise.all([
+      supabase.rpc('get_super_admin_inventory', { p_branch_id: branchId }),
+      supabase.rpc('get_super_admin_inventory_transactions', { p_branch_id: branchId, p_page: page }),
+      supabase.rpc('get_super_admin_inventory_reconciliation', { p_branch_id: branchId }),
+    ])
+  } else {
+    if (workspace.error || !obj(workspace.data)) throw new Error('Unable to load inventory administration.')
+    inventory = { data: workspace.data.inventory, error: null }
+    transactions = { data: workspace.data.transactions, error: null }
+    reconciliation = { data: workspace.data.reconciliation, error: null }
+  }
   if (inventory.error || transactions.error || reconciliation.error) throw new Error('Unable to load inventory administration.')
   if (!isSnapshot(inventory.data) || !isTransactionPage(transactions.data) || !isReconciliation(reconciliation.data) ||
     inventory.data.selected_branch_id !== branchId || reconciliation.data.selected_branch_id !== branchId ||

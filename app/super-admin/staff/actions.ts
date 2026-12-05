@@ -34,6 +34,7 @@ export async function reconcileStaffOnboardingAction(_state: StaffActionState, f
   const current = await getStaffManagement()
   const staff = current.staff.find(row => row.profile_id === profileId && row.branch_id === branchId && row.is_active)
   if (!staff || staff.onboarding_classification === undefined || current.branches.find(row => row.id === branchId)?.current_branch_admin_profile_id !== profileId) return failure('Current protected onboarding assignment is unavailable.')
+  if (mode === 'recover' && !staff.email) return failure('Staff identity could not be checked. Refresh and retry before issuing recovery.')
   const generation = mode === 'recover' ? randomUUID() : null
   let result
   try { result = await supabase.rpc('reconcile_staff_onboarding', { p_profile: profileId, p_branch: branchId, p_expected: expectedRecord, p_mode: mode, p_generation: generation, p_evidence: evidence }) }

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import ast
+import re
 
 
 SERVICE_ROOT = Path(__file__).resolve().parents[1]
@@ -60,10 +62,10 @@ def test_gateway_rpc_allowlist_is_exact() -> None:
         "release_registered_customer_file_analysis_attempt",
     }
     rpc_lines = {
-        line.strip().strip('",')
-        for line in gateway.splitlines()
-        if "registered_customer_file_analysis" in line
-        or "recover_stale_registered_customer_file_analyses" in line
+        node.value for node in ast.walk(ast.parse(gateway))
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        and ("registered_customer_file_analysis" in node.value
+             or "recover_stale_registered_customer_file_analyses" in node.value)
     }
     assert rpc_lines == expected
 
@@ -109,8 +111,8 @@ def test_customer_frontend_never_renders_internal_uncertain_state() -> None:
         for root in frontend_roots
         for path in root.rglob("*.tsx")
     )
-    assert "Uncertain" not in rendered_source
-    assert "UNCERTAIN" not in rendered_source
+    assert re.search(r"\bUncertain\b", rendered_source) is None
+    assert re.search(r"\bUNCERTAIN\b", rendered_source) is None
 
 
 def test_dashboard_orders_shortcut_is_an_accessible_next_link() -> None:

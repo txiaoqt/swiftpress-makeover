@@ -19,6 +19,7 @@ function scenario({ enabled = true, error = null } = {}) {
     process: { env: { SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED: enabled ? 'true' : 'false' } },
     require(name) {
       if (name === 'next/server') return { NextResponse }
+      if (name.endsWith('backend/rpc-failure')) return { reportRpcFailure: () => {} }
       if (name.endsWith('supabase/server')) return { createClient: async () => {
         calls.push('authenticated-client')
         return { rpc(name, args) { calls.push({ name, args }); return { abortSignal: async () => ({ error, data: { protocol: 1 } }) } } }

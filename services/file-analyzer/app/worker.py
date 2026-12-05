@@ -95,14 +95,18 @@ class DurableAnalysisWorker:
                     pass
 
     async def _handle_message(self, receiver, message) -> None:
+        rejection = "invalid_schema"
         try:
             body = message if isinstance(message, str) else b"".join(message.body)
             if len(body) > 1024:
+                rejection = "oversized_payload"
                 raise ValueError("dispatch message exceeds bound")
             event = DispatchEvent.model_validate_json(body)
             if event.lane != self.workload_class:
+                rejection = "wrong_lane"
                 raise ValueError("wrong dispatch lane")
         except (ValidationError, ValueError, TypeError):
+            LOGGER.warning("dispatch contract rejected", extra={"failure_category": rejection, "worker_id": self.worker_id})
             await receiver.dead_letter(message)
             return
         lock_lost = threading.Event()
@@ -117,6 +121,7 @@ class DurableAnalysisWorker:
                 # authority; request-driven recovery reconciles any stale owner.
                 return
             if claim_state == "invalid":
+                LOGGER.warning("dispatch contract rejected", extra={"failure_category": "database_identity_rejected", "event_id": str(event.event_id), "worker_id": self.worker_id})
                 await receiver.dead_letter(message)
                 return
             if claim_state == "parked":

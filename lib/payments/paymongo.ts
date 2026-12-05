@@ -58,6 +58,7 @@ export async function createPayMongoCheckout(input: {
   const secretKey = getPayMongoSecretKey()
   const response = await fetch('https://api.paymongo.com/v2/checkout_sessions', {
     method: 'POST',
+    signal: AbortSignal.timeout(15_000),
     cache: 'no-store',
     headers: {
       Authorization: `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`,

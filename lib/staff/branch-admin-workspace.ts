@@ -258,7 +258,7 @@ export const getBranchAdminContext = cache(async (): Promise<BranchAdminContext>
   return { displayName: data.display_name, branch: { name: data.branch.name, address: data.branch.address } }
 })
 
-export async function getBranchDashboard(): Promise<BranchDashboard> {
+export const getBranchDashboard = cache(async (): Promise<BranchDashboard> => {
   const { supabase } = await requireBranchAdmin()
   const { data, error } = await supabase.rpc('get_branch_admin_dashboard')
   if (error || !record(data) || !record(data.counts) || !integer(data.counts.active) || !integer(data.counts.pending) ||
@@ -268,7 +268,7 @@ export async function getBranchDashboard(): Promise<BranchDashboard> {
   if (orders.some((order) => order === null)) throw new Error('SwiftPress received an invalid Branch Dashboard projection.')
   const schedule = hasCoherentStandardContract(data) ? parseStandardQueueSchedule(data.standard_queue) : await getStandardQueueSchedule()
   return { counts: { active: data.counts.active, pending: data.counts.pending, confirmed: data.counts.confirmed, processing: data.counts.processing, readyForClaiming: data.counts.ready_for_claiming }, recentActiveOrders: applyStandardSchedule(orders as BranchOrderSummary[], schedule) }
-}
+})
 
 export async function getBranchOrders(filters: { status: StaffOrderFilter; service: StaffService | null; orderType: StaffOrderType | null; search: string; page: number }): Promise<BranchOrdersPage> {
   const { supabase } = await requireBranchAdmin()

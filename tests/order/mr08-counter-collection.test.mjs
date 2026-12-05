@@ -1,3 +1,4 @@
+import { withRpcFailureImport } from '../helpers/rpc-failure-module.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,7 +11,7 @@ const url=code=>'data:text/javascript;base64,'+Buffer.from(code).toString('base6
 const compile=(path,replacements={})=>{
  let source=readFileSync(new URL(path,import.meta.url),'utf8')
  for(const [key,value] of Object.entries(replacements))source=source.replaceAll("'"+key+"'",JSON.stringify(value))
- let js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
+ let js=ts.transpileModule(withRpcFailureImport(source),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
  js=js.replaceAll('"react/jsx-runtime"',JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href))
  return url(js)
 }

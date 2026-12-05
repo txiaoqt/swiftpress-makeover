@@ -114,7 +114,7 @@ export function CustomerAccountMenu({
             role="menu"
             className="absolute right-5 z-50 mt-2 w-52 sm:right-0 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 text-slate-900 shadow-lg"
           >
-            <Link
+            <Link prefetch={false}
               href="/account"
               role="menuitem"
               onClick={() => setMenuOpen(false)}

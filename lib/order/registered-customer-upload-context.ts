@@ -498,7 +498,7 @@ export function preflightRegisteredCustomerFile(
   if (file.size > context.maximum_file_size_bytes) {
     return {
       ok: false,
-      message: `Choose a file no larger than ${context.service_code === 'tarpaulin_printing' ? '100 MiB' : formatBytes(context.maximum_file_size_bytes)}.`,
+      message: `Choose a file no larger than ${formatBytes(context.maximum_file_size_bytes)}.`,
     }
   }
 

@@ -266,11 +266,11 @@ export function UnifiedAutoConfiguration({ children, explicitSave = false }: { c
 }
 
 /** Recovery is a read only: no price, save, or payment authority is granted. */
-export function UnifiedDraftReadRecovery() {
+export function UnifiedDraftReadRecovery({ reason = 'files' }: { reason?: 'files' | 'quotation' }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   return <div role="status" className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-slate-700">
-    <p>Your files or analysis status changed while loading. Your order remains saved. We will show the current preferences and price after checking the updated file set.</p>
+    <p>{reason === 'quotation' ? 'The current quotation could not be verified. Your files remain saved. Refresh the order or save your printing preferences again to request a current quotation.' : 'Your files or analysis status changed while loading. Your order remains saved. We will show the current preferences and price after checking the updated file set.'}</p>
     <button type="button" disabled={pending} onClick={() => startTransition(() => router.refresh())} className="mt-3 min-h-11 rounded-md border border-blue-300 bg-white px-4 font-semibold text-[#315fdc] disabled:opacity-50">{pending ? 'Refreshing order…' : 'Refresh order'}</button>
   </div>
 }

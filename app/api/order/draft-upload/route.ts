@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '../../../../lib/supabase/server'
 import { attachManagedUploadEndpoint } from '../../../../lib/files/managed-upload-server'
+import { reportRpcFailure } from '../../../../lib/backend/rpc-failure'
 
 export async function POST(request: Request) {
   if (process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED !== 'true') return new NextResponse(null, { status: 404 })
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
     p_submission_id: body.submissionId, p_original_file_name: body.originalFileName,
     p_mime_type: body.mimeType, p_size_bytes: body.sizeBytes,
   }).abortSignal(AbortSignal.timeout(5_000))
+  if (result.error) reportRpcFailure('issue_registered_draft_upload', result.error, result.status)
   const admission = result.error ? null : attachManagedUploadEndpoint(result.data)
   if (!admission) return NextResponse.json({ message: 'Secure upload unavailable.' }, { status: 503 })
   return NextResponse.json(admission, { headers: { 'Cache-Control': 'no-store' } })

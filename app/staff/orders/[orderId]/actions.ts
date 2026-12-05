@@ -71,7 +71,7 @@ export async function regenerateWalkInClaimCredentialAction(
   const { data, error } = await supabase.rpc('regenerate_branch_admin_walk_in_claim_credential', {
     p_order_id: orderId, p_expected_generation: expectedGeneration,
   })
-  if (error) return fail(error.code === '40001' || error.code === 'P0002'
+  if (error) return fail(error.code === 'PT409' || error.code === '40001' || error.code === 'P0002'
     ? 'This claim credential is no longer available at the displayed generation. Refresh the order.'
     : 'Claim credential regeneration could not be completed. Refresh the order and try again.')
 

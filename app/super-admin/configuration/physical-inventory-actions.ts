@@ -36,7 +36,7 @@ export async function updateInventoryPackageAction(_state: PhysicalConfiguration
   const { error } = await supabase.rpc('set_super_admin_inventory_package', {
     p_item_id: item.id, p_reporting_unit: read(form, 'reporting_unit'), p_capacity: capacity, p_expected: expected,
   })
-  if (error) return fail(error.code === '40001' ? 'The conversion changed. Refresh before editing.' : 'The inventory package conversion could not be updated.')
+  if (error) return fail((error.code === 'PT409' || error.code === '40001') ? 'The conversion changed. Refresh before editing.' : 'The inventory package conversion could not be updated.')
   refresh()
   return { status: 'success', message: 'Package conversion updated. Stock and history were preserved.',
     // The successful RPC validates and stores these exact inputs without rounding.
@@ -79,7 +79,7 @@ export async function configurePrinterInkAction(_state: PhysicalConfigurationSta
     let expected: unknown
     try { expected = JSON.parse(read(form, 'expected_calibration')) } catch { return fail('Invalid calibration request. Refresh and retry.') }
     const { data, error } = await supabase.rpc('update_super_admin_printer_ink_calibration', { p_pool: pool, p_configuration: configuration, p_expected: expected })
-    if (error || data?.configured !== true) return fail(error?.code === '40001' ? 'Calibration changed. Refresh before editing.' : 'Complete calibration could not be updated.')
+    if (error || data?.configured !== true) return fail((error?.code === 'PT409' || error?.code === '40001') ? 'Calibration changed. Refresh before editing.' : 'Complete calibration could not be updated.')
     refresh()
     return { status: 'success', message: 'Ink calibration updated. Stock, openings, and historical snapshots were preserved.' }
   }

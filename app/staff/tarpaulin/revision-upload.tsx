@@ -71,7 +71,7 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
       if (!intent) {
         setPhase('uploading')
         const authorize = await fetch(`/api/staff/tarpaulin/${orderId}/revision-upload/authorize`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15_000),
           body: JSON.stringify({ expected_version: expectedVersion, file_name: file.name,
             mime_type: file.type, size_bytes: file.size }),
         })
@@ -97,7 +97,7 @@ export function TarpaulinRevisionUpload({ orderId, expectedVersion }: { orderId:
       }
       setPhase('validating')
       const finalize = await fetch(`/api/staff/tarpaulin/${orderId}/revision-upload/finalize`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(105_000),
         body: JSON.stringify({ intent }),
       })
       const response = await jsonResponse(finalize) as FinalizeResult | null

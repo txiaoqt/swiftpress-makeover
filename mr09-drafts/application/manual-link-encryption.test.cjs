@@ -108,9 +108,14 @@ test('Manual server credential security',async t=>{
       const before=calls.length;await assert.rejects(()=>server.manualLinkForStaff(id,true));assert.equal(calls.length,before)
       process.env.SWIFTPRESS_MANUAL_LINK_KEY=saved
     })
-    await t.test('production remains unavailable',async()=>{
+    await t.test('production retains authorized encrypted recovery and never sends plaintext to RPC',async()=>{
       process.env.NODE_ENV='production';const before=calls.length
-      await assert.rejects(()=>server.manualLinkForStaff(id,true));assert.equal(calls.length,before)
+      const recovered=await server.manualLinkForStaff(id,true)
+      assert.ok(recovered);assert.ok(calls.length>before)
+      assert.equal(recovered.expiresAt,stored.expires_at)
+      assert.ok(calls.slice(before).every(c=>!Object.values(c.args).includes(recovered.token)))
+      deny=true;const deniedAt=calls.length
+      await assert.rejects(()=>server.manualLinkForStaff(id,true));assert.equal(calls.length,deniedAt);deny=false
     })
   } finally {
     if(originalKey===undefined)delete process.env.SWIFTPRESS_MANUAL_LINK_KEY;else process.env.SWIFTPRESS_MANUAL_LINK_KEY=originalKey

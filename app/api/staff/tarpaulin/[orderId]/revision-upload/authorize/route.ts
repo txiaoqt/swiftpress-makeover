@@ -43,6 +43,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
 
     const objectPath = makeRevisionObjectPath(orderId, file.extension)
     const admin = createAdminClient()
+    const bucket = await admin.storage.getBucket('order-files')
+    if (bucket.error || !bucket.data) return failure('Private upload limits could not be checked. Please retry.', 503)
+    const cap = bucket.data.file_size_limit
+    if (cap !== null && (!Number.isSafeInteger(cap) || Number(cap) < 1)) return failure('Private upload limits are unavailable.', 503)
+    if (cap !== null && file.sizeBytes > Number(cap)) return failure(`Choose a revision no larger than ${Number(cap) / 1_048_576} MiB.`, 400)
     const stateResult = await admin.rpc('get_tarpaulin_revision_recording_state', {
       p_order_id: orderId, p_object_path: objectPath,
     })

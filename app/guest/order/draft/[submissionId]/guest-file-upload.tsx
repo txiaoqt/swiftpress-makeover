@@ -1,4 +1,6 @@
 'use client'
+
+import { formatBytes } from '../../../../../lib/order/registered-customer-upload-context'
 import { claimUnifiedAnalysis, unifiedAnalysisAttemptKey, unifiedFileSetKey } from '../../../../../lib/order/unified-order-state'
 import { useAnalysisDispatchRecovery } from '../../../../../lib/order/use-analysis-dispatch-recovery'
 import { OrderProcessingStatus } from '../../../../../components/order/order-processing-status'
@@ -78,6 +80,12 @@ export function GuestFileUpload({
   const processing = useRef(false)
   const recoverySeen = useRef<string | null>(null)
   const managedAttempt = useRef<string | null>(null)
+  const uploadRecoveryKey = exclusiveUploads && context.can_upload_more && !context.files.some(file => file.validation_status === 'pending')
+    ? `${context.submission_id}:${context.files.length}` : null
+  const [settledUploadRecovery, setSettledUploadRecovery] = useState<string | null>(null)
+  const [failedUploadRecovery, setFailedUploadRecovery] = useState<string | null>(null)
+  const uploadRecoveryPending = uploadRecoveryKey !== null && settledUploadRecovery !== uploadRecoveryKey
+
   async function cancelManagedAttempt(attemptId: string) {
     try {
       const response = await fetch('/guest/api/uploads/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -98,9 +106,10 @@ export function GuestFileUpload({
         const response = await fetch('/guest/api/uploads/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ recover: true, submissionId: context.submission_id }), signal: AbortSignal.timeout(5_000) })
         const result = await readGuestJson(response)
-        if (response.ok && typeof result.fileId === 'string') router.refresh()
-      } catch { /* Missing/uncertain receipt stays retained, never retried as bytes. */ }
-      finally { processing.current = false }
+        if (!response.ok || (typeof result.fileId !== 'string' && result.recovered !== false)) throw new Error('Saved upload status unavailable')
+        if (typeof result.fileId === 'string') router.refresh()
+      } catch { setFailedUploadRecovery(key) /* Retain uncertain writes; never resend bytes. */ }
+      finally { processing.current = false; setSettledUploadRecovery(key) }
     })()
   }, [context.submission_id, context.files, context.can_upload_more, exclusiveUploads, router])
   const pendingIds = context.files.filter((file) => file.validation_status === 'pending').map((file) => file.id).join(',')
@@ -116,7 +125,7 @@ export function GuestFileUpload({
       processing.current = true
       setProcessingFileId(id)
       try {
-        const response = await fetch('/guest/api/uploads/process', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submissionId: context.submission_id, fileId: id }), signal: controller.signal })
+        const response = await fetch('/guest/api/uploads/process', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submissionId: context.submission_id, fileId: id }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(90_000)]) })
         const result = await readGuestJson(response)
         if (!controller.signal.aborted) {
           setMessage(safeGuestMessage(result.message, 'Checking is temporarily unavailable. Use Retry checking.'))
@@ -189,7 +198,7 @@ export function GuestFileUpload({
 
 
   useEffect(() => {
-    if (!['bw_print', 'colored_print', 'book_binding'].includes(serviceCode)) return
+    if (!['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) || context.files.length === 0) return
     const fileSet = unifiedFileSetKey(context.files)
     if (unified && observedFileSet.current !== fileSet) {
       observedFileSet.current = fileSet
@@ -200,7 +209,7 @@ export function GuestFileUpload({
       readStatus: async (signal) => {
         const response = await fetch(
           `/guest/api/order/draft/${context.submission_id}/analysis-status`,
-          { cache: 'no-store', signal },
+          { cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) },
         )
         const body = await readGuestJson(response)
         if (response.status === 401 || body.state === 'expired') return { state: 'expired' }
@@ -247,6 +256,7 @@ export function GuestFileUpload({
         if (!unified) router.replace(`/guest/order/draft/${context.submission_id}/analysis`)
       },
       onExpired: () => router.replace('/guest/session-ended'),
+      onUnavailable: () => { setMessage('Analysis status could not be checked. Reload this page to check the saved result.'); setMessageTone('warning') },
     })
     observer.start()
     return () => observer.stop()
@@ -257,13 +267,13 @@ export function GuestFileUpload({
     (analysisState === 'queued' || analysisState === 'processing' ||
       (unified && analysisState === 'idle' && canProceedToAnalysis)) && !removalBlocks,
     analysisCycle, recoverGuestAnalysis, () => router.refresh(), unifiedFileSetKey(context.files),
-    ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode))
+    ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) && context.files.length > 0)
 
   async function retry(fileId: string) {
     if (busy || processing.current) return
     setBusy(true)
     try {
-      const response = await fetch('/guest/api/uploads/process', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submissionId: context.submission_id, fileId }) })
+      const response = await fetch('/guest/api/uploads/process', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submissionId: context.submission_id, fileId }), signal: AbortSignal.timeout(90_000) })
       const result = await readGuestJson(response)
       setMessage(safeGuestMessage(result.message, 'Checking is temporarily unavailable. Please retry.'))
       setMessageTone(!response.ok || result.status === 'invalid' || result.status === 'unavailable' ? 'error' : result.status === 'pending' ? 'warning' : 'info')
@@ -274,7 +284,7 @@ export function GuestFileUpload({
   async function removeRequest(payload: { fileId: string } | { path: string }) {
     const response = await fetch('/guest/api/uploads/remove', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ submissionId: context.submission_id, ...payload }),
+      body: JSON.stringify({ submissionId: context.submission_id, ...payload }), signal: AbortSignal.timeout(15_000),
     })
     const result = await readGuestJson(response)
     return result.status as string | undefined
@@ -312,7 +322,7 @@ export function GuestFileUpload({
   const accept = [...context.allowed_extensions.map((value) => `.${value}`), ...context.allowed_mime_types].join(',')
 
   async function choose(file: File | undefined) {
-    if (!file || busy || processing.current || analysisBusy || removalInFlight.current || removalBlocks || !context.can_upload_more) return
+    if (!file || busy || uploadRecoveryPending || (uploadRecoveryKey !== null && failedUploadRecovery === uploadRecoveryKey) || processing.current || analysisBusy || removalInFlight.current || removalBlocks || !context.can_upload_more) return
     cancelUploadRequested.current = false
     managedAttempt.current = null
     const extension = file.name.includes('.') ? file.name.split('.').pop()?.toLowerCase() ?? '' : ''
@@ -322,7 +332,7 @@ export function GuestFileUpload({
     setBusy(true); setMessage('Preparing a secure upload…'); setMessageTone('info')
     setUploadPhase('authorizing')
     try {
-      const authorization = await fetch('/guest/api/uploads/authorize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submissionId: context.submission_id, originalFileName: file.name, mimeType: file.type, sizeBytes: file.size }) })
+      const authorization = await fetch('/guest/api/uploads/authorize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submissionId: context.submission_id, originalFileName: file.name, mimeType: file.type, sizeBytes: file.size }), signal: AbortSignal.timeout(15_000) })
       const authorized = await readGuestJson(authorization)
       const managed = parseManagedUpload(authorized, context.submission_id)
       managedAttempt.current = managed?.attempt_id ?? null
@@ -358,7 +368,7 @@ export function GuestFileUpload({
       setUploadPhase('registering')
       setMessage('Adding the file to your Guest order…'); setMessageTone('info')
       const registration = await fetch('/guest/api/uploads/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(managed
-        ? { attemptId: managed.attempt_id } : { path: authorized.path, originalFileName: file.name }) })
+        ? { attemptId: managed.attempt_id } : { path: authorized.path, originalFileName: file.name }), signal: AbortSignal.timeout(105_000) })
       const registered = await readGuestJson(registration)
       if (cancelUploadRequested.current) {
         const status = registration.ok && typeof registered.fileId === 'string'
@@ -384,8 +394,9 @@ export function GuestFileUpload({
     {context.can_upload_more && !removalBlocks ? <div onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void choose(event.dataTransfer.files[0]) }} className="mt-5 rounded-xl border-2 border-dashed border-[#b9c4e7] bg-[#edf0ff] p-6 text-center transition hover:border-blue-500 focus-within:ring-2 focus-within:ring-blue-600 sm:p-8">
       <span aria-hidden="true" className="mx-auto flex size-16 items-center justify-center rounded-full bg-[#c5d2ff] text-[#315fdc]">{busy ? <span className="size-7 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" /> : <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-7m-3 3 3-3 3 3"/></svg>}</span>
       <p className="mt-4 font-semibold text-[#19285f]">{busy ? 'Working…' : 'Drag and drop your file here'}</p>
-      <p className="mt-2 text-sm text-slate-600">{context.allowed_extensions.map(value => value.toUpperCase()).join(', ')} · Up to <strong>50 MB</strong></p>
-      <label className="mt-4 inline-block cursor-pointer rounded-lg bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc]"><input ref={input} type="file" accept={accept} disabled={busy} onChange={event => void choose(event.target.files?.[0])} className="sr-only" />Choose file</label>
+      <p className="mt-2 text-sm text-slate-600">{context.allowed_extensions.map(value => value.toUpperCase()).join(', ')} · Up to <strong>{formatBytes(context.maximum_file_size_bytes)}</strong></p>
+      {uploadRecoveryPending ? <p role="status" className="mt-3 text-sm text-slate-600">Checking for a saved upload...</p> : uploadRecoveryKey !== null && failedUploadRecovery === uploadRecoveryKey ? <p role="alert" className="mt-3 text-sm text-amber-900">Saved upload status could not be checked. <button type="button" className="underline" onClick={() => window.location.reload()}>Reload before uploading</button>.</p> : null}
+      <label className="mt-4 inline-block cursor-pointer rounded-lg bg-[#4774f6] px-5 py-3 font-semibold text-white transition hover:bg-[#315fdc]"><input ref={input} type="file" accept={accept} disabled={busy || uploadRecoveryPending || (uploadRecoveryKey !== null && failedUploadRecovery === uploadRecoveryKey)} onChange={event => void choose(event.target.files?.[0])} className="sr-only" />Choose file</label>
     </div> : null}
     {(uploadPhase === 'uploading' || uploadPhase === 'registering') ? <button type="button"
       onClick={() => { cancelUploadRequested.current = true; if (managedAttempt.current) void cancelManagedAttempt(managedAttempt.current); setMessage('Canceling upload…') }}

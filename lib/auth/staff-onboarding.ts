@@ -43,7 +43,8 @@ export async function recordStaffOnboarding(context: StaffOnboardingContext, eve
         profile.data.is_active === true && profile.data.branch_id === context.branchId) return false
     throw new Error('Staff onboarding is unavailable for this branch.')
   }
-  if (error || typeof data !== 'boolean') throw new Error('Staff onboarding could not be verified. Contact your Super Admin.')
+  if (error) throw new Error('Staff onboarding could not be checked. Please retry.', { cause: error })
+  if (typeof data !== 'boolean') throw new Error('Staff onboarding could not be verified. Contact your Super Admin.')
   return data
 }
 
@@ -59,6 +60,7 @@ export async function resolveStaffOnboardingContext(claims: Record<string, unkno
       return staffOnboardingContext(claims, branch.data)
     }
   }
-  if (error || typeof data !== 'string' || !uuid.test(data)) throw new Error('Current onboarding assignment is unavailable.')
+  if (error) throw new Error('Current onboarding assignment could not be checked.', { cause: error })
+  if (typeof data !== 'string' || !uuid.test(data)) throw new Error('Current onboarding assignment is unavailable.')
   return staffOnboardingContext(claims, data)
 }

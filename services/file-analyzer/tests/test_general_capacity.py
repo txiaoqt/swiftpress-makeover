@@ -14,6 +14,7 @@ import multiprocessing as mp
 import os
 import sys
 import time
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
@@ -91,9 +92,10 @@ def tiers_for(service):
         for n,(code,low,high,trigger) in enumerate(specs)]
 
 
-def general_process(number,service,size,pages,gate,ready,results):
+def general_process(number,service,size,pages,gate,ready,results,source_path=None):
     settings=Settings()
-    original=sized_pdf(size,pages)
+    original=Path(source_path).read_bytes() if source_path else sized_pdf(size,pages)
+    assert len(original)==size
     canonical=CanonicalArtifactContext(file_id=UUID(int=number+1001),extension='pdf',canonical_bucket='order-files',
         canonical_object_path='local-capacity/fixture.pdf',canonical_mime_type='application/pdf',
         canonical_sha256_hex=hashlib.sha256(original).hexdigest(),canonical_page_count=pages)
@@ -177,18 +179,31 @@ SCENARIOS={
 @pytest.mark.parametrize('scenario',list(SCENARIOS))
 def test_five_general_processes_with_real_processors(scenario):
     ctx=mp.get_context('spawn');gate=ctx.Event();ready=ctx.Queue();results=ctx.Queue()
-    processes=[ctx.Process(target=general_process,args=(n,*spec,gate,ready,results)) for n,spec in enumerate(SCENARIOS[scenario])]
+    # Input manufacture is test setup, not an Analyzer workload. Construct each
+    # exact-sized source once before starting the unchanged 35s worker-entry
+    # budget. Every worker still independently reads, hashes and processes the
+    # complete real bytes; no processor, claim or 90s completion check is mocked.
+    fixture_folder=tempfile.TemporaryDirectory(prefix='swiftpress-capacity-')
+    sources={}
+    for _,size,pages in SCENARIOS[scenario]:
+        key=(size,pages)
+        if key not in sources:
+            source=Path(fixture_folder.name)/f'{size}-{pages}.pdf'
+            source.write_bytes(sized_pdf(size,pages));sources[key]=str(source)
+    processes=[ctx.Process(target=general_process,args=(n,*spec,gate,ready,results,sources[(spec[1],spec[2])])) for n,spec in enumerate(SCENARIOS[scenario])]
+    entry_started=time.monotonic()
     try:
         for process in processes:process.start()
         entries=[ready.get(timeout=35) for _ in range(5)]
         for key in ('pid','analysis','submission','owner'):assert len({e[key] for e in entries})==5
         assert results.empty(),'all five original processors must enter before any completes'
+        entry_seconds=time.monotonic()-entry_started
         gate.set()
         completed=[results.get(timeout=90) for _ in range(5)]
         assert all(row['claimCalls']==1 for row in completed)
         assert {r['pid'] for r in completed}=={e['pid'] for e in entries}
         for process in processes:process.join(10);assert process.exitcode==0
-        evidence={'scenario':scenario,'entries':entries,'completed':completed,
+        evidence={'scenario':scenario,'entries':entries,'completed':completed,'workerEntrySeconds':entry_seconds,'fixtureManufactureExcludedFromWorkerEntry':True,
             'peakWorkingSetSumBytes':sum(r['peakWorkingSetBytes'] for r in completed),
             'azureResourceLimitsEnforced':False,'brokerAndDatabase':'instrumented local doubles'}
         folder=Path(__file__).resolve().parents[3]/'node_modules'/'afa-capacity-evidence'
@@ -200,3 +215,4 @@ def test_five_general_processes_with_real_processors(scenario):
         for process in processes:
             if process.is_alive():process.terminate()
             process.join(5)
+        fixture_folder.cleanup()

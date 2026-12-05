@@ -1,1 +1,4 @@
 supabase/mr04-packages/historical-upgrade/migrations/20261011121000_mr04_interbranch_requests_and_settlement.sql -text
+
+# Exact-text migration guards require consistent SQL bytes on Windows and CI.
+supabase/migrations/*.sql text eol=lf

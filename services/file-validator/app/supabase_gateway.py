@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from supabase import Client, create_client
+from supabase import Client, ClientOptions, create_client
 
 from .models import CanonicalArtifactState, Completion, ValidationContext
 from .settings import Settings
@@ -77,7 +77,24 @@ class SupabaseGateway:
         self._client = client or create_client(
             settings.supabase_url,
             settings.supabase_service_role_key.get_secret_value(),
+            options=ClientOptions(postgrest_client_timeout=15, storage_client_timeout=120, auto_refresh_token=False, persist_session=False),
         )
+
+    def check_readiness(self) -> None:
+        """Read-only provider checks, distinct from process liveness."""
+        try:
+            try:
+                self._client.rpc("get_registered_customer_file_validation_context", {"p_file_id": "00000000-0000-4000-8000-000000000000"}).execute()
+            except Exception as error:
+                # Missing identity proves the existing protected DB route answered;
+                # missing function, permission and transport failures do not.
+                if _error_code(error) != "P0002":
+                    raise
+            bucket = self._client.storage.get_bucket("order-files")
+            if getattr(bucket, "id", None) != "order-files" or getattr(bucket, "public", None) is not False:
+                raise GatewayUnavailable("private storage contract unavailable")
+        except Exception as error:
+            raise GatewayUnavailable("provider readiness unavailable") from error
 
     def claim_managed_write(self, attempt_id: UUID, ticket: str) -> WriteAdmission:
         try:

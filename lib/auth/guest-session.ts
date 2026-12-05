@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { cookies } from 'next/headers'
+import { cache } from 'react'
 
 import { createAdminClient } from '../supabase/admin'
 
@@ -56,7 +57,7 @@ export async function readGuestOrderAnchor() {
   return uuidPattern.test(orderId) ? orderId : null
 }
 
-export async function getGuestSession(): Promise<GuestSessionContext | null> {
+export const getGuestSession = cache(async (): Promise<GuestSessionContext | null> => {
   const credentials = await readGuestCredentials()
   if (!credentials) return null
 
@@ -68,8 +69,9 @@ export async function getGuestSession(): Promise<GuestSessionContext | null> {
     },
   )
 
+  if (error?.code === '28000') return null
   if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
-    return null
+    throw new Error('Guest session verification is temporarily unavailable. Please retry.')
   }
 
   const payload = data as GuestValidationPayload
@@ -82,7 +84,7 @@ export async function getGuestSession(): Promise<GuestSessionContext | null> {
     (payload.fallback_expires_at !== null &&
       typeof payload.fallback_expires_at !== 'string')
   ) {
-    return null
+    throw new Error('Guest session verification returned an invalid response. Please retry.')
   }
 
   return {
@@ -93,7 +95,7 @@ export async function getGuestSession(): Promise<GuestSessionContext | null> {
     submissionExpiresAt: payload.submission_expires_at,
     fallbackExpiresAt: payload.fallback_expires_at,
   }
-}
+})
 
 export async function setGuestCredentials(sessionId: string, token: string) {
   const store = await cookies()

@@ -37,7 +37,7 @@ function Icon({ name }: { name: IconName }) {
 }
 
 function Brand({ shopName, compact = false }: { shopName: string; compact?: boolean }) {
-  return <Link href="/staff" aria-label={`${shopName} Branch Dashboard`} className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">
+  return <Link prefetch={false} href="/staff" aria-label={`${shopName} Branch Dashboard`} className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">
     <Image src="/branding/swiftpress-logo.png" alt="" width={40} height={40} priority />
     {compact ? null : <span className="min-w-0 break-words text-xl font-extrabold tracking-tight text-[#17365d]">{shopName}</span>}
   </Link>
@@ -50,11 +50,7 @@ const navigation = [
   { section: 'Inventory', links: [{ label: 'Inventory', href: '/staff/inventory', icon: 'inventory' as const }, { label: 'Inventory Transactions', href: '/staff/inventory-transactions', icon: 'inventoryTransactions' as const }] },
 ]
 
-const heavyOperationsRoutes = new Set([
-  '/staff/standard-operations',
-  '/staff/job-batches',
-  '/staff/tarpaulin',
-])
+
 
 const desktopSidebarStorageKey = 'swiftpress-branch-admin-sidebar-collapsed'
 const desktopSidebarSubscribers = new Set<() => void>()
@@ -88,7 +84,7 @@ function Sidebar({ shopName, close, openLogout, collapsed = false, toggleCollaps
     <nav aria-label="Branch Admin navigation" className={`flex-1 overflow-y-auto py-5 ${collapsed ? 'px-2' : 'px-4'}`}>
       {navigation.map((group) => <section key={group.section} className={collapsed ? 'mb-4' : 'mb-7'}>{collapsed ? null : <h2 className="px-3 text-xs font-bold uppercase tracking-[0.13em] text-slate-400">{group.section}</h2>}<ul className={`${collapsed ? '' : 'mt-2'} space-y-1`}>{group.links.map((item) => {
         const active = item.href === '/staff' ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)
-        return <li key={item.href}><Link href={item.href} prefetch={heavyOperationsRoutes.has(item.href) ? false : undefined} onClick={close} aria-current={active ? 'page' : undefined} aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined} className={`flex min-h-11 items-center rounded-[10px] py-2.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'} ${active ? 'bg-[#dff3f0] text-[#123f5b]' : 'text-slate-700 hover:bg-slate-100 hover:text-[#123f5b]'}`}><Icon name={item.icon} />{collapsed ? null : <span>{item.label}</span>}</Link></li>
+        return <li key={item.href}><Link prefetch={false} href={item.href} onClick={close} aria-current={active ? 'page' : undefined} aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined} className={`flex min-h-11 items-center rounded-[10px] py-2.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'} ${active ? 'bg-[#dff3f0] text-[#123f5b]' : 'text-slate-700 hover:bg-slate-100 hover:text-[#123f5b]'}`}><Icon name={item.icon} />{collapsed ? null : <span>{item.label}</span>}</Link></li>
       })}</ul></section>)}
     </nav>
     <div className={`border-t border-slate-200 ${collapsed ? 'p-2' : 'p-4'}`}><button type="button" onClick={openLogout} aria-label={collapsed ? 'Log out' : undefined} title={collapsed ? 'Log out' : undefined} className={`flex min-h-11 w-full items-center rounded-[10px] text-sm font-semibold text-slate-700 outline-none transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'}`}><Icon name="logout" />{collapsed ? null : <span>Log out</span>}</button></div>
@@ -148,7 +144,7 @@ export function BranchAdminShell({ shopName, context, signOutAction, children, n
           <button type="button" onClick={toggleNotifications} aria-label="Notifications" aria-expanded={notificationsOpen} aria-controls="branch-admin-notifications" className="relative grid size-11 shrink-0 place-items-center rounded-lg text-blue-100 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><Icon name="bell" /><NotificationBadge count={staffNotifications.snapshot.unreadCount} /></button>
         </div>
         <span aria-hidden="true" className="h-7 w-px bg-white/20"/>
-        <Link href="/staff/account" title={context.displayName} aria-current={pathname === '/staff/account' ? 'page' : undefined} className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[#dff3f0] text-xs font-extrabold text-[#123f5b]">{initials(context.displayName)}</span><span className="hidden text-sm font-semibold sm:inline">Branch Admin</span></Link>
+        <Link prefetch={false} href="/staff/account" title={context.displayName} aria-current={pathname === '/staff/account' ? 'page' : undefined} className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[#dff3f0] text-xs font-extrabold text-[#123f5b]">{initials(context.displayName)}</span><span className="hidden text-sm font-semibold sm:inline">Branch Admin</span></Link>
       </div>
     </header>
     {notificationsOpen ? <><div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-slate-950/15 backdrop-blur-[1px]"/><section ref={notificationPanelRef} id="branch-admin-notifications" aria-labelledby="branch-admin-notifications-title" aria-busy={staffNotifications.loading} className="fixed right-4 top-[4.75rem] z-50 w-[min(22rem,calc(100%_-_2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl sm:right-[clamp(1rem,calc(100%_-_23rem),10rem)]">

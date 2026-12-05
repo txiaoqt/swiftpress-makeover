@@ -1,0 +1,14 @@
+[
+  {
+    "path": "lib/order/customer-draft-file-removal.ts",
+    "gitBaseline": "59791fc8cad3000d087b81c273f60371c7f632fb",
+    "normalizedSourceSha256": "ee3a5212a0e5a54d81cc435a4844db1a66d2809a15ffca755dc8acdf08a90346",
+    "fixture": "customer-draft-file-removal.ts.source"
+  },
+  {
+    "path": "lib/guest/abandoned-resource-cleanup.ts",
+    "gitBaseline": "59791fc8cad3000d087b81c273f60371c7f632fb",
+    "normalizedSourceSha256": "50d11a1872fac02bff3aa375a8a42faa7f0fb8269d077d3e12430ddf620bbe56",
+    "fixture": "abandoned-resource-cleanup.ts.source"
+  }
+]

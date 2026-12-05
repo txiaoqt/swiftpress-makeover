@@ -26,7 +26,9 @@ export default async function GuestConfigurationPage({ params }: { params: Promi
   const submission = await admin.rpc('get_guest_submission', args)
   if (submission.error) logGuestRpcDiagnostic({ rpc: 'get_guest_submission', stage: 'rpc_error', error: submission.error, data: submission.data })
   if (submission.error?.code === '28000') redirect('/guest/session-ended')
-  if (submission.error || !submission.data || typeof submission.data !== 'object') notFound()
+  if (submission.error?.code === 'P0002') notFound()
+  if (submission.error) throw new Error('SwiftPress could not load the Guest draft. Please retry.')
+  if (!submission.data || typeof submission.data !== 'object' || Array.isArray(submission.data)) throw new Error('SwiftPress received an invalid Guest draft response.')
   const service = (submission.data as Record<string, unknown>).service_code
   if (!['book_binding', 'bw_print', 'colored_print', 'photo_print'].includes(String(service))) notFound()
   const rpc = service === 'bw_print' ? 'get_guest_bw_print_configuration' : service === 'colored_print' ? 'get_guest_colored_print_configuration' : service === 'photo_print' ? 'get_guest_photo_print_configuration' : 'get_guest_book_binding_configuration'

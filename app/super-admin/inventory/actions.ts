@@ -46,7 +46,7 @@ function failureMessage(code: string | undefined, operation: 'restock' | 'adjust
   if (code === 'PT409') return 'Inventory configuration changed. Refresh the page and retry.'
   if (code === 'P0002') return 'The branch, item, or balance is no longer available. Refresh the page.'
   if (code === '22003') return 'The resulting balance would be outside the supported range.'
-  if (code === '40001') return 'The threshold changed. Refresh and retry.'
+  if ((code === 'PT409' || code === '40001')) return 'The threshold changed. Refresh and retry.'
   if (code === '22023') return 'Check the entered quantity, identifier, and reason.'
   if (code === '23505') return 'This request identifier was used for another operation. Try again.'
   return `Unable to record the ${operation}. The outcome could not be confirmed; retry this request.`
@@ -231,7 +231,7 @@ export async function updateSuperAdminInventoryThresholdAction(_state: Threshold
 }
 
 /**
- * Correction #2 — one protected transaction for a physical adjustment and an
+ * Correction #2 â€” one protected transaction for a physical adjustment and an
  * explicitly counted replacement package breakdown. Without evidence the
  * ordinary adjustment action remains unchanged and conservative.
  */

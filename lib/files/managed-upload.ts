@@ -28,7 +28,7 @@ export function parseManagedUpload(value: unknown, expectedSubmissionId?: string
 /** Bytes bypass Vercel. A ticket can claim one service execution, not Storage. */
 export async function uploadManagedFile(admission: ManagedUpload, file: File): Promise<void> {
   if (file.size !== admission.size_bytes || (file.type && file.type !== admission.mime_type)) throw new Error('File declaration changed')
-  const response = await fetch(admission.upload_url, { method: 'PUT', mode: 'cors', credentials: 'omit', redirect: 'error',
+  const response = await fetch(admission.upload_url, { method: 'PUT', signal: AbortSignal.timeout(120_000), mode: 'cors', credentials: 'omit', redirect: 'error',
     headers: { Authorization: `Bearer ${admission.ticket}`, 'Content-Type': admission.mime_type }, body: file })
   const result: unknown = await response.json()
   if (!response.ok || !result || typeof result !== 'object' || !('protocol' in result) || result.protocol !== 1 ||

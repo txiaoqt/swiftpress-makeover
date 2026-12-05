@@ -75,7 +75,7 @@ function isRecord(value: unknown): value is JsonRecord {
 }
 
 function money(value: unknown) {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
   if (typeof value === 'string' && /^\d+(?:\.\d{1,4})?$/.test(value)) return Number(value)
   return null
 }

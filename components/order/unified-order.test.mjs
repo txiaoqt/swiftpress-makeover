@@ -130,7 +130,10 @@ for (const role of ['registered', 'guest']) {
   test(`${role}: a quotation for older preferences cannot become payable`, async () => {
     const data = fixture()
     data.quote.quantity = 3
-    await assert.rejects(renderDraft(role, data), /preferences and quotation changed/i)
+    const { html } = await renderDraft(role, data)
+    assert.match(html, /current quotation could not be verified/)
+    assert.doesNotMatch(html, /Synthetic authoritative line/)
+    assert.match(html, role === 'guest' ? /<fieldset disabled="">[\s\S]*Proceed to Payment/ : /disabled=""[^>]*>Proceed to Payment/)
   })
   test(`${role}: locked quotation resumes the existing payment destination`, async () => {
     const data = fixture()
@@ -143,10 +146,18 @@ for (const role of ['registered', 'guest']) {
 test('Photo and Tarpaulin quotations must match their current service selections', async () => {
   const photo = fixture('photo_print')
   photo.quote.photo_configuration.option_code = 'older_option'
-  await assert.rejects(renderDraft('registered', photo), /preferences and quotation changed/i)
+  const { html: photoHtml } = await renderDraft('registered', photo)
+  assert.doesNotMatch(photoHtml, /Current quote|Synthetic authoritative line/)
+  assert.match(photoHtml, /Total Amount<\/span><span>\u2014<\/span>/)
+  assert.match(photoHtml, /disabled=""[^>]*>Proceed to Payment/)
+  assert.match(photoHtml, /current quotation could not be verified/)
   const tarpaulin = fixture('tarpaulin_printing')
   tarpaulin.quote.configuration.requested_width_ft = 3
-  await assert.rejects(renderDraft('registered', tarpaulin), /preferences and quotation changed/i)
+  const { html: tarpaulinHtml } = await renderDraft('registered', tarpaulin)
+  assert.doesNotMatch(tarpaulinHtml, /Current quote|Synthetic authoritative line/)
+  assert.match(tarpaulinHtml, /Total Amount<\/span><span>\u2014<\/span>/)
+  assert.match(tarpaulinHtml, /disabled=""[^>]*>Proceed to Payment/)
+  assert.match(tarpaulinHtml, /current quotation could not be verified/)
 })
 
 for (const failed of [false, true]) test(`the final Registered CTA freezes editing and rejects duplicate lock clicks (${failed ? 'uncertain result' : 'success'})`, async () => {
@@ -788,4 +799,46 @@ for (const role of ['registered', 'guest']) {
       rpc: name => name.endsWith('_configuration') ? { data: null, error: { code: '42501', message: 'permission denied' } } : undefined,
     }), /could not load/i)
   })
+}
+
+
+for (const role of ['registered', 'guest']) test(`${role}: stale page evidence preserves files and preferences while blocking the unverified quotation`, async () => {
+ const data = fixture('bw_print')
+ data.quote.page_cost_contract = { version: 1, pages: [], items: [] }
+ const { html, calls } = await renderDraft(role, data)
+ assert.match(html, /current quotation could not be verified/)
+ assert.match(html, /files remain saved/)
+ assert.match(html, /Refresh order/)
+ assert.match(html, /Lecture_Notes.pdf/)
+ assert.doesNotMatch(html, /Synthetic authoritative line/)
+ assert.match(html, role === 'guest' ? /<fieldset disabled="">[\s\S]*Proceed to Payment/ : /disabled=""[^>]*>Proceed to Payment/)
+ assert.ok(!calls.some(name => /^(set_|confirm_|calculate_|lock_)/.test(name)), 'rendering recovery performs no mutation')
+})
+
+
+for (const role of ['registered', 'guest']) test(`${role}: managed upload control starts disabled while saved-upload recovery is unresolved`, () => {
+ const data = fixture('bw_print')
+ const context = { ...data.context, files: [], maximum_file_size_bytes: 10485760 }
+ const { load } = fixtureLoader(data, { modules: {
+  [resolve(root, 'components/order/registered-draft-participation.tsx')]: { useRegisteredDraftLifecycle: () => true, useRegisteredDraftWriteTracking: () => true, useRegisteredDraftExclusiveWrites: () => true },
+ } })
+ const Upload = role === 'registered' ? load('app/order/draft/[submissionId]/registered-customer-file-upload.tsx').RegisteredCustomerFileUpload : load('app/guest/order/draft/[submissionId]/guest-file-upload.tsx').GuestFileUpload
+ const html = renderToStaticMarkup(React.createElement(Upload, { context, unified: true, exclusiveUploads: true, serviceCode: 'bw_print', canProceedToAnalysis: false, photoReady: false, cancelAction: null, initialAnalysisState: 'idle' }))
+ assert.match(html, /Checking for a saved upload/)
+ assert.match(html, /<input[^>]*type="file"[^>]*disabled=""/)
+ if (role === 'guest') { assert.match(html, /10 MB/); assert.doesNotMatch(html, /50 MB/) }
+})
+
+
+for (const role of ['registered', 'guest']) test(`${role}: quotation from another branch remains a hard denial`, async () => {
+ const data = fixture(); data.quote.branch.id = id(99)
+ await assert.rejects(renderDraft(role, data), /inconsistent quotation branch/)
+})
+
+for (const suffix of ['page.tsx', 'configuration/page.tsx', 'review/page.tsx']) {
+ for (const code of ['57014', 'P0002']) test(`Guest ${suffix}: ${code} distinguishes unavailable dependency from absent draft`, async () => {
+  const data = fixture()
+  const { load } = fixtureLoader(data, { rpc: name => name === (suffix === 'page.tsx' ? 'get_guest_upload_context' : 'get_guest_submission') ? { data: null, error: { code } } : undefined })
+  await assert.rejects(load(`app/guest/order/draft/[submissionId]/${suffix}`).default({ params: Promise.resolve({ submissionId: id(1) }) }), code === 'P0002' ? /NOT_FOUND/ : /could not load the Guest draft/)
+ })
 }

@@ -2,12 +2,13 @@ import 'server-only'
 
 import { requireSuperAdmin } from '../auth/super-admin'
 import { createAdminClient } from '../supabase/admin'
+import { isTemporaryDependencyFailure } from '../backend/rpc-failure'
 
 export type StaffManagement = {
   display_name: string
   counts: { total: number; active: number; inactive: number; pending?: number }
   branches: Array<{ id: string; name: string; address: string; is_active: boolean; current_branch_admin_profile_id: string | null }>
-  staff: Array<{ profile_id: string; full_name: string; branch_id: string; branch_name: string; branch_is_active: boolean; is_active: boolean; operational_status?: 'active' | 'inactive' | 'pending_invitation' | 'pending_setup' | 'unverified'; onboarding_record?: Record<string, unknown> | null; onboarding_classification?: 'pending_invitation' | 'pending_setup' | 'completed' | 'legacy_confirmed' | 'legacy_unresolved'; created_at: string; updated_at: string; email: string }>
+  staff: Array<{ profile_id: string; full_name: string; branch_id: string; branch_name: string; branch_is_active: boolean; is_active: boolean; operational_status?: 'active' | 'inactive' | 'pending_invitation' | 'pending_setup' | 'unverified'; onboarding_record?: Record<string, unknown> | null; onboarding_classification?: 'pending_invitation' | 'pending_setup' | 'completed' | 'legacy_confirmed' | 'legacy_unresolved'; created_at: string; updated_at: string; email: string | null }>
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -90,12 +91,27 @@ export async function getStaffManagement(): Promise<StaffManagement> {
       pending: parsed.staff.filter(row => row.is_active).length },
   } : parsed
   const admin = createAdminClient()
-  const staff = await Promise.all(projection.staff.map(async row => {
-    const { data: identity, error: authError } = await admin.auth.admin.getUserById(row.profile_id)
-    const email = identity.user?.email?.trim().toLowerCase()
-    if (authError || identity.user?.id !== row.profile_id || !email ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Unable to verify staff identity.')
-    return { ...row, email }
-  }))
+  const staff: StaffManagement['staff'] = []
+  // Bound provider fan-out. An unavailable email is never an invented identity
+  // and cannot authorize recovery; the protected profile/branch projection stays readable.
+  for (let offset = 0; offset < projection.staff.length; offset += 4) {
+    staff.push(...await Promise.all(projection.staff.slice(offset, offset + 4).map(async row => {
+      let response
+      try { response = await admin.auth.admin.getUserById(row.profile_id) }
+      catch (error) {
+        if (isTemporaryDependencyFailure(error)) return { ...row, email: null }
+        throw new Error('Unable to verify staff identity.', { cause: error })
+      }
+      const { data: identity, error: authError } = response
+      if (authError) {
+        if (isTemporaryDependencyFailure(authError)) return { ...row, email: null }
+        throw new Error('Unable to verify staff identity.', { cause: authError })
+      }
+      const email = identity.user?.email?.trim().toLowerCase()
+      if (identity.user?.id !== row.profile_id || !email ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Unable to verify staff identity.')
+      return { ...row, email }
+    })))
+  }
   return { ...projection, staff }
 }

@@ -16,7 +16,7 @@ const contract = cjsModule.exports
 
 const id='00000000-0000-0000-0000-000000000001'
 for(const [classification,coverage] of [['BLANK',0],['MONOCHROME',0],['ACTUAL_COLOR',2.42],['ACTUAL_COLOR',17.3],['SCANNED',8],['MONOCHROME',20]]) {
- test('one approved label for '+classification+' '+coverage,()=>assert.equal(contract.coloredPageContentLabel({page_classification:classification,colored_pricing_coverage_pct:coverage}),`Colored Content Detected - ${coverage.toFixed(2)}%`))
+ test('one approved label for '+classification+' '+coverage,()=>assert.equal(contract.coloredPageContentLabel({page_classification:classification,colored_pricing_coverage_pct:coverage}),classification === 'BLANK' ? 'BLANK PAGE' : `Colored Content Detected - ${coverage.toFixed(2)}%`))
 }
 test('invalid coverage cannot be displayed as validated content',()=>{
  for(const coverage of [NaN,Infinity,-1,100.01])assert.throws(()=>contract.coloredPageContentLabel({page_classification:'ACTUAL_COLOR',colored_pricing_coverage_pct:coverage}))

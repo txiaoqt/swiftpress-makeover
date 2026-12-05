@@ -184,7 +184,7 @@ export async function updateConfigurationAction(_state: ConfigurationActionState
     return { status: 'error', message: error instanceof Error ? error.message : 'Invalid configuration input.' }
   }
   const { error } = await supabase.rpc(rpcName, args)
-  if (error) return { status: 'error', message: error.code === '40001' ? 'Configuration changed. Refresh the page and retry.' : 'Unable to save configuration. Check the current values and try again.' }
+  if (error) return { status: 'error', message: (error.code === 'PT409' || error.code === '40001') ? 'Configuration changed. Refresh the page and retry.' : 'Unable to save configuration. Check the current values and try again.' }
   revalidatePath('/super-admin')
   revalidatePath('/super-admin/configuration')
   if (read(form, 'operation') === 'shop') {

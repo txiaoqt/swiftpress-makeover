@@ -3,7 +3,9 @@ import Link from 'next/link'
 
 export default async function AuthenticationErrorPage({ searchParams }: { searchParams?: Promise<{ reason?: string }> }) {
   const { shop_name: shopName } = await getPublicShopBranding()
-  const staffGoogle = (await searchParams)?.reason === 'staff-google'
+  const reason = (await searchParams)?.reason
+  const staffGoogle = reason === 'staff-google'
+  const unavailable = reason === 'unavailable'
   return (
     <main className="min-h-screen bg-slate-50 px-5 py-12 sm:px-8">
       <div className="mx-auto w-full max-w-md">
@@ -24,7 +26,7 @@ export default async function AuthenticationErrorPage({ searchParams }: { search
           </h1>
 
           <p className="mt-4 text-sm leading-6 text-slate-600">
-            {staffGoogle ? 'Google sign-in is available to Registered Customers only. Use your staff email and password, or contact your Super Admin for onboarding help.' : `Return to sign in and try again. ${shopName} could not establish a valid session.`}
+            {staffGoogle ? 'Google sign-in is available to Registered Customers only. Use your staff email and password, or contact your Super Admin for onboarding help.' : unavailable ? 'Session verification is temporarily unavailable. Return to sign in and retry; this does not mean your account was rejected.' : `Return to sign in and try again. ${shopName} could not establish a valid session.`}
           </p>
 
           <Link

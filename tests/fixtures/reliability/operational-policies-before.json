@@ -1,0 +1,28 @@
+[
+  {
+    "hash": "9649d181f7fa7a0f1a081148445a1bc2",
+    "roles": [
+      "swiftpress_registered_order_owner"
+    ],
+    "table": "orders",
+    "policy": "orders_lifecycle_owner_select",
+    "command": "r",
+    "expression": "(public.swiftpress_is_service_role_request() OR ((customer_id = public.current_profile_id()) AND (order_type = 'registered'::public.order_type) AND (public.current_user_role() = 'customer'::public.user_role)) OR public.can_access_branch(branch_id))",
+    "permissive": true,
+    "with_check": null,
+    "candidate": "((SELECT public.swiftpress_is_service_role_request()) OR ((customer_id = (SELECT public.current_profile_id())) AND (order_type = 'registered'::public.order_type) AND ((SELECT public.current_user_role()) = 'customer'::public.user_role)) OR (CASE WHEN branch_id = (SELECT public.current_branch_id()) THEN (SELECT public.can_access_branch(public.current_branch_id())) ELSE public.can_access_branch(branch_id) END))"
+  },
+  {
+    "hash": "cf20b35077545963952bb43395719dce",
+    "roles": [
+      "swiftpress_registered_order_owner"
+    ],
+    "table": "queue_entries",
+    "policy": "queue_entries_lifecycle_owner_all",
+    "command": "*",
+    "expression": "(public.swiftpress_is_service_role_request() OR public.can_access_branch(branch_id))",
+    "permissive": true,
+    "with_check": "(public.swiftpress_is_service_role_request() OR public.can_access_branch(branch_id))",
+    "candidate": "((SELECT public.swiftpress_is_service_role_request()) OR (CASE WHEN branch_id = (SELECT public.current_branch_id()) THEN (SELECT public.can_access_branch(public.current_branch_id())) ELSE public.can_access_branch(branch_id) END))"
+  }
+]

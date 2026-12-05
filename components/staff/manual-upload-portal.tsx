@@ -9,7 +9,7 @@ export function ManualUploadPortal({capabilityId}:{capabilityId:string}) {
   const recoveryKey=`swiftpress:manual-portal-pending:${capabilityId}`
   const started=useRef(false),inFlight=useRef(false),attempt=useRef<string|null>(null)
   async function operation(body:Record<string,unknown>) {
-    const response=await fetch(`/manual-intake/${capabilityId}/operations`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',redirect:'error'})
+    const response=await fetch(`/manual-intake/${capabilityId}/operations`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(body.operation==='register'?105_000:15_000),cache:'no-store',redirect:'error'})
     const value:unknown=await response.json()
     if(!response.ok||!manualRecord(value)||value.ok!==true)throw new Error('Upload outcome is unavailable. Reconcile before retrying or ask staff for renewed access.')
     return value.value
@@ -23,7 +23,7 @@ export function ManualUploadPortal({capabilityId}:{capabilityId:string}) {
       if(window.location.protocol!=='https:'&&!['localhost','127.0.0.1','[::1]'].includes(window.location.hostname))throw new Error('Use the secure HTTPS upload portal supplied by staff.')
       if(token){
         if(!/^[0-9a-f]{64}$/.test(token))throw new Error('Invalid upload access.')
-        const r=await fetch(`/manual-intake/${capabilityId}/exchange`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),cache:'no-store',redirect:'error'})
+        const r=await fetch(`/manual-intake/${capabilityId}/exchange`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),signal:AbortSignal.timeout(15_000),cache:'no-store',redirect:'error'})
         token=''
         if(!r.ok)throw new Error('Upload access is expired, revoked or unavailable.')
       }

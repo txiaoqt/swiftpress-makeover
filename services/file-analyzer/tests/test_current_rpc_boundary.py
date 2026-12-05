@@ -31,7 +31,7 @@ def test_current_gateway_rpc_identities_are_exact() -> None:
     assert identities == {
         'claim_next_file_analysis_lane', 'prepare_file_analysis_dispatch', 'claim_file_analysis_event', 'continue_file_analysis_dispatch',
         'queue_registered_customer_file_analysis', 'queue_guest_file_analysis',
-        'get_registered_customer_file_analysis_state', 'get_guest_file_analysis_state',
+        'get_registered_customer_file_analysis_state', 'get_guest_file_analysis_state', 'get_manual_file_analysis_state',
         'claim_next_registered_customer_file_analysis', 'claim_next_registered_customer_file_analysis_lane', 'claim_next_guest_file_analysis_lane',
         'renew_registered_customer_file_analysis_lease', 'recover_stale_registered_customer_file_analyses',
         'complete_registered_customer_file_analysis_attempt', 'complete_guest_file_analysis_attempt',

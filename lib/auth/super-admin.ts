@@ -1,8 +1,10 @@
+import { cache } from 'react'
 import { redirect } from 'next/navigation'
 
 import { createClient } from '../supabase/server'
 
-export async function requireSuperAdmin() {
+// Cache only within one React server request; never share positive authority across requests.
+export const requireSuperAdmin = cache(async () => {
   const supabase = await createClient()
   const { data: claims, error: claimsError } = await supabase.auth.getClaims()
   if (claimsError && (claimsError.status === 0 || (claimsError.status ?? 0) >= 500 || claimsError.name === 'AuthRetryableFetchError')) {
@@ -14,4 +16,4 @@ export async function requireSuperAdmin() {
   if (error) throw new Error('Super Admin access could not be checked. Please retry when the service is available.')
   if (role !== 'super_admin') redirect('/auth/error')
   return { supabase }
-}
+})

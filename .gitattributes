@@ -1,1 +1,9 @@
 supabase/mr04-packages/historical-upgrade/migrations/20261011121000_mr04_interbranch_requests_and_settlement.sql -text
+
+# New additive definitions have deterministic LF bytes.
+supabase/migrations/*_system_reliability_*.sql text eol=lf
+
+# Preserve the exact reviewed CRLF bytes required by legacy SHA-256 gates.
+supabase/migrations/20261003120000_extend_inventory_meter_unit.sql text eol=crlf
+supabase/migrations/20261003121000_correct_physical_inventory_units.sql text eol=crlf
+supabase/migrations/20261201182000_protected_interbranch_package_provenance.sql text eol=crlf

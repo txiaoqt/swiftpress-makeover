@@ -13,6 +13,7 @@ function setup({ enabled = true, authenticated = true, error = null, data = { pr
   let clients = 0
   const calls = [], exports = {}
   const mocks = {
+    '../../../../lib/order/registered-order-rpc-diagnostic': { logRegisteredOrderRpcDiagnostic() {} },
     'next/server': { NextResponse: { json: (value, init) => Response.json(value, init) } },
     '../../../../lib/supabase/server': { createClient: async () => {
       clients++

@@ -1,8 +1,10 @@
 import 'server-only'
+import { connection } from 'next/server'
+import { readWithRecovery } from '../backend/read-recovery'
 
 import { cache } from 'react'
 
-import { createClient } from '../supabase/server'
+import { createPublicClient } from '../supabase/public'
 
 export type PublicShopBranding = {
   shop_name: string
@@ -23,11 +25,13 @@ const publicDefaults: PublicShopBranding = {
 }
 
 export const getPublicShopBranding = cache(async (): Promise<PublicShopBranding> => {
-  const supabase = await createClient()
-  const { data, error } = await supabase
+  // Branding is current request data, independent of Auth and build-time network.
+  await connection()
+  const supabase = createPublicClient()
+  const { data, error } = await readWithRecovery('public_shop_branding', () => supabase
     .from('public_shop_branding')
     .select('shop_name, tagline, logo_bucket, logo_object_path, show_pricing, currency_code')
-    .single()
+    .single())
 
   // App-first compatibility: only the absent public resource permits fallback.
   if (error?.code === 'PGRST205') return { ...publicDefaults }

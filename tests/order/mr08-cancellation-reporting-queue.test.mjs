@@ -1,3 +1,4 @@
+import { withRpcFailureImport } from '../helpers/rpc-failure-module.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -20,9 +21,13 @@ const reactUrl = pathToFileURL(require.resolve('react')).href
 const compile = (path, replacements = {}, extra = '') => {
   let source = readFileSync(new URL(path, import.meta.url), 'utf8').replace("import 'server-only'", '')
   for (const [key, value] of Object.entries(replacements)) source = source.replaceAll("'" + key + "'", JSON.stringify(value))
-  return url(ts.transpileModule(source + extra, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText.replaceAll('\"react/jsx-runtime\"', JSON.stringify(reactRuntime)))
+  source = source.replaceAll("'./selective-export-control'", JSON.stringify(url('export function SelectiveExportControl(){return null}')))
+  source = source.replaceAll("'@/lib/public/shop-branding'", JSON.stringify(url('export async function getPublicShopBranding(){return {shop_name:"SwiftPress"}}')))
+  source = source.replace(/(['"])(\.[^'"]*\/(?:category-analysis|selective-report-sections|stat-card-styles))\1/g, (_match, _quote, specifier) => JSON.stringify(new URL(specifier + '.ts', new URL(path, import.meta.url)).href))
+  return url(ts.transpileModule(withRpcFailureImport(source + extra), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText.replaceAll('\"react/jsx-runtime\"', JSON.stringify(reactRuntime)))
 }
-const { parseBranchAdminReport, normalizeReportPeriod: normalizeBranchPeriod } = await import(compile('../../lib/staff/branch-admin-reports.ts', { '../auth/branch-admin': auth, '../payments/reporting-classification': classification, '../reporting/cancelled-orders': historyReader }))
+const branchUrl = compile('../../lib/staff/branch-admin-reports.ts', { '../auth/branch-admin': auth, '../payments/reporting-classification': classification, '../reporting/cancelled-orders': historyReader })
+const { parseBranchAdminReport, normalizeReportPeriod: normalizeBranchPeriod } = await import(branchUrl)
 const superUrl = compile('../../lib/super-admin/reporting-and-export.ts', { '../auth/super-admin': auth, '../payments/reporting-classification': classification, '../reporting/cancelled-orders': historyReader })
 const { parseSuperAdminReport, normalizeReportPeriod: normalizeSuperPeriod } = await import(superUrl)
 const { getBranchOrders, normalizeStatus, CancellationContractUnavailableError } = await import(compile('../../lib/staff/branch-admin-workspace.ts', { '../auth/branch-admin': auth, react: url('export function cache(fn){return fn}') }))
@@ -170,7 +175,7 @@ const { FormalReport } = await import(compile('../../app/super-admin/reports/pri
   '@/lib/public/shop-branding': sharedStub, '../../../../components/super-admin/report-print-control': sharedStub,
   '../../../../lib/auth/super-admin': auth, '../../../../lib/super-admin/reporting-and-export': superUrl,
 }, '\nexport { FormalReport };'))
-const reportStub = url('export async function getBranchAdminReport(){return globalThis.__renderReport} export function normalizeReportPeriod(){return {mode:"custom",startDate:"2026-10-14",endDate:"2026-10-14",customRangeInvalid:false}}')
+const reportStub = url(`export * from ${JSON.stringify(branchUrl)}; export async function getBranchAdminReport(){return globalThis.__renderReport}`)
 const workspaceStub = url('export async function getBranchAdminContext(){return {displayName:"Synthetic Admin"}}')
 const linkStub = url('export default function Link({children}){return children}')
 const { BranchReportView } = await import(compile('../../app/staff/reports/page.tsx', {
@@ -216,18 +221,18 @@ for (const printMode of [false,true]) {
   const report = parseBranchAdminReport(fixture.day14)
   report.financialReconciliation=null; report.kpis.collectedRevenue=11900; report.kpis.successfulPaymentCount=987654
   report.cancelledOrders=history([]); globalThis.__renderReport=report
-  const legacy = html(await BranchReportView({searchParams:Promise.resolve({}),printMode}))
+  const legacy = html(await BranchReportView({searchParams:Promise.resolve({period:'custom',from:'2026-10-14',to:'2026-10-14'}),printMode}))
   assert.match(legacy,/Collected Revenue/); assert.match(legacy,/Temporarily unavailable/)
   assert.doesNotMatch(legacy,/11,900|987654|Legacy Gross|Operating Collections|Verified Receipt|Cancelled Orders/)
   const corrected=parseBranchAdminReport(fixture.day14);corrected.cancelledOrders=history();globalThis.__renderReport=corrected
-  const active=html(await BranchReportView({searchParams:Promise.resolve({}),printMode}))
-  assert.match(active,/Successful Payments/);assert.match(active,/Cancelled Orders/);assert.match(active,/Synthetic cancellation reason/)
+  const active=html(await BranchReportView({searchParams:Promise.resolve({period:'custom',from:'2026-10-14',to:'2026-10-14'}),printMode}))
+  assert.match(active,/Successful payments/i);assert.match(active,/Cancelled Orders/);assert.match(active,/Synthetic cancellation reason/)
   assert.doesNotMatch(active,/Verified Receipt Reconciliation|Gross Verified/)
  })
  test(`actual Super Admin report rendering hides legacy finances and conditionally includes history (print=${printMode})`, () => {
   const report=parseSuperAdminReport(fixture.superDay);report.financialReconciliation=null
   report.kpis.collected_revenue=11900;report.kpis.successful_payment_count=987654;report.cancelledOrders=history([])
-  const render = report => printMode ? React.createElement(FormalReport,{shopName:'Synthetic Shop',report,backHref:'/super-admin/reports'}) : React.createElement(ReportingAndExport,{shopName:'Synthetic Shop',report,period:{mode:'day',startDate:'2026-10-14',endDate:'2026-10-14'},printMode:true})
+  const render = report => printMode ? React.createElement(FormalReport,{shopName:'Synthetic Shop',report,period:{mode:'custom',startDate:'2026-10-14',endDate:'2026-10-14'},selection:{mode:'full'},backHref:'/super-admin/reports'}) : React.createElement(ReportingAndExport,{shopName:'Synthetic Shop',report,period:{mode:'day',startDate:'2026-10-14',endDate:'2026-10-14'},printMode:true})
   const legacy=html(render(report));assert.match(legacy,/Collected Revenue/);assert.match(legacy,/Temporarily unavailable/)
   assert.doesNotMatch(legacy,/11,900|987654|Legacy Gross|Operating Collections|Verified Receipt|Cancelled Orders/)
   const corrected=parseSuperAdminReport(fixture.superDay);corrected.cancelledOrders=history()

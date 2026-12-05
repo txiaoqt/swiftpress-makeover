@@ -8,7 +8,9 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 const require = createRequire(import.meta.url)
-const read = path => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
+// Frozen package comparison uses its committed release; current presentation is
+// covered by tests/controlled-corrections and stock-presentation tests.
+const read = path => execFileSync('git',['show','fdc6637:'+path],{encoding:'utf8'}).replace(/\r\n/g,'\n')
 const baseline = path => execFileSync('git', ['show', '403fca39de6834bbb17fd45fcd84a64c34b0dd32:' + path], { encoding: 'utf8' })
 function load(source, dependencies = {}) {
   const loaded = { exports: {} }

@@ -240,6 +240,7 @@ export default async function DraftUploadPage({
   const analyzed = !!status && status.submission_id === submissionId && sameFiles(status.files.map(file => file.file_id)) && status.files.every(file => file.analysis?.status === 'completed')
   let ready = validFiles && (!documentService || analyzed)
   let deferredConfiguration = false
+  let quotationUnavailable = false
   let form = null
   let quote = null
   let currentConfiguration: unknown = null
@@ -283,12 +284,16 @@ export default async function DraftUploadPage({
     if (!previewResult.error) {
       quote = code === 'bw_print' ? parseBwCostPreview(previewResult.data) : code === 'colored_print' ? parseColoredCostPreview(previewResult.data) : code === 'book_binding' ? parseBookBindingCostPreview(previewResult.data) : code === 'photo_print' ? parsePhotoCostPreview(previewResult.data) : parseTarpaulinCost(previewResult.data)
       if (!quote || quote.submission_id !== submissionId || quote.service.code !== code) throw new Error('SwiftPress received an inconsistent quotation.')
+      if (quote.branch.id !== context.branch_id) throw new Error('SwiftPress received an inconsistent quotation branch.')
       if (!sameFiles(quote.files.map(file => 'id' in file ? file.id : file.file_id))) {
-        if (!documentService) throw new Error('SwiftPress received an inconsistent quotation.')
         deferredConfiguration = true
         break configurationRead
       }
-      if (!unifiedQuoteMatchesConfiguration(currentConfiguration, quote) || quote.branch.id !== context.branch_id) throw new Error('Preferences and quotation changed while loading. Refresh this draft.')
+      if (!unifiedQuoteMatchesConfiguration(currentConfiguration, quote)) {
+        quotationUnavailable = true
+        quote = null
+        break configurationRead
+      }
       if (quote.is_locked || quote.status === 'payment_pending') redirect(`/order/draft/${submissionId}/payment`)
       // Check supplied line totals, without deriving prices from browser rates.
       const total = amountCentavos(quote.total_amount)
@@ -303,7 +308,9 @@ export default async function DraftUploadPage({
     currentConfiguration = null
   }
   const pageCosts = quote && (context.service_code === 'bw_print' || context.service_code === 'colored_print') ? consolidateCustomerPageCosts(quote) : { state: 'legacy' as const }
-  if (pageCosts.state === 'invalid') throw new Error('SwiftPress received inconsistent page costs.')
+  quotationUnavailable ||= pageCosts.state === 'invalid'
+  // Preserve strict rejection: an unverified quote never renders an amount or enables payment.
+  if (quotationUnavailable) quote = null
   const tarpaulinCatalog = context.service_code === 'tarpaulin_printing' && ready ? parseTarpaulinCatalog(currentConfiguration) : null
 
   return <div className={inter.className}>
@@ -361,7 +368,7 @@ export default async function DraftUploadPage({
                   )}
                 </div>
               </div>)} cardFooter={null} cancelAction={null} />
-          {deferredConfiguration ? <UnifiedDraftReadRecovery /> : null}
+          {deferredConfiguration ? <UnifiedDraftReadRecovery /> : quotationUnavailable ? <UnifiedDraftReadRecovery reason="quotation" /> : null}
           {form ? <UnifiedOrderSection step={2} title={context.service_code === 'photo_print' ? 'Photo Print Preferences' : context.service_code === 'tarpaulin_printing' ? 'Tarpaulin Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={context.service_code === 'photo_print' ? 'photo' : 'ready'} explicitSave={documentService}>{form}</UnifiedAutoConfiguration></UnifiedOrderSection> : documentService ? <UnifiedPendingPreferences service={context.service_code} /> : context.service_code === 'photo_print' ? <UnifiedOrderSection step={2} title="Photo Print Preferences" description="Configure your package or loose prints while the image is validated."><UnifiedAutoConfiguration key="photo"><PhotoPrintSetup configuration={parsedPhotoConfiguration!} showPricing={branding!.show_pricing} /></UnifiedAutoConfiguration></UnifiedOrderSection> : <UnifiedOrderSection step={2} title="Tarpaulin Preferences" description="Choose your tarpaulin options after adding a file."><p className="text-sm text-slate-600">Add and validate your artwork to load the current options.</p></UnifiedOrderSection>}
           {validFiles ? <details className="mt-[18px] min-w-0 rounded-xl border border-slate-200 bg-white p-4"><summary className="order-disclosure min-h-11 cursor-pointer font-semibold text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-600">Preview your print-ready files</summary>{context.files.map(file => <div key={file.id}>{context.service_code === 'tarpaulin_printing' && ['png', 'jpg', 'jpeg'].includes(file.extension) ? <SecureArtifactPreview fileId={file.id} fileName={file.original_file_name} mimeType={file.mime_type} centeredOpenAction /> : context.service_code !== 'photo_print' ? <CanonicalPdfPreview fileId={file.id} fileName={file.original_file_name} /> : <p className="break-words py-3 text-sm">{file.original_file_name}</p>}</div>)}</details> : null}
           <UnifiedOrderCost payable={ready && !!quote} submissionId={submissionId} service={context.service_code}>

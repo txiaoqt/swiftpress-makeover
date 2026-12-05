@@ -17,7 +17,8 @@ class WorkerLogFormatter(logging.Formatter):
     def format(self, record):
         payload = {"level": record.levelname, "message": record.getMessage()}
         for field in ("worker_id", "analysis_id", "service_code", "attempt_count",
-                      "outcome", "duration_seconds", "queue_wait_seconds", "released"):
+                      "outcome", "duration_seconds", "queue_wait_seconds", "released",
+                      "operation", "failure_category", "duration_ms", "attempt", "event_id"):
             if hasattr(record, field):
                 payload[field] = getattr(record, field)
         if record.exc_info and record.exc_info[0]:

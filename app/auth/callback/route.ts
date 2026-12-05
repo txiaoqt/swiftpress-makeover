@@ -1,3 +1,4 @@
+import { isTemporaryDependencyFailure } from '../../../lib/backend/rpc-failure'
 import { NextResponse } from 'next/server'
 import { clearCustomerTransientSessionState } from '../../../lib/auth/customer-session-state'
 import { getSiteUrl } from '../../../lib/supabase/config'
@@ -43,6 +44,8 @@ export async function GET(request: Request) {
     code,
   )
 
+  if (exchangeError && isTemporaryDependencyFailure(exchangeError)) return applicationRedirect('/auth/error?reason=unavailable')
+
   if (
     exchangeError ||
     !exchangeData.session ||
@@ -57,6 +60,8 @@ export async function GET(request: Request) {
     data: claimsData,
     error: claimsError,
   } = await supabase.auth.getClaims()
+
+  if (claimsError && isTemporaryDependencyFailure(claimsError)) return applicationRedirect('/auth/error?reason=unavailable')
 
   if (
     claimsError ||
@@ -77,6 +82,8 @@ export async function GET(request: Request) {
     error: identitiesError,
   } =
     await supabase.auth.getUserIdentities()
+
+  if (identitiesError && isTemporaryDependencyFailure(identitiesError)) return applicationRedirect('/auth/error?reason=unavailable')
 
   if (
     identitiesError ||
@@ -99,6 +106,8 @@ export async function GET(request: Request) {
     data: userData,
     error: userError,
   } = await supabase.auth.getUser()
+
+  if (userError && isTemporaryDependencyFailure(userError)) return applicationRedirect('/auth/error?reason=unavailable')
 
   if (
     userError ||
@@ -124,6 +133,8 @@ export async function GET(request: Request) {
   } = await supabase.rpc(
     'current_user_role',
   )
+
+  if (profileRoleError) return applicationRedirect('/auth/error?reason=unavailable')
 
   if (
     profileRoleError ||

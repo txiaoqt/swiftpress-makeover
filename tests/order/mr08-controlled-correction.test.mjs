@@ -1,10 +1,11 @@
+import { withRpcFailureImport } from '../helpers/rpc-failure-module.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { parseFinancialState } from '../../lib/payments/mr08-financial-state.ts'
 const source=readFileSync(new URL('../../lib/payments/financial-display.ts',import.meta.url),'utf8')
-const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
+const compiled=ts.transpileModule(withRpcFailureImport(source),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
 const {formatFinancialTime,settlementRefreshMessage}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'))
 const id='00000000-0000-0000-0000-000000224010'
 const base=()=>({contract_version:2,submission_id:id,order_id:id,order_status:'ready_for_claiming',closed_at:null,closure_approval_reference:null,closure_reason:null,
@@ -52,11 +53,11 @@ test('settlement refresh distinguishes unchanged, newly verified, already settle
 const moduleUrl=(code)=>'data:text/javascript;base64,'+Buffer.from(code).toString('base64')
 const parserUrl=new URL('../../lib/payments/mr08-financial-state.ts',import.meta.url).href
 let reader=readFileSync(new URL('../../lib/payments/mr08-financial-reader.ts',import.meta.url),'utf8').replace("import 'server-only'",'').replace("'./mr08-financial-state'",JSON.stringify(parserUrl))
-const readerUrl=moduleUrl(ts.transpileModule(reader,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText)
+const readerUrl=moduleUrl(ts.transpileModule(withRpcFailureImport(reader),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText)
 const clientUrl=moduleUrl('export async function createClient(){return globalThis.__correctionClient}')
 const cacheUrl=moduleUrl('export function revalidatePath(path){globalThis.__correctionPaths.push(path)}')
 let actions=readFileSync(new URL('../../lib/payments/mr08-actions.ts',import.meta.url),'utf8').replace("'next/cache'",JSON.stringify(cacheUrl)).replace("'../supabase/server'",JSON.stringify(clientUrl)).replace("'./mr08-financial-reader'",JSON.stringify(readerUrl)).replace("'./mr08-financial-state'",JSON.stringify(parserUrl))
-const {refreshOrderSettlement,closeOrder}=await import(moduleUrl(ts.transpileModule(actions,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText))
+const {refreshOrderSettlement,closeOrder}=await import(moduleUrl(ts.transpileModule(withRpcFailureImport(actions),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText))
 test('refresh authenticates, rereads exact protected order and invalidates its routes',async()=>{
  const calls=[];globalThis.__correctionPaths=[]
  globalThis.__correctionClient={auth:{getUser:async()=>({data:{user:{id}},error:null})},rpc:async(...args)=>{calls.push(args);return {data:base(),error:null}}}
@@ -92,7 +93,7 @@ const {renderToStaticMarkup}=await import('react-dom/server')
 const compileView=(path,replacements={})=>{
  let input=readFileSync(new URL(path,import.meta.url),'utf8')
  for(const [key,url] of Object.entries(replacements))input=input.replaceAll("'"+key+"'",JSON.stringify(url))
- let js=ts.transpileModule(input,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
+ let js=ts.transpileModule(withRpcFailureImport(input),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
  js=js.replaceAll('"react/jsx-runtime"',JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href)).replaceAll("'react'",JSON.stringify(pathToFileURL(require.resolve('react')).href))
  return moduleUrl(js)
 }

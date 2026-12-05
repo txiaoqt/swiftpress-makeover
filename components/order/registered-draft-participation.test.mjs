@@ -20,7 +20,7 @@ function setup(failJoin = false, trackWrites = false) {
   vm.runInNewContext(ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, {
-    exports, require: (name) => mocks[name], AbortSignal,
+    exports, require: (name) => mocks[name], AbortSignal, AbortController,
     crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++identity).padStart(12, '0')}` },
     window: { setInterval: (fn, ms) => { interval = { fn, ms }; return 1 }, clearInterval: () => {},
       addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: (name) => listeners.delete(name) },

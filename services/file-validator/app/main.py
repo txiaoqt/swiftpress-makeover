@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import secrets
+import threading
 import re
 import tempfile
 import time
@@ -20,6 +22,9 @@ from .settings import Settings
 from .supabase_gateway import SupabaseGateway
 from .validator import FileValidator
 from .exclusive_writer import SingleRequestStorage, WriterUnavailable, execute_once
+
+
+LOGGER = logging.getLogger("swiftpress.file_validator.upload")
 
 
 def create_app(
@@ -58,7 +63,8 @@ def create_app(
             raise HTTPException(status_code=401, detail="Upload admission required")
         try:
             admission = await run_in_threadpool(configured_gateway.claim_managed_write, attempt_id, authorization[7:])
-        except Exception:
+        except Exception as error:
+            LOGGER.warning("Managed upload admission unavailable: %s", type(error).__name__)
             raise HTTPException(status_code=409, detail="Upload admission unavailable") from None
         try:
             if request.headers.get("content-type") != admission.mime_type:
@@ -83,6 +89,7 @@ def create_app(
                     configured_settings.supabase_service_role_key.get_secret_value())
                 await run_in_threadpool(execute_once, admission, staged, configured_gateway, transport)
         except BaseException as error:
+            LOGGER.warning("Managed upload outcome unavailable: %s", type(error).__name__)
             # This observation can succeed ONLY while still receiving. Once a
             # Storage write may have started the DB refuses a no-write claim.
             try:
@@ -113,6 +120,20 @@ def create_app(
                 detail="Unauthorized",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+
+    readiness_lock = threading.Lock()
+
+    @application.get("/readyz", dependencies=[Depends(require_internal_auth)], include_in_schema=False)
+    def readyz() -> JSONResponse:
+        if not readiness_lock.acquire(blocking=False):
+            return JSONResponse(status_code=503, content={"status": "unavailable"})
+        try:
+            configured_gateway.check_readiness()
+        except Exception:
+            return JSONResponse(status_code=503, content={"status": "unavailable"})
+        finally:
+            readiness_lock.release()
+        return JSONResponse(status_code=200, content={"status": "ready"})
 
     @application.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:

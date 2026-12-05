@@ -42,7 +42,7 @@ export function fixtureLoader(data, overrides = {}) {
     if (name.endsWith('_cost_preview')) return { data: data.quote, error: null }
     throw new Error(`Fixture disallows RPC: ${name}`)
   }
-  const supabase = { rpc, from: () => { const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: { id: id(3), name: 'Synthetic Branch', address: 'Local QA only', code: data.service, display_name: labels[data.service], allows_registered_orders: true }, error: null }) }; return builder } }
+  const supabase = { rpc: (...args) => { const request = Promise.resolve(rpc(...args)); request.abortSignal = () => request; return request }, from: () => { const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: { id: id(3), name: 'Synthetic Branch', address: 'Local QA only', code: data.service, display_name: labels[data.service], allows_registered_orders: true }, error: null }) }; return builder } }
   function load(relative) {
     let file = resolve(root, relative)
     if (!extname(file)) file = ['.ts', '.tsx', '.mjs'].map(extension => file + extension).find(existsSync) ?? file

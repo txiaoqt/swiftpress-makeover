@@ -1,0 +1,77 @@
+﻿name: System reliability application regressions
+
+on:
+  push:
+    branches: [system-reliability-correction]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reliability-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-ci-placeholder
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      SUPABASE_SERVICE_ROLE_KEY: offline-ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Complete Node unit regression inventory
+        run: node scripts/run-system-reliability-tests.mjs --unit-only
+      - name: Production build with an offline font fixture
+        env:
+          NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/scripts/fixtures/reliability-fonts.cjs
+        run: npm run build -- --webpack
+      - name: Generated route types and full TypeScript project
+        run: npx tsc --noEmit
+
+  analyzer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            services/file-analyzer/requirements.txt
+            services/file-validator/requirements.txt
+      - name: Install pinned Analyzer and capacity-fixture Validator dependencies
+        run: python -m pip install -r services/file-analyzer/requirements.txt -r services/file-validator/requirements.txt
+      - name: Complete Analyzer regression inventory
+        working-directory: services/file-analyzer
+        run: python -m pytest -q tests
+
+  validator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build current pinned Validator image
+        run: docker build -t reliability-validator-ci services/file-validator
+      - name: Validator API regressions without network access
+        run: docker run --rm --network none --entrypoint python reliability-validator-ci -m pytest -q tests

@@ -1,0 +1,693 @@
+{
+  "branch": "system-reliability-correction",
+  "baseline": "c1fdda16ec88cd0ec6b87903fa76852f5131545e",
+  "task_complete": false,
+  "hosted_mutations": true,
+  "committed": true,
+  "deployed": true,
+  "findings": [
+    {
+      "id": "F01",
+      "severity": "High",
+      "evidence_status": "Confirmed live configuration mismatch",
+      "scope": "All five services / uploads",
+      "finding_and_limit": "100 MiB service and revision checks contradict the live 50 MiB storage limit.",
+      "source": "lib/staff/tarpaulin-revision-upload.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Actual managed uploads enforce the 50 MiB private bucket cap for Registered, Guest and Manual flows; hosted rollout pending."
+    },
+    {
+      "id": "F02",
+      "severity": "High",
+      "evidence_status": "Measured actual-role planning bottleneck",
+      "scope": "Guest B&W configuration",
+      "finding_and_limit": "Fresh reads took 2.74-4.76 seconds; planner-instrumented read took 5.56 seconds with one 3.40-second planner event. Function bodies and public policies match hosted. Fresh retained hosted statistics: Guest B&W configuration 8 calls, mean 4534.94 ms, max 7604.08 ms. Statistics include audit and retained traffic, not exclusively customer requests.",
+      "source": "supabase/migrations/20261006190000_defense_guest_print_read_reliability.sql",
+      "correction_status": "measured_local_improvement",
+      "correction_evidence": "27 exact invoker predicates retained; completed-file Guest configuration median 4589.5705ms to 945.3685ms; hosted load pending"
+    },
+    {
+      "id": "F03",
+      "severity": "High",
+      "evidence_status": "Confirmed hosted timeouts",
+      "scope": "Guest / Manual / analysis",
+      "finding_and_limit": "Hosted SQLSTATE 57014 affected configuration, completion and lease renewal. They are separate paths, not one Guest-only defect.",
+      "source": "lib/staff/manual-operations.ts",
+      "correction_status": "verified_local_with_rollout_pending",
+      "correction_evidence": "Protected Manual completion recovery, conservative dependency classification, narrow planning corrections and queue scan reuse are locally verified. Real Storage/processor completions and lost-ack reconciliation pass; hosted incidents require rollout and observation."
+    },
+    {
+      "id": "F04",
+      "severity": "High",
+      "evidence_status": "Persisted mismatch and controlled reproduction",
+      "scope": "Registered quotation / shared display",
+      "finding_and_limit": "Five-page quote coexists with eight completed source pages. Correct strict rejection becomes a failed page instead of adequate stale-quote recovery. Exact historical request-to-row identity is unavailable.",
+      "source": "lib/order/customer-page-costs.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Strict page-cost and document preference/quote mismatches now preserve files/preferences, hide unverified totals and disable payment. Foreign branch mismatch still denied."
+    },
+    {
+      "id": "F05",
+      "severity": "High",
+      "evidence_status": "Installed-SDK controlled reproduction",
+      "scope": "Safe-read recovery",
+      "finding_and_limit": "SDK-normalized network status 0 and HTTP 503 get one fetch and unknown_failure because response status is discarded by classification.",
+      "source": "lib/backend/read-recovery.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Real installed SDK status 0/503/504 classified; bounded allowlisted read retries; business conflicts not retried"
+    },
+    {
+      "id": "F06",
+      "severity": "High",
+      "evidence_status": "Controlled reproduction",
+      "scope": "Login across roles",
+      "finding_and_limit": "Password success followed by role/branch timeout causes local sign-out and an inactive-profile/invalid-branch message.",
+      "source": "app/login/actions.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Role/branch dependency outage preserves Auth session and denies access pending verification"
+    },
+    {
+      "id": "F07",
+      "severity": "High",
+      "evidence_status": "Controlled component reproduction",
+      "scope": "Admin live workspaces",
+      "finding_and_limit": "Temporary verification exception sets a sticky scopeError and replaces the workspace despite unchanged authority.",
+      "source": "components/b3-broadcast-route.tsx",
+      "correction_status": "verified_local",
+      "correction_evidence": "Temporary scope verification errors recover without sticky denial; actual independent Admin contexts and shared-tab protected scope checks verified locally."
+    },
+    {
+      "id": "F08",
+      "severity": "Medium",
+      "evidence_status": "Controlled reproduction",
+      "scope": "Guest session handling",
+      "finding_and_limit": "Valid-shaped credential plus validation timeout returns null and can be treated as session-ended.",
+      "source": "lib/auth/guest-session.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Unavailable Guest credential verification throws unavailable; only confirmed invalid credential ends session"
+    },
+    {
+      "id": "F09",
+      "severity": "Medium",
+      "evidence_status": "Confirmed in actual current-source browser outage test",
+      "scope": "Guest retry button",
+      "finding_and_limit": "Guest service-catalog outage produced the Guest error screen. After restoring the API, Try again made zero new REST requests and retained the error; reload recovered. Registered and Branch Admin unstable_retry paths refetched and recovered in equivalent local tests. This verifies recovery behavior, not attribution of the original backend outage.",
+      "source": "app/guest/error.tsx",
+      "correction_status": "verified_local",
+      "correction_evidence": "Final production build recovered after a controlled database catalog read timeout: Try again issued a fresh request, restored service selection, and did not falsely end the Guest session."
+    },
+    {
+      "id": "F10",
+      "severity": "Medium",
+      "evidence_status": "Source and scheduler reproduction",
+      "scope": "Guest analysis observation",
+      "finding_and_limit": "Failed observations continue at five-second intervals without an error budget, including permanently unavailable drafts. This is separate from bounded dispatch recovery.",
+      "source": "lib/guest/guest-analysis-observation.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Observer stops after three consecutive errors and exposes recovery"
+    },
+    {
+      "id": "F11",
+      "severity": "High",
+      "evidence_status": "Source-confirmed handling; full journey open",
+      "scope": "OAuth callback",
+      "finding_and_limit": "Provider/claims/identity/profile dependency errors can trigger session rejection/sign-out. Not all branches were fault-injected in a genuine Auth browser journey.",
+      "source": "app/auth/callback/route.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Transient OAuth dependencies preserve established session; real provider outage browser acceptance pending"
+    },
+    {
+      "id": "F12",
+      "severity": "Medium",
+      "evidence_status": "Controlled reproduction",
+      "scope": "Claim verification / release",
+      "finding_and_limit": "Lookup timeout is reported as invalid credential. Uncertain release acknowledgement also requires authoritative state verification, not an assumption of rollback.",
+      "source": "app/staff/order-verification/actions.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Claim lookup outage distinguished from bad PIN; uncertain release requires reconciliation"
+    },
+    {
+      "id": "F13",
+      "severity": "Medium",
+      "evidence_status": "Controlled reproduction",
+      "scope": "Password recovery",
+      "finding_and_limit": "Temporary claims failure is reported as a missing or expired recovery session.",
+      "source": "app/reset-password/actions.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Password recovery distinguishes temporary claims verification failures from confirmed invalid/expired sessions; complete current Node inventory passes."
+    },
+    {
+      "id": "F14",
+      "severity": "Medium",
+      "evidence_status": "Source-confirmed contract inconsistency",
+      "scope": "Configuration / inventory / claim regeneration",
+      "finding_and_limit": "Some actions still recognize 40001 for business stale state, whereas corrected database conflicts use PT409. Actual PostgreSQL serialization failures remain distinct.",
+      "source": "app/super-admin/configuration/actions.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Affected actions recognize business PT409 separately from genuine PostgreSQL 40001; stale requests remain denied, writes are not automatically replayed. Current regression inventory passes."
+    },
+    {
+      "id": "F15",
+      "severity": "Medium",
+      "evidence_status": "Controlled parser reproduction",
+      "scope": "Photo configuration",
+      "finding_and_limit": "Parser accepts a negative numeric rate; the live database CHECK rejects negative writes. This is not proof of a negative-charge transaction.",
+      "source": "lib/order/registered-customer-photo-print.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Negative numeric Photo rates rejected"
+    },
+    {
+      "id": "F16",
+      "severity": "Medium",
+      "evidence_status": "Source-confirmed dependency risk",
+      "scope": "Root and staff layouts / notifications",
+      "finding_and_limit": "Shared branding, identity and notification authorization reads can fail an entire shell or unrelated feature.",
+      "source": "lib/notifications/server.ts",
+      "correction_status": "retained_fail_closed_contract",
+      "correction_evidence": "Required authorization, notification and present branding contracts still fail closed when unverifiable. Fresh-request recovery remains available. Public branding no longer depends on a changing user session; no fabricated operational state introduced."
+    },
+    {
+      "id": "F17",
+      "severity": "Medium",
+      "evidence_status": "Source-confirmed availability/scaling risk",
+      "scope": "Staff management",
+      "finding_and_limit": "Per-staff Auth lookups use Promise.all; one failed lookup rejects the entire directory and calls grow with staff count.",
+      "source": "lib/super-admin/staff-management.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Identity fan-out bounded to four; unavailable email leaves protected directory readable; recovery blocked without verified email"
+    },
+    {
+      "id": "F18",
+      "severity": "Medium",
+      "evidence_status": "Source-confirmed race exposure",
+      "scope": "Quotation / configuration / inventory",
+      "finding_and_limit": "Separate reads do not share a transaction snapshot; concurrent changes can yield contradictory projections that strict checks reject.",
+      "source": "lib/super-admin/inventory-administration.ts",
+      "correction_status": "verified_local_with_contract_limits",
+      "correction_evidence": "Super Admin inventory uses one strict statement-snapshot aggregate with missing-contract-only compatibility. Photo/Tarpaulin and document projection races hide unverified quotations, retain files/preferences and block payment. 11 inventory database checks, 6 loader checks and current quotation regressions pass; protected mutation contracts unchanged."
+    },
+    {
+      "id": "F19",
+      "severity": "Medium",
+      "evidence_status": "Confirmed with actual Admin login action and independent device contexts",
+      "scope": "Different accounts in browser tabs",
+      "finding_and_limit": "Two local Branch Admin device contexts rendered successfully; logout in one browser preserved the other device. A real second-tab Admin login left the older tab displaying its previous branch while its next protected server read used the newly selected account/branch. Protected reads stayed scoped to the current identity. Historical post-correction hosted-device incidents are not thereby reproduced.",
+      "source": "lib/supabase/client.ts",
+      "correction_status": "verified_local_with_limits",
+      "correction_evidence": "Final build passed 27 full-page staff reads with normal tokens, 27 with forced token refresh and 27 Registered reads, each over three contexts/nine tabs. Local logout preserves other devices; staff-to-staff and customer-to-admin tab switches resolve current server authority and hide the old view. Headless foreground events are explicit; no physical-device claim."
+    },
+    {
+      "id": "F20",
+      "severity": "Medium",
+      "evidence_status": "Reproduced against real local Auth and current protected database RPCs; policy disposition required",
+      "scope": "Same account on separate devices",
+      "finding_and_limit": "Device B joined a live draft participant. Device A logout cancellation accepted that draft, expired it and marked it abandoned while B remained a live participant. B renewal then failed 55000. Local Auth logout preserved B session; simultaneous refreshes succeeded. Customer draft cancellation scope is account-wide; approved intent and Admin historical incidents remain distinct.",
+      "source": "lib/order/registered-customer-logout-cancellation.ts",
+      "correction_status": "verified_local_with_accepted_logout_rule",
+      "correction_evidence": "Independent same-account staff and customer browser contexts pass concurrent use and session independence checks. Human-approved account-wide customer draft cancellation remains on logout; other device Auth sessions remain independent. This is separate from the corrected concurrency errors."
+    },
+    {
+      "id": "F21",
+      "severity": "Medium",
+      "evidence_status": "Source-confirmed deadline gaps",
+      "scope": "Uploads / checkout / RPCs",
+      "finding_and_limit": "Some calls lack explicit application deadlines. Finite attempts do not bound a hanging request; uncertain writes must reconcile durable identity.",
+      "source": "lib/files/managed-upload.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Supabase Auth/RPC and Storage, Python Supabase transport, browser upload admission/registration/validation and PayMongo HTTP have finite deadlines. Caller cancellation remains effective. Writes are not automatically retried; uncertain upload/financial outcomes require authoritative reconciliation. Actual registration lock-failure recovery retained one file without re-upload."
+    },
+    {
+      "id": "F22",
+      "severity": "Medium",
+      "evidence_status": "Infrastructure configuration; effect unmeasured",
+      "scope": "Azure API / Validator / readiness",
+      "finding_and_limit": "API and Validator allow zero replicas. Health endpoints report process health without proving database/storage/broker readiness. Old stopped workers are rollback resources.",
+      "source": "services/file-analyzer/app/main.py",
+      "correction_status": "local_readiness_complete_hosted_acceptance_pending",
+      "correction_evidence": "Authenticated readiness verifies database/private storage and Analyzer broker access without consuming a message. Validator readiness and CORS passed locally; the intentionally absent local broker correctly reports 503. Hosted cold starts, replica policy and outage behavior remain controlled rollout acceptance."
+    },
+    {
+      "id": "F23",
+      "severity": "Medium",
+      "evidence_status": "Dead-letter reason and historical linkage verified by non-consuming peek",
+      "scope": "Service Bus dead-letter queue",
+      "finding_and_limit": "Existing worker credential configuration permitted metadata-only peek. One 133-byte message: InvalidDispatchContract, delivery_count 1, enqueued 2026-11-12 05:38:24.216Z. Current schema, lane and size validation pass. Durable identifiers match a stored event and processing analysis whose lease and parent submission expired. Historical rejection trigger remains unproven; no message was consumed, settled, replayed or deleted.",
+      "source": "services/file-analyzer/app/service_bus.py",
+      "correction_status": "historical_cause_unresolved",
+      "correction_evidence": "DLQ reason known; historical original invalid-dispatch trigger unavailable; queue untouched"
+    },
+    {
+      "id": "F24",
+      "severity": "Medium",
+      "evidence_status": "Hosted event; cause unresolved",
+      "scope": "Realtime authorization",
+      "finding_and_limit": "Hosted partition error occurred during subscription authorization. Current hosted partitions exist. Local stale partitions were separately corrected only in the audit copy for Test 292.",
+      "source": "lib/sync/private-broadcast.ts",
+      "correction_status": "historical_cause_unresolved",
+      "correction_evidence": "Current hosted partition exists; historical subscription authorization event not reproduced"
+    },
+    {
+      "id": "F25",
+      "severity": "Medium",
+      "evidence_status": "Confirmed observability gaps",
+      "scope": "Azure / Vercel / worker logs",
+      "finding_and_limit": "Historical log availability is limited and WorkerLogFormatter drops diagnostic fields emitted by reliability code. Managed upload catches exceptions and returns generic 503 without logging the underlying failure; verified from unchanged Validator main.py and controlled local failures.",
+      "source": "services/file-analyzer/app/worker_process.py; services/file-validator/app/main.py",
+      "correction_status": "verified_local",
+      "correction_evidence": "Allowlisted diagnostic categories are retained by worker formatting and Validator error paths. Full Analyzer/Validator tests pass; no raw credentials or document data added to logs."
+    },
+    {
+      "id": "F26",
+      "severity": "High",
+      "evidence_status": "Executed acceptance gap",
+      "scope": "Regression suite / CI",
+      "finding_and_limit": "142 Node files: 1556 checks, 1461 pass, 95 fail. 223 SQL files attempted with detailed blockers. Historical fixtures and selected CI do not establish complete integration coverage.",
+      "source": ".github/workflows",
+      "correction_status": "verified_local_ci_execution_pending",
+      "correction_evidence": "Complete final Node inventory passed 1683 tests in 153 files, including four guarded database cases, with zero skips/failures. Analyzer default 576 passed/10 opt-in skipped; all ten opt-ins separately qualified. Validator 139 tests plus 10 subtests pass. Build, TypeScript, ESLint and permanent SQL checks pass locally; GitHub workflow execution pending."
+    },
+    {
+      "id": "F27",
+      "severity": "High",
+      "evidence_status": "Executed clean and dependency-staged replay failures",
+      "scope": "Migration replay",
+      "finding_and_limit": "All 322 current migrations were staged in disposable local projects without changing repository SQL or weakening guards. Chronological replay failed 42P01 at 20261026014455 (missing abandoned-draft executions). CI-documented seven-file ordering with exact committed LF blobs advanced to 20261201100000, then failed 42501 requiring existing Manual confirmation owner authority. Clean rebuild acceptance is not established; source history remains immutable.",
+      "source": ".github/workflows/verify-correction02-disposable-db.yml",
+      "correction_status": "verified_local_with_qualified_replay",
+      "correction_evidence": "Qualified fresh pinned dependency replay executes 329 definitions, followed by four final additive files on an empty logical snapshot: 333 definitions total, 43 public base tables and 608 functions. Fresh correction tests pass 145 assertions. Raw filename replay and migration-journal insertion are not claimed."
+    },
+    {
+      "id": "F28",
+      "severity": "Low",
+      "evidence_status": "Historical residue only",
+      "scope": "Analysis operational state",
+      "finding_and_limit": "Two expired processing leases and one queued row belong to expired historical submissions. They are not proof of currently stranded eligible work.",
+      "source": "services/file-analyzer/app/worker.py",
+      "correction_status": "open_disposition",
+      "correction_evidence": "Historical expired analysis rows are not automatically classified as active failures or deleted"
+    },
+    {
+      "id": "F29",
+      "severity": "Medium",
+      "evidence_status": "Measured cost and repeated call sites",
+      "scope": "Guest authentication budget",
+      "finding_and_limit": "Unchanged cost-12 credential checks took 574-592 ms locally and are repeated across layout/page/protected RPCs. No cryptographic weakening is proposed.",
+      "source": "lib/auth/guest-session.ts",
+      "correction_status": "verified_local_with_retained_security_cost",
+      "correction_evidence": "Guest credential checks deduplicate within the React server request. Cost-12 hashing remains unchanged; its cryptographic cost is accepted rather than weakened. Local Guest configuration and recovery regressions pass."
+    },
+    {
+      "id": "F30",
+      "severity": "Low",
+      "evidence_status": "Executed test-environment fragility",
+      "scope": "Capacity / continuation testing",
+      "finding_and_limit": "Initial stress failures retained. Isolated diagnostics completed all five 50 MB B&W analyses and all three files after a 105-second predecessor; fixture startup approached the test deadline. Not Azure/broker acceptance.",
+      "source": "services/file-analyzer/tests/test_general_capacity.py",
+      "correction_status": "verified_local_with_hosted_limits",
+      "correction_evidence": "All six five-process real-processor scenarios pass under a local one-CPU/2-GiB cap. Synthetic PDF manufacture is prepared before the unchanged 35-second worker-entry and 90-second completion deadlines. The actual 105-second predecessor and all three real database race/API/continuation cases pass. Initial fixture failures remain recorded; no Azure/broker/load acceptance claim."
+    },
+    {
+      "id": "F31",
+      "severity": "Medium",
+      "evidence_status": "Current environment metadata discrepancy",
+      "scope": "Preview full-feature QA",
+      "finding_and_limit": "Production has mandatory key names; preview lacks site URL, payment, Manual link and managed-upload settings. Preview equivalence cannot be assumed. This does not explain the production staging-alias screenshots.",
+      "source": "lib/supabase/config.ts",
+      "correction_status": "local_preflight_complete_rollout_configuration_pending",
+      "correction_evidence": "Presence/shape preflight, read-only authenticated readiness/CORS checker and example configuration are implemented and tested. Missing hosted preview/provider bindings require the controlled release; no remote secret values changed."
+    },
+    {
+      "id": "F32",
+      "severity": "Low",
+      "evidence_status": "Reproduced in full application and exact-source isolated Chromium hydration",
+      "scope": "Branch Admin dashboard chart",
+      "finding_and_limit": "OrdersTrend builds SVG title children from multiple JSX text/value nodes. Actual React SSR/Chromium hydration with identical fixed props reports a recoverable hydration mismatch and regenerates the subtree. The same error appeared in the current application browser run. It is not established as the cause of the two generic error screenshots.",
+      "source": "app/staff/page.tsx:30",
+      "correction_status": "verified_local",
+      "correction_evidence": "SVG title uses a single text child. Production Admin contexts rendered successfully; prior mismatch not attributed to generic screenshot errors."
+    },
+    {
+      "id": "F33",
+      "severity": "Medium",
+      "evidence_status": "Executed Windows worktree versus exact committed LF replay comparison",
+      "scope": "Database replay portability",
+      "finding_and_limit": "CI-documented ordering using working-tree CRLF migrations failed 55000 Discovery baseline requires review in 20261130190000. Exact committed LF blobs passed that migration and advanced to the later authority prerequisite. Working-tree file contains 293 CRLF sequences; committed blob has zero and normalizing bytes matches. Exact function-text replacement is line-ending sensitive. This is a rebuild/toolchain issue, not attribution of hosted page errors.",
+      "source": "supabase/migrations/20261130190000_eventual_abandoned_cleanup_retry.sql",
+      "correction_status": "verified_local_with_limits",
+      "correction_evidence": "SQL LF transport and exact source hashes verified across the 329-file replay; immutable historical source preserved. Raw filename order still differs from historical dependency order."
+    },
+    {
+      "id": "F34",
+      "severity": "Medium",
+      "evidence_status": "Actual Manual processor completion plus exact-source recovery reproduction",
+      "scope": "Manual analysis completion acknowledgement recovery",
+      "finding_and_limit": "Three real Manual document analyses completed durably. Immediately afterward, while each was still an unlocked draft, the generic state reader rejected it. Both registered and Guest state RPC predicates exclude staff-initiated Manual submissions; no Manual route exists in SupabaseGateway.get_analysis_state. Exact _recover_after_completion returned retryable for all three Manual analyses while a completed Guest control returned completed. Actual lost-packet delivery and resulting broker redelivery were not reproduced; durable results remained intact and downstream Manual confirmation passed.",
+      "source": "services/file-analyzer/app/supabase_gateway.py:129; services/file-analyzer/app/orchestrator.py:215",
+      "correction_status": "verified_local",
+      "correction_evidence": "Service-only Manual state read added; real committed completion acknowledgement loss recovered for all three document processors; duplicate events settled"
+    },
+    {
+      "id": "F35",
+      "severity": "High",
+      "scope": "Registered and Guest managed upload",
+      "evidence_status": "Reproduced in actual browser with valid native file selection and no admission request",
+      "finding_and_limit": "Upload input appeared enabled while recovery held a private in-flight guard, silently discarding a selected file.",
+      "correction_status": "verified_local",
+      "correction_evidence": "Input remains disabled until recovery is verified; ambiguous recovery requires reload. Production-build native file selection passed five Registered, four Guest and four Manual journeys across recorded checkpoints; final Tarpaulin sequence repeated after its separate F37 correction."
+    },
+    {
+      "id": "F36",
+      "severity": "Medium",
+      "scope": "New unreleased policy migration portability",
+      "evidence_status": "Fresh replay guard failure with exact same predicate hash and role set but different array order",
+      "finding_and_limit": "Policy guard compared ordered role arrays, making an otherwise equivalent fresh install fail.",
+      "correction_status": "verified_local",
+      "correction_evidence": "New additive 20261203155620 verifies exact role cardinality/set and original predicate before normalizing order. Existing migrations unchanged; source replay and 41 security/equivalence assertions passed."
+    },
+    {
+      "id": "F37",
+      "severity": "High",
+      "scope": "Registered Tarpaulin validated upload display",
+      "evidence_status": "Repeated production-build browser reproduction; corrected actual Photo-to-Tarpaulin sequence and protected quotation verified",
+      "finding_and_limit": "Validation action returns valid and fresh RSC includes the stored file, but browser remains on Checking your file with an empty displayed file list. Exact historical initiating event is not attributed.",
+      "correction_status": "verified_local",
+      "correction_evidence": "Only first valid artwork added to an empty unified Tarpaulin draft re-enters the same protected draft using location.replace. Existing artwork retains SPA refresh. Progress clears; unavailable or thrown validation halts without resending. Final Photo-to-Tarpaulin browser sequence passed; stored artwork, current quote and enabled payment verified, with no charge or payment lock. Exact internal React/Next suspension cause and historical screenshot attribution remain unproven."
+    },
+    {
+      "id": "F38",
+      "severity": "High",
+      "evidence_status": "Reproduced in local actual provider/browser verification",
+      "scope": "Branch Admin Standard queue/dashboard",
+      "finding_and_limit": "Repeated queue read re-scans caused real concurrent dashboard SQLSTATE 57014.",
+      "source": "supabase/migrations/20261205013000_system_reliability_standard_schedule_read.sql",
+      "correction_status": "verified_local",
+      "correction_evidence": "Materializes eligible FIFO lists once; exact old/new comparison across six branch fixtures, 43 permanent checks pass. Balanced dashboard median 840.4965ms to 237.993ms locally; fairness, capacity and Start mutation unchanged."
+    },
+    {
+      "id": "F39",
+      "severity": "High",
+      "evidence_status": "Reproduced in local actual provider/browser verification",
+      "scope": "Branch Admin dashboard/report dependency",
+      "finding_and_limit": "Dashboard executed the complete financial/operations report for its daily/status/stock overview, producing timeouts in strict nine-tab full-page checks.",
+      "source": "supabase/migrations/20261205020000_system_reliability_dashboard_insights.sql",
+      "correction_status": "verified_local",
+      "correction_evidence": "Narrow protected overview preserves daily, status and stock values. 25 database equivalence/security checks and 12 loader checks pass; app-first absence-only fallback. Normal and forced-refresh nine-tab checks both pass. Nine full-report requests across three sessions also pass, 1.277-1.987 seconds locally."
+    },
+    {
+      "id": "F40",
+      "severity": "High",
+      "evidence_status": "Reproduced in local actual provider/browser verification",
+      "scope": "Public branding during authenticated refresh",
+      "finding_and_limit": "Public branding unnecessarily inherited a changing/expired user session; one forced-refresh run returned HTTP 401 and failed the shell.",
+      "source": "lib/supabase/public.ts",
+      "correction_status": "verified_local",
+      "correction_evidence": "Uses existing anonymous public projection grants, bounded transport and strict present-response parsing; no Auth cookie/refresh dependency. Full branding tests and forced-refresh browser run pass."
+    },
+    {
+      "id": "F41",
+      "severity": "High",
+      "evidence_status": "Reproduced and profiled protected financial mutation",
+      "scope": "Shared Standard queue estimate mutation / counter confirmation and other scheduling callers",
+      "finding_and_limit": "Confirmation repeatedly rescanned the waiting queue once per order; nested estimate recalculation consumed 10.76 seconds. Five isolated rollback-only confirmations took 8.93-13.19 seconds. This is distinct from the optimized staff read projection.",
+      "source": "supabase/migrations/20261205023000_system_reliability_estimate_scan_reuse.sql",
+      "correction_status": "verified_local",
+      "correction_evidence": "Materializes the two FIFO lists once under the existing branch advisory lock; all duration/opening/slot writes remain. 25 permanent checks compare exact original estimates across six fixtures/three times plus paused/inactive states and preserve metadata/grants. Isolated median 11005.125ms to 1493.021ms (86.4% lower); eight real post-correction confirmations pass at 1846-3596ms."
+    },
+    {
+      "id": "F42",
+      "severity": "High",
+      "evidence_status": "Reproduced after synthetic queue growth and confirmed by nested SQL plans",
+      "scope": "Branch-scoped orders and queue reads / concurrent staff pages",
+      "finding_and_limit": "Even with scan reuse, repeated per-row branch-access helper evaluation caused the dashboard core RPC to time out under nine tabs as the queue grew. The final after-payment stress run failed and is retained.",
+      "source": "supabase/migrations/20261205030000_system_reliability_branch_policy_initplans.sql",
+      "correction_status": "verified_local",
+      "correction_evidence": "207 permanent real-policy checks pass, including role/JWT/branch parity and prepared-query revocation. Same helpers, grants, memberships, policy roles/modes and explicit queue WITH CHECK preserved. Balanced local dashboard median 470.556ms to 107.536ms. All 81 final concurrent staff/customer page loads pass after queue growth, including expired-token refresh, independent device logout and cross-role account switching."
+    },
+    {
+      "id": "F43",
+      "severity": "Medium",
+      "evidence_status": "Reproduced during live release readiness check",
+      "scope": "Analyzer API dependency readiness",
+      "finding_and_limit": "Initial readiness probe attempted receive/peek authority and a retired Interactive queue, although DispatchEvent supports only the active General sender route. Validator was ready while Analyzer returned 503.",
+      "source": "services/file-analyzer/app/service_bus.py",
+      "correction_status": "verified_hosted",
+      "correction_evidence": "Sender-link open checks the active General queue without publish/receive and without new permissions. Four focused exact-image tests and 577 default Analyzer tests passed; live authenticated readiness changed from 503 to 200. Follow-up commit 150e28fdc51faa420f18edceefe4b3ad9e0dd062."
+    }
+  ],
+  "verification": {
+    "sdk_and_recovery_tests": 29,
+    "upload_and_staff_contract_tests_original_batch": 16,
+    "later_upload_and_staff_tests": 13,
+    "unified_ui_and_strict_prices": 127,
+    "sql_268": {
+      "pass": 22,
+      "fail": 0
+    },
+    "sql_303": {
+      "pass": 58,
+      "fail": 0
+    },
+    "sql_304": {
+      "pass": 14,
+      "fail": 0
+    },
+    "sql_305": {
+      "pass": 27,
+      "fail": 0
+    },
+    "actual_managed_uploads_validations": 17,
+    "actual_document_completions": 12,
+    "instrumented_lost_completion_acknowledgements_recovered": 6,
+    "cash_counter_gcash_local_confirmations": {
+      "cash_pass": 4,
+      "gcash_counter_pass": 4,
+      "duplicate_reconciliation_pass": 8,
+      "stale_PT409_pass": 8,
+      "post_estimate_correction": true,
+      "http_ms": [
+        3080,
+        3596,
+        3367,
+        2015,
+        2947,
+        2766,
+        2146,
+        1846
+      ],
+      "real_charge": false,
+      "paymongo": "Not disabled by this correction. Provider temporarily unavailable per Human; live provider acceptance not exercised. Checkout integration retained with a 15-second deadline and no automatic financial retry."
+    },
+    "browser_upload_acceptance": "Actual local production-build native chooser: five Registered, four Guest, four Manual across recorded checkpoints. Final Photo-to-Tarpaulin sequence and post-upload quotation repeated after last Tarpaulin refinement.",
+    "typescript": "passed final application production build",
+    "eslint": "55 modified/new TS/TSX files passed, exit 0",
+    "exact_ci_application_suite": {
+      "scope": "Workflow now discovers complete Node unit inventory; guarded database integration explicitly separate",
+      "local_full_inventory_pass": 1683,
+      "github_execution": false
+    },
+    "complete_node_inventory": {
+      "files": 153,
+      "tests": 1683,
+      "pass": 1683,
+      "fail": 0,
+      "skipped": 0,
+      "all_green": true,
+      "includes_guarded_integration": true,
+      "final_repeat": "passed complete inventory, exit 0"
+    },
+    "fresh_migration_execution": {
+      "executed_definitions": 334,
+      "fresh_pinned_base": 329,
+      "final_additive_files": 5,
+      "public_tables": 43,
+      "public_functions": 608,
+      "method": "Pinned dependency replay plus final additive files on empty logical snapshot",
+      "raw_filename_order": false,
+      "journal_insertion_claimed": false,
+      "correction_sql_pass": 352
+    },
+    "fresh_sql_304": {
+      "pass": 14,
+      "fail": 0
+    },
+    "fresh_sql_305": {
+      "pass": 27,
+      "fail": 0
+    },
+    "fresh_sql_303": "Requires role fixtures and test authority; verified 58/58 in the populated correction DB, not qualified on the empty fresh DB.",
+    "guest_production_outage_recovery": "passed without reload; fresh request verified",
+    "final_guest_browser_uploads": {
+      "pass": 4,
+      "fail": 0
+    },
+    "final_registered_browser_uploads": {
+      "pass": 5,
+      "fail": 0,
+      "note": "All-five checkpoint followed by final Photo-to-Tarpaulin repeat after progress/uncertainty refinement."
+    },
+    "production_build": "passed final application source, exit 0; subsequent correction changes only the database routine",
+    "final_tarpaulin_quotation": {
+      "file_visible": true,
+      "current_quote": true,
+      "payment_enabled": true,
+      "progress_cleared": true,
+      "payment_locked_or_charged": false
+    },
+    "validator_api_tests": {
+      "pass": 139,
+      "additional_subtests_pass": 10,
+      "fail": 0
+    },
+    "analyzer": {
+      "default_pass": 577,
+      "default_opt_in_skipped": 10,
+      "all_opt_in_cases_separately_passed": 10,
+      "unique_cases_qualified_across_batches": 587,
+      "capacity_file_pass": 10,
+      "long_continuation_file_pass": 7,
+      "real_database_race_file_pass": 3,
+      "note": "Default and capacity/continuation run in Docker/Python 3.12. Database races use native isolated Python 3.14 and existing host Docker CLI; no socket mount or permission changes."
+    },
+    "permanent_sql": {
+      "pass": 432,
+      "fail": 0,
+      "tests": [
+        268,
+        303,
+        304,
+        305,
+        306,
+        307,
+        308,
+        309,
+        310
+      ],
+      "context": "Independent private populated clone; fixture DDL isolated from application runtime"
+    },
+    "primary_concurrent_page_reads": {
+      "pass": 81,
+      "fail": 0,
+      "contexts_per_run": 3,
+      "tabs_per_run": 9,
+      "rounds_per_run": 3,
+      "cases": [
+        "Staff normal tokens",
+        "Staff expired tokens with real refresh",
+        "Registered customer sessions"
+      ],
+      "physical_devices_tested": false,
+      "final_database_state": "All three 27-load runs passed after all 12 additive migrations, including queue growth from final payment tests.",
+      "latency_limit": "Successful local page loads include staff navigation around 13-14 seconds under simultaneous local browser load; no hosted latency SLA is established."
+    },
+    "performance_local": {
+      "guest_configuration_median_ms": {
+        "before": 4589.5705,
+        "after": 945.3685
+      },
+      "dashboard_schedule_median_ms": {
+        "before": 840.4965,
+        "after": 237.993
+      },
+      "counter_confirmation_isolated_median_ms": {
+        "before": 11005.125,
+        "after": 1493.021
+      },
+      "hosted_production_latency_claimed": false,
+      "branch_dashboard_policy_median_ms": {
+        "before": 470.556,
+        "after": 107.536
+      }
+    },
+    "schema_fixture_collision": {
+      "registration_error": "55P03",
+      "draft_creation_error": "57014",
+      "cause": "Concurrent fixture DDL in local runtime; SQL harness moved to an independent populated clone",
+      "retained_upload_reconciled": true,
+      "file_count": 1,
+      "file_bytes_resent": false,
+      "original_evidence_retained": true
+    },
+    "hosted_configuration_read_only": {
+      "checked_at_utc": "2026-12-05T05:05:10.631944+00:00",
+      "report": "docs/reliability-hosted-configuration-verification.md",
+      "access": [
+        "Vercel connected tools",
+        "Supabase connected tools",
+        "Azure authenticated CLI"
+      ],
+      "live_commit": "c1fdda16ec88cd0ec6b87903fa76852f5131545e",
+      "correction_migrations_applied": 0,
+      "supabase_healthy": true,
+      "api_health_http": 200,
+      "validator_health_http": 200,
+      "production_upload_cors_pass": true,
+      "new_readiness_http": 404,
+      "secret_equality_verified": false,
+      "hosted_auth_configuration_verified": false,
+      "hosted_mutations": false
+    }
+  },
+  "evidence_directory": "C:\\Users\\nicole osorio\\AppData\\Local\\Temp\\swiftpress-audit-c1fdda1-20261203",
+  "temporarily_paused_historical_qa_containers": 0,
+  "updated_at_utc": "2026-12-05T05:44:04.752657+00:00",
+  "release_acceptance": false,
+  "migrations": [
+    "20261203155618_system_reliability_manual_analysis_recovery.sql",
+    "20261203155620_system_reliability_policy_role_order.sql",
+    "20261203155622_system_reliability_configuration_policy_planning.sql",
+    "20261203155624_system_reliability_effective_upload_limits.sql",
+    "20261203161759_system_reliability_manual_recovery_service_authority.sql",
+    "20261203162140_system_reliability_internal_read_projections.sql",
+    "20261204100623_system_reliability_reporting_policy_authority.sql",
+    "20261205010000_system_reliability_inventory_workspace.sql",
+    "20261205013000_system_reliability_standard_schedule_read.sql",
+    "20261205020000_system_reliability_dashboard_insights.sql",
+    "20261205023000_system_reliability_estimate_scan_reuse.sql",
+    "20261205030000_system_reliability_branch_policy_initplans.sql"
+  ],
+  "acceptance_note": "Human explicitly authorized review followed by deployment on December 5, 2026. Website, API, Validator, active General worker and all twelve exact-version additive migrations are deployed. Technical smoke checks passed; no zero-error or complete production-user acceptance claim. PayMongo was not disabled.",
+  "local_resource_restoration": {
+    "state": "completed",
+    "historical_qa_containers_restored": 28,
+    "restore_required": false,
+    "volumes_deleted": false,
+    "evidence": "correction-resource-restoration.json",
+    "health_claim": "Recorded running state only"
+  },
+  "local_implementation_complete": true,
+  "local_verification_in_progress": false,
+  "completion_scope": "Confirmed-defect corrections deployed and technical live smoke checks passed. Full physical-device/load/outage/payment acceptance and historical operational dispositions remain separate.",
+  "deployment": {
+    "human_authorized": true,
+    "pull_request": "https://github.com/OVnicole/swiftpress/pull/35",
+    "canonical_branch": "database-architecture",
+    "initial_application_commit": "e1b61d0cc8fe9435bc58e5d870d0ef491254f2d5",
+    "service_followup_commit": "150e28fdc51faa420f18edceefe4b3ad9e0dd062",
+    "application_deployment": "dpl_7gQ5XdF4efY19z5Tr5FnfQNGaH9a",
+    "application_url": "https://swiftpress-staging.vercel.app",
+    "application_promoted": true,
+    "analyzer_digest": "sha256:67f5a964f82c991df230b3653ae58e40458b7de629c7f4542bea9d30a8248976",
+    "validator_digest": "sha256:246b033dadc916864d29daa4a49c2a8bc954c9e311d41788f167d2d0db61dda9",
+    "worker_revision": "ca-swiftpress-afa-gen-wp-stg--0000006",
+    "correction_migrations_applied": 12,
+    "migration_journal_count": 334,
+    "public_tables": 43,
+    "public_functions": 608,
+    "final_dry_run_pending": 0,
+    "azure_existing_configuration_preserved": true,
+    "api_ready_http": 200,
+    "validator_ready_http": 200,
+    "public_unauthenticated_route_checks_pass": 7,
+    "read_only_role_contexts_pass": 5,
+    "read_only_rpc_calls_pass": 11,
+    "branch_contexts_pass": 3,
+    "new_website_error_fatal_log_matches": 0,
+    "worker_ready": true,
+    "queue_active_messages": 0,
+    "queue_dead_letters": 1,
+    "paymongo_changed": false,
+    "real_payment_charged": false,
+    "production_synthetic_users_or_orders_created": false,
+    "scope_note": "Readonly database role/JWT smoke checks are not live browser sign-in or payment journeys. Canonical integration and final deployment references are tracked in PR 35 and the closure response."
+  }
+}

@@ -1,4 +1,5 @@
 import 'server-only'
+import { boundedProviderFetch } from '../backend/bounded-fetch'
 
 import { createClient } from '@supabase/supabase-js'
 
@@ -13,7 +14,7 @@ export function createAdminClient(customFetch?: typeof fetch) {
   }
 
   return createClient(url, serviceRoleKey, {
-    ...(customFetch ? { global: { fetch: customFetch } } : {}),
+    global: { fetch: boundedProviderFetch(customFetch) },
     auth: {
       autoRefreshToken: false,
       persistSession: false,

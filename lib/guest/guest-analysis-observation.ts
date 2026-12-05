@@ -24,6 +24,7 @@ type ObservationOptions = {
   onState: (state: GuestAnalysisObservationState) => void
   onCompleted: () => void
   onExpired: () => void
+  onUnavailable?: () => void
   initiallyObservedActive?: boolean
   normalIntervalMs?: number
   errorIntervalMs?: number
@@ -32,6 +33,7 @@ type ObservationOptions = {
 }
 
 export function createGuestAnalysisObserver(options: ObservationOptions) {
+  let consecutiveErrors = 0
   let stopped = false
   let inFlight = false
   let observedActive = options.initiallyObservedActive === true
@@ -66,6 +68,7 @@ export function createGuestAnalysisObserver(options: ObservationOptions) {
     try {
       const result = await options.readStatus(controller.signal)
       if (stopped) return
+      consecutiveErrors = 0
       if (result.state === 'expired') {
         stop()
         options.onExpired()
@@ -85,7 +88,11 @@ export function createGuestAnalysisObserver(options: ObservationOptions) {
       }
       stop()
     } catch {
-      if (!stopped) scheduleNext(errorIntervalMs)
+      if (!stopped) {
+        consecutiveErrors += 1
+        if (consecutiveErrors >= 3) { stop(); options.onUnavailable?.() }
+        else scheduleNext(errorIntervalMs)
+      }
     } finally {
       inFlight = false
       controller = null

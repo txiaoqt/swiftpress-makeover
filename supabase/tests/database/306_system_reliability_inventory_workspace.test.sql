@@ -1,0 +1,30 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=extensions,public,pg_catalog;
+SELECT plan(11);
+SELECT has_function('public','get_super_admin_inventory_workspace',ARRAY['uuid','integer'],'Atomic inventory workspace exists');
+SELECT ok((SELECT NOT prosecdef AND provolatile='s' AND proconfig=ARRAY['search_path=pg_catalog']::text[] FROM pg_proc WHERE oid='public.get_super_admin_inventory_workspace(uuid,integer)'::regprocedure),'Invoker uses statement snapshot and fixed search path');
+SELECT ok(NOT has_function_privilege('anon','public.get_super_admin_inventory_workspace(uuid,integer)','EXECUTE'),'Anon execution denied');
+SELECT ok(has_function_privilege('authenticated','public.get_super_admin_inventory_workspace(uuid,integer)','EXECUTE'),'Authenticated reaches existing role checks');
+SELECT ok(NOT has_table_privilege('authenticated','public.branch_inventory','UPDATE'),'No direct inventory mutation authority added');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"role":"authenticated"}',true);
+SELECT throws_ok($q$SELECT public.get_super_admin_inventory_workspace(NULL,1)$q$,'42501',NULL,'Missing Super Admin authority denied by existing protected routines');
+RESET ROLE;
+SELECT is((SELECT count(*)::integer FROM pg_proc WHERE oid IN ('public.get_super_admin_inventory(uuid)'::regprocedure,'public.get_super_admin_inventory_transactions(uuid,integer)'::regprocedure,'public.get_super_admin_inventory_reconciliation(uuid)'::regprocedure) AND provolatile='s'),3,'All existing projections retain statement snapshots');
+SELECT ok(NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid='public.get_super_admin_inventory_workspace(uuid,integer)'::regprocedure AND prosrc ~* '(INSERT INTO|UPDATE |DELETE FROM)'),'Aggregate does not write business rows');
+CREATE TEMP TABLE workspace_super_fixture AS SELECT coalesce((SELECT id FROM public.profiles WHERE role='super_admin' AND is_active LIMIT 1),'00000000-0000-4000-8000-000000306001'::uuid) id;
+DO $fixture$ DECLARE fixture_id uuid:=(SELECT id FROM workspace_super_fixture); BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=fixture_id) THEN
+ INSERT INTO auth.users(id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES(fixture_id,'authenticated','authenticated','workspace-306@example.invalid','','{}','{}',now(),now());
+ INSERT INTO public.profiles(id,full_name,role,is_active) VALUES(fixture_id,'Synthetic workspace Super Admin','super_admin',true);
+ END IF;
+END $fixture$;
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',(SELECT id FROM workspace_super_fixture),'role','authenticated')::text,true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($q$SELECT public.get_super_admin_inventory_workspace(NULL,1)$q$,'Active Super Admin receives aggregate through existing authority');
+SELECT is(public.get_super_admin_inventory_workspace(NULL,1),jsonb_build_object('inventory',public.get_super_admin_inventory(NULL),'transactions',public.get_super_admin_inventory_transactions(NULL,1),'reconciliation',public.get_super_admin_inventory_reconciliation(NULL)),'Aggregate exactly preserves all protected projections');
+SELECT throws_ok($q$SELECT public.get_super_admin_inventory_workspace('00000000-0000-4000-8000-000000306999',1)$q$,'P0002',NULL,'Invalid branch remains denied');
+RESET ROLE;
+SELECT * FROM finish();
+ROLLBACK;

@@ -24,7 +24,9 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ su
   const args = { p_session_id: credentials.sessionId, p_access_token: credentials.token, p_submission_id: submissionId }
   const submission = await admin.rpc('get_guest_submission', args)
   if (submission.error?.code === '28000') redirect('/guest/session-ended')
-  if (submission.error?.code === 'P0002' || !submission.data || typeof submission.data !== 'object') notFound()
+  if (submission.error?.code === 'P0002') notFound()
+  if (submission.error) throw new Error('SwiftPress could not load the Guest draft. Please retry.')
+  if (!submission.data || typeof submission.data !== 'object' || Array.isArray(submission.data)) throw new Error('SwiftPress received an invalid Guest draft response.')
   const service = (submission.data as Record<string, unknown>).service_code as ServiceCode
   if (!['book_binding','bw_print','colored_print','photo_print'].includes(service)) notFound()
   const rpc = service === 'bw_print' ? 'get_guest_bw_print_cost_preview' : service === 'colored_print' ? 'get_guest_colored_print_cost_preview' : service === 'photo_print' ? 'get_guest_photo_print_cost_preview' : 'get_guest_book_binding_cost_preview'

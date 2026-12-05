@@ -126,6 +126,12 @@ export function RegisteredCustomerFileUpload({
   const exclusiveWritesEnabled = useRegisteredDraftExclusiveWrites()
   const recoverySeen = useRef<string | null>(null)
   const managedAttempt = useRef<string | null>(null)
+  const uploadRecoveryKey = exclusiveWritesEnabled && context.can_upload_more && !context.files.some(file => file.validation_status === 'pending')
+    ? `${context.submission_id}:${context.next_file_sequence}` : null
+  const [settledUploadRecovery, setSettledUploadRecovery] = useState<string | null>(null)
+  const [failedUploadRecovery, setFailedUploadRecovery] = useState<string | null>(null)
+  const uploadRecoveryPending = uploadRecoveryKey !== null && settledUploadRecovery !== uploadRecoveryKey
+
 
   const inputRef =
     useRef<HTMLInputElement>(null)
@@ -197,7 +203,7 @@ export function RegisteredCustomerFileUpload({
         context.files.length > 0 && context.files.every(file => file.validation_status === 'valid'))) &&
       context.pending_removals.length === 0,
     analysisObservationCycle, recoverRegisteredCustomerAnalysis, () => router.refresh(), unifiedFileSetKey(context.files),
-    isUnifiedDocumentService(context.service_code) && context.pending_removals.length === 0,
+    isUnifiedDocumentService(context.service_code) && context.files.length > 0 && context.pending_removals.length === 0,
     { pending: reconciliationPending, onResult: setReconciliationPending })
   const [reconciledTarpaulinImageIds, setReconciledTarpaulinImageIds] =
     useState<Set<string>>(() => new Set())
@@ -220,6 +226,7 @@ export function RegisteredCustomerFileUpload({
   const removalBlocks = !photoLifecycle && context.pending_removals.length > 0
   const canChooseFile =
     context.can_upload_more &&
+    !uploadRecoveryPending && (uploadRecoveryKey === null || failedUploadRecovery !== uploadRecoveryKey) &&
     !removalBlocks &&
     operationState === 'idle' &&
     !isProceeding
@@ -280,11 +287,16 @@ export function RegisteredCustomerFileUpload({
         )
 
         let documentValidated = false
+        let validatedNewArtwork = false
+        let artworkValidationUnavailable = false
         try {
           const result = await requestRegisteredCustomerFileValidation(
             context.submission_id,
             fileId,
           )
+          validatedNewArtwork = unified && context.service_code === 'tarpaulin_printing' && context.files.length === 0 && result.status === 'valid'
+          artworkValidationUnavailable = context.service_code === 'tarpaulin_printing' && result.status === 'unavailable'
+          if (artworkValidationUnavailable) showError('Artwork validation could not be confirmed. Refresh this order before uploading again.')
           documentValidated = unified && isUnifiedDocumentService(context.service_code) && result.status === 'valid'
           if (
             result.status === 'valid' &&
@@ -300,10 +312,15 @@ export function RegisteredCustomerFileUpload({
               'SwiftPress could not reconcile the validated Tarpaulin artwork. Refresh to retry.',
             )
           }
+        } catch (error) {
+          if (context.service_code !== 'tarpaulin_printing') throw error
+          artworkValidationUnavailable = true
+          showError('Artwork validation could not be confirmed. Refresh this order before uploading again.')
         } finally {
           operationInFlightRef.current =
             false
-          setOperationState('idle')
+          setOperationState(artworkValidationUnavailable ? 'halted' : 'idle')
+          if (context.service_code === 'tarpaulin_printing') setStatusMessage('')
           // Read the fresh validated document file set and queue analysis before
           // the refresh can unmount this upload component.
           if (documentValidated) {
@@ -315,6 +332,14 @@ export function RegisteredCustomerFileUpload({
           // coordinator leave that continuation before refreshing its authority.
           if (photoLifecycle && unified) {
             notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'changed' })
+          } else if (artworkValidationUnavailable) {
+            // Keep uncertainty visible and do not resend validation or hide it
+            // behind a second automatic router transition.
+          } else if (validatedNewArtwork) {
+            // First artwork validation replaces the empty upload/coordinator tree.
+            // Re-enter the same protected draft after leaving that transition;
+            // printing preferences have not yet been offered for this empty draft.
+            window.location.replace(`/order/draft/${context.submission_id}`)
           } else {
             router.refresh()
           }
@@ -438,7 +463,7 @@ export function RegisteredCustomerFileUpload({
       try {
         managedAttempt.current = null
         const response = await fetch('/api/order/draft-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ submissionId: context.submission_id, originalFileName: file.name, mimeType: preflight.mimeType, sizeBytes: file.size }) })
+          body: JSON.stringify({ submissionId: context.submission_id, originalFileName: file.name, mimeType: preflight.mimeType, sizeBytes: file.size }), signal: AbortSignal.timeout(15_000) })
         const admission = response.ok ? parseManagedUpload(await response.json(), context.submission_id) : null
         if (!admission) throw new Error('Secure upload admission unavailable')
         managedAttempt.current = admission.attempt_id
@@ -843,9 +868,10 @@ export function RegisteredCustomerFileUpload({
       try {
         const result = await createClient().rpc('recover_managed_registered_draft_upload', { p_submission_id: context.submission_id })
           .abortSignal(AbortSignal.timeout(5_000))
-        if (!result.error && typeof result.data === 'string') router.refresh()
-      } catch { /* Keep unacknowledged attempts; recovery never deletes. */ }
-      finally { operationInFlightRef.current = false }
+        if (result.error || (result.data !== null && (typeof result.data !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(result.data)))) throw new Error('Saved upload status unavailable')
+        if (typeof result.data === 'string') router.refresh()
+      } catch { setFailedUploadRecovery(key) /* Retain uncertain writes; recovery never deletes or resends bytes. */ }
+      finally { operationInFlightRef.current = false; setSettledUploadRecovery(key) }
     })()
   }, [context.submission_id, context.next_file_sequence, context.can_upload_more, context.files, exclusiveWritesEnabled, router])
 
@@ -1128,6 +1154,7 @@ export function RegisteredCustomerFileUpload({
             }
             className="mt-4"
           >
+            {uploadRecoveryPending ? <p role="status" className="mb-3 text-sm text-slate-600">Checking for a saved upload...</p> : uploadRecoveryKey !== null && failedUploadRecovery === uploadRecoveryKey ? <p role="alert" className="mb-3 text-sm text-amber-900">Saved upload status could not be checked. <button type="button" className="underline" onClick={() => window.location.reload()}>Reload before uploading</button>.</p> : null}
             <input
               ref={inputRef}
               id="registered-customer-file"

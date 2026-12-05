@@ -1,0 +1,181 @@
+{
+  "scope": "Current complete Node inventory passes; original discrepancy entries retained with their final disposition.",
+  "files": 153,
+  "tests": 1683,
+  "pass": 1683,
+  "fail": 0,
+  "failures": [
+    {
+      "test": "supplier procurement remains manual, editable, and branch scoped",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\components\\\\three-controlled-corrections.test.mjs:44:1",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Current UI/markup/source differs from exact historical expectation. This remains a source/test contract discrepancy requiring explicit disposition, not automatic production clearance.",
+      "status": "passed_current_inventory",
+      "resolution": "Procurement remains manual and editable; assertion follows the current procurement panel and selectedBranchId prop. No data fetch or RPC was introduced into the form."
+    },
+    {
+      "test": "lib\\\\files\\\\abandoned-draft-eventual-retry.test.mjs",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\lib\\\\files\\\\abandoned-draft-eventual-retry.test.mjs:1:1",
+      "baseline_classification": "file-level loader failure; inspect raw diagnostics",
+      "baseline_disposition": "Requires separately named disposable worker environment and explicit opt-in; not executed against a different or hosted target.",
+      "status": "passed_current_inventory",
+      "resolution": "Current explicit private database qualification and exact durable receipt/provenance contracts exercised. Consumed deletion permits are never reissued; unknown outcomes remain review cases."
+    },
+    {
+      "test": "managed Guest exact version and absence",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\lib\\\\files\\\\abandoned-draft-universal-coverage.test.mjs:54:2",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Fixture uses source_type=managed; current contract requires untyped managed or fully evidenced managed_handoff identity.",
+      "status": "passed_current_inventory",
+      "resolution": "Managed Guest fixture now omits legacy source_type instead of falsely labelling a managed path legacy. Exact object/version authorization and absence evidence remain enforced."
+    },
+    {
+      "test": "lost response leads to later fresh retry",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\lib\\\\files\\\\abandoned-draft-universal-coverage.test.mjs:71:1",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Expected destructive retry contradicts current review-after-consumed-permit guard; replay was not enabled.",
+      "status": "passed_current_inventory",
+      "resolution": "Lost deletion acknowledgement records uncertain evidence and requires review; consumed deletion permits cannot be reused. No automatic destructive replay is asserted."
+    },
+    {
+      "test": "qualification has 33 assertions and cannot claim positive adoption from synthetic receipts",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\lib\\\\files\\\\receipt-readiness-corrections.test.mjs:86:1",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Permanent qualification currently plans 34 assertions; source-text expectation remains 33.",
+      "status": "passed_current_inventory",
+      "resolution": "Current explicit private database qualification and exact durable receipt/provenance contracts exercised. Consumed deletion permits are never reissued; unknown outcomes remain review cases."
+    },
+    {
+      "test": "current hot callers use shared overview without direct generic reads",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\lib\\\\guest\\\\guest-analysis-overview.test.mjs:155:1",
+      "baseline_classification": "test VM missing web API",
+      "baseline_disposition": "Current UI/markup/source differs from exact historical expectation. This remains a source/test contract discrepancy requiring explicit disposition, not automatic production clearance.",
+      "status": "passed_current_inventory",
+      "resolution": "Source expectation updated to the current authoritative contract while retaining authorization, branch scope and user-visible safety assertions."
+    },
+    {
+      "test": "Registered and Guest use the same customer analysis helpers and columns",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\lib\\\\inventory\\\\physical-inventory-configuration.test.mjs:146:1",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Current UI/markup/source differs from exact historical expectation. This remains a source/test contract discrepancy requiring explicit disposition, not automatic production clearance.",
+      "status": "passed_current_inventory",
+      "resolution": "Source expectation updated to the current authoritative contract while retaining authorization, branch scope and user-visible safety assertions."
+    },
+    {
+      "test": "controlled viewer uses only the protected canonical endpoint as its PDF byte source",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\lib\\\\order\\\\secure-pdf-viewer.contract.test.mjs:12:1",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Current UI/markup/source differs from exact historical expectation. This remains a source/test contract discrepancy requiring explicit disposition, not automatic production clearance.",
+      "status": "passed_current_inventory",
+      "resolution": "Source expectation updated to the current authoritative contract while retaining authorization, branch scope and user-visible safety assertions."
+    },
+    {
+      "test": "branding preserves protected boundaries and the pre-MR-05 notification baseline",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\lib\\\\public\\\\branding-navigation.test.mjs:138:1",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Historical Git-diff invariant no longer describes integrated branch.",
+      "status": "passed_current_inventory",
+      "resolution": "Historical release assertions retain their frozen commit baseline; current additive migration uniqueness and public presentation are checked independently."
+    },
+    {
+      "test": "production remains unavailable",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\mr09-drafts\\\\application\\\\manual-link-encryption.test.cjs:111:13",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Archived Manual test expects production disabled; parent propagates this child failure.",
+      "status": "passed_current_inventory",
+      "resolution": "Source expectation updated to the current authoritative contract while retaining authorization, branch scope and user-visible safety assertions."
+    },
+    {
+      "test": "Manual server credential security",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\mr09-drafts\\\\application\\\\manual-link-encryption.test.cjs:22:1",
+      "baseline_classification": "file-level loader failure; inspect raw diagnostics",
+      "baseline_disposition": "Archived Manual test expects production disabled; parent propagates this child failure.",
+      "status": "passed_current_inventory",
+      "resolution": "Current authorized encrypted production recovery contract is tested; plaintext is never passed to database RPCs, and denied callers cannot recover."
+    },
+    {
+      "test": "scripts\\\\six-corrections-presentation.test.mjs",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\scripts\\\\six-corrections-presentation.test.mjs:1:1",
+      "baseline_classification": "file-level loader failure; inspect raw diagnostics",
+      "baseline_disposition": "Unstubbed ../inventory-on-hand import prevents file loading.",
+      "status": "passed_current_inventory",
+      "resolution": "Frozen historical package expectations are evaluated at their exact committed release; current presentation has separate checks. No production business rule weakened."
+    },
+    {
+      "test": "only one new migration version above 20261201181200",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\scripts\\\\tests\\\\correction02-release-artifacts.test.mjs:35:1",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Frozen package assertion rejects subsequent migration history; thirteen later paths exist.",
+      "status": "passed_current_inventory",
+      "resolution": "Historical release assertions retain their frozen commit baseline; current additive migration uniqueness and public presentation are checked independently."
+    },
+    {
+      "test": "thresholds use actual configured packages with accurate historical and base-only fallbacks",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\tests\\\\controlled-corrections.test.mjs:22:1",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Old fixture lacks current threshold/package provenance; runtime displays UNRESOLVED.",
+      "status": "passed_current_inventory",
+      "resolution": "Source expectation updated to the current authoritative contract while retaining authorization, branch scope and user-visible safety assertions."
+    },
+    {
+      "test": "whole bottles use exact available stock, zero-only parentheses and configured capacity",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\tests\\\\controlled-corrections.test.mjs:32:1",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Old fixture lacks current threshold/package provenance; runtime displays UNRESOLVED.",
+      "status": "passed_current_inventory",
+      "resolution": "Current inventory display assertions follow authoritative on-hand quantity, configured capacity/threshold and supplied stock status, including fractional residuals. Historical package source checks remain separately pinned."
+    },
+    {
+      "test": "positive residual ink retains stock status; display cannot change authoritative data",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\tests\\\\controlled-corrections.test.mjs:47:1",
+      "baseline_classification": "test dependency mock/loader incompatible",
+      "baseline_disposition": "Dependency mock/loader lacks current imports or exports; not an application repair instruction.",
+      "status": "passed_current_inventory",
+      "resolution": "Current inventory display assertions follow authoritative on-hand quantity, configured capacity/threshold and supplied stock status, including fractional residuals. Historical package source checks remain separately pinned."
+    },
+    {
+      "test": "Super Admin desktop and mobile balances share bottle/threshold formatting and retain supplied status",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\tests\\\\controlled-corrections.test.mjs:58:1",
+      "baseline_classification": "test dependency mock/loader incompatible",
+      "baseline_disposition": "Dependency mock/loader lacks current imports or exports; not an application repair instruction.",
+      "status": "passed_current_inventory",
+      "resolution": "Current inventory display assertions follow authoritative on-hand quantity, configured capacity/threshold and supplied stock status, including fractional residuals. Historical package source checks remain separately pinned."
+    },
+    {
+      "test": "one approved label for BLANK 0",
+      "location": "D:\\\\CAPSTONE\\\\swiftpress-02\\\\tests\\\\order\\\\mr02-final-content-contract.test.mjs:19:2",
+      "baseline_classification": "assertion requires source/contract disposition",
+      "baseline_disposition": "Current UI/markup/source differs from exact historical expectation. This remains a source/test contract discrepancy requiring explicit disposition, not automatic production clearance.",
+      "status": "passed_current_inventory",
+      "resolution": "Source expectation updated to the current authoritative contract while retaining authorization, branch scope and user-visible safety assertions."
+    }
+  ],
+  "full_evidence": "correction-final-all-node-tests.tap",
+  "focused_current_contract_suite": {
+    "tests": 484,
+    "pass": 484,
+    "fail": 0
+  },
+  "notes": [
+    "Guarded database integration tests need their explicit disposable context; they are not silently skipped or relabeled passed.",
+    "Package-specific source/metadata checks may require Architecture disposition before being updated; historical assertions remain.",
+    "F37 corrected and verified in the final local production-build browser sequence and usable quotation; seven actual-callback regression cases passed in the current suite."
+  ],
+  "followup_verification": {
+    "suite": "lib/order/retention-cancellation-safety.test.mjs",
+    "tests": 20,
+    "pass": 20,
+    "fail": 0,
+    "resolved_baseline_failures": 2,
+    "evidence": "correction-retention-capture-tests.tap",
+    "method": "Two genuine historical captures restored from Git commit 59791fc8cad3000d087b81c273f60371c7f632fb and verified against preserved provenance hashes."
+  },
+  "previous_full_inventory": {
+    "files": 145,
+    "tests": 1627,
+    "pass": 1607,
+    "fail": 20
+  },
+  "historical_failed_tests": 18,
+  "historical_entries_note": "The failures array preserves the original 18 failures; each status and resolution describes its current disposition. Current inventory has zero failures."
+}

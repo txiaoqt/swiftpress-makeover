@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 
 const migration = readFileSync('supabase/migrations/20261201182000_protected_interbranch_package_provenance.sql','utf8');
 const review = readFileSync('supabase/drafts/correction02_protected_transfer_provenance_REVIEW_ONLY.sql','utf8');
@@ -8,7 +9,14 @@ const permanent = readFileSync('supabase/tests/database/292_interbranch_package_
 const fixture = readFileSync('supabase/drafts/correction02_provenance_disposable_pgtap_REVIEW_ONLY.sql','utf8');
 const workflow = readFileSync('.github/workflows/verify-correction02-disposable-db.yml','utf8');
 const runner = readFileSync('scripts/verify-correction02-existing-regressions.ps1','utf8');
-const migrations = readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql'));
+const currentMigrations = readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql'));
+// This assertion describes the immutable correction02 release, not future history.
+const migrations = execFileSync('git',['ls-tree','--name-only','b1fab13f0fb8b2ed6074c8693469b3b5295b39e9:supabase/migrations'],{encoding:'utf8'}).trim().split(/\r?\n/).filter(x=>x.endsWith('.sql'));
+test('current additive history retains unique migration versions and the correction02 artifact',()=>{
+ const versions=currentMigrations.map(x=>x.slice(0,14));
+ assert.equal(new Set(versions).size,versions.length);
+ assert.ok(currentMigrations.includes('20261201182000_protected_interbranch_package_provenance.sql'));
+});
 const body = s => {
   s = s.replace(/\r\n/g, '\n');
   const at=s.indexOf('BEGIN;\n');

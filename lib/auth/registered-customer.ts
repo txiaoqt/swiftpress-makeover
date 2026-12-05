@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '../supabase/server'
@@ -5,7 +6,8 @@ import { createClient } from '../supabase/server'
 const passwordRecoveryCookieName =
   'swiftpress_password_recovery'
 
-export async function requireRegisteredCustomer() {
+// Cache only within one React server request; never share positive authority across requests.
+export const requireRegisteredCustomer = cache(async () => {
   const supabase = await createClient()
 
   const {
@@ -51,4 +53,4 @@ export async function requireRegisteredCustomer() {
     supabase,
     customerId: subject,
   }
-}
+})

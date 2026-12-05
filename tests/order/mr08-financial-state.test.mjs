@@ -1,3 +1,4 @@
+import { withRpcFailureImport } from '../helpers/rpc-failure-module.mjs'
 import {readFileSync} from 'node:fs'
 import ts from 'typescript'
 import test from 'node:test'
@@ -36,7 +37,7 @@ test('pre-payment installments remain readable before canonical order creation',
 const readerSource=readFileSync(new URL('../../lib/payments/mr08-financial-reader.ts',import.meta.url),'utf8')
  .replace("import 'server-only'",'')
  .replace("'./mr08-financial-state'",JSON.stringify(new URL('../../lib/payments/mr08-financial-state.ts',import.meta.url).href))
-const compiledReader=ts.transpileModule(readerSource,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
+const compiledReader=ts.transpileModule(withRpcFailureImport(readerSource),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
 const {readFinancialState}=await import('data:text/javascript;base64,'+Buffer.from(compiledReader).toString('base64'))
 test('production financial reader maps submission and order RPCs exactly',async()=>{
  const calls=[];const client={rpc:async(name,args)=>{calls.push([name,args]);return {data:base(),error:null}}}

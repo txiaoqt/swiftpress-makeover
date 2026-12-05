@@ -9,11 +9,24 @@ from pathlib import Path
 from uuid import uuid4
 import pytest
 
-CONTAINER="supabase_db_swiftpress-seven-qa-20261029-1820"
+APPROVED_CONTAINERS={"supabase_db_swiftpress-seven-qa-20261029-1820", "swiftpress-reliability-regression-db-20261205"}
+CONTAINER=os.environ.get("AFA_TEST_CONTAINER", "supabase_db_swiftpress-seven-qa-20261029-1820")
+
+def verify_disposable_context():
+    assert CONTAINER in APPROVED_CONTAINERS, "explicit disposable database required"
+    if CONTAINER == "swiftpress-reliability-regression-db-20261205":
+        result=subprocess.run(["docker","inspect",CONTAINER],capture_output=True,timeout=10)
+        assert result.returncode==0
+        metadata=json.loads(result.stdout)[0]
+        assert metadata["Name"]=="/"+CONTAINER and metadata["State"]["Running"] is True
+        assert metadata["Config"]["Labels"].get("swiftpress.task")=="reliability-correction"
+        assert not any(metadata["NetworkSettings"].get("Ports",{}).values()), "no published database port"
+
 SOURCE=os.environ.get("AFA_TEST_DATABASE", "")
 
-@pytest.mark.skipif(os.environ.get("AFA_TEST_CONTAINER") != CONTAINER, reason="explicit isolated local database opt-in required")
+@pytest.mark.skipif(os.environ.get("AFA_TEST_CONTAINER") not in APPROVED_CONTAINERS, reason="explicit isolated local database opt-in required")
 def test_five_parallel_exact_claims_duplicate_race_and_owned_completion():
+    verify_disposable_context()
     import re
     assert re.fullmatch(r"afa_(?:general|v2)_[0-9a-f]+", SOURCE), "explicit owned General test database required"
     target="afa_dispatch_concurrency_"+uuid4().hex[:10]
@@ -58,9 +71,10 @@ def test_five_parallel_exact_claims_duplicate_race_and_owned_completion():
         'parallelClaimRpcCalls':5,'duplicateRaceRpcCalls':10,'duplicateWinners':1,'completed':6,'queryFailures':0,'timeouts':0})
 
 
-@pytest.mark.skipif(os.environ.get("AFA_TEST_CONTAINER") != CONTAINER, reason="explicit isolated local database opt-in required")
+@pytest.mark.skipif(os.environ.get("AFA_TEST_CONTAINER") not in APPROVED_CONTAINERS, reason="explicit isolated local database opt-in required")
 def test_authorized_http_source_boundary_uses_real_dispatch_transaction(settings):
     """Actual API/gateway/SQL chain; broker publication is captured, not hosted."""
+    verify_disposable_context()
     import re
     from types import SimpleNamespace
     from uuid import UUID
@@ -129,8 +143,9 @@ def test_authorized_http_source_boundary_uses_real_dispatch_transaction(settings
     print({'existingQueuedAttempt':'unchanged','oversizedRedispatchPublications':0,'database':target})
 
 
-@pytest.mark.skipif(os.environ.get("AFA_TEST_CONTAINER") != CONTAINER, reason="explicit isolated local database opt-in required")
+@pytest.mark.skipif(os.environ.get("AFA_TEST_CONTAINER") not in APPROVED_CONTAINERS, reason="explicit isolated local database opt-in required")
 def test_real_postgres_submission_continuation_races_release_and_return():
+    verify_disposable_context()
     import re
     assert re.fullmatch(r"afa_v2_[0-9a-f]+", SOURCE), "explicit owned v2 candidate required"
     target='afa_continuation_'+uuid4().hex[:10]

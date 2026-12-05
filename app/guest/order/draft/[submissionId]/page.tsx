@@ -1,3 +1,4 @@
+import { readWithRecovery } from '../../../../../lib/backend/read-recovery'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 
@@ -34,13 +35,15 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
   const credentials = await readGuestCredentials()
   if (!credentials) redirect('/guest/session-ended')
   const admin = createAdminClient()
-  const { data, error } = await admin.rpc('get_guest_upload_context', {
+  const { data, error } = await readWithRecovery('get_guest_upload_context', () => admin.rpc('get_guest_upload_context', {
     p_session_id: credentials.sessionId,
     p_access_token: credentials.token,
     p_submission_id: submissionId,
-  })
+  }).abortSignal(AbortSignal.timeout(10_000)))
   if (error?.code === '28000') redirect('/guest/session-ended')
-  if (error || !data || typeof data !== 'object') notFound()
+  if (error?.code === 'P0002') notFound()
+  if (error) throw new Error('SwiftPress could not load the Guest draft. Please retry.')
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('SwiftPress received an invalid Guest draft response.')
   const submission = data as Record<string, unknown>
   const photoLifecycle = submission.service_code === 'photo_print' && submission.photo_lifecycle_version === 1
   const uploadContext = {
@@ -84,6 +87,7 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
   const completed = !!overview?.results && overview.results.submission_id === submissionId && overview.results.service_code === service && overview.results.state === 'completed' && sameFiles(overview.results.files.map(file => file.file_id))
   let ready = photoReady || completed
   let deferredConfiguration = false
+  let quotationUnavailable = false
   let form = null
   let quote = null
   let currentConfiguration: unknown = null
@@ -133,7 +137,13 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
           deferredConfiguration = true
           break configurationRead
         }
-        if (!unifiedQuoteMatchesConfiguration(currentConfiguration, quote) || quote.branch.id !== submission.branch_id) throw new Error('Guest preferences and quotation changed while loading. Refresh this draft.')
+        if (quote.branch.id !== submission.branch_id) throw new Error('SwiftPress received an inconsistent quotation branch.')
+        if (!unifiedQuoteMatchesConfiguration(currentConfiguration, quote)) {
+          if (!documentService) throw new Error('Preferences and quotation changed while loading. Refresh this draft.')
+          quotationUnavailable = true
+          quote = null
+          break configurationRead
+        }
         if (quote.is_locked || quote.status === 'payment_pending') redirect(`/guest/order/draft/${submissionId}/payment`)
         const total = amountCentavos(quote.total_amount)
         const lines = quote.cost_items.map(item => amountCentavos(item.line_amount))
@@ -148,7 +158,9 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
     currentConfiguration = null
   }
   const pageCosts = quote && ['bw_print', 'colored_print'].includes(service) ? consolidateCustomerPageCosts(quote) : { state: 'legacy' as const }
-  if (pageCosts.state === 'invalid') throw new Error('SwiftPress received inconsistent Guest page costs.')
+  quotationUnavailable ||= pageCosts.state === 'invalid'
+  // Preserve strict rejection: an unverified quote never renders an amount or enables payment.
+  if (quotationUnavailable) quote = null
   const photoConfiguration = service === 'photo_print' ? parsePhotoConfiguration(currentConfiguration) : null
   const photoAuthority = photoConfiguration ? unifiedPhotoAuthority(submission.branch_id,
     photoConfiguration, quote ? parsePhotoCostPreview(quote) : null) : undefined
@@ -159,7 +171,7 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
     <section className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm" aria-label="Printing branch"><div><p className="text-[11px] font-bold uppercase tracking-[0.13em] text-slate-500">Printing branch</p><p className="mt-1 font-bold text-[#19285f]">{guestBranch.name}</p><p className="mt-1 text-sm text-slate-600">Fixed to this Guest QR session</p></div><span className="shrink-0 rounded-full bg-[#eaf0ff] px-3 py-1.5 text-xs font-bold text-[#315fdc]">Fixed branch</span></section>
     <UnifiedOrderWorkflow key={`${submissionId}:${service}`} revision={randomUUID()} documentScope={documentService ? { role: 'guest', submissionId, service } : undefined} photo={photoAuthority}>
       <GuestFileUpload key={documentService ? unifiedFileSetKey(uploadContext.files) : submissionId} context={uploadContext} unified exclusiveUploads={process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true'} serviceCode={service} canProceedToAnalysis={analysisReady} photoReady={photoReady} cancelAction={null} />
-      {deferredConfiguration ? <UnifiedDraftReadRecovery /> : null}
+      {deferredConfiguration ? <UnifiedDraftReadRecovery /> : quotationUnavailable ? <UnifiedDraftReadRecovery reason="quotation" /> : null}
       {form ? <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={service === 'photo_print' ? 'photo' : ready ? 'ready' : 'pending'} explicitSave={documentService}><div className="[&_section]:mt-0 [&_section]:border-0 [&_section]:p-0 [&_section]:shadow-none [&_form]:mt-0">{form}</div></UnifiedAutoConfiguration></UnifiedOrderSection> : <UnifiedPendingPreferences service={service} />}
       {ready && documentService ? <details className="mt-[18px] rounded-xl border border-slate-200 bg-white p-4"><summary className="order-disclosure min-h-11 cursor-pointer font-semibold text-[#19285f]">Preview your print-ready files</summary><GuestCanonicalPreview files={uploadContext.files} /></details> : null}
       <UnifiedOrderCost payable={ready && !!quote} submissionId={submissionId} service={service} action={<UnifiedGuestProceed submissionId={submissionId} service={service} />}>

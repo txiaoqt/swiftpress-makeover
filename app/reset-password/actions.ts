@@ -1,5 +1,6 @@
 'use server'
 
+import { isTemporaryDependencyFailure } from '../../lib/backend/rpc-failure'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '../../lib/supabase/server'
@@ -60,6 +61,8 @@ export async function resetPasswordAction(
 
   const { data: claimsData, error: claimsError } =
     await supabase.auth.getClaims()
+
+  if (claimsError && isTemporaryDependencyFailure(claimsError)) return { status: 'error', message: 'Your recovery session could not be checked right now. Please retry.' }
 
   if (
     claimsError ||

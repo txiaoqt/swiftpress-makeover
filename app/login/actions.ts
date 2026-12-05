@@ -1,5 +1,6 @@
 'use server'
 
+import { isTemporaryDependencyFailure } from '../../lib/backend/rpc-failure'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
@@ -88,17 +89,21 @@ export async function loginAction(
     'current_user_role',
   )
 
+  if (profileRoleError) return { status: 'error', message: 'Your sign-in succeeded, but SwiftPress could not check your profile. Please try again.' }
+
   if (!profileRoleError && profileRole === null) {
     try {
       if (!signInData?.user?.id || !signInData.session) throw new Error('Missing password-login session')
       const { data: verified, error } = await supabase.auth.getClaims(signInData.session.access_token)
-      if (error || verified?.claims?.sub !== signInData.user.id) throw new Error('Invalid password-login identity')
+      if (error) throw error
+      if (verified?.claims?.sub !== signInData.user.id) throw new Error('Invalid password-login identity')
       const context = await resolveStaffOnboardingContext(verified.claims)
       await recordStaffOnboarding(context, 'login')
       const authority = await supabase.rpc('current_user_role')
       profileRole = authority.data
       profileRoleError = authority.error
-    } catch {
+    } catch (error) {
+      if (isTemporaryDependencyFailure(error)) return { status: 'error', message: 'Sign-in verification is temporarily unavailable. Please try again.' }
       return rejectAuthenticatedSession(supabase, 'Unable to complete Branch Admin onboarding. Contact your Super Admin.')
     }
   }
@@ -123,8 +128,9 @@ export async function loginAction(
       'current_branch_id',
     )
 
+    if (branchError) return { status: 'error', message: 'Your sign-in succeeded, but your branch could not be checked. Please try again.' }
+
     if (
-      branchError ||
       typeof branchId !== 'string' ||
       !uuidPattern.test(branchId)
     ) {
@@ -137,13 +143,16 @@ export async function loginAction(
     try {
       if (!signInData?.user?.id || !signInData.session) throw new Error('Missing password-login session')
       const { data: claims, error: claimsError } = await supabase.auth.getClaims(signInData.session.access_token)
-      if (claimsError || !claims?.claims) throw new Error('Invalid password-login session')
+      if (claimsError) throw claimsError
+      if (!claims?.claims) throw new Error('Invalid password-login session')
       const context = staffOnboardingContext(claims.claims, branchId)
       if (context.profileId !== signInData.user.id) throw new Error('Password-login identity changed')
       await recordStaffOnboarding(context, 'login')
       const [role, branch] = await Promise.all([supabase.rpc('current_user_role'), supabase.rpc('current_branch_id')])
-      if (role.error || role.data !== 'branch_admin' || branch.error || branch.data !== branchId) throw new Error('Operational authority unavailable')
-    } catch {
+      if (role.error || branch.error) return { status: 'error', message: 'Branch verification is temporarily unavailable. Please try again.' }
+      if (role.data !== 'branch_admin' || branch.data !== branchId) throw new Error('Operational authority changed')
+    } catch (error) {
+      if (isTemporaryDependencyFailure(error)) return { status: 'error', message: 'Sign-in verification is temporarily unavailable. Please try again.' }
       return rejectAuthenticatedSession(supabase, 'Unable to complete Branch Admin onboarding. Contact your Super Admin.')
     }
     redirect('/staff')

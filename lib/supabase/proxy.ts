@@ -1,3 +1,4 @@
+import { boundedProviderFetch } from '../backend/bounded-fetch'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
@@ -11,6 +12,7 @@ export async function updateSession(request: NextRequest) {
   })
 
   const supabase = createServerClient(url, publishableKey, {
+    global: { fetch: boundedProviderFetch() },
     cookies: {
       getAll() {
         return request.cookies.getAll()

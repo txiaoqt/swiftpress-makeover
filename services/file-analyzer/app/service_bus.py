@@ -39,7 +39,7 @@ class ServiceBusTransport:
                 credential.close()
 
     def check_readiness(self):
-        """Metadata-only peek: never receive, settle, replay or publish a message."""
+        """Open the active General sender link without publishing any message."""
         from azure.servicebus import ServiceBusClient
         from azure.identity import ManagedIdentityCredential
         settings, credential = self.settings, None
@@ -52,10 +52,11 @@ class ServiceBusTransport:
                     raise GatewayUnavailable("Service Bus is not configured")
                 credential = ManagedIdentityCredential(client_id=settings.swiftpress_afa_bus_identity_client_id)
                 client = ServiceBusClient(settings.swiftpress_afa_bus_namespace, credential, retry_total=0)
-            with client:
-                for lane in ("interactive", "general"):
-                    with client.get_queue_receiver(queue_name(settings, lane), prefetch_count=0) as receiver:
-                        receiver.peek_messages(max_message_count=1, timeout=5)
+            # DispatchEvent permits only General. Opening its sender link checks
+            # the API's actual send authority; no receive permission or retired
+            # Interactive queue is required, and no message is published.
+            with client, client.get_queue_sender(queue_name(settings, "general"), socket_timeout=5):
+                pass
         except Exception as error:
             raise GatewayUnavailable("broker readiness unavailable") from error
         finally:

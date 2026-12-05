@@ -49,3 +49,23 @@ def test_readiness_requires_auth_and_does_not_expose_provider_errors():
     publisher.check_readiness.side_effect=RuntimeError("SENSITIVE_BROKER_DETAIL")
     response=api.get("/readyz",headers=headers)
     assert response.status_code==503 and response.json()=={"status":"unavailable"}
+
+
+def test_broker_readiness_uses_only_general_send_authority_without_messages(monkeypatch):
+    from unittest.mock import MagicMock
+    from pydantic import SecretStr
+    import azure.servicebus
+    from app.service_bus import ServiceBusTransport
+    client = MagicMock()
+    factory = Mock(return_value=client)
+    monkeypatch.setattr(azure.servicebus.ServiceBusClient, "from_connection_string", factory)
+    settings = SimpleNamespace(swiftpress_afa_bus_connection_string=SecretStr("synthetic"),
+        swiftpress_afa_bus_general_queue="afa-general")
+    ServiceBusTransport(settings).check_readiness()
+    client.get_queue_sender.assert_called_once_with("afa-general", socket_timeout=5)
+    client.get_queue_sender.return_value.__enter__.assert_called_once()
+    client.get_queue_sender.return_value.send_messages.assert_not_called()
+    client.get_queue_receiver.assert_not_called()
+    client.get_queue_sender.return_value.__enter__.side_effect = RuntimeError("SENSITIVE")
+    with pytest.raises(gateway_module.GatewayUnavailable, match="broker readiness unavailable"):
+        ServiceBusTransport(settings).check_readiness()

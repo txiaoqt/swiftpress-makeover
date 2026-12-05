@@ -1,4 +1,5 @@
 import 'server-only'
+import { connection } from 'next/server'
 import { readWithRecovery } from '../backend/read-recovery'
 
 import { cache } from 'react'
@@ -24,6 +25,8 @@ const publicDefaults: PublicShopBranding = {
 }
 
 export const getPublicShopBranding = cache(async (): Promise<PublicShopBranding> => {
+  // Branding is current request data, independent of Auth and build-time network.
+  await connection()
   const supabase = createPublicClient()
   const { data, error } = await readWithRecovery('public_shop_branding', () => supabase
     .from('public_shop_branding')

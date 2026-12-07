@@ -48,6 +48,7 @@ import {
 } from './analysis-actions'
 
 type RegisteredCustomerFileUploadProps = {
+  customerId: string
   context: RegisteredCustomerUploadContext
   unified?: boolean
   initialAnalysisState?: RegisteredCustomerAnalysisObservationState
@@ -110,6 +111,7 @@ function wait(milliseconds: number) {
 }
 
 export function RegisteredCustomerFileUpload({
+  customerId,
   context,
   unified = false,
   initialAnalysisState = 'idle',
@@ -120,6 +122,15 @@ export function RegisteredCustomerFileUpload({
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
   const autoAnalysisAttempt = useRef('')
+  const analysisScope = useRef({ active: true })
+  const latestAnalysisState = useRef(initialAnalysisState)
+  const analysisFailureMessage = useRef('')
+  const analysisFileSet = unifiedFileSetKey(context.files)
+  useEffect(() => {
+    const scope = { active: true }
+    analysisScope.current = scope
+    return () => { scope.active = false }
+  }, [customerId, context.submission_id, analysisFileSet])
   const startDocumentAnalysisAfterValidationRef = useRef<(() => Promise<void>) | null>(null)
   useRegisteredDraftLifecycle()
   const writeTrackingEnabled = useRegisteredDraftWriteTracking()
@@ -175,7 +186,7 @@ export function RegisteredCustomerFileUpload({
   const [analysisObservationCycle, setAnalysisObservationCycle] =
     useState(0)
   const reconciliationKey = `${context.submission_id}:${unifiedFileSetKey(context.files)}`
-  const reconciliationAttemptKey = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(context.files))
+  const reconciliationAttemptKey = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(context.files), customerId)
   const [pendingReconciliationKey, setPendingReconciliationKey] = useState<string | null>(null)
   const reconciliationPending = pendingReconciliationKey === reconciliationKey
   const setReconciliationPending = useCallback((pending: boolean) => {
@@ -190,19 +201,30 @@ export function RegisteredCustomerFileUpload({
   useEffect(() => {
     let disposed = false
     try {
+      const legacyKey = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, analysisFileSet)
+      if (customerId && context.service_code === 'colored_print' &&
+          window.sessionStorage.getItem(reconciliationAttemptKey) === null &&
+          window.sessionStorage.getItem(legacyKey) === 'reconciliation-pending') {
+        // This draft was owner-checked by the server. Preserve only its unresolved
+        // semantic reconciliation, never a legacy automatic-admission marker.
+        window.sessionStorage.setItem(reconciliationAttemptKey, 'reconciliation-pending')
+        window.sessionStorage.removeItem(legacyKey)
+      }
       if (context.service_code === 'colored_print' && window.sessionStorage.getItem(reconciliationAttemptKey) === 'reconciliation-pending') {
         queueMicrotask(() => { if (!disposed) setPendingReconciliationKey(reconciliationKey) })
       }
     } catch {}
     return () => { disposed = true }
-  }, [context.service_code, reconciliationKey, reconciliationAttemptKey])
+  }, [customerId, context.submission_id, context.service_code, analysisFileSet, reconciliationKey, reconciliationAttemptKey])
+  const recoverScopedAnalysis = useCallback((submissionId: string, queuedOnly?: boolean, reconcileCompleted?: boolean) =>
+    recoverRegisteredCustomerAnalysis(submissionId, queuedOnly, reconcileCompleted, customerId), [customerId])
   const recoveryExhausted = useAnalysisDispatchRecovery(context.submission_id,
     (analysisObservationState === 'queued' || analysisObservationState === 'processing' ||
       (unified && analysisObservationState === 'idle' &&
         ['bw_print', 'colored_print', 'book_binding'].includes(context.service_code) &&
         context.files.length > 0 && context.files.every(file => file.validation_status === 'valid'))) &&
       context.pending_removals.length === 0,
-    analysisObservationCycle, recoverRegisteredCustomerAnalysis, () => router.refresh(), unifiedFileSetKey(context.files),
+    analysisObservationCycle, recoverScopedAnalysis, () => router.refresh(), unifiedFileSetKey(context.files),
     isUnifiedDocumentService(context.service_code) && context.files.length > 0 && context.pending_removals.length === 0,
     { pending: reconciliationPending, onResult: setReconciliationPending })
   const [reconciledTarpaulinImageIds, setReconciledTarpaulinImageIds] =
@@ -703,6 +725,10 @@ export function RegisteredCustomerFileUpload({
       return
     }
 
+    const scope = analysisScope.current
+    const isCurrent = () => scope.active && analysisScope.current === scope
+    const isCompleted = () => latestAnalysisState.current === 'completed'
+    const fail = (message: string) => { analysisFailureMessage.current = message; showError(message) }
     proceedInFlightRef.current = true
     setIsProceeding(true)
     setErrorMessage('')
@@ -717,14 +743,16 @@ export function RegisteredCustomerFileUpload({
         Date.now() +
         analyzerWakeWindowMs
 
-      while (Date.now() < deadline) {
+      while (isCurrent() && Date.now() < deadline) {
         const readiness =
-          await checkRegisteredCustomerAnalysisServiceReadiness()
+          await checkRegisteredCustomerAnalysisServiceReadiness(customerId)
+        if (!isCurrent()) return
+        if (isCompleted() && !reconciliationPending) { setIsProceeding(false); return }
 
         if (
           readiness.status === 'unavailable'
         ) {
-          showError(
+          fail(
             'SwiftPress could not reach the analysis service right now. Please try again later.',
           )
 
@@ -743,9 +771,15 @@ export function RegisteredCustomerFileUpload({
           if (context.service_code === 'colored_print') setReconciliationPending(true)
           const result =
             await proceedToRegisteredCustomerAnalysis(
-              context.submission_id,
+              context.submission_id, customerId,
             )
+          if (!isCurrent()) return
           if (result.status !== 'unavailable') setReconciliationPending(false)
+          if (isCompleted() && !result.reconciliationPending) {
+            setIsProceeding(false)
+            setAnalysisObservationCycle(cycle => cycle + 1)
+            return
+          }
 
           if (
             result.status === 'ready'
@@ -756,14 +790,13 @@ export function RegisteredCustomerFileUpload({
               context.submission_id,
             )
             setStatusMessage('')
-            setAnalysisObservationState('queued')
             setAnalysisObservationCycle(
               (cycle) => cycle + 1,
             )
             return
           }
 
-          showError(
+          fail(
             result.status === 'blocked'
               ? 'All current files must finish validation successfully before analysis can begin.'
               : 'SwiftPress could not start analysis right now. Please try again later.',
@@ -793,21 +826,23 @@ export function RegisteredCustomerFileUpload({
         )
       }
 
-      showError(
+      if (!isCurrent()) return
+      fail(
         'The analysis service is taking longer than expected to start. Please try again in a moment.',
       )
     } catch {
-      showError(
+      if (!isCurrent() || (isCompleted() && !reconciliationPending)) return
+      fail(
         'SwiftPress could not start analysis right now. Please try again later.',
       )
     } finally {
-      if (!analysisAccepted) {
+      if (isCurrent() && !analysisAccepted) {
         proceedInFlightRef.current =
           false
         setIsProceeding(false)
       }
     }
-  }, [supportsAnalysis, context.submission_id, context.service_code, setReconciliationPending, showError])
+  }, [supportsAnalysis, customerId, context.submission_id, context.service_code, reconciliationPending, setReconciliationPending, showError])
 
   function handleDragOver(
     event: DragEvent<HTMLDivElement>,
@@ -916,46 +951,58 @@ export function RegisteredCustomerFileUpload({
 
   const startUnifiedDocumentAnalysis = useCallback((files: ReadonlyArray<{ id: string }>) => {
     if (!unified || !supportsAnalysis || files.length === 0 || proceedInFlightRef.current || operationInFlightRef.current) return
-    const key = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(files))
+    const key = unifiedAnalysisAttemptKey('registered', context.submission_id, context.service_code, unifiedFileSetKey(files), customerId)
     if (autoAnalysisAttempt.current === key) return
     autoAnalysisAttempt.current = key
+    latestAnalysisState.current = 'idle'
+    const scope = analysisScope.current
     try {
       if (claimUnifiedAnalysis(window.sessionStorage, key)) {
-        queueMicrotask(() => { void proceedToAnalysis() })
+        void proceedToAnalysis()
       } else {
-        queueMicrotask(() => setStatusMessage('An earlier analysis request needs recovery. Select Retry analysis to continue.'))
+        // A browser marker is not a failed job. Reconcile through the existing
+        // owner-checked, idempotent gate, then observe the saved result again.
+        setStatusMessage('Checking your saved analysis request.')
+        void recoverScopedAnalysis(context.submission_id, false,
+          window.sessionStorage.getItem(key) === 'reconciliation-pending').then(result => {
+          if (!scope.active || analysisScope.current !== scope) return
+          if (result && typeof result === 'object') setReconciliationPending(result.reconciliationPending)
+          setAnalysisObservationCycle(cycle => cycle + 1)
+          if (result === true || (result && typeof result === 'object' && result.changed)) router.refresh()
+        }).catch(() => {
+          if (scope.active && analysisScope.current === scope && latestAnalysisState.current === 'idle') {
+            setStatusMessage('Analysis status could not be checked. Select Retry analysis to continue.')
+          }
+        })
       }
     } catch {
-      queueMicrotask(() => setStatusMessage('Automatic analysis is unavailable. Select Retry analysis to continue.'))
+      setStatusMessage('Automatic analysis is unavailable. Select Retry analysis to continue.')
     }
-  }, [unified, supportsAnalysis, context.service_code, context.submission_id, proceedToAnalysis])
+  }, [unified, supportsAnalysis, customerId, context.service_code, context.submission_id, proceedToAnalysis, recoverScopedAnalysis, setReconciliationPending, router])
 
   useEffect(() => {
     startDocumentAnalysisAfterValidationRef.current = async () => {
       if (!unified || !supportsAnalysis) return
+      const scope = analysisScope.current
       const { data, error } = await createClient().rpc('get_registered_customer_upload_context', {
         p_submission_id: context.submission_id,
       })
       const fresh = error ? null : parseRegisteredCustomerUploadContext(data, context.submission_id)
-      if (!fresh || fresh.pending_removals.length > 0 || fresh.files.length === 0 ||
+      if (!scope.active || analysisScope.current !== scope || !fresh || fresh.pending_removals.length > 0 || fresh.files.length === 0 ||
           fresh.files.some(file => file.validation_status !== 'valid')) return
       const analysis = await createClient().rpc('get_registered_customer_file_analysis_status', {
         p_submission_id: context.submission_id,
       })
       const status = analysis.error ? null : parseRegisteredCustomerAnalysisStatus(analysis.data)
-      if (!status || status.submission_id !== context.submission_id || unifiedFileSetKey(status.files.map(file => ({ id: file.file_id }))) !== unifiedFileSetKey(fresh.files) || registeredCustomerAnalysisObservationState(status) !== 'idle') return
+      if (!scope.active || analysisScope.current !== scope || !status || status.submission_id !== context.submission_id || unifiedFileSetKey(status.files.map(file => ({ id: file.file_id }))) !== unifiedFileSetKey(fresh.files) || registeredCustomerAnalysisObservationState(status) !== 'idle') return
       startUnifiedDocumentAnalysis(fresh.files)
     }
     return () => { startDocumentAnalysisAfterValidationRef.current = null }
   }, [unified, supportsAnalysis, context.service_code, context.submission_id, startUnifiedDocumentAnalysis])
 
-  // Every AFA service: verified valid file set triggers analysis automatically.
-  useEffect(() => {
-    if (!unified || !supportsAnalysis || !canObserveAnalysis ||
-        removalBlocks || operationInFlightRef.current || analysisObservationState !== 'idle') return
-    startUnifiedDocumentAnalysis(context.files)
-  }, [unified, supportsAnalysis, context.files, canObserveAnalysis,
-      removalBlocks, analysisObservationState, startUnifiedDocumentAnalysis])
+  // Automatic admission starts only after the observer (or validation handoff)
+  // verifies that this exact file set is idle. Local state and old markers are
+  // never evidence that completed analysis must run again.
 
   useEffect(() => {
     if (!canObserveAnalysis) {
@@ -1008,6 +1055,7 @@ export function RegisteredCustomerFileUpload({
           return false
         }
         const nextState = registeredCustomerAnalysisObservationState(results)
+        latestAnalysisState.current = nextState
 
         if (nextState === 'idle') {
           if (unified && (proceedInFlightRef.current || operationInFlightRef.current)) return true
@@ -1035,6 +1083,11 @@ export function RegisteredCustomerFileUpload({
           )
         }
 
+        const previousAnalysisFailure = analysisFailureMessage.current
+        if (nextState !== 'failed' && previousAnalysisFailure) {
+          setErrorMessage(current => current === previousAnalysisFailure ? '' : current)
+          analysisFailureMessage.current = ''
+        }
         setStatusMessage('')
         setAnalysisObservationState(nextState)
 
@@ -1395,7 +1448,7 @@ export function RegisteredCustomerFileUpload({
         className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white disabled:opacity-50">
         Continue to Configuration
       </button> : null}
-      {(!unified || (statusMessage.includes('recovery') || statusMessage.includes('Retry analysis') || !!errorMessage)) && (context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print') ? (
+      {(!unified || (statusMessage.includes('recovery') || statusMessage.includes('Retry analysis') || !!errorMessage || (recoveryExhausted && analysisObservationState === 'idle'))) && (context.service_code === 'book_binding' || context.service_code === 'bw_print' || context.service_code === 'colored_print') ? (
         <button
           type="button"
           onClick={() =>

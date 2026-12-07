@@ -67,25 +67,42 @@ export function ManualOperationalWorkspace({draft,files,initialCost,initialRevie
     if(photo||locked||uploadUncertain||!manualFilesValidated(currentFiles)||currentFiles.some(file=>file.analysisStatus==='failed'))return
     const pending=currentFiles.filter(file=>file.analysisStatus===null).map(file=>file.id).sort().join(':')
     if(!pending||analysisAttempt.current===pending||analysisInFlight.current)return
-    const key='swiftpress:manual-analysis-pending:'+draft.id
+    const key=`swiftpress:manual-analysis-pending:${draft.initiatingBranchAdminId}:${draft.id}:${pending}`
+    let disposed=false,retainedAttempt=false
     try {
-      if(window.sessionStorage.getItem(key)===pending){queueMicrotask(()=>setMessage('Analysis needs recovery. Check the current files before retrying.'));return}
+      retainedAttempt=window.sessionStorage.getItem(key)===pending
       window.sessionStorage.setItem(key,pending)
-    } catch {queueMicrotask(()=>setMessage('Analysis needs recovery. Browser recovery storage is unavailable.'));return}
+    } catch {queueMicrotask(()=>{if(!disposed)setMessage('Analysis needs recovery. Browser recovery storage is unavailable.')});return()=>{disposed=true}}
     analysisAttempt.current=pending;analysisInFlight.current=true
     startTransition(async()=>{
       try {
+        if(retainedAttempt){
+          const saved=await readManualFilesAction(draft.id)
+          if(disposed)return
+          if(!saved.ok)throw new Error(saved.message)
+          // A marker is not a failed job; settle from the protected live result.
+          // A changed file set gets its own subsequent, freshly authorized gate.
+          if(!saved.value.some(file=>file.analysisStatus===null)||unifiedFileSetKey(saved.value)!==unifiedFileSetKey(currentFiles)){
+            setFiles(saved.value);setAnalysisRequestCycle(cycle=>cycle+1)
+            if(!saved.value.some(file=>file.analysisStatus===null))try{window.sessionStorage.removeItem(key)}catch{}
+            return
+          }
+        }
+        if(disposed)return
         const result=await requestManualAnalysisAction(draft.id)
+        if(disposed)return
         if(!result.ok)throw new Error(result.message)
         setFiles(result.value.files);setAnalysisRequestCycle(cycle=>cycle+1)
         if(!result.value.files.some(file=>file.analysisStatus===null))try{window.sessionStorage.removeItem(key)}catch{}
         setMessage(result.value.notice??'',manualFileStateKey(result.value.files))
-      } catch(error){setMessage(error instanceof Error?`Analysis needs recovery: ${error.message}`:'Analysis needs recovery.')}
-      finally{analysisInFlight.current=false}
+      } catch(error){if(!disposed)setMessage(error instanceof Error?`Analysis needs recovery: ${error.message}`:'Analysis needs recovery.')}
+      finally{if(!disposed)analysisInFlight.current=false}
     })
-    // The protected request is idempotent; the persisted marker blocks uncertain remount retries.
+    return()=>{disposed=true;analysisInFlight.current=false}
+    // The protected request is idempotent; an uncertain remount first reads saved state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[photo,locked,uploadUncertain,currentFiles,draft.id])
+  },[photo,locked,uploadUncertain,currentFiles,draft.id,draft.initiatingBranchAdminId])
+
   useEffect(()=>{
     if(!ready||locked||holdUpload||uploadUncertain||requestedStage!=='upload'||config||configuring.current)return
     configuring.current=true

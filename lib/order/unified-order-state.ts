@@ -16,11 +16,12 @@ export function unifiedFileSetKey(files: ReadonlyArray<{ id: string }>): string 
   return JSON.stringify(files.map(file => file.id).sort())
 }
 
-export function unifiedAnalysisAttemptKey(role: 'registered' | 'guest', draft: string, service: string, fileSet: string): string {
-  return `swiftpress:unified-analysis:${role}:${draft}:${service}:${fileSet}`
+export function unifiedAnalysisAttemptKey(role: 'registered' | 'guest', draft: string, service: string, fileSet: string, principal = ''): string {
+  // The verified account is presentation identity only; server ownership remains authoritative.
+  return `swiftpress:unified-analysis:${role}:${principal ? `${principal}:` : ''}${draft}:${service}:${fileSet}`
 }
 
-/** A lost response requires explicit recovery, not an automatic resubmission loop. */
+/** Deduplicate automatic admission only; protected recovery determines saved state. */
 export function claimUnifiedAnalysis(storage: Pick<Storage, 'getItem' | 'setItem'>, key: string): boolean {
   if (storage.getItem(key)) return false
   storage.setItem(key, 'pending')

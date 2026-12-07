@@ -58,6 +58,14 @@ export function GuestFileUpload({
   const photoLifecycle = context.photo_lifecycle_version === 1
   const removalBlocks = !photoLifecycle && context.pending_removals.length > 0
   const autoAttempt = useRef('')
+  const analysisScope = useRef({ active: true })
+  const latestAnalysisState = useRef<GuestAnalysisObservationState>('idle')
+  const analysisFileSet = unifiedFileSetKey(context.files)
+  useEffect(() => {
+    const scope = { active: true }
+    analysisScope.current = scope
+    return () => { scope.active = false }
+  }, [context.submission_id, analysisFileSet])
   const completionRefresh = useRef(false)
   const observedFileSet = useRef(unifiedFileSetKey(context.files))
   const changedFileSetRefresh = useRef<string | null>(null)
@@ -142,18 +150,23 @@ export function GuestFileUpload({
 
   const proceedToAnalysis = useCallback(async () => {
     if (analysisInFlight.current || analysisBusy || busy || !canProceedToAnalysis || removalBlocks) return
+    const scope = analysisScope.current
+    const isCurrent = () => scope.active && analysisScope.current === scope
+    const isCompleted = () => latestAnalysisState.current === 'completed'
     analysisInFlight.current = true
     setAnalysisBusy(true)
     setMessage('')
     setMessageTone('info')
     const deadline = Date.now() + 90_000
     try {
-      while (true) {
+      while (isCurrent()) {
         const readiness = await checkGuestAnalysisServiceReadiness()
+        if (!isCurrent()) return
         if (readiness.status === 'expired') {
           router.replace('/guest/session-ended')
           return
         }
+        if (isCompleted()) { setAnalysisBusy(false); return }
         if (readiness.status === 'ready') break
         if (readiness.status === 'unavailable' || Date.now() >= deadline) {
           setMessage('Document analysis is temporarily unavailable. Please try again shortly.')
@@ -163,11 +176,14 @@ export function GuestFileUpload({
         }
         await new Promise((resolve) => window.setTimeout(resolve, 4000))
       }
+      if (!isCurrent()) return
       const result = await proceedToGuestAnalysis(context.submission_id)
+      if (!isCurrent()) return
       if (result.status === 'expired') {
         router.replace('/guest/session-ended')
         return
       }
+      if (isCompleted()) { setAnalysisBusy(false); setAnalysisCycle(cycle => cycle + 1); return }
       if (result.status === 'failed') {
         setAnalysisState('failed')
         setMessage('Analysis could not be completed. Please ask SwiftPress staff for assistance.')
@@ -184,16 +200,16 @@ export function GuestFileUpload({
         return
       }
       observeAsActive.current = true
-      setAnalysisState('queued')
       setMessage('')
       setMessageTone('info')
       setAnalysisBusy(false)
       setAnalysisCycle((cycle) => cycle + 1)
     } catch {
+      if (!isCurrent() || isCompleted()) return
       setMessage('Document analysis is temporarily unavailable. Please try again shortly.')
       setMessageTone('error')
       setAnalysisBusy(false)
-    } finally { analysisInFlight.current = false }
+    } finally { if (isCurrent()) analysisInFlight.current = false }
   }, [analysisBusy, busy, canProceedToAnalysis, removalBlocks, context.submission_id, router])
 
 
@@ -229,23 +245,40 @@ export function GuestFileUpload({
         return { state } as GuestAnalysisStatusResponse
       },
       onState: (state) => {
+        latestAnalysisState.current = state
         setAnalysisState(state)
         if (unified && state === 'idle' && canProceedToAnalysis && !processing.current && !busy && !analysisBusy && !analysisInFlight.current && !removalBlocks) {
           const key = unifiedAnalysisAttemptKey('guest', context.submission_id, serviceCode, unifiedFileSetKey(context.files))
           if (autoAttempt.current !== key) {
             autoAttempt.current = key
             try {
-              if (claimUnifiedAnalysis(window.sessionStorage, key)) queueMicrotask(() => { void proceedToAnalysis() })
-              else { setMessage('An earlier analysis request needs recovery. Use Retry analysis if needed.'); setMessageTone('warning') }
+              if (claimUnifiedAnalysis(window.sessionStorage, key)) void proceedToAnalysis()
+              else {
+                const scope = analysisScope.current
+                setMessage('Checking your saved analysis request.')
+                setMessageTone('info')
+                void recoverGuestAnalysis(context.submission_id).then(changed => {
+                  if (!scope.active || analysisScope.current !== scope) return
+                  setAnalysisCycle(cycle => cycle + 1)
+                  if (changed === true) router.refresh()
+                }).catch(() => {
+                  if (scope.active && analysisScope.current === scope && latestAnalysisState.current === 'idle') {
+                    setMessage('Analysis status could not be checked. Use Retry analysis.')
+                    setMessageTone('warning')
+                  }
+                })
+              }
             } catch { setMessage('Automatic analysis recovery is unavailable. Use Retry analysis.'); setMessageTone('warning') }
           }
         }
         if (unified && state === 'completed' && canProceedToAnalysis) {
+          setMessage('')
+          setMessageTone('info')
           setAnalysisBusy(false)
           try { window.sessionStorage.removeItem(unifiedAnalysisAttemptKey('guest', context.submission_id, serviceCode, unifiedFileSetKey(context.files))) } catch {}
           if (!completionRefresh.current) { completionRefresh.current = true; router.refresh() }
         }
-        if (state === 'queued' || state === 'processing') observeAsActive.current = true
+        if (state === 'queued' || state === 'processing') { observeAsActive.current = true; setMessage(''); setMessageTone('info') }
         if (state === 'failed') {
           setAnalysisBusy(false)
           setMessage('Analysis could not be completed. Please ask SwiftPress staff for assistance.')
@@ -434,7 +467,7 @@ export function GuestFileUpload({
       <OrderProcessingStatus className="mt-6 justify-center" indicator="spinner" label={analysisState === 'processing' ? 'Analysis in progress' : 'Starting analysis'} /> : null}
      {unified && recoveryExhausted && <p role="status" className="mt-2 text-xs text-orange-700">Analysis is taking longer than expected. Refresh to check its status or contact staff.</p>}
     <div className="mx-auto mt-6 flex w-full flex-col items-center gap-3 sm:w-[70%]">
-      {(!unified || (messageTone !== 'info' && analysisState !== 'completed')) && ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) ? analysisState === 'completed' ? (
+      {(!unified || ((messageTone !== 'info' || recoveryExhausted) && analysisState !== 'completed')) && ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) ? analysisState === 'completed' ? (
         <button type="button" onClick={() => router.replace(`/guest/order/draft/${context.submission_id}/analysis`)} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2">View document analysis</button>
       ) : (
         <button type="button" onClick={() => void proceedToAnalysis()} disabled={busy || analysisBusy || removalBlocks || !canProceedToAnalysis || analysisState === 'queued' || analysisState === 'processing' || analysisState === 'failed'} aria-busy={analysisBusy || analysisState === 'queued' || analysisState === 'processing'} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">

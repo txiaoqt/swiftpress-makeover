@@ -61,7 +61,7 @@ export function fixtureLoader(data, overrides = {}) {
       const target = specifier.startsWith('@/') ? resolve(root, specifier.slice(2)) : resolve(dirname(file), specifier)
       const injected = ['.ts', '.tsx', ''].map(extension => overrides.modules?.[target + extension]).find(Boolean)
       if (injected) return injected
-      if (target.includes('/lib/auth/') || target.includes('\\lib\\auth\\')) return { requireBranchAdmin: async () => ({ supabase, branchId: id(3) }), getGuestSession: async () => ({ status: 'open' }), requireRegisteredCustomer: async () => ({ supabase }), readGuestCredentials: async () => ({ sessionId: id(4), token: 'synthetic-not-a-credential' }) }
+      if (target.includes('/lib/auth/') || target.includes('\\lib\\auth\\')) return { requireBranchAdmin: async () => ({ supabase, branchId: id(3) }), getGuestSession: async () => ({ status: 'open' }), requireRegisteredCustomer: async () => ({ supabase, customerId: id(101) }), readGuestCredentials: async () => ({ sessionId: id(4), token: 'synthetic-not-a-credential' }) }
       if (/lib[/\\]supabase[/\\]/.test(target)) return { createClient: () => supabase, createAdminClient: () => supabase }
       if (target.endsWith('shop-branding')) return { getPublicShopBranding: async () => ({ shop_name: 'SwiftPress', show_pricing: true }) }
       if (target.endsWith('guest-analysis-overview')) return { readGuestAnalysisOverview: async () => ({ errorCode: null, results: { ...data.analysis, state: data.state } }) }

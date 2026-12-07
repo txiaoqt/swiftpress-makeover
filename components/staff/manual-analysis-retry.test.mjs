@@ -4,7 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import {jsx,jsxs} from 'react/jsx-runtime'
 
-test('validated files auto-admit once and remount reads queued state without re-admission',async()=>{
+test('validated files auto-admit once; retained completed results and unmounted replies cannot interfere',async()=>{
   let slots=[],cursor=0,cycles=[],requests=0,effects=[]
   const storage=new Map(),sessionStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)}
   const previousWindow=globalThis.window;globalThis.window={sessionStorage}
@@ -25,7 +25,7 @@ test('validated files auto-admit once and remount reads queued state without re-
     '../../app/staff/orders/create-manual/operational-actions':{requestManualAnalysisAction:async()=>{requests++;return {ok:true,value:{files:[queued],notice:null}}},recoverManualAnalysisAction:noop}}
   const loaded={exports:{}}
   new Function('exports','require','module',ts.transpileModule(readFileSync(new URL('./manual-operational-workspace.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(loaded.exports,key=>deps[key],loaded)
-  const props={draft:{id:'00000000-0000-4000-8000-000000000101',serviceCode:'book_binding',configurationLockedAt:null},files:[file],initialCost:null,initialReview:null}
+  const props={draft:{id:'00000000-0000-4000-8000-000000000101',initiatingBranchAdminId:'00000000-0000-4000-8000-000000000103',serviceCode:'book_binding',configurationLockedAt:null},files:[file],initialCost:null,initialReview:null}
   const render=()=>{cursor=0;return loaded.exports.ManualOperationalWorkspace(props)}
   render();assert.deepEqual(cycles.at(-1),{id:props.draft.id,pending:true,cycle:0})
   effects[0]();await Promise.resolve();await Promise.resolve();await Promise.resolve()
@@ -33,6 +33,32 @@ test('validated files auto-admit once and remount reads queued state without re-
   effects=[];render();assert.equal(cycles.at(-1).cycle,1);assert.equal(cycles.at(-1).pending,true)
   effects[0]();assert.equal(requests,1)
   slots=[];props.files=[queued];effects=[];render();effects[0]();assert.equal(requests,1)
+  const actionDeps=deps['../../app/staff/orders/create-manual/operational-actions']
+  const key=`swiftpress:manual-analysis-pending:${props.draft.initiatingBranchAdminId}:${props.draft.id}:${file.id}`
+  const completed={...file,analysisStatus:'completed',totalPages:1}
+  let reads=0
+  actionDeps.readManualFilesAction=async()=>{reads++;return {ok:true,value:[completed]}}
+  slots=[];props.files=[file];effects=[];storage.set(key,file.id)
+  render();effects[0]();await new Promise(resolve=>setImmediate(resolve));effects=[];render()
+  assert.equal(reads,1,'an uncertain remount reads current protected status before admission')
+  assert.equal(requests,1,'a completed saved result never causes re-admission')
+  assert.equal(storage.has(key),false)
+  assert.equal(cycles.at(-1).pending,false)
+  let finish
+  actionDeps.requestManualAnalysisAction=()=>{requests++;return new Promise(resolve=>{finish=resolve})}
+  slots=[];effects=[];render();const cleanup=effects[0]()
+  cleanup()
+  const oldState=JSON.stringify(slots)
+  finish({ok:true,value:{files:[queued],notice:null}})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(JSON.stringify(slots),oldState,'unmounted automatic requests cannot update the current workspace')
+  const aKey=key
+  props.draft={...props.draft,initiatingBranchAdminId:'00000000-0000-4000-8000-000000000104'}
+  actionDeps.requestManualAnalysisAction=async()=>{requests++;return {ok:true,value:{files:[queued],notice:null}}}
+  slots=[];effects=[];render();effects[0]();await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(reads,1,'another initiator cannot inherit the first account retained marker')
+  assert.equal(storage.get(aKey),file.id,'settling another account cannot consume the first account marker')
+
   } finally {globalThis.window=previousWindow}
 })
 

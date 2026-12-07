@@ -55,9 +55,10 @@ async function readResults(
  * The actual Proceed action below remains the
  * authoritative customer/submission/file gate.
  */
-export async function checkRegisteredCustomerAnalysisServiceReadiness():
+export async function checkRegisteredCustomerAnalysisServiceReadiness(expectedCustomerId?: string):
   Promise<AnalysisServiceReadinessResult> {
-  await requireRegisteredCustomer()
+  const { customerId } = await requireRegisteredCustomer()
+  if (expectedCustomerId !== undefined && expectedCustomerId !== customerId) return { status: 'unavailable' }
 
   const readiness =
     await checkAnalyzerReadiness()
@@ -69,6 +70,7 @@ export async function checkRegisteredCustomerAnalysisServiceReadiness():
 
 export async function proceedToRegisteredCustomerAnalysis(
   submissionId: unknown,
+  expectedCustomerId?: string,
 ): Promise<ProceedToAnalysisResult> {
   const normalizedSubmissionId =
     normalizeRegisteredCustomerSubmissionId(
@@ -81,7 +83,8 @@ export async function proceedToRegisteredCustomerAnalysis(
     }
   }
 
-  const { supabase: contextClient } = await requireRegisteredCustomer()
+  const { supabase: contextClient, customerId } = await requireRegisteredCustomer()
+  if (expectedCustomerId !== undefined && expectedCustomerId !== customerId) return { status: 'unavailable' }
   const uploadContextRead = await readWithRecovery('get_registered_customer_upload_context', () => contextClient.rpc('get_registered_customer_upload_context', {
     p_submission_id: normalizedSubmissionId,
   }))
@@ -214,11 +217,12 @@ export async function proceedToRegisteredCustomerAnalysis(
 
 // Existing identities remain authoritative. A validated auto-analysis request
 // interrupted before admission is revalidated through the complete Proceed gate.
-export async function recoverRegisteredCustomerAnalysis(submissionId: unknown, queuedOnly = false, reconcileCompleted = false):
+export async function recoverRegisteredCustomerAnalysis(submissionId: unknown, queuedOnly = false, reconcileCompleted = false, expectedCustomerId?: string):
   Promise<boolean | void | { reconciliationPending: boolean; changed?: boolean }> {
   const id = normalizeRegisteredCustomerSubmissionId(submissionId)
   if (!id) return
-  const { supabase } = await requireRegisteredCustomer()
+  const { supabase, customerId } = await requireRegisteredCustomer()
+  if (expectedCustomerId !== undefined && expectedCustomerId !== customerId) return
   const response = await supabase.rpc('get_registered_customer_upload_context', { p_submission_id: id })
   const context = response.error ? null : parseRegisteredCustomerUploadContext(response.data, id)
   if (!context || context.pending_removals.length > 0) return
@@ -227,7 +231,7 @@ export async function recoverRegisteredCustomerAnalysis(submissionId: unknown, q
       results.files.some(file => file.validation_status !== 'valid' || file.analysis?.status === 'failed')) return
   const missing = results.files.some(file => file.analysis === null)
   if (!queuedOnly && missing) {
-    const result = await proceedToRegisteredCustomerAnalysis(id)
+    const result = await proceedToRegisteredCustomerAnalysis(id, expectedCustomerId)
     if (result.reconciliationPending) return { reconciliationPending: true }
     return missing && result.status === 'ready'
   }

@@ -6,21 +6,22 @@ const read = (relative) => readFileSync(new URL(relative, import.meta.url), 'utf
 
 test('MAIN, Choose a Service, and explicit CANCEL share the approved STAY / LEAVE dialog and server action', () => {
   const component = read('../../../../components/order/active-order-exit.tsx')
+  assert.match(component, /cancelAction = cancelRegisteredCustomerActiveOrderAction/)
   assert.match(component, /Leave this order\?/)
   assert.match(component, /Your current order and analysis will be canceled\./)
   assert.match(component, />STAY</)
   assert.match(component, />LEAVE</)
   assert.match(component, /kind === 'main' \? 'Main' : kind === 'cancel' \? 'CANCEL' : 'Choose a Service'/)
   assert.match(component, /onClick=\{\(\) => dialogRef\.current\?\.close\(\)\}/)
-  assert.match(component, /cancelRegisteredCustomerActiveOrderAction\(submissionId\)/)
+  assert.match(component, /cancelAction\(submissionId\)/)
   assert.match(component, /consumeRegisteredCustomerAnalysisCycle\(submissionId\)/)
   assert.ok(
-    component.indexOf('cancelRegisteredCustomerActiveOrderAction(submissionId)') <
+    component.indexOf('cancelAction(submissionId)') <
       component.indexOf('consumeRegisteredCustomerAnalysisCycle(submissionId)'),
   )
   assert.ok(
-    component.indexOf('cancelRegisteredCustomerActiveOrderAction(submissionId)') <
-      component.indexOf("router.push(kind === 'choose-service' ? '/order/new' : '/dashboard')"),
+    component.indexOf('cancelAction(submissionId)') <
+      component.indexOf("router.push(destination ?? (kind === 'choose-service' ? '/order/new' : '/dashboard'))"),
   )
   assert.match(component, /if \(result\.status === 'unavailable'\)[\s\S]*?return/)
   assert.doesNotMatch(component, /beforeunload|visibilitychange|pagehide/)

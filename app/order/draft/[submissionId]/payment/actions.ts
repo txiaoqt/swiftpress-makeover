@@ -1,7 +1,7 @@
 'use server'
 
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
-import { createPayMongoCheckout } from '../../../../../lib/payments/paymongo'
+import { createCustomerCheckout, customerCheckoutOpen } from '../../../../../lib/payments/customer-checkout'
 import { getSiteUrl } from '../../../../../lib/supabase/config'
 import {
   normalizeRegisteredCustomerSubmissionId,
@@ -118,6 +118,7 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
   if (!financial && (data.arrangement === 'installments' || (data.installment_kind && data.installment_kind !== 'full'))) {
     return {status:'error',message:'Installment information is temporarily unavailable. Payment remains blocked.'}
   }
+  if (!await customerCheckoutOpen(normalized)) return {status:'error',message:'This ordering session has ended.'}
   if (typeof data.checkout_url === 'string' && /^https:\/\/checkout\.paymongo\.com\//.test(data.checkout_url)) {
     return { status: 'success', checkoutUrl: data.checkout_url }
   }
@@ -135,7 +136,7 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
   try {
     const siteUrl = getSiteUrl()
     const paymentPath = financial?.order_id ? `/orders/${financial.order_id}` : registeredCustomerPaymentReturnPath(normalized)
-    const checkout = await createPayMongoCheckout({
+    const checkout = await createCustomerCheckout({
       amountCentavos,
       paymentId: data.payment_id,
       submissionId: normalized,

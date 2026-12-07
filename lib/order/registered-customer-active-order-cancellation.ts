@@ -23,6 +23,11 @@ export async function requestRegisteredCustomerActiveOrderCancellation(
 ): Promise<ActiveOrderCancellationStatus> {
   const normalized = normalizeRegisteredCustomerSubmissionId(submissionId)
   if (!normalized) return 'unavailable'
+  try {
+    const current = await supabase.rpc('request_customer_order_cancellation', { p_submission_id: normalized }).abortSignal(AbortSignal.timeout(5_000))
+    if (!current.error) return ['accepted', 'already_canceled', 'protected'].includes(current.data) ? current.data : 'unavailable'
+    if (!['PGRST202', '42883'].includes(current.error.code ?? '')) return 'unavailable'
+  } catch { return 'unavailable' }
   let result
   try { result = await supabase.rpc('cancel_registered_draft_for_exit', { p_submission_id: normalized }) }
   catch { return 'unavailable' }

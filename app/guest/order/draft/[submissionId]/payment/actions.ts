@@ -6,7 +6,7 @@ import {
   readGuestCredentials,
   setGuestOrderAnchor,
 } from '../../../../../../lib/auth/guest-session'
-import { createPayMongoCheckout } from '../../../../../../lib/payments/paymongo'
+import { createCustomerCheckout, customerCheckoutOpen } from '../../../../../../lib/payments/customer-checkout'
 import { createAdminClient } from '../../../../../../lib/supabase/admin'
 import { getSiteUrl } from '../../../../../../lib/supabase/config'
 
@@ -149,6 +149,8 @@ export async function selectGuestPayment(
     }
   }
 
+  if (!await customerCheckoutOpen(submissionId)) return {status:'error' as const,message:'This ordering session has ended.'}
+
   if (
     typeof data.checkout_url === 'string' &&
     /^https:\/\/checkout\.paymongo\.com\//.test(data.checkout_url)
@@ -174,7 +176,7 @@ export async function selectGuestPayment(
   try {
     const site = getSiteUrl()
     const path = `/guest/order/draft/${submissionId}/payment`
-    const checkout = await createPayMongoCheckout({
+    const checkout = await createCustomerCheckout({
       amountCentavos: cents,
       paymentId: data.payment_id,
       submissionId,

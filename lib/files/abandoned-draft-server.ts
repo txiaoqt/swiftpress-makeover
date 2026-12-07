@@ -2,6 +2,7 @@ import 'server-only'
 
 import { runAutomaticCleanup, oneObjectRemoval } from './automatic-cleanup'
 
+import { reconcileCustomerOrderCancellation } from '../order/unsubmitted-cancellation-server'
 import { getSupabasePublicConfig } from '../supabase/config'
 import { executeHistoricalCleanup } from './abandoned-draft-historical-cleanup'
 import { versionedStorageRemoval } from './abandoned-draft-versioned-storage'
@@ -43,6 +44,10 @@ export async function runAbandonedDraftCoordinator() {
     return { ...removal, remove: limitRemoval(removal.remove) }
   }
   try {
+    if (process.env.SWIFTPRESS_ABANDONED_DRAFT_MAINTENANCE_ENABLED === 'true') {
+      const cancellation = await reconcileCustomerOrderCancellation(budget, executionBudget)
+      if (cancellation.status !== 'idle') return { ...cancellation, files: 0, objects: 0 }
+    }
     async function runRetention() {
       const removal = removalPort()
       const recorder = createAdminClient((input, init) => fetch(input, { ...init, signal: AbortSignal.any([executionBudget, AbortSignal.timeout(5_000)]) }))

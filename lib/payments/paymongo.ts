@@ -42,7 +42,7 @@ export type PayMongoCheckout = {
   livemode: boolean
 }
 
-export async function createPayMongoCheckout(input: {
+export type PayMongoCheckoutRequest = {
   amountCentavos: number
   paymentId: string
   submissionId: string
@@ -50,15 +50,24 @@ export async function createPayMongoCheckout(input: {
   successUrl: string
   cancelUrl: string
   serviceDisplayName: string
-}): Promise<PayMongoCheckout> {
+}
+
+export class PayMongoCheckoutError extends Error {
+  constructor(public readonly category: 'configuration' | 'rejected' | 'unknown' | 'invalid_response', public readonly httpStatus?: number) {
+    super('PayMongo could not create a checkout session.')
+  }
+}
+
+export async function createPayMongoCheckout(input: PayMongoCheckoutRequest, signal?: AbortSignal): Promise<PayMongoCheckout> {
   if (!Number.isSafeInteger(input.amountCentavos) || input.amountCentavos <= 0) {
     throw new Error('PayMongo amount must be a positive centavo integer.')
   }
 
-  const secretKey = getPayMongoSecretKey()
+  let secretKey: string
+  try { secretKey = getPayMongoSecretKey() } catch { throw new PayMongoCheckoutError('configuration') }
   const response = await fetch('https://api.paymongo.com/v2/checkout_sessions', {
     method: 'POST',
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]),
     cache: 'no-store',
     headers: {
       Authorization: `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`,
@@ -94,7 +103,7 @@ export async function createPayMongoCheckout(input: {
 
   const payload: unknown = await response.json().catch(() => null)
   if (!response.ok || !isRecord(payload) || !isRecord(payload.data)) {
-    throw new Error('PayMongo could not create a checkout session.')
+    throw new PayMongoCheckoutError([401, 403, 422].includes(response.status) ? 'rejected' : 'unknown', response.status)
   }
 
   const attributes = payload.data.attributes
@@ -107,7 +116,7 @@ export async function createPayMongoCheckout(input: {
     typeof attributes.livemode !== 'boolean' ||
     attributes.livemode !== (getPayMongoMode() === 'live')
   ) {
-    throw new Error('PayMongo returned an invalid checkout session.')
+    throw new PayMongoCheckoutError('invalid_response')
   }
 
   return {
@@ -241,4 +250,42 @@ export function isPayMongoPaidNotification(value: unknown) {
  if (!isRecord(value) || !isRecord(value.data)) return false
  return value.event_type === 'send.webhook' ? value.data.type === 'checkout_session.payment.paid'
   : isRecord(value.data.attributes) && value.data.attributes.type === 'checkout_session.payment.paid'
+}
+
+/** Provider-side noncollectibility is checked independently of browser returns. */
+export async function closePayMongoCheckout(checkoutId: string, signal: AbortSignal): Promise<'paid' | 'noncollectible' | 'unknown'> {
+  if (!checkoutIdPattern.test(checkoutId)) return 'unknown'
+  const headers = { Authorization: `Basic ${Buffer.from(`${getPayMongoSecretKey()}:`).toString('base64')}` }
+  const url = `https://api.paymongo.com/v1/checkout_sessions/${checkoutId}`
+  async function read(method: 'GET' | 'POST') {
+    const response = await fetch(method === 'POST' ? `${url}/expire` : url, {
+      method, headers, cache: 'no-store', redirect: 'error',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+    })
+    const body: unknown = await response.json().catch(() => null)
+    if (!response.ok || !isRecord(body) || !isRecord(body.data) || body.data.id !== checkoutId ||
+        !isRecord(body.data.attributes) || body.data.attributes.livemode !== (getPayMongoMode() === 'live')) return null
+    return body.data.attributes
+  }
+  function state(attributes: RecordValue | null): 'paid' | 'noncollectible' | 'unknown' {
+    if (!attributes) return 'unknown'
+    if (attributes.status === 'paid') return 'paid'
+    const intent = isRecord(attributes.payment_intent) && isRecord(attributes.payment_intent.attributes)
+      ? attributes.payment_intent.attributes : null
+    if (intent?.status === 'succeeded') return 'paid'
+    if (Array.isArray(attributes.payments) && attributes.payments.some(payment => isRecord(payment) &&
+        isRecord(payment.attributes) && payment.attributes.status === 'paid')) return 'paid'
+    // An expired session with processing/unknown intent is not finality proof.
+    if (attributes.status === 'expired' && intent &&
+        intent.status === 'cancelled' && Array.isArray(attributes.payments) &&
+        attributes.payments.every(payment => isRecord(payment) && isRecord(payment.attributes) && payment.attributes.status === 'failed')) return 'noncollectible'
+    return 'unknown'
+  }
+  const before = await read('GET')
+  const observed = state(before)
+  if (observed !== 'unknown') return observed
+  if (before?.status !== 'active') return 'unknown'
+  await read('POST')
+  // Re-read after expiration so an in-flight successful payment wins.
+  return state(await read('GET'))
 }

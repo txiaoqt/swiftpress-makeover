@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { RegisteredDraftParticipation } from '../../../../components/order/registered-draft-participation'
 import { requireRegisteredCustomer } from '../../../../lib/auth/registered-customer'
@@ -8,15 +9,33 @@ export default async function DraftLayout({ children, params }: {
 }) {
   const { submissionId } = await params
   const { supabase } = await requireRegisteredCustomer()
+  if (process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true' &&
+    process.env.SWIFTPRESS_REGISTERED_DRAFT_LIFECYCLE_ENABLED !== 'true') {
+    throw new Error('Secure ordering is temporarily unavailable. Please try again later.')
+  }
+  // Only an absent additive contract permits the baseline lifecycle below.
+  const current = await supabase.rpc('open_customer_order_session', {
+    p_submission_id: submissionId,
+  }).abortSignal(AbortSignal.timeout(5_000))
+  if (!current.error) {
+    if (current.data === 'closed') redirect('/dashboard')
+    const retention = await supabase.rpc('get_registered_draft_retention_state', { p_submission_id: submissionId }).abortSignal(AbortSignal.timeout(5_000))
+    if (!canContinueRegisteredDraft(retention)) throw new Error('This order setup is no longer available. Start a new order when ready.')
+    if (current.data === 'protected') return children
+    if (current.data !== 'active') throw new Error('This order setup is no longer available. Start a new order when ready.')
+    return <RegisteredDraftParticipation submissionId={submissionId}
+      endpoint="/api/order/customer-participation"
+      trackWrites={process.env.SWIFTPRESS_DRAFT_WRITE_TRACKING_ENABLED === 'true'}
+      exclusiveWrites={process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true'}>{children}</RegisteredDraftParticipation>
+  }
+  if (!['PGRST202', '42883'].includes(current.error.code ?? '')) {
+    throw new Error('Your ordering session could not be verified. Please retry.')
+  }
   const retention = await supabase.rpc('get_registered_draft_retention_state', {
     p_submission_id: submissionId,
   }).abortSignal(AbortSignal.timeout(5_000))
   if (!canContinueRegisteredDraft(retention)) {
     throw new Error('This order setup is no longer available. Start a new order when ready.')
-  }
-  if (process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true' &&
-    process.env.SWIFTPRESS_REGISTERED_DRAFT_LIFECYCLE_ENABLED !== 'true') {
-    throw new Error('Secure ordering is temporarily unavailable. Please try again later.')
   }
   if (process.env.SWIFTPRESS_REGISTERED_DRAFT_LIFECYCLE_ENABLED !== 'true') return children
   const { data, error } = await supabase.rpc('open_registered_draft_session', {

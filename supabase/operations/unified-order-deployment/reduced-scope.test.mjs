@@ -17,6 +17,7 @@ const contract = load('abandoned-draft-contract.ts', { './lifecycle-core': core,
 function coordinator(env) {
   const calls = [], forbidden = () => assert.fail('Disabled deletion reached a destructive port')
   const server = load('abandoned-draft-server.ts', {
+    '../order/unsubmitted-cancellation-server': { reconcileCustomerOrderCancellation: async () => ({ status: 'idle' }) },
     'server-only': {}, '../supabase/config': { getSupabasePublicConfig: forbidden },
     './automatic-cleanup': { oneObjectRemoval: () => forbidden, runAutomaticCleanup: forbidden },
     './abandoned-draft-contract': contract,

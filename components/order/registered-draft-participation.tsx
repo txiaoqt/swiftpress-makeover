@@ -13,8 +13,9 @@ export function useRegisteredDraftExclusiveWrites() { return useContext(Exclusiv
  * Close is only a hint; the database owns the 15-minute grace. Neither hidden
  * visibility nor React cleanup means that an ordering session was abandoned.
  */
-export function RegisteredDraftParticipation({ submissionId, children, trackWrites = false, exclusiveWrites = false }: {
+export function RegisteredDraftParticipation({ submissionId, children, trackWrites = false, exclusiveWrites = false, endpoint = '/api/order/draft-participation' }: {
   submissionId: string; children: ReactNode; trackWrites?: boolean; exclusiveWrites?: boolean
+  endpoint?: '/api/order/draft-participation' | '/api/order/customer-participation' | '/guest/api/order/draft-participation'
 }) {
   useEffect(() => {
     const participantId = crypto.randomUUID()
@@ -26,7 +27,7 @@ export function RegisteredDraftParticipation({ submissionId, children, trackWrit
       if (stopped || pending || (action !== 'join' && generation === null)) return
       pending = true
       try {
-        const response = await fetch('/api/order/draft-participation', {
+        const response = await fetch(endpoint, {
           method: 'POST', credentials: 'same-origin', keepalive,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ submissionId, participantId, generation, action }),
@@ -64,7 +65,7 @@ export function RegisteredDraftParticipation({ submissionId, children, trackWrit
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [submissionId])
+  }, [submissionId, endpoint])
   return <LifecycleEnabled.Provider value={true}>
     <WriteTrackingEnabled.Provider value={trackWrites}>
       <ExclusiveWritesEnabled.Provider value={exclusiveWrites}>{children}</ExclusiveWritesEnabled.Provider>

@@ -11,11 +11,15 @@ export function ActiveOrderExit({
   kind,
   className,
   label,
+  cancelAction = cancelRegisteredCustomerActiveOrderAction,
+  destination,
 }: {
   submissionId: string
   kind: 'main' | 'cancel' | 'choose-service'
   className: string
   label?: string
+  cancelAction?: (submissionId: string) => Promise<{ status: string }>
+  destination?: string
 }) {
   const router = useRouter()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -31,7 +35,7 @@ export function ActiveOrderExit({
     setMessage('')
     startTransition(async () => {
       try {
-        const result = await cancelRegisteredCustomerActiveOrderAction(submissionId)
+        const result = await cancelAction(submissionId)
         if (result.status === 'protected') {
           setMessage('This order can no longer be canceled here. Stay on this page to continue or review its current status.')
           return
@@ -46,7 +50,7 @@ export function ActiveOrderExit({
         }
         consumeRegisteredCustomerAnalysisCycle(submissionId)
         dialogRef.current?.close()
-        router.push(kind === 'choose-service' ? '/order/new' : '/dashboard')
+        router.push(destination ?? (kind === 'choose-service' ? '/order/new' : '/dashboard'))
       } catch {
         setMessage('SwiftPress could not safely cancel this order. Please try again.')
       } finally {

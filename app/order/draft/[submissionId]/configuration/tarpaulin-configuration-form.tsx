@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfigurationSave } from '@/components/order/configuration-save-state'
 import { useUnifiedOrder } from '../../../../../components/order/unified-order-workflow'
 
 import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
@@ -38,13 +39,16 @@ export function TarpaulinConfigurationForm({ catalog, fileId = null }: { catalog
     size_id: sizeId, material_id: materialId, landscape, quantity, eyelets: eyelets as 'four_corner_eyelets' | 'perimeter_eyelets',
     hemming, layout_design: layout, layout_design_instructions: layout ? instructions : null,
   })
+  const saveState = useConfigurationSave(catalog.submission_id, selection,
+    catalog.draft ? unifiedTarpaulinSelectionKey(catalog.submission_id, fileId, catalog.draft) : null,
+    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen ? unified.recheck : undefined })
   const selectionChanged = unified?.selectionChanged
   useEffect(() => { selectionChanged?.(selection) }, [selectionChanged, selection])
   const size = catalog.sizes.find((s) => s.id === sizeId)
   const available = catalog.rates.some((r) => r.size_id === sizeId && r.material_id === materialId)
   const inputClass = 'mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30'
   async function submit(form: FormData) {
-    if (inFlight.current || !available) return
+    if (inFlight.current || !available || !saveState.needsSave) return
     const request = { selection }
     if (unified?.start(request) === false) return
     inFlight.current = true; setBusy(true); setMessage('')
@@ -55,6 +59,7 @@ export function TarpaulinConfigurationForm({ catalog, fileId = null }: { catalog
         hemming: form.get('hemming') === 'on', layout_design: layout, layout_design_instructions: layout ? instructions : null,
       })
       if (result.reviewPath) {
+        saveState.markSaved()
         unsavedEdit.current = false
         unified?.clearTarpaulin?.()
         if (unified) unified.saved(request)
@@ -121,7 +126,7 @@ export function TarpaulinConfigurationForm({ catalog, fileId = null }: { catalog
     {message ? <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-950">{message}</p> : null}
     </div>
     <div className="mx-auto mt-4 w-full max-w-xl">
-      <button hidden={!!unified && !message} disabled={busy || !available} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Calculating price…' : (unified ? 'Update Itemized Cost' : 'Save Configuration and Review')}</button>
+      <button hidden={!!unified && !message} disabled={busy || !available || !saveState.needsSave} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Calculating price…' : (unified ? 'Update Itemized Cost' : 'Save Configuration and Review')}</button>
     </div>
   </form>
 }

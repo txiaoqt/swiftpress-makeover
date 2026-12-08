@@ -2,6 +2,7 @@
 
 import { unifiedPhotoSelectionKey } from '../../../../lib/order/unified-order-state'
 
+import { useConfigurationSave } from '@/components/order/configuration-save-state'
 import { useUnifiedOrder } from '../../../../components/order/unified-order-workflow'
 
 import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
@@ -46,6 +47,11 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
 
   const selection = unifiedPhotoSelectionKey({ submissionId: configuration.submission_id, fileId: configuration.file?.id ?? null,
     mode, optionCode, material, quantity, addOns: mode === 'package' ? addOns : [], nameToDisplay })
+  const saveState = useConfigurationSave(configuration.submission_id, selection,
+    initialOption ? unifiedPhotoSelectionKey({ submissionId: configuration.submission_id, fileId: configuration.file?.id ?? null,
+      mode: initialOption.category, optionCode: initialOption.code, material: configuration.selected_material ?? (initialOption.category === 'loose_print' ? 'matte' : null),
+      quantity: configuration.quantity, addOns: configuration.selected_add_ons, nameToDisplay: configuration.name_to_display ?? '' }) : null,
+    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen ? unified.recheck : undefined })
   const photoChanged = unified?.photoChanged
   useEffect(() => { photoChanged?.(selection) }, [photoChanged, selection])
   const reconcilePreferences = unified?.reconcilePreferences
@@ -83,7 +89,7 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
   }
 
   function review() {
-    if (inFlight.current || pending) return
+    if (inFlight.current || pending || !saveState.needsSave) return
     if (unified && configuration.file?.validation_status !== 'valid') return
     if (!selected || quantity < 1 || !Number.isSafeInteger(quantity)) {
       setMessageTone('error')
@@ -117,6 +123,8 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
           setMessage(result.message)
           return
         }
+        saveState.markSaved()
+        setMessage('')
         if (unified) unified.saved(request)
         else router.push(result.reviewPath)
       } catch {
@@ -198,7 +206,7 @@ export function PhotoPrintSetup({ configuration, showPricing }: { configuration:
     </section>
 
     <div className="mx-auto mt-4 w-full max-w-xl">
-      <button hidden={!!unified && messageTone !== 'error'} type={unified ? 'submit' : 'button'} onClick={unified ? undefined : review} disabled={pending || configuration.file?.validation_status !== 'valid'} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : (unified ? 'Update Itemized Cost' : 'Review Photo Print Order')}</button>
+      <button hidden={!!unified && messageTone !== 'error'} type={unified ? 'submit' : 'button'} onClick={unified ? undefined : review} disabled={pending || !saveState.needsSave || configuration.file?.validation_status !== 'valid'} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Preparing Review…' : (unified ? 'Update Itemized Cost' : 'Review Photo Print Order')}</button>
       {configuration.file?.validation_status !== 'valid' ? <p className="mt-3 text-center text-sm text-slate-600">Upload and validate a photo to continue.</p> : null}
       {message && (!unified || messageTone === 'error' || pending) ? pending && messageTone === 'info' ? <OrderProcessingStatus className="mt-3 justify-center" label="Updating your order cost" /> : <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-3 text-center">{message}</StatusNotice> : null}
     </div>

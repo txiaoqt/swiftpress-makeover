@@ -1,5 +1,7 @@
 'use client'
 
+import { useConfigurationSave } from '@/components/order/configuration-save-state'
+import { printSelection } from '@/lib/order/configuration-save'
 import { useUnifiedOrder } from '../../../../../../components/order/unified-order-workflow'
 
 import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
@@ -21,12 +23,13 @@ export function GuestBwPrintForm({ configuration, blankPageKeys, printablePageKe
   const unified = useUnifiedOrder()
   const router = useRouter()
   async function saveInline(previous: GuestBwPrintState, formData: FormData): Promise<GuestBwPrintState> {
+    if (!saveState.needsSave) return initial
     if (!unified) return saveGuestBwPrintConfiguration(configuration.submission_id, previous, formData)
     unified.start()
     try {
       const result = await saveGuestBwPrintConfigurationInline(configuration.submission_id, formData)
       if (result.status === 'session-ended') { router.replace('/guest/session-ended'); return initial }
-      if (result.status === 'accepted') { unified.saved(); return initial }
+      if (result.status === 'accepted') { saveState.markSaved(); unified.saved(); return initial }
       return result
     } finally { unified.finish() }
   }
@@ -37,6 +40,12 @@ export function GuestBwPrintForm({ configuration, blankPageKeys, printablePageKe
     configuration.finishing_items.filter((item) => item.finishing_code === 'lamination' && item.target_file_id && item.target_page_number && printable.has(`${item.target_file_id}:${item.target_page_number}`)).map((item) => [`${item.target_file_id}:${item.target_page_number}`, item.quantity]),
   ))
   const [state, formAction, pending] = useActionState(saveInline, initial)
+  const [paperSize, setPaperSize] = useState(unified?.preferences.paperSize ?? configuration.paper_size)
+  const saveState = useConfigurationSave(JSON.stringify([configuration.submission_id, configuration.files, printablePageKeys]),
+    printSelection(paperSize, null, copies, finishing, folderQuantity, lamination),
+    printSelection(configuration.paper_size, null, configuration.quantity, configuration.finishing_items[0]?.finishing_code ?? 'none',
+      configuration.finishing_items[0]?.quantity ?? 1, Object.fromEntries(configuration.finishing_items.filter(item => item.finishing_code === 'lamination').map(item => [`${item.target_file_id}:${item.target_page_number}`, item.quantity]))),
+    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen ? unified.recheck : undefined })
   const formId = `guest-bw-configuration-${configuration.submission_id}`
 
   function updateCopies(next: number) {
@@ -59,7 +68,7 @@ export function GuestBwPrintForm({ configuration, blankPageKeys, printablePageKe
       <h2 className={unified ? 'sr-only' : 'text-2xl font-bold text-[#19285f]'}>Print Preferences</h2>
       <form id={formId} action={formAction} noValidate className="mt-7 min-w-0 space-y-6 overflow-hidden rounded-xl border border-[#d8def1] bg-[#edf0ff] p-4 sm:p-7">
         <fieldset disabled={pending} className={unified ? 'grid gap-6 sm:grid-cols-2' : 'space-y-6'}>
-          <fieldset><legend className="text-sm font-semibold text-slate-900">Paper Size</legend><div className="mt-3 grid min-w-0 grid-cols-3 gap-2">{(['short', 'a4', 'long'] as const).map((value) => <label key={value} className="min-w-0 cursor-pointer"><input className="peer sr-only" type="radio" name="paper_size" value={value} defaultChecked={(unified?.preferences.paperSize ?? configuration.paper_size) === value} onChange={() => unified?.stage?.({ paperSize: value })} /><span className="flex min-h-12 items-center justify-center rounded-lg border border-slate-300 bg-white font-semibold peer-checked:border-[#315fdc] peer-checked:bg-[#315fdc] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[#315fdc]">{value === 'a4' ? 'A4' : value === 'short' ? 'Short' : 'Long'}</span></label>)}</div></fieldset>
+          <fieldset><legend className="text-sm font-semibold text-slate-900">Paper Size</legend><div className="mt-3 grid min-w-0 grid-cols-3 gap-2">{(['short', 'a4', 'long'] as const).map((value) => <label key={value} className="min-w-0 cursor-pointer"><input className="peer sr-only" type="radio" name="paper_size" value={value} checked={paperSize === value} onChange={() => { setPaperSize(value); unified?.stage?.({ paperSize: value }) }} /><span className="flex min-h-12 items-center justify-center rounded-lg border border-slate-300 bg-white font-semibold peer-checked:border-[#315fdc] peer-checked:bg-[#315fdc] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[#315fdc]">{value === 'a4' ? 'A4' : value === 'short' ? 'Short' : 'Long'}</span></label>)}</div></fieldset>
           <div className={unified ? 'order-1' : undefined}><label htmlFor="guest-bw-copies" className="text-sm font-semibold text-slate-900">Copies</label><div className="mt-3 flex w-full min-w-0 max-w-xs items-center gap-2"><button type="button" onClick={() => updateCopies(Number(copies) - 1)} disabled={Number(copies) <= 1} aria-label="Decrease copies" className="size-12 shrink-0 rounded-lg border border-slate-200 bg-white text-2xl text-[#243b81] disabled:opacity-50">−</button><PositiveQuantityInput id="guest-bw-copies" name="quantity" inputMode="numeric" autoComplete="off" value={copies}  className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-center font-semibold" onValueChange={value => { updateCopies(Number(value)) }} /><button type="button" onClick={() => updateCopies(Number(copies) + 1)} disabled={Number(copies) >= postgresIntegerMaximum} aria-label="Increase copies" className="size-12 shrink-0 rounded-lg border border-slate-200 bg-white text-2xl text-[#243b81] disabled:opacity-50">+</button></div></div>
           <div className={unified ? 'order-3 sm:col-span-2' : undefined}><FinishingSelection value={finishing} onChange={value => setFinishing(value as BwFinishingCode)} availability={configuration.finishing_availability} quantity={folderQuantity} onQuantityChange={setFolderQuantity} /></div>
           {finishing === 'lamination' ? <fieldset className={unified ? 'order-4 sm:col-span-2' : undefined}><legend className="font-bold text-[#19285f]">Pages to laminate</legend><p className="mt-2 text-sm text-slate-600">Blank pages are skipped and cannot be selected.</p><div className="mt-3 max-h-80 space-y-3 overflow-y-auto rounded-xl border p-4">{configuration.files.flatMap((file) => Array.from({ length: file.page_count }, (_, index) => {
@@ -68,9 +77,9 @@ export function GuestBwPrintForm({ configuration, blankPageKeys, printablePageKe
           }))}</div></fieldset> : null}
         </fieldset>
         {state.message ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-900">{state.message}</p> : null}
-        {unified ? <button type="submit" disabled={pending} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{pending ? 'Saving…' : 'Save'}</button> : null}
+        {unified ? <button type="submit" disabled={pending || !saveState.needsSave} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{pending ? 'Saving…' : 'Save'}</button> : null}
       </form>
     </section>
-    {!unified && <div className="mx-auto mt-6 w-full sm:w-[70%]"><button form={formId} disabled={pending} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? 'Calculating authoritative cost…' : 'Save and Review Cost'}</button></div>}
+    {!unified && <div className="mx-auto mt-6 w-full sm:w-[70%]"><button form={formId} disabled={pending || !saveState.needsSave} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? 'Calculating authoritative cost…' : 'Save and Review Cost'}</button></div>}
   </>
 }

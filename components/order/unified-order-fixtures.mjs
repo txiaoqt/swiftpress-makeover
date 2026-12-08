@@ -51,6 +51,7 @@ export function fixtureLoader(data, overrides = {}) {
     const loaded = { exports: {} }; cache.set(file, loaded)
     const source = readFileSync(file, 'utf8')
     const requireModule = specifier => {
+      if (specifier === 'react' && overrides.react && file.endsWith('configuration-save-state.tsx')) return { ...overrides.react, useContext: () => ({ saved: false, revision: '' }), useRef: overrides.react.useRef !== React.useRef ? overrides.react.useRef : initial => ({ current: initial }), useEffect() {}, useLayoutEffect() {} }
       if (specifier === 'react' && overrides.react && file.endsWith(overrides.reactFile ?? 'unified-order-workflow.tsx')) return overrides.react
       if (specifier === 'next/navigation') return { useRouter: () => overrides.router ?? { refresh() {}, replace() {}, push() {} }, usePathname: () => overrides.pathname ?? '/order/draft/fixture', notFound: () => { throw new Error('NOT_FOUND') }, redirect: path => { throw new Error('REDIRECT:' + path) } }
       if (specifier === 'next/font/google') return { Inter: () => ({ className: 'fixture-inter' }) }

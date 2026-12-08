@@ -1,5 +1,7 @@
 'use client'
 
+import { useConfigurationSave } from '@/components/order/configuration-save-state'
+import { printSelection } from '@/lib/order/configuration-save'
 import { useUnifiedOrder } from '../../../../../../components/order/unified-order-workflow'
 
 import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
@@ -25,12 +27,13 @@ export function GuestColoredPrintForm({ configuration, printablePageKeys }: { co
   const unified = useUnifiedOrder()
   const router = useRouter()
   async function saveInline(previous: GuestServiceConfigurationState, formData: FormData): Promise<GuestServiceConfigurationState> {
+    if (!saveState.needsSave) return initial
     if (!unified) return saveGuestColoredPrintConfiguration(configuration.submission_id, previous, formData)
     unified.start()
     try {
       const result = await saveGuestColoredPrintConfigurationInline(configuration.submission_id, formData)
       if (result.status === 'session-ended') { router.replace('/guest/session-ended'); return initial }
-      if (result.status === 'accepted') { unified.saved(); return initial }
+      if (result.status === 'accepted') { saveState.markSaved(); unified.saved(); return initial }
       return result
     } finally { unified.finish() }
   }
@@ -41,6 +44,11 @@ export function GuestColoredPrintForm({ configuration, printablePageKeys }: { co
   const [finishing, setFinishing] = useState<string>(configuration.finishing_items[0]?.finishing_code ?? 'none')
   const [folderQuantity, setFolderQuantity] = useState(String(configuration.finishing_items[0]?.quantity ?? 1))
   const [lamination, setLamination] = useState<Record<string, number>>(() => Object.fromEntries(configuration.finishing_items.filter((item) => item.finishing_code === 'lamination' && item.target_file_id && item.target_page_number && printable.has(`${item.target_file_id}:${item.target_page_number}`)).map((item) => [`${item.target_file_id}:${item.target_page_number}`, item.quantity])))
+  const saveState = useConfigurationSave(JSON.stringify([configuration.submission_id, configuration.files, printablePageKeys]),
+    printSelection(size, stock, copies, finishing, folderQuantity, lamination),
+    printSelection(configuration.paper_size, configuration.paper_stock, configuration.quantity, configuration.finishing_items[0]?.finishing_code ?? 'none',
+      configuration.finishing_items[0]?.quantity ?? 1, Object.fromEntries(configuration.finishing_items.filter(item => item.finishing_code === 'lamination').map(item => [`${item.target_file_id}:${item.target_page_number}`, item.quantity]))),
+    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen ? unified.recheck : undefined })
   const formId = `guest-colored-configuration-${configuration.submission_id}`
 
   function updateCopies(next: number) {
@@ -79,9 +87,9 @@ export function GuestColoredPrintForm({ configuration, printablePageKeys }: { co
           }))}</div></fieldset> : null}
         </fieldset>
         {state.message ? <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{state.message}</p> : null}
-        {unified ? <button type="submit" disabled={pending} aria-busy={pending} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{pending ? 'Saving…' : 'Save'}</button> : null}
+        {unified ? <button type="submit" disabled={pending || !saveState.needsSave} aria-busy={pending} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{pending ? 'Saving…' : 'Save'}</button> : null}
       </form>
     </section>
-    {!unified && <div className="mx-auto mt-6 w-full sm:w-[70%]"><button form={formId} disabled={pending} aria-busy={pending} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? 'Calculating…' : 'Proceed to Cost Summary'}</button></div>}
+    {!unified && <div className="mx-auto mt-6 w-full sm:w-[70%]"><button form={formId} disabled={pending || !saveState.needsSave} aria-busy={pending} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? 'Calculating…' : 'Proceed to Cost Summary'}</button></div>}
   </>
 }

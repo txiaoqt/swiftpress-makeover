@@ -83,7 +83,7 @@ for (const role of ['registered', 'guest']) {
       assert.match(html, /Itemized Cost/)
       assert.match(html, /Proceed to Payment/)
       assert.match(html, service === 'photo_print' ? /Photo Print/ : service === 'tarpaulin_printing' ? /Tarpaulin Details/ : /Paper Size/)
-      assert.ok(calls.includes(`${role === 'guest' ? 'get_guest' : 'get_registered_customer'}_${service === 'tarpaulin_printing' ? 'tarpaulin' : service}_configuration`))
+      assert.ok(calls.includes(`${role === 'guest' ? 'get_guest' : 'get_registered_customer'}_${service === 'tarpaulin_printing' ? 'tarpaulin' : service}_${['bw_print','colored_print','book_binding'].includes(service) ? 'preferences' : 'configuration'}`))
       assert.doesNotMatch(html, /Proceed to Analysis|Continue to Configuration/)
       if (['bw_print','colored_print','book_binding'].includes(service)) {
         assert.match(html, /Your order cost will appear here/)
@@ -106,12 +106,13 @@ for (const service of ['bw_print', 'colored_print', 'book_binding', 'photo_print
 }
 
 for (const role of ['registered', 'guest']) {
-  test(`${role}: analysis pending exposes independent controls without invoking gated configuration reads`, async () => {
+  test(`${role}: analysis pending exposes savable preferences without invoking cost reads`, async () => {
     const { html, calls } = await renderDraft(role, fixture('bw_print', 'processing'))
     assert.match(html, /Print Preferences/)
     assert.match(html, /Your order cost will appear here/)
     assert.doesNotMatch(html, /Synthetic authoritative line/)
-    assert.ok(!calls.some(call => call.endsWith('_configuration')))
+    assert.ok(calls.some(call => call.endsWith('_preferences')))
+    assert.ok(!calls.some(call => call.includes('_cost_')))
     assert.match(html, role === 'guest' ? /<fieldset disabled="">[\s\S]*Proceed to Payment/ : /disabled=""[^>]*>Proceed to Payment/)
   })
   test(`${role}: a quotation for a different file set fails closed`, async () => {
@@ -785,7 +786,7 @@ for (const role of ['registered', 'guest']) {
   ]) test(`${role} ${service}: late incomplete analysis keeps uploader and payment safely blocked`, async () => {
     const data = fixture(service)
     const { html, calls } = await renderDraft(role, data, {
-      rpc: name => name.endsWith('_configuration') ? { data: null, error: { code: '55000', message } } : undefined,
+      rpc: name => (name.endsWith('_configuration') || name.endsWith('_preferences')) ? { data: null, error: { code: '55000', message } } : undefined,
     })
     assert.match(html, /Add files/)
     assert.match(html, /Refresh order/)
@@ -796,7 +797,7 @@ for (const role of ['registered', 'guest']) {
   })
   test(`${role}: protected authorization failure is not treated as an analysis race`, async () => {
     await assert.rejects(renderDraft(role, fixture('bw_print'), {
-      rpc: name => name.endsWith('_configuration') ? { data: null, error: { code: '42501', message: 'permission denied' } } : undefined,
+      rpc: name => (name.endsWith('_configuration') || name.endsWith('_preferences')) ? { data: null, error: { code: '42501', message: 'permission denied' } } : undefined,
     }), /could not load/i)
   })
 }

@@ -19,6 +19,8 @@ import { isBwPaperSize, parseBwCostPreview, parseBwPrintConfiguration } from '..
 import { isColoredPaperSize, isColoredPaperStock, isValidColoredStockSize, parseColoredAnalysisResults, parseColoredCostPreview, parseColoredPrintConfiguration, type ColoredPaperStock } from '../../../../../lib/order/registered-customer-colored-print'
 import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/registered-order-rpc-diagnostic'
 
+function analysisPending(error: {code?:string;message?:string}|null) { return error?.code === '55000' && ['SwiftPress B&W analysis is incomplete','SwiftPress Colored analysis is incomplete','SwiftPress Book Binding analysis is incomplete'].includes(error.message ?? '') }
+
 type ConfigurationField =
   | 'paper_size'
   | 'quantity'
@@ -127,10 +129,9 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
     }
   }
 
-  const { data, error: readError } = await supabase.rpc(
-    'get_registered_customer_book_binding_configuration',
-    { p_submission_id: normalizedSubmissionId },
-  )
+  let read = await supabase.rpc('get_registered_customer_book_binding_preferences', { p_submission_id: normalizedSubmissionId })
+  if (['PGRST202','42883'].includes(read.error?.code ?? '')) read = await supabase.rpc('get_registered_customer_book_binding_configuration', { p_submission_id: normalizedSubmissionId })
+  const { data, error: readError } = read
   const configuration = readError
     ? null
     : parseRegisteredCustomerBookBindingConfiguration(data)
@@ -150,6 +151,7 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
     { p_submission_id: normalizedSubmissionId },
   )
 
+  if (analysisPending(previewError)) return { status: 'success', configuration, reviewPath: registeredCustomerReviewPath(normalizedSubmissionId) }
   if (previewError || !parseBookBindingCostPreview(previewData)) {
     return {
       status: 'unavailable',
@@ -179,7 +181,7 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
   const quantity = parseIntegerText(submitted.quantity)
   const folderQuantity = submitted.folder_quantity === null ? null : parseIntegerText(submitted.folder_quantity)
   const finishing = submitted.finishing_code
-  if (!normalized || !isBwPaperSize(submitted.paper_size) || quantity === null || quantity < 1 || quantity > postgresIntegerMaximum || !['none', 'staple', 'folder', 'lamination', 'folder_long', 'folder_short', 'expanding_envelope_long', 'expanding_envelope_short', 'brown_envelope_long', 'brown_envelope_short'].includes(String(finishing)) || !Array.isArray(submitted.lamination_targets)) {
+  if (!normalized || !isBwPaperSize(submitted.paper_size) || quantity === null || quantity < 1 || quantity > postgresIntegerMaximum || !['none', 'staple', 'folder', 'folder_long', 'folder_short', 'expanding_envelope_long', 'expanding_envelope_short', 'brown_envelope_long', 'brown_envelope_short'].includes(String(finishing)) || !Array.isArray(submitted.lamination_targets)) {
     return { status: 'error', message: 'Review the B&W print preferences and try again.' }
   }
   if (((finishing === 'folder' || isPhysicalFinishing(finishing)) && (folderQuantity === null || folderQuantity < 1 || folderQuantity > postgresIntegerMaximum)) || (!(finishing === 'folder' || isPhysicalFinishing(finishing)) && folderQuantity !== null)) {
@@ -208,6 +210,7 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
   if (error?.message.includes('Lamination target analysis is unavailable') || error?.message.includes('Lamination targets are invalid')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
   if (error || !parseBwPrintConfiguration(data)) return { status: 'error', message: 'B&W preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_bw_print_cost', { p_submission_id: normalized })
+  if (analysisPending(previewError)) return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
   if (previewError) {
     logRegisteredOrderRpcDiagnostic({
       rpc: 'calculate_registered_customer_bw_print_cost', stage: 'rpc_error',
@@ -240,7 +243,7 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
   const quantity = parseIntegerText(submitted.quantity)
   const folderQuantity = submitted.folder_quantity === null ? null : parseIntegerText(submitted.folder_quantity)
   const finishing = submitted.finishing_code
-  if (!normalized || !isColoredPaperSize(submitted.paper_size) || (submitted.paper_stock !== null && !isColoredPaperStock(submitted.paper_stock)) || !isValidColoredStockSize(submitted.paper_stock as ColoredPaperStock | null, submitted.paper_size) || quantity === null || quantity < 1 || quantity > postgresIntegerMaximum || !['none', 'staple', 'folder', 'lamination', 'folder_long', 'folder_short', 'expanding_envelope_long', 'expanding_envelope_short', 'brown_envelope_long', 'brown_envelope_short'].includes(String(finishing)) || !Array.isArray(submitted.lamination_targets)) {
+  if (!normalized || !isColoredPaperSize(submitted.paper_size) || (submitted.paper_stock !== null && !isColoredPaperStock(submitted.paper_stock)) || !isValidColoredStockSize(submitted.paper_stock as ColoredPaperStock | null, submitted.paper_size) || quantity === null || quantity < 1 || quantity > postgresIntegerMaximum || !['none', 'staple', 'folder', 'folder_long', 'folder_short', 'expanding_envelope_long', 'expanding_envelope_short', 'brown_envelope_long', 'brown_envelope_short'].includes(String(finishing)) || !Array.isArray(submitted.lamination_targets)) {
     return { status: 'error', message: 'Review the Colored Print preferences and try again.' }
   }
   if (((finishing === 'folder' || isPhysicalFinishing(finishing)) && (folderQuantity === null || folderQuantity < 1 || folderQuantity > postgresIntegerMaximum)) || (!(finishing === 'folder' || isPhysicalFinishing(finishing)) && folderQuantity !== null)) {
@@ -279,6 +282,7 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
   if (error || !parseColoredPrintConfiguration(data)) return { status: 'error', message: 'Colored Print preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_colored_print_cost', { p_submission_id: normalized })
+  if (analysisPending(previewError)) return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
   if (previewError) {
     logRegisteredOrderRpcDiagnostic({
       rpc: 'calculate_registered_customer_colored_print_cost', stage: 'rpc_error',
@@ -294,4 +298,15 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
     return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
   }
   return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
+}
+
+/** Completes only the existing protected quote after analysis has finished. */
+export async function completeRegisteredDocumentQuote(submissionId:string,service:string):Promise<boolean> {
+  const id=normalizeRegisteredCustomerSubmissionId(submissionId)
+  if(!id||!['bw_print','colored_print','book_binding'].includes(service))return false
+  const {supabase}=await requireRegisteredCustomer()
+  const result=await supabase.rpc(`calculate_registered_customer_${service}_cost`,{p_submission_id:id})
+  if(result.error)return false
+  const quote=service==='bw_print'?parseBwCostPreview(result.data):service==='colored_print'?parseColoredCostPreview(result.data):parseBookBindingCostPreview(result.data)
+  return !!quote&&quote.submission_id===id&&quote.service.code===service
 }

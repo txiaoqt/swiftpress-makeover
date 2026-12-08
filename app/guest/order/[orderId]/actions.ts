@@ -17,6 +17,7 @@ export type GuestTracking = {
   status: 'pending' | 'confirmed' | 'processing' | 'ready_for_claiming' | 'completed'
   quantity: number
   totalAmount: number
+  createdAt: string | null
   confirmedAt: string | null
   processingStartedAt: string | null
   readyAt: string | null
@@ -38,7 +39,7 @@ function parseTracking(value: unknown, expectedOrderId: string): GuestTracking |
   if (!Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(totalAmount) || totalAmount <= 0 || typeof value.branch.name !== 'string' || typeof value.branch.address !== 'string') return null
   const estimate = record(value.estimate) ? { status: String(value.estimate.status), earliestReadyAt: textOrNull(value.estimate.earliest_ready_at), latestReadyAt: textOrNull(value.estimate.latest_ready_at), unavailableReason: textOrNull(value.estimate.unavailable_reason) } : null
   const history = Array.isArray(value.history) ? value.history.flatMap((item) => record(item) && typeof item.to_status === 'string' && typeof item.changed_at === 'string' ? [{ fromStatus: textOrNull(item.from_status), toStatus: item.to_status, reason: textOrNull(item.reason), changedAt: item.changed_at }] : []) : []
-  return { orderId: String(value.order_id), orderReference: value.order_reference, serviceName: value.service_display_name, branchName: value.branch.name, branchAddress: value.branch.address, status: status as GuestTracking['status'], quantity, totalAmount, confirmedAt: textOrNull(value.confirmed_at), processingStartedAt: textOrNull(value.processing_started_at), readyAt: textOrNull(value.ready_at), completedAt: textOrNull(value.completed_at), estimate, history }
+  return { orderId: String(value.order_id), orderReference: value.order_reference, serviceName: value.service_display_name, branchName: value.branch.name, branchAddress: value.branch.address, status: status as GuestTracking['status'], quantity, totalAmount, createdAt: textOrNull(value.created_at), confirmedAt: textOrNull(value.confirmed_at), processingStartedAt: textOrNull(value.processing_started_at), readyAt: textOrNull(value.ready_at), completedAt: textOrNull(value.completed_at), estimate, history }
 }
 
 export async function readGuestOrderTracking(orderId: string) {

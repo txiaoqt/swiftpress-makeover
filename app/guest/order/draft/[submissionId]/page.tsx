@@ -1,3 +1,5 @@
+import { DocumentQuoteCompletion } from '../../../../../components/order/document-quote-completion'
+import { completeGuestDocumentQuote } from './configuration/actions'
 import { readWithRecovery } from '../../../../../lib/backend/read-recovery'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
@@ -85,14 +87,15 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
   const overview = analysisReady ? await readGuestAnalysisOverview(credentials, submissionId, admin) : null
   if (overview?.errorCode === '28000') redirect('/guest/session-ended')
   const completed = !!overview?.results && overview.results.submission_id === submissionId && overview.results.service_code === service && overview.results.state === 'completed' && sameFiles(overview.results.files.map(file => file.file_id))
-  let ready = photoReady || completed
+  let ready = photoReady || (validatedDocuments && uploadContext.pending_removals.length === 0)
   let deferredConfiguration = false
   let quotationUnavailable = false
   let form = null
   let quote = null
   let currentConfiguration: unknown = null
   configurationRead: if (ready || service === 'photo_print') {
-    const result = await admin.rpc(`get_guest_${service}_configuration`, args)
+    let result = await admin.rpc(`get_guest_${service}_${documentService ? 'preferences' : 'configuration'}`, args)
+    if (documentService && ['PGRST202','42883'].includes(result.error?.code ?? '')) result = await admin.rpc(`get_guest_${service}_configuration`, args)
     if (result.error?.code === '28000') redirect('/guest/session-ended')
     // A later protected read can observe an additional file before its AFA completes.
     if (documentService && isUnifiedAnalysisIncomplete(result.error)) {
@@ -103,17 +106,17 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
     currentConfiguration = result.data
     if (service === 'bw_print' || service === 'colored_print') {
       const configuration = service === 'bw_print' ? parseBwPrintConfiguration(result.data) : parseColoredPrintConfiguration(result.data)
-      const response = await admin.rpc(`get_guest_${service}_analysis_results`, args)
+      const response = completed ? await admin.rpc(`get_guest_${service}_analysis_results`, args) : { data: null, error: null }
       if (response.error?.code === '28000') redirect('/guest/session-ended')
       const analysis = response.error ? null : service === 'bw_print' ? parseBwAnalysisResults(response.data) : parseColoredAnalysisResults(response.data)
       if (isUnifiedAnalysisIncomplete(response.error)) { deferredConfiguration = true; break configurationRead }
-      if (!configuration || configuration.submission_id !== submissionId || !analysis || analysis.submission_id !== submissionId) throw new Error('SwiftPress could not verify Guest printing preferences.')
-      if (!sameFiles(configuration.files.map(file => file.id)) || !sameFiles(analysis.files.map(file => file.file_id))) {
+      if (!configuration || configuration.submission_id !== submissionId || (completed && (!analysis || analysis.submission_id !== submissionId))) throw new Error('SwiftPress could not verify Guest printing preferences.')
+      if (!sameFiles(configuration.files.map(file => file.id)) || (analysis && !sameFiles(analysis.files.map(file => file.file_id)))) {
         deferredConfiguration = true
         break configurationRead
       }
-      const blankPageKeys = analysis.files.flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
-      const printablePageKeys = analysis.files.flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => !page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
+      const blankPageKeys = (analysis?.files ?? []).flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
+      const printablePageKeys = (analysis?.files ?? []).flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => !page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
       form = service === 'bw_print' ? <GuestBwPrintForm configuration={configuration as ReturnType<typeof parseBwPrintConfiguration> & {}} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} /> : <GuestColoredPrintForm configuration={configuration as ReturnType<typeof parseColoredPrintConfiguration> & {}} printablePageKeys={printablePageKeys} />
     } else if (service === 'book_binding') {
       const configuration = parseRegisteredCustomerBookBindingConfiguration(result.data)
@@ -125,7 +128,7 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
       const branding = await getPublicShopBranding()
       form = <GuestPhotoPrintForm configuration={configuration} showPricing={branding.show_pricing} />
     }
-    if (ready) {
+    if (ready && (!documentService || completed)) {
       const preview = await admin.rpc(`get_guest_${service}_cost_preview`, args)
       if (preview.error?.code === '28000') redirect('/guest/session-ended')
       if (documentService && isUnifiedAnalysisIncomplete(preview.error)) { deferredConfiguration = true; break configurationRead }
@@ -169,7 +172,8 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
     <nav aria-label="Order setup breadcrumb" className="mb-6 flex flex-wrap items-center gap-2.5 text-[13px] text-slate-600"><Link href="/guest/order/new" className="font-semibold text-[#315fdc] focus-visible:ring-2 focus-visible:ring-blue-600">Choose Service</Link><span aria-hidden="true">/</span><span>{title}</span><span aria-hidden="true">/</span><strong aria-current="page">Order Setup</strong></nav>
     <header className="mb-6 text-center"><p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-600">{title}</p><h1 id="guest-draft-heading" className="mt-1.5 text-[27px] font-bold tracking-tight text-[#19285f] sm:text-[34px]">Order Setup</h1><p className="mt-1.5 text-[15px] leading-6 text-slate-600">Add your files and choose your printing options.</p></header>
     <section className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm" aria-label="Printing branch"><div><p className="text-[11px] font-bold uppercase tracking-[0.13em] text-slate-500">Printing branch</p><p className="mt-1 font-bold text-[#19285f]">{guestBranch.name}</p><p className="mt-1 text-sm text-slate-600">Fixed to this Guest QR session</p></div><span className="shrink-0 rounded-full bg-[#eaf0ff] px-3 py-1.5 text-xs font-bold text-[#315fdc]">Fixed branch</span></section>
-    <UnifiedOrderWorkflow key={`${submissionId}:${service}`} revision={randomUUID()} hasSavedConfiguration={!!quote} documentScope={documentService ? { role: 'guest', submissionId, service } : undefined} photo={photoAuthority}>
+    {documentService && completed && form && !quote && !!(currentConfiguration as { paper_size?: string } | null)?.paper_size ? <DocumentQuoteCompletion scope={JSON.stringify([submissionId,currentConfiguration,overview])} complete={completeGuestDocumentQuote.bind(null,submissionId,service)} /> : null}
+      <UnifiedOrderWorkflow key={`${submissionId}:${service}`} revision={randomUUID()} hasSavedConfiguration={documentService ? !!(currentConfiguration as { paper_size?: string } | null)?.paper_size : !!quote} documentScope={documentService ? { role: 'guest', submissionId, service } : undefined} photo={photoAuthority}>
       <GuestFileUpload key={documentService ? unifiedFileSetKey(uploadContext.files) : submissionId} context={uploadContext} unified exclusiveUploads={process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true'} serviceCode={service} canProceedToAnalysis={analysisReady} photoReady={photoReady} cancelAction={null} />
       {deferredConfiguration ? <UnifiedDraftReadRecovery /> : quotationUnavailable ? <UnifiedDraftReadRecovery reason="quotation" /> : null}
       {form ? <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={service === 'photo_print' ? 'photo' : ready ? 'ready' : 'pending'} explicitSave={documentService}><div className="[&_section]:mt-0 [&_section]:border-0 [&_section]:p-0 [&_section]:shadow-none [&_form]:mt-0">{form}</div></UnifiedAutoConfiguration></UnifiedOrderSection> : <UnifiedPendingPreferences service={service} />}

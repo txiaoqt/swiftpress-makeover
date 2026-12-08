@@ -5,10 +5,13 @@ import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
 import { redirect } from 'next/navigation'
 import { readGuestCredentials } from '../../../../../../lib/auth/guest-session'
 import { isBookBindingPaperSize, postgresIntegerMaximum, postgresSmallintMaximum } from '../../../../../../lib/order/registered-customer-book-binding-configuration'
+import { parseBookBindingCostPreview } from '../../../../../../lib/order/registered-customer-book-binding-cost'
 import {isBwPaperSize,parseBwCostPreview,parseBwPrintConfiguration} from '../../../../../../lib/order/registered-customer-bw-print'
 import {isColoredPaperSize,isColoredPaperStock,isValidColoredStockSize,parseColoredCostPreview,parseColoredPrintConfiguration} from '../../../../../../lib/order/registered-customer-colored-print'
 import {isValidPhotoAddOnSelection,parsePhotoConfiguration,parsePhotoCostPreview,type PhotoAddOnCode,type PhotoMaterial,type PhotoMode} from '../../../../../../lib/order/registered-customer-photo-print'
 import { createAdminClient } from '../../../../../../lib/supabase/admin'
+
+function analysisPending(error: {code?:string;message?:string}|null) { return error?.code === '55000' && ['SwiftPress B&W analysis is incomplete','SwiftPress Colored analysis is incomplete','SwiftPress Book Binding analysis is incomplete'].includes(error.message ?? '') }
 
 export type GuestBookBindingState={status:'idle'|'error';message:string;errors?:Record<string,string>}
 export type GuestBwPrintState={status:'idle'|'error';message:string}
@@ -50,6 +53,7 @@ async function mutateGuestBookBindingConfiguration(submissionId:string,formData:
   if(saved.error?.code==='28000')return {status:'session-ended',message:''}
   if(saved.error)return {status:'error',message:'Configuration could not be saved. Please try again.'}
   const cost=await admin.rpc('calculate_guest_book_binding_cost',{p_session_id:credentials.sessionId,p_access_token:credentials.token,p_submission_id:submissionId})
+  if(analysisPending(cost.error))return {status:'accepted',message:''}
   if(cost.error)return {status:'error',message:'Configuration was saved, but the authoritative cost could not be calculated.'}
   return {status:'accepted',message:''}
 }
@@ -58,14 +62,14 @@ async function mutateGuestColoredPrintConfiguration(submissionId:string,formData
   if(!uuid.test(submissionId))return{status:'error',message:'This Guest order is unavailable.'}
   if(formData.get('finishing_capability')==='physical'&&formData.get('finishing_code')==='folder')return{status:'error',message:'Choose Short or Long for Folder before continuing.'}
   const paper=formData.get('paper_size'),stockRaw=formData.get('paper_stock'),stock=stockRaw===''?null:stockRaw,quantity=integer(formData.get('quantity')),finishing=formData.get('finishing_code'),folderRaw=formData.get('folder_quantity'),folder=folderRaw===null||folderRaw===''?null:integer(folderRaw)
-  if(!isColoredPaperSize(paper)||(stock!==null&&!isColoredPaperStock(stock))||!isValidColoredStockSize(stock,paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','lamination','folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short'].includes(finishing)||((finishing === 'folder' || isPhysicalFinishing(finishing))&&(folder===null||folder<1))||(!(finishing === 'folder' || isPhysicalFinishing(finishing))&&folder!==null))return{status:'error',message:'Review the Colored Print preferences and try again.'}
+  if(!isColoredPaperSize(paper)||(stock!==null&&!isColoredPaperStock(stock))||!isValidColoredStockSize(stock,paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short'].includes(finishing)||((finishing === 'folder' || isPhysicalFinishing(finishing))&&(folder===null||folder<1))||(!(finishing === 'folder' || isPhysicalFinishing(finishing))&&folder!==null))return{status:'error',message:'Review the Colored Print preferences and try again.'}
   const targets=laminationTargets(formData,quantity)
   if(targets===null)return{status:'error',message:'Lamination quantity must be a whole number from 1 through Copies.'}
   if((finishing==='lamination')!==(targets.length>0))return{status:'error',message:'Select a page to laminate.'}
   const credentials=await readGuestCredentials();if(!credentials)return {status:'session-ended',message:''};const admin=createAdminClient();const args={p_session_id:credentials.sessionId,p_access_token:credentials.token,p_submission_id:submissionId}
   const saved=await admin.rpc('set_guest_colored_print_configuration',{...args,p_paper_size:paper,p_paper_stock:stock,p_quantity:quantity,p_finishing_code:finishing,p_folder_quantity:folder,p_lamination_targets:targets})
   if(saved.error?.code==='28000')return {status:'session-ended',message:''};const targetError=laminationError(saved.error?.message);if(targetError)return{status:'error',message:targetError};if(saved.error||!parseColoredPrintConfiguration(saved.data))return{status:'error',message:'Colored Print preferences could not be saved.'}
-  const cost=await admin.rpc('calculate_guest_colored_print_cost',args);if(cost.error?.code==='28000')return {status:'session-ended',message:''};if(cost.error||!parseColoredCostPreview(cost.data))return{status:'error',message:'Preferences were saved, but the trusted cost could not be calculated.'};return {status:'accepted',message:''}
+  const cost=await admin.rpc('calculate_guest_colored_print_cost',args);if(cost.error?.code==='28000')return {status:'session-ended',message:''};if(analysisPending(cost.error))return {status:'accepted',message:''};if(cost.error||!parseColoredCostPreview(cost.data))return{status:'error',message:'Preferences were saved, but the trusted cost could not be calculated.'};return {status:'accepted',message:''}
 }
 
 export async function saveGuestPhotoPrintConfiguration(submissionId:string,input:{mode:PhotoMode;optionCode:string;material:PhotoMaterial|null;quantity:number;addOns:PhotoAddOnCode[];nameToDisplay:string|null}){
@@ -81,7 +85,7 @@ async function mutateGuestBwPrintConfiguration(submissionId:string,formData:Form
   if(formData.get('finishing_capability')==='physical'&&formData.get('finishing_code')==='folder')return{status:'error',message:'Choose Short or Long for Folder before continuing.'}
   const paper=formData.get('paper_size'),quantity=integer(formData.get('quantity')),finishing=formData.get('finishing_code'),folderRaw=formData.get('folder_quantity')
   const folder=folderRaw===null||folderRaw===''?null:integer(folderRaw)
-  if(!isBwPaperSize(paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','lamination','folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short'].includes(finishing))return{status:'error',message:'Review the B&W Print preferences and try again.'}
+  if(!isBwPaperSize(paper)||quantity===null||quantity<1||quantity>postgresIntegerMaximum||typeof finishing!=='string'||!['none','staple','folder','folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short'].includes(finishing))return{status:'error',message:'Review the B&W Print preferences and try again.'}
   if(((finishing === 'folder' || isPhysicalFinishing(finishing))&&(folder===null||folder<1||folder>postgresIntegerMaximum))||(!(finishing === 'folder' || isPhysicalFinishing(finishing))&&folder!==null))return{status:'error',message:'Enter a valid Folder quantity.'}
   const targets=laminationTargets(formData,quantity)
   if(targets===null)return{status:'error',message:'Lamination quantity must be a whole number from 1 through Copies.'}
@@ -95,6 +99,7 @@ async function mutateGuestBwPrintConfiguration(submissionId:string,formData:Form
   if(saved.error||!parseBwPrintConfiguration(saved.data))return{status:'error',message:'B&W preferences could not be saved. Please try again.'}
   const cost=await admin.rpc('calculate_guest_bw_print_cost',{p_session_id:credentials.sessionId,p_access_token:credentials.token,p_submission_id:submissionId})
   if(cost.error?.code==='28000')return {status:'session-ended',message:''}
+  if(analysisPending(cost.error))return {status:'accepted',message:''}
   if(cost.error||!parseBwCostPreview(cost.data))return{status:'error',message:'Preferences were saved, but the trusted cost could not be calculated.'}
   return {status:'accepted',message:''}
 }
@@ -133,4 +138,13 @@ export async function saveGuestBwPrintConfiguration(submissionId:string,_previou
 
 export async function saveGuestBwPrintConfigurationInline(submissionId:string,formData:FormData):Promise<GuestInlineConfigurationResult>{
   return mutateGuestBwPrintConfiguration(submissionId,formData)
+}
+
+export async function completeGuestDocumentQuote(submissionId:string,service:string):Promise<boolean> {
+  if(!uuid.test(submissionId)||!['bw_print','colored_print','book_binding'].includes(service))return false
+  const credentials=await readGuestCredentials();if(!credentials)return false
+  const result=await createAdminClient().rpc(`calculate_guest_${service}_cost`,{p_session_id:credentials.sessionId,p_access_token:credentials.token,p_submission_id:submissionId})
+  if(result.error)return false
+  const quote=service==='bw_print'?parseBwCostPreview(result.data):service==='colored_print'?parseColoredCostPreview(result.data):parseBookBindingCostPreview(result.data)
+  return !!quote&&quote.submission_id===submissionId&&quote.service.code===service
 }

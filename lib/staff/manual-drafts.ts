@@ -10,6 +10,7 @@ export type ManualDraft = {
   serviceCode: ManualService
   status: ManualDraftStatus
   createdAt: string
+  initiatingStaffName?: string | null
   initiatingBranchAdminId: string
   configurationLockedAt: string | null
 }
@@ -41,7 +42,7 @@ export function parseManualDraftCursor(createdAt: unknown, id: unknown): ManualD
 function parseDraft(value: unknown): ManualDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Manual draft contract.')
   const row = value as Record<string, unknown>
-  if (Object.keys(row).sort().join(',') !== 'configuration_locked_at,created_at,id,initiating_branch_admin_id,service_code,status' ||
+  if (Object.keys(row).filter(key => key !== 'initiating_staff_name').sort().join(',') !== 'configuration_locked_at,created_at,id,initiating_branch_admin_id,service_code,status' || (row.initiating_staff_name != null && (typeof row.initiating_staff_name !== 'string' || !row.initiating_staff_name.trim())) ||
     !isManualDraftId(row.id) || !isManualService(row.service_code) ||
     !statuses.includes(row.status as ManualDraftStatus) || !isTimestamp(row.created_at) ||
     !isManualDraftId(row.initiating_branch_admin_id) ||
@@ -49,7 +50,7 @@ function parseDraft(value: unknown): ManualDraft {
     throw new Error('Invalid Manual draft contract.')
   }
   return { id: row.id, serviceCode: row.service_code, status: row.status as ManualDraftStatus,
-    createdAt: row.created_at, initiatingBranchAdminId: row.initiating_branch_admin_id,
+    createdAt: row.created_at, initiatingStaffName: typeof row.initiating_staff_name === 'string' ? row.initiating_staff_name : null, initiatingBranchAdminId: row.initiating_branch_admin_id,
     configurationLockedAt: row.configuration_locked_at as string | null }
 }
 

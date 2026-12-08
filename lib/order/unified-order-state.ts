@@ -8,7 +8,7 @@ export function isUnifiedDocumentService(service: string): boolean {
 
 /** A protected configuration RPC can legitimately see a newly admitted file. */
 export function isUnifiedAnalysisIncomplete(error: { code?: string; message?: string } | null | undefined): boolean {
-  return error?.code === '55000' && ['SwiftPress B&W analysis is incomplete', 'SwiftPress Colored analysis is incomplete', 'SwiftPress Book Binding analysis is incomplete'].includes(error.message ?? '')
+  return error?.code === '55000' && ['SwiftPress B&W analysis is incomplete', 'SwiftPress Colored analysis is incomplete', 'SwiftPress Book Binding analysis is incomplete', 'Validated document files are required'].includes(error.message ?? '')
 }
 
 /** Frontend identities only. Never persist credentials, files or quotations. */

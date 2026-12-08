@@ -1,3 +1,4 @@
+import { formatOrderDate } from '../../../lib/presentation/order-date'
 import { getFileAvailability } from '../../../lib/files/availability'
 import { FileAvailabilityControls } from '../../../components/order/file-availability'
 import { readFinancialState } from '../../../lib/payments/mr08-financial-reader'
@@ -82,6 +83,7 @@ export default async function OrderDetailPage({
           <div className="mt-4 flex flex-wrap items-center gap-4"><h1 className="min-w-0 text-3xl font-bold text-[#19285f] [overflow-wrap:anywhere] sm:text-5xl">{order.order_reference}</h1><BulkOrderBadge type="registered" service={order.service_code} quantity={order.quantity}/><span className={`rounded-full px-3 py-1 text-xs font-bold ${financial?.closed_at ? 'bg-red-100 text-red-950' : order.status === 'pending' ? 'bg-amber-100 text-amber-950' : order.status === 'confirmed' || order.status === 'processing' ? 'bg-blue-100 text-blue-950' : order.status === 'ready_for_claiming' ? 'bg-emerald-100 text-emerald-950' : order.status === 'completed' ? 'bg-slate-200 text-slate-800' : ['cancelled', 'rejected', 'failed'].includes(order.status) ? 'bg-red-100 text-red-950' : 'bg-slate-200 text-slate-800'}`}>{financial?.closed_at ? 'Cancelled — Not Fulfilled' : readableOrderStatus(order.status)}</span></div>
           <p className="mt-2 text-lg text-slate-500">{photo ? `${order.service_display_name} · ${photo.option_name} · ${photo.sets_or_pieces} ${photo.quantity_label.toLowerCase()} · ${photo.total_physical_pieces} pieces` : tarpaulin ? `${order.service_display_name} · ${tarpaulin.requested_width_ft} × ${tarpaulin.requested_height_ft} ft · ${tarpaulin.quantity} piece(s)` : `${order.service_display_name} · ${order.total_pages} source pages${typeof order.printable_pages === 'number' ? ` · ${order.printable_pages} printable` : ''} · ${order.quantity} copies`}</p>
 
+          <p className="mt-2 text-sm text-slate-500">Created (Philippine time): <time dateTime={order.created_at}>{formatOrderDate(order.created_at)}</time></p>
           {financial ? <><FinancialSummary state={financial}/><FinancialActions state={financial} role="customer"/></> : null}
           <div className="mt-7 space-y-5">
             <div className="grid gap-5 lg:grid-cols-2">

@@ -1,3 +1,5 @@
+import { DocumentQuoteCompletion } from '../../../../components/order/document-quote-completion'
+import { completeRegisteredDocumentQuote } from './configuration/actions'
 
 import { randomUUID } from 'node:crypto'
 import { readRegisteredCustomerPaymentState } from './payment/actions'
@@ -238,7 +240,7 @@ export default async function DraftUploadPage({
   const status = statusResult && !statusResult.error ? parseRegisteredCustomerAnalysisStatus(statusResult.data) : null
   const sameFiles = (ids: string[]) => unifiedFileSetKey(ids.map(id => ({ id }))) === unifiedFileSetKey(context.files)
   const analyzed = !!status && status.submission_id === submissionId && sameFiles(status.files.map(file => file.file_id)) && status.files.every(file => file.analysis?.status === 'completed')
-  let ready = validFiles && (!documentService || analyzed)
+  let ready = validFiles
   let deferredConfiguration = false
   let quotationUnavailable = false
   let form = null
@@ -247,7 +249,8 @@ export default async function DraftUploadPage({
   configurationRead: if (ready) {
     const code = context.service_code
     const configurationRpc = code === 'tarpaulin_printing' ? 'get_registered_customer_tarpaulin_configuration' : `get_registered_customer_${code}_configuration`
-    const configurationResult = code === 'photo_print' ? photoConfiguration! : await supabase.rpc(configurationRpc, args)
+    let configurationResult = code === 'photo_print' ? photoConfiguration! : await supabase.rpc(documentService ? configurationRpc.replace('_configuration', '_preferences') : configurationRpc, args)
+    if (documentService && ['PGRST202','42883'].includes(configurationResult.error?.code ?? '')) configurationResult = await supabase.rpc(configurationRpc, args)
     // A later protected read can observe an additional file before its AFA completes.
     if (documentService && isUnifiedAnalysisIncomplete(configurationResult.error)) {
       deferredConfiguration = true
@@ -257,16 +260,16 @@ export default async function DraftUploadPage({
     currentConfiguration = configurationResult.data
     if (code === 'bw_print' || code === 'colored_print') {
       const configuration = code === 'bw_print' ? parseBwPrintConfiguration(configurationResult.data) : parseColoredPrintConfiguration(configurationResult.data)
-      const analysisResult = await supabase.rpc(`get_registered_customer_${code}_analysis_results`, args)
+      const analysisResult = analyzed ? await supabase.rpc(`get_registered_customer_${code}_analysis_results`, args) : { data: null, error: null }
       const analysis = analysisResult.error ? null : code === 'bw_print' ? parseBwAnalysisResults(analysisResult.data) : parseColoredAnalysisResults(analysisResult.data)
       if (isUnifiedAnalysisIncomplete(analysisResult.error)) { deferredConfiguration = true; break configurationRead }
-      if (!configuration || configuration.submission_id !== submissionId || !analysis || analysis.submission_id !== submissionId) throw new Error('SwiftPress could not verify current printing preferences.')
-      if (!sameFiles(configuration.files.map(file => file.id)) || !sameFiles(analysis.files.map(file => file.file_id))) {
+      if (!configuration || configuration.submission_id !== submissionId || (analyzed && (!analysis || analysis.submission_id !== submissionId))) throw new Error('SwiftPress could not verify current printing preferences.')
+      if (!sameFiles(configuration.files.map(file => file.id)) || (analysis && !sameFiles(analysis.files.map(file => file.file_id)))) {
         deferredConfiguration = true
         break configurationRead
       }
-      const blankPageKeys = analysis.files.flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
-      const printablePageKeys = analysis.files.flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => !page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
+      const blankPageKeys = (analysis?.files ?? []).flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
+      const printablePageKeys = (analysis?.files ?? []).flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => !page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
       form = <BwPrintConfigurationForm key={JSON.stringify(configuration)} initialConfiguration={configuration} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} />
     } else if (code === 'book_binding') {
       const configuration = parseRegisteredCustomerBookBindingConfiguration(configurationResult.data)
@@ -279,6 +282,7 @@ export default async function DraftUploadPage({
       if (!catalog || catalog.submission_id !== submissionId) throw new Error('SwiftPress could not verify Tarpaulin preferences.')
       form = <TarpaulinConfigurationForm catalog={catalog} fileId={context.files[0]?.id ?? null} />
     }
+    if (documentService && !analyzed) break configurationRead
     const previewResult = await supabase.rpc(code === 'tarpaulin_printing' ? 'get_registered_customer_tarpaulin_cost_preview' : `get_registered_customer_${code}_cost_preview`, args)
     if (documentService && isUnifiedAnalysisIncomplete(previewResult.error)) { deferredConfiguration = true; break configurationRead }
     if (!previewResult.error) {
@@ -324,7 +328,8 @@ export default async function DraftUploadPage({
           <span aria-hidden="true">/</span><span>{serviceResult.data.display_name.trim()}</span><span aria-hidden="true">/</span><strong aria-current="page">Order Setup</strong>
         </nav>
         <header className="mb-6 text-center"><p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-600">{serviceResult.data.display_name.trim()}</p><h1 className="mt-1.5 text-[27px] font-bold tracking-tight text-[#19285f] sm:text-[34px]">Order Setup</h1><p className="mt-1.5 text-[15px] leading-6 text-slate-600">Add your files and choose your printing options.</p></header>
-        <UnifiedOrderWorkflow key={`${customerId}:${submissionId}:${context.service_code}`} revision={randomUUID()} hasSavedConfiguration={!!quote} documentScope={documentService ? { role: 'registered', submissionId, service: context.service_code } : undefined} photo={context.service_code === 'photo_print' ? unifiedPhotoAuthority(context.branch_id, parsedPhotoConfiguration!, ready ? quote as PhotoCostPreview | null : null) : undefined} tarpaulin={tarpaulinCatalog ? unifiedTarpaulinAuthority(context.branch_id, tarpaulinCatalog, quote as ReturnType<typeof parseTarpaulinCost>, context.files) : undefined}>
+        {documentService && analyzed && form && !quote && !!(currentConfiguration as { paper_size?: string } | null)?.paper_size ? <DocumentQuoteCompletion scope={JSON.stringify([submissionId,currentConfiguration,status])} complete={completeRegisteredDocumentQuote.bind(null,submissionId,context.service_code)} /> : null}
+        <UnifiedOrderWorkflow key={`${customerId}:${submissionId}:${context.service_code}`} revision={randomUUID()} hasSavedConfiguration={documentService ? !!(currentConfiguration as { paper_size?: string } | null)?.paper_size : !!quote} documentScope={documentService ? { role: 'registered', submissionId, service: context.service_code } : undefined} photo={context.service_code === 'photo_print' ? unifiedPhotoAuthority(context.branch_id, parsedPhotoConfiguration!, ready ? quote as PhotoCostPreview | null : null) : undefined} tarpaulin={tarpaulinCatalog ? unifiedTarpaulinAuthority(context.branch_id, tarpaulinCatalog, quote as ReturnType<typeof parseTarpaulinCost>, context.files) : undefined}>
           <RegisteredCustomerFileUpload customerId={customerId} key={`${customerId}:${documentService ? unifiedFileSetKey(context.files) : context.file_count}:${context.next_storage_object_name ?? 'full'}`} context={context} unified initialAnalysisState={status ? registeredCustomerAnalysisObservationState(status) : 'idle'} analysisFiles={status?.files} cardHeader={(                <div key="printing-branch" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">

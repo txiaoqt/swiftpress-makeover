@@ -361,7 +361,7 @@ export function formatMoney(amount: number) {
 
 export function formatStaffDate(value: string | null) {
   if (!value) return 'Not available'
-  return new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(new Date(value))
+  return new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Manila' }).format(new Date(value))
 }
 
 export function humanize(value: string) {

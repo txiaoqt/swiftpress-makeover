@@ -1,4 +1,6 @@
 'use client'
+import { useConfigurationSave } from '@/components/order/configuration-save-state'
+import { bookSelection } from '@/lib/order/configuration-save'
 import { OrderProcessingStatus } from '@/components/order/order-processing-status'
 
 import { useUnifiedOrder } from '../../../../../components/order/unified-order-workflow'
@@ -66,10 +68,15 @@ export function BookBindingConfigurationForm({
     unified?.preferences.names ?? String(initialConfiguration.book_name_count),
   )
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const [status, setStatus] = useState<'idle' | 'saving' | 'success' | 'error'>(
+  const [status, setStatus] = useState<'idle' | 'saving' | 'error'>(
     'idle',
   )
   const [statusMessage, setStatusMessage] = useState('')
+  const saveState = useConfigurationSave(initialConfiguration.submission_id,
+    bookSelection(paperSize, quantity, titleLineCount, nameCount),
+    bookSelection(initialConfiguration.paper_size, initialConfiguration.quantity, initialConfiguration.book_title_line_count, initialConfiguration.book_name_count),
+    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen ? unified.recheck : undefined })
+
 
   function resetOperationFeedback() {
     setStatus('idle')
@@ -87,7 +94,7 @@ export function BookBindingConfigurationForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (inFlightRef.current) return
+    if (inFlightRef.current || !saveState.needsSave) return
 
     const nextErrors: FieldErrors = {}
     if (!paperSize) nextErrors.paper_size = 'Select a paper size.'
@@ -163,8 +170,9 @@ export function BookBindingConfigurationForm({
       setQuantity(String(result.configuration.quantity))
       setTitleLineCount(String(result.configuration.book_title_line_count))
       setNameCount(String(result.configuration.book_name_count))
-      setStatus('success')
-      setStatusMessage(unified ? 'Saved. Updating your order cost…' : 'Configuration saved. Opening your cost breakdown…')
+      saveState.markSaved()
+      setStatus('idle')
+      setStatusMessage('')
       if (unified) unified.saved()
       else router.push(result.reviewPath)
     } catch {
@@ -286,13 +294,13 @@ export function BookBindingConfigurationForm({
 
       <div aria-live="polite" aria-atomic="true">
         {statusMessage ? (
-          status === 'saving' ? <OrderProcessingStatus className="mt-5" label="Saving" /> : <p role={status === 'error' ? 'alert' : 'status'} className={`mt-5 rounded-lg border p-4 text-sm font-medium ${status === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-900'}`}>
+          status === 'saving' ? <OrderProcessingStatus className="mt-3" label="Saving" /> : <p role={status === 'error' ? 'alert' : 'status'} className={status === 'error' ? 'mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-900' : 'mt-3 text-sm text-slate-600'}>
             {statusMessage}
           </p>
         ) : null}
       </div>
 
-      <button type="submit" disabled={isSaving} aria-busy={isSaving} className={unified ? "ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10" : "mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"}>
+      <button type="submit" disabled={isSaving || !saveState.needsSave} aria-busy={isSaving} className={unified ? "ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10" : "mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"}>
         {isSaving ? 'Saving…' : unified ? 'Save' : 'Save and Review Cost'}
       </button>
     </form>

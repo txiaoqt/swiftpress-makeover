@@ -1,5 +1,6 @@
 'use client'
 
+import { ConfigurationSaveProvider } from './configuration-save-state'
 import { createContext, useContext, useEffect, useLayoutEffect, useCallback, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
@@ -31,6 +32,7 @@ type Workflow = {
   saved: (request?: PhotoRequest) => void
   invalidate: (customerEdit?: boolean) => void
   current: boolean
+  recheck?: () => void
   frozen: boolean
   revision: string
   start: (request?: PhotoRequest) => void | boolean
@@ -46,7 +48,7 @@ type Workflow = {
 const Context = createContext<Workflow | null>(null)
 export function useUnifiedOrder() { return useContext(Context) }
 
-export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin, documentScope }: { children: ReactNode; revision: string; photo?: UnifiedPhotoAuthority; tarpaulin?: UnifiedPhotoAuthority; documentScope?: DocumentPreferenceScope }) {
+export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin, documentScope, hasSavedConfiguration = false }: { children: ReactNode; revision: string; hasSavedConfiguration?: boolean; photo?: UnifiedPhotoAuthority; tarpaulin?: UnifiedPhotoAuthority; documentScope?: DocumentPreferenceScope }) {
   // This parent stays mounted while file validation switches the active workflow.
   // Keep unsaved Tarpaulin edits here rather than in the transient form component.
   const [tarpaulinDraft, setTarpaulinDraft] = useState<TarpaulinDraft | null>(null)
@@ -54,10 +56,11 @@ export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin, doc
   const clearTarpaulin = useCallback(() => setTarpaulinDraft(null), [])
   const staging = { tarpaulinDraft, stageTarpaulin, clearTarpaulin }
   const authority = photo ?? tarpaulin
+  const content = <ConfigurationSaveProvider saved={hasSavedConfiguration} revision={revision}>{children}</ConfigurationSaveProvider>
   return authority
-    ? <UnifiedPhotoWorkflow revision={revision} authority={authority} service={photo ? 'photo' : 'tarpaulin'} staging={staging}>{children}</UnifiedPhotoWorkflow>
-    : documentScope ? <DocumentUnifiedOrderWorkflow revision={revision} staging={staging} scope={documentScope}>{children}</DocumentUnifiedOrderWorkflow>
-      : <LegacyUnifiedOrderWorkflow revision={revision} staging={staging}>{children}</LegacyUnifiedOrderWorkflow>
+    ? <UnifiedPhotoWorkflow revision={revision} authority={authority} service={photo ? 'photo' : 'tarpaulin'} staging={staging}>{content}</UnifiedPhotoWorkflow>
+    : documentScope ? <DocumentUnifiedOrderWorkflow revision={revision} staging={staging} scope={documentScope}>{content}</DocumentUnifiedOrderWorkflow>
+      : <LegacyUnifiedOrderWorkflow revision={revision} staging={staging}>{content}</LegacyUnifiedOrderWorkflow>
 }
 
 /** Only a read of an intermediate empty Photo draft may adopt a newly validated file. */
@@ -150,6 +153,15 @@ function UnifiedPhotoWorkflow({ children, revision, authority, service, staging 
       document.removeEventListener('visibilitychange', reconcile)
     }
   }, [refreshPhase, state])
+  const recheck = () => {
+    if (busy.current || refreshPhase !== 'idle') return
+    const baseline = latest.current
+    // A read may retry a saved mutation's projection, but never replace its
+    // original request/scope with a weaker read-only recovery state.
+    if (state.phase === 'saved') { flight.current?.request(baseline); return }
+    if (!view || view !== baseline.configuration || view !== baseline.quotation) return
+    if (flight.current?.request(baseline)) setState({ phase: 'checking', edited: false, baseline, scope: baseline.scope })
+  }
   const matches = !!view && view === authority.configuration && view === authority.quotation
   if (service === 'photo' && state.phase === 'checking' && !state.edited && !state.request &&
       refreshPhase === 'idle' && matches && authority !== state.baseline &&
@@ -163,7 +175,7 @@ function UnifiedPhotoWorkflow({ children, revision, authority, service, staging 
     (state.phase !== 'saved' || state.request?.selection === view)))
   const frozen = state.phase === 'writing' || refreshPhase === 'pending'
   const current = reconciled && !frozen && refreshPhase === 'idle'
-  return <Context.Provider value={{ preferences: {}, stage: () => {}, saved, invalidate, current, frozen, revision, start, finish, photoChanged, selectionChanged: photoChanged, deferWhileRefreshing: true,
+  return <Context.Provider value={{ preferences: {}, stage: () => {}, saved, invalidate, current, frozen, revision, start, finish, recheck, photoChanged, selectionChanged: photoChanged, deferWhileRefreshing: true,
     reconcilePreferences: !state.edited && !frozen && state.phase !== 'saved', ...staging }}>
     <fieldset disabled={frozen} onSubmitCapture={() => invalidate(false)} onChangeCapture={event => { if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'file') invalidate() }} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset>
     {refreshPhase === 'stalled' ? <div role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
@@ -214,7 +226,7 @@ export function LegacyUnifiedOrderWorkflow({ children, revision, staging, retain
     }
   }, [revision, router, writing])
   const frozen = !preferencesReady || writing || refreshing || edit.awaiting === revision
-  return <Context.Provider value={{ preferences, preferencesReady, stage, saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => setWriting(false), ...staging }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
+  return <Context.Provider value={{ preferences, preferencesReady, stage, saved, recheck: saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => setWriting(false), ...staging }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
 }
 
 /** Owns only presentation timing. The existing form and protected action own validation and writes. */

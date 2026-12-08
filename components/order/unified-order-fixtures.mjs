@@ -38,7 +38,7 @@ export function fixtureLoader(data, overrides = {}) {
     if (name.includes('canonical_preview_artifact')) return { data: { ready: true }, error: null }
     if (name === 'get_registered_customer_file_analysis_status') return { data: { submission_id: id(1), files: data.analysis.files.map(file => ({ file_id: file.file_id, analysis: file.analysis && { status: file.analysis.status } })) }, error: null }
     if (name.includes('analysis_results')) return { data: data.analysis, error: null }
-    if (name.endsWith('_configuration')) return { data: data.configuration, error: null }
+    if (name.endsWith('_configuration') || name.endsWith('_preferences')) return { data: data.configuration, error: null }
     if (name.endsWith('_cost_preview')) return { data: data.quote, error: null }
     throw new Error(`Fixture disallows RPC: ${name}`)
   }

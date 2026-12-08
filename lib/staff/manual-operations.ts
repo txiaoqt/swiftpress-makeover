@@ -75,7 +75,7 @@ export async function readManualConfiguration(submissionId: string): Promise<Man
   if (!draft) throw new Error('Manual draft unavailable.')
   if (draft.configurationLockedAt) throw new Error('The quotation is locked. Return to Payment to continue.')
   const files=await readManualFiles(submissionId)
-  if (!manualFilesValidated(files) || (draft.serviceCode!=='photo_print' && !manualAnalysisComplete(files))) throw new Error('Complete file validation and document analysis before configuring this order.')
+  if (!manualFilesValidated(files)) throw new Error('Complete file validation before configuring this order.')
   const data=await manualRpc('get_manual_service_configuration',{p_submission_id:submissionId})
   const parsed=draft.serviceCode==='bw_print'?parseBwPrintConfiguration(data):draft.serviceCode==='colored_print'?parseColoredPrintConfiguration(data):draft.serviceCode==='book_binding'?parseRegisteredCustomerBookBindingConfiguration(data):parsePhotoConfiguration(data)
   if (!parsed || parsed.submission_id!==submissionId) throw new Error('Invalid Manual service configuration contract.')

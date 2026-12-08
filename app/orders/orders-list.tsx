@@ -1,4 +1,6 @@
 'use client'
+
+import { formatOrderDate } from '../../lib/presentation/order-date'
 import { BulkOrderBadge } from '../../components/order/bulk-order-badge'
 
 import Link from 'next/link'
@@ -82,7 +84,7 @@ export function OrdersList({ orders }: { orders: CustomerOrderSummary[] }) {
         <div className="mt-8 overflow-hidden rounded-lg border border-slate-200">
           {visibleOrders.map((order) => (
             <Link key={order.id} href={`/orders/${order.id}`} className="group grid gap-4 border-b border-slate-200 p-5 outline-none transition last:border-0 hover:bg-[#f7f8ff] focus-visible:bg-[#f7f8ff] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#315fdc] sm:p-6 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:items-center md:gap-6">
-              <div className="min-w-0"><p className="truncate text-lg font-bold text-slate-950">{order.order_reference}</p><BulkOrderBadge eligible={order.bulk_eligible??false}/><p className="mt-1 text-sm text-slate-600">{order.service_display_name} <span aria-hidden="true">·</span> {new Date(order.created_at).toLocaleString('en-PH')}</p><p className="mt-2 text-sm font-medium text-slate-700">Branch: {order.branch_name}</p></div>
+              <div className="min-w-0"><p className="truncate text-lg font-bold text-slate-950">{order.order_reference}</p><BulkOrderBadge eligible={order.bulk_eligible??false}/><p className="mt-1 text-sm text-slate-600">{order.service_display_name} <span aria-hidden="true">·</span> {formatOrderDate(order.created_at)}</p><p className="mt-2 text-sm font-medium text-slate-700">Branch: {order.branch_name}</p></div>
               <div className="flex flex-wrap items-center justify-between gap-3 md:contents">
                 <p className="font-bold text-[#19285f] md:text-right">{formatPhp(Number(order.total_amount))}</p>
                 <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${order.closed_at ? 'bg-red-100 text-red-950' : order.status === 'pending' ? 'bg-amber-100 text-amber-950' : order.status === 'confirmed' || order.status === 'processing' ? 'bg-blue-100 text-blue-950' : order.status === 'ready_for_claiming' ? 'bg-emerald-100 text-emerald-950' : order.status === 'completed' ? 'bg-slate-200 text-slate-800' : ['cancelled', 'rejected', 'failed'].includes(order.status) ? 'bg-red-100 text-red-950' : 'bg-slate-200 text-slate-800'}`}>{order.closed_at ? 'Cancelled — Not Fulfilled' : readableOrderStatus(order.status)}</span>

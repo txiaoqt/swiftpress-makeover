@@ -1,6 +1,6 @@
 import { TarpaulinConfiguration } from './tarpaulin-configuration'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
 import { parseRegisteredCustomerBookBindingConfiguration } from '../../../../../lib/order/registered-customer-book-binding-configuration'
@@ -43,6 +43,8 @@ export default async function OrderConfigurationPage({
   // The configuration RPC itself validates the complete generic analysis.
   // Dispatch from the authorized service read, avoiding a second full JSON scan.
   const serviceCode = service.data
+  // Legacy document links use the same analysis-independent workspace.
+  if (['bw_print','colored_print','book_binding'].includes(String(serviceCode))) redirect(registeredCustomerDraftPath(submissionId))
   const isBwPrint = serviceCode === 'bw_print'
   const isColoredPrint = serviceCode === 'colored_print'
   const configurationRpc = isBwPrint

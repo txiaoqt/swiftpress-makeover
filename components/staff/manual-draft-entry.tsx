@@ -1,6 +1,8 @@
 
 'use client'
 
+import { formatOrderDate } from '../../lib/presentation/order-date'
+
 import Link from 'next/link'
 import { useEffect, useRef, useState, useTransition } from 'react'
 
@@ -549,7 +551,7 @@ export function ManualDraftEntry({
                             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#767F90]">
                               <time dateTime={draft.createdAt}>
                                 Created{' '}
-                                {new Date(draft.createdAt).toLocaleString()}
+                                {formatOrderDate(draft.createdAt)}
                               </time>
 
                               <span className="hidden text-slate-300 sm:inline">

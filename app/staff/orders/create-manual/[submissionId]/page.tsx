@@ -1,3 +1,5 @@
+
+import { formatOrderDate } from '../../../../../lib/presentation/order-date'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -64,8 +66,8 @@ export default async function ManualDraftPage({ params }: { params: Promise<{ su
           <div><dt className="text-sm text-[#767F90]">Service</dt><dd className="font-semibold text-[#111C3C]">{serviceLabels[draft.serviceCode] ?? draft.serviceCode}</dd></div>
           <div><dt className="text-sm text-[#767F90]">Status</dt><dd className="mt-1"><span className={'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize '+(draft.status==='converted'?'bg-emerald-50 text-emerald-800':draft.status==='expired'?'bg-slate-100 text-slate-700':draft.status==='payment_pending'?'bg-amber-50 text-amber-900':'bg-[#202D70]/[0.07] text-[#202D70]')}>{draft.status.replaceAll('_', ' ')}</span></dd></div>
           <div><dt className="text-sm text-[#767F90]">Draft Reference</dt><dd><ManualDraftId id={draft.id}/></dd></div>
-          <div><dt className="text-sm text-[#767F90]">Created</dt><dd className="text-[#111C3C]"><time dateTime={draft.createdAt}>{new Date(draft.createdAt).toLocaleString()}</time></dd></div>
-          <div><dt className="text-sm text-[#767F90]">Original Initiating Staff</dt><dd className="text-sm text-[#111C3C]">Staff name unavailable<details className="mt-1 text-xs text-[#767F90]"><summary className="order-disclosure w-fit cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4673FF]">Technical staff reference</summary><span className="mt-1 block break-all font-mono">{draft.initiatingBranchAdminId}</span></details></dd></div>
+          <div><dt className="text-sm text-[#767F90]">Created</dt><dd className="text-[#111C3C]"><time dateTime={draft.createdAt}>{formatOrderDate(draft.createdAt)}</time></dd></div>
+          <div><dt className="text-sm text-[#767F90]">Original Initiating Staff</dt><dd className="text-sm text-[#111C3C]">{draft.initiatingStaffName ?? 'Staff name unavailable'}<details className="mt-1 text-xs text-[#767F90]"><summary className="order-disclosure w-fit cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4673FF]">Technical staff reference</summary><span className="mt-1 block break-all font-mono">{draft.initiatingBranchAdminId}</span></details></dd></div>
         </dl>
       </section>
       {draft.status === 'expired' ?

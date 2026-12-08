@@ -17,9 +17,9 @@ import { saveGuestBwPrintConfiguration, saveGuestBwPrintConfigurationInline, typ
 
 const initial: GuestBwPrintState = { status: 'idle', message: '' }
 
-export function GuestBwPrintForm({ configuration, blankPageKeys, printablePageKeys }: { configuration: BwPrintConfiguration; blankPageKeys: string[]; printablePageKeys: string[] }) {
-  const blanks = new Set(blankPageKeys)
-  const printable = new Set(printablePageKeys)
+export function GuestBwPrintForm({ configuration, printablePageKeys }: { configuration: BwPrintConfiguration; blankPageKeys: string[]; printablePageKeys: string[] }) {
+
+
   const unified = useUnifiedOrder()
   const router = useRouter()
   async function saveInline(previous: GuestBwPrintState, formData: FormData): Promise<GuestBwPrintState> {
@@ -34,11 +34,9 @@ export function GuestBwPrintForm({ configuration, blankPageKeys, printablePageKe
     } finally { unified.finish() }
   }
   const [copies, setCopies] = useState(unified?.preferences.copies ?? initialQuantity(configuration.quantity))
-  const [finishing, setFinishing] = useState<BwFinishingCode>(configuration.finishing_items[0]?.finishing_code ?? 'none')
+  const [finishing, setFinishing] = useState<BwFinishingCode>(configuration.finishing_items[0]?.finishing_code === 'lamination' ? 'none' : configuration.finishing_items[0]?.finishing_code ?? 'none')
   const [folderQuantity, setFolderQuantity] = useState(String(configuration.finishing_items[0]?.quantity ?? 1))
-  const [lamination, setLamination] = useState<Record<string, number>>(() => Object.fromEntries(
-    configuration.finishing_items.filter((item) => item.finishing_code === 'lamination' && item.target_file_id && item.target_page_number && printable.has(`${item.target_file_id}:${item.target_page_number}`)).map((item) => [`${item.target_file_id}:${item.target_page_number}`, item.quantity]),
-  ))
+  const lamination: Record<string, number> = {}
   const [state, formAction, pending] = useActionState(saveInline, initial)
   const [paperSize, setPaperSize] = useState(unified?.preferences.paperSize ?? configuration.paper_size)
   const saveState = useConfigurationSave(JSON.stringify([configuration.submission_id, configuration.files, printablePageKeys]),
@@ -52,16 +50,10 @@ export function GuestBwPrintForm({ configuration, blankPageKeys, printablePageKe
     if (!Number.isSafeInteger(next) || next < 1 || next > postgresIntegerMaximum) return
     setCopies(String(next))
     unified?.stage?.({ copies: String(next) })
-    setLamination((current) => Object.fromEntries(Object.entries(current).map(([key, quantity]) => [key, Math.min(quantity, next)])))
+
   }
-  function typeQuantity(key: string, value: string) {
-    if (!/^[1-9][0-9]*$/.test(value)) return
-    const next = Number(value)
-    if (Number.isSafeInteger(next) && next <= Number(copies)) setLamination((current) => ({ ...current, [key]: next }))
-  }
-  function changeQuantity(key: string, delta: number) {
-    setLamination((current) => ({ ...current, [key]: Math.min(Number(copies), Math.max(1, (current[key] ?? 1) + delta)) }))
-  }
+
+
 
   return <>
     <section className="mt-8 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-md sm:p-7">
@@ -71,10 +63,7 @@ export function GuestBwPrintForm({ configuration, blankPageKeys, printablePageKe
           <fieldset><legend className="text-sm font-semibold text-slate-900">Paper Size</legend><div className="mt-3 grid min-w-0 grid-cols-3 gap-2">{(['short', 'a4', 'long'] as const).map((value) => <label key={value} className="min-w-0 cursor-pointer"><input className="peer sr-only" type="radio" name="paper_size" value={value} checked={paperSize === value} onChange={() => { setPaperSize(value); unified?.stage?.({ paperSize: value }) }} /><span className="flex min-h-12 items-center justify-center rounded-lg border border-slate-300 bg-white font-semibold peer-checked:border-[#315fdc] peer-checked:bg-[#315fdc] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[#315fdc]">{value === 'a4' ? 'A4' : value === 'short' ? 'Short' : 'Long'}</span></label>)}</div></fieldset>
           <div className={unified ? 'order-1' : undefined}><label htmlFor="guest-bw-copies" className="text-sm font-semibold text-slate-900">Copies</label><div className="mt-3 flex w-full min-w-0 max-w-xs items-center gap-2"><button type="button" onClick={() => updateCopies(Number(copies) - 1)} disabled={Number(copies) <= 1} aria-label="Decrease copies" className="size-12 shrink-0 rounded-lg border border-slate-200 bg-white text-2xl text-[#243b81] disabled:opacity-50">−</button><PositiveQuantityInput id="guest-bw-copies" name="quantity" inputMode="numeric" autoComplete="off" value={copies}  className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-center font-semibold" onValueChange={value => { updateCopies(Number(value)) }} /><button type="button" onClick={() => updateCopies(Number(copies) + 1)} disabled={Number(copies) >= postgresIntegerMaximum} aria-label="Increase copies" className="size-12 shrink-0 rounded-lg border border-slate-200 bg-white text-2xl text-[#243b81] disabled:opacity-50">+</button></div></div>
           <div className={unified ? 'order-3 sm:col-span-2' : undefined}><FinishingSelection value={finishing} onChange={value => setFinishing(value as BwFinishingCode)} availability={configuration.finishing_availability} quantity={folderQuantity} onQuantityChange={setFolderQuantity} /></div>
-          {finishing === 'lamination' ? <fieldset className={unified ? 'order-4 sm:col-span-2' : undefined}><legend className="font-bold text-[#19285f]">Pages to laminate</legend><p className="mt-2 text-sm text-slate-600">Blank pages are skipped and cannot be selected.</p><div className="mt-3 max-h-80 space-y-3 overflow-y-auto rounded-xl border p-4">{configuration.files.flatMap((file) => Array.from({ length: file.page_count }, (_, index) => {
-            const page = index + 1, key = `${file.id}:${page}`, blank = blanks.has(key), available = printable.has(key), selected = available && key in lamination, count = lamination[key] ?? 0
-            return <div key={key} className="grid min-w-0 gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-center"><div className="flex min-w-0 items-start gap-3"><input id={`guest-bw-laminate-${key}`} type="checkbox" disabled={!available} checked={selected} onChange={(event) => setLamination((current) => { const next = { ...current }; if (event.target.checked) next[key] = Number(copies); else delete next[key]; return next })} className="mt-0.5 size-4 shrink-0 accent-[#315fdc]" /><label htmlFor={`guest-bw-laminate-${key}`} className={`min-w-0 break-words text-sm ${available ? 'text-slate-800' : 'text-slate-400'}`}>{file.original_file_name} — Page {page}{blank ? ' (blank — skipped)' : !available ? ' (analysis unavailable)' : ''}</label></div><div><label htmlFor={`guest-bw-quantity-${key}`} className="text-xs font-semibold text-slate-600">Quantity</label><div className="mt-1 flex items-stretch"><button type="button" onClick={() => changeQuantity(key, -1)} disabled={!available || !selected || count <= 1} aria-label={`Decrease lamination quantity for ${file.original_file_name} page ${page}`} className="size-11 shrink-0 rounded-l-lg border border-slate-300 bg-white text-xl text-[#243b81] disabled:bg-slate-100">−</button><PositiveQuantityInput id={`guest-bw-quantity-${key}`} disabled={!available || !selected} value={selected ? count : ''}  inputMode="numeric" aria-label={`Lamination quantity for ${file.original_file_name} page ${page}`} className="min-w-0 flex-1 border-y border-slate-300 bg-white px-2 text-center text-sm font-semibold disabled:bg-slate-100" onValueChange={value => { typeQuantity(key, value) }} max={Math.max(1, Number(copies))} /><button type="button" onClick={() => changeQuantity(key, 1)} disabled={!available || !selected || count >= Number(copies)} aria-label={`Increase lamination quantity for ${file.original_file_name} page ${page}`} className="size-11 shrink-0 rounded-r-lg border border-slate-300 bg-white text-xl text-[#243b81] disabled:bg-slate-100">+</button></div>{selected ? <input type="hidden" name={`lamination_quantity:${file.id}:${page}`} value={count} /> : null}</div></div>
-          }))}</div></fieldset> : null}
+
         </fieldset>
         {state.message ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-900">{state.message}</p> : null}
         {unified ? <button type="submit" disabled={pending || !saveState.needsSave} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{pending ? 'Saving…' : 'Save'}</button> : null}

@@ -1,4 +1,5 @@
 'use server'
+import { manualAnalysisComplete } from '../../../../lib/staff/manual-workflow'
 
 import { unstable_rethrow } from 'next/navigation'
 import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
@@ -50,7 +51,7 @@ export async function issueManualLinkAction(id:string) {
 export async function requestManualAnalysisAction(id:string) { return staff(()=>proceedManualAnalysis(id)) }
 export async function readManualConfigurationAction(id:string) { return staff(async()=>{
   const configuration=await readManualConfiguration(id)
-  const pages=configuration.service_code==='bw_print'||configuration.service_code==='colored_print'?await manualRpc('get_manual_document_pages',{p_submission_id:id}):[]
+  const pages:ManualDocumentPage[]=[] // Lamination is retired; preferences do not depend on analysis pages.
   if(!Array.isArray(pages)||pages.some(p=>!manualRecord(p)||!isManualDraftId(p.file_id)||!Number.isSafeInteger(p.page_number)||Number(p.page_number)<1||typeof p.is_blank!=='boolean'))throw new Error('Invalid trusted document page contract.')
   return {configuration,pages:pages as ManualDocumentPage[]}
 }) }
@@ -60,7 +61,11 @@ export async function saveManualConfigurationAction(id:string,configuration:Reco
     const keys=['paper_size','paper_stock','quantity','finishing_code','folder_quantity','lamination_targets','book_title_line_count','book_name_count','mode','option_code','material','add_ons','name_to_display']
     const c:Record<string,unknown>={}
     for(const key of keys)if(Object.hasOwn(configuration,key))c[key]=configuration[key]
+    if(c.finishing_code==='lamination')throw new Error('Lamination is no longer available.')
     await manualRpc('set_manual_service_configuration',{p_submission_id:id,p_configuration:c})
+    const files=await readManualFiles(id)
+    const {draft}=await getManualDraft(id)
+    if(draft?.serviceCode!=='photo_print'&&!manualAnalysisComplete(files))return null
     return manualCost(id,'calculate')
   })
 }
@@ -92,3 +97,5 @@ export async function recoverManualAnalysisAction(id:string, queuedOnly = false)
   const result = await staff(()=>recoverManualAnalysis(id, queuedOnly))
   return result.ok && result.value === true
 }
+
+export async function calculateManualCostAction(id:string) { return staff(()=>manualCost(id,'calculate')) }

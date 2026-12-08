@@ -5,7 +5,7 @@ import { PositiveQuantityInput } from '@/components/order/positive-quantity-inpu
 import { useId } from 'react'
 import { isPhysicalFinishing, type FinishingAvailability } from '../../lib/order/finishing-semantics'
 
-const groups = [['none','None'],['staple','Staple'],['folder','Folder'],['expanding_envelope','Expanding Envelope'],['brown_envelope','Brown Envelope'],['lamination','Lamination']] as const
+const groups = [['none','None'],['staple','Staple'],['folder','Folder'],['expanding_envelope','Expanding Envelope'],['brown_envelope','Brown Envelope']] as const
 const control = 'mt-3 min-h-11 w-full min-w-0 max-w-md rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-blue-600'
 export function FinishingSelection({ value, onChange, availability, quantity, onQuantityChange }: {
   value: string; onChange: (value: string) => void; availability: FinishingAvailability[] | null; quantity: string; onQuantityChange: (value: string) => void

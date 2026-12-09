@@ -29,6 +29,8 @@ export function claimUnifiedAnalysis(storage: Pick<Storage, 'getItem' | 'setItem
 }
 
 export type UnifiedPreferences = {
+  finishingCode?: 'none' | 'staple' | 'folder' | import('./finishing-semantics').PhysicalFinishingCode
+  finishingQuantity?: string
   paperSize?: 'short' | 'a4' | 'long' | 'a5'
   copies?: string
   titleLines?: string

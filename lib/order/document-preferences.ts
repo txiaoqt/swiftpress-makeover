@@ -1,3 +1,4 @@
+import { isPhysicalFinishing } from './finishing-semantics'
 import type { UnifiedPreferences } from './unified-order-state'
 
 export type DocumentPreferenceScope = { role: 'registered' | 'guest' | 'manual'; submissionId: string; service: string }
@@ -19,6 +20,11 @@ export function normalizeDocumentPreferences(service: string, input: unknown): U
     ? (/^[0-9]{1,10}$/.test(value) && Number(value) >= min && Number(value) <= max ? value : '') : undefined
   const copies = numeric(raw.copies, 1, 2147483647)
   if (copies !== undefined) result.copies = copies
+  if (service !== 'book_binding') {
+    if (raw.finishingCode === 'none' || raw.finishingCode === 'staple' || raw.finishingCode === 'folder' || isPhysicalFinishing(raw.finishingCode)) result.finishingCode = raw.finishingCode
+    const finishingQuantity = numeric(raw.finishingQuantity, 1, 2147483647)
+    if (finishingQuantity !== undefined) result.finishingQuantity = finishingQuantity
+  }
   if (service === 'book_binding') {
     const titleLines = numeric(raw.titleLines, 0, 32767), names = numeric(raw.names, 0, 32767)
     if (titleLines !== undefined) result.titleLines = titleLines

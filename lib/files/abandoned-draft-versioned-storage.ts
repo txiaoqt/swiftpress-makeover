@@ -9,6 +9,8 @@ const SUPPORTED_STORAGE_VERSION_LENGTHS: Readonly<Record<string, number>> = {
   '1.84.25': 7,
   // v1.89.13: exact { path, versionId } DELETE verified against tagged Supabase Storage source.
   '1.89.13': 7,
+  // Tagged source and hosted synthetic exact-generation qualification, 2026-12-09.
+  '1.100.1-version.1': 17,
 }
 
 export function versionedStorageRemoval(url: string, key: string, request: typeof fetch) {
@@ -46,8 +48,9 @@ export function versionedStorageRemoval(url: string, key: string, request: typeo
       // Bound the response and require an exact known provider version and size.
       if (!version.ok) return false
       const versionHeader = version.headers.get('content-length')
-      if (versionHeader !== '6' && versionHeader !== '7') return false
-      const actualVersion = await text(version, 7)
+      const supportedLengths = Object.values(SUPPORTED_STORAGE_VERSION_LENGTHS)
+      if (!supportedLengths.some(length => String(length) === versionHeader)) return false
+      const actualVersion = await text(version, Math.max(...supportedLengths))
       if (SUPPORTED_STORAGE_VERSION_LENGTHS[actualVersion] !== actualVersion.length ||
         versionHeader !== String(actualVersion.length)) return false
       const response = await request(base + '/bucket/order-files', { method: 'GET', headers, redirect: 'error', cache: 'no-store' })

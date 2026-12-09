@@ -1,4 +1,6 @@
 'use client'
+import { SignOutForm } from '../layout/sign-out-form'
+import type { SignOutResult } from '../../lib/auth/sign-out-result'
 
 import { NotificationBadge, NotificationList } from '../notifications/notification-list'
 import type { StaffNotificationRefresh } from '../../lib/notifications/staff-refresh'
@@ -170,7 +172,7 @@ function Sidebar({ shopName, close, openLogout, collapsed = false, toggleCollaps
 }
 
 export function SuperAdminShell({ shopName, displayName, signOutAction, children, notifications }: {
-  shopName: string; notifications: StaffNotificationRefresh; displayName: string; signOutAction: () => Promise<void>; children: React.ReactNode
+  shopName: string; notifications: StaffNotificationRefresh; displayName: string; signOutAction: (form: FormData) => Promise<SignOutResult>; children: React.ReactNode
 }) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -262,7 +264,7 @@ export function SuperAdminShell({ shopName, displayName, signOutAction, children
     </section></> : null}
     <div>{children}</div>
     <dialog ref={dialogRef} aria-labelledby="super-admin-logout-title" className="m-auto w-[min(22rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60">
-      <div className="p-6 text-center"><h2 id="super-admin-logout-title" className="text-lg font-bold text-slate-950">Are you sure you want to log out?</h2></div><div className="grid grid-cols-2 border-t border-slate-200"><form method="dialog" className="border-r border-slate-200"><button className="min-h-14 w-full font-semibold text-slate-600 hover:bg-slate-50">Cancel</button></form><form action={signOutAction} onSubmit={() => window.sessionStorage.removeItem(desktopSidebarStorageKey)}><button className="min-h-14 w-full font-semibold text-blue-600 hover:bg-blue-50">Log Out</button></form></div>
+      <div className="p-6 text-center"><h2 id="super-admin-logout-title" className="text-lg font-bold text-slate-950">Are you sure you want to log out?</h2></div><div className="grid grid-cols-2 border-t border-slate-200"><form method="dialog" className="border-r border-slate-200"><button className="min-h-14 w-full font-semibold text-slate-600 hover:bg-slate-50">Cancel</button></form><SignOutForm action={signOutAction} onSubmit={() => window.sessionStorage.removeItem(desktopSidebarStorageKey)} className="min-h-14 w-full font-semibold text-blue-600 hover:bg-blue-50" /></div>
     </dialog>
   </div>
 }

@@ -46,7 +46,8 @@ test('Upload intercepts Choose a Service while Analysis to Upload navigation pre
 test('logout carries the active route identity into the same cancellation helper', () => {
   const header = read('../../../../components/layout/customer-header.tsx')
   const signOut = read('../../../../lib/auth/customer-sign-out.ts')
-  assert.match(header, /name="activeSubmissionId"/)
+  assert.match(header, /<SignOutForm[^>]*activeSubmissionId=\{activeSubmissionId\}/)
+  assert.match(read('../../../../components/layout/sign-out-form.tsx'), /name="activeSubmissionId" value=\{activeSubmissionId\}/)
   assert.match(signOut, /requestRegisteredCustomerActiveOrderCancellation/)
   assert.match(signOut, /supabase\.auth\.signOut/)
 })

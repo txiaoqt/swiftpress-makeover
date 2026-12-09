@@ -33,6 +33,7 @@ export function fixtureLoader(data, overrides = {}) {
   const calls = []
   const rpc = async name => {
     calls.push(name)
+    if (['registered_document_preferences','guest_document_preferences','manual_document_preferences'].includes(name)) return overrides.pendingPreferences ?? { data: null, error: { code: 'PGRST202' } }
     if (overrides.rpc) { const result = overrides.rpc(name); if (result !== undefined) return result }
     if (name.includes('upload_context')) return { data: data.context, error: null }
     if (name.includes('canonical_preview_artifact')) return { data: { ready: true }, error: null }

@@ -1,11 +1,7 @@
 'use server'
 
-import { redirect } from 'next/navigation'
-
-import { createClient } from '../../lib/supabase/server'
+import { signOutStaff } from '../../lib/auth/staff-sign-out'
 
 export async function branchAdminSignOutAction() {
-  const supabase = await createClient()
-  await supabase.auth.signOut({ scope: 'local' })
-  redirect('/login')
+  return signOutStaff()
 }

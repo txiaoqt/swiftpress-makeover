@@ -3,7 +3,7 @@ import { consolidateCustomerPageCosts } from '../../../../../lib/order/customer-
 import { CustomerPageCostTable } from '../../../../../components/order/customer-page-cost-table'
 import { TarpaulinReview } from './tarpaulin-review'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 
 import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
@@ -43,6 +43,9 @@ export default async function OrderReviewPage({
       : serviceCode === 'photo_print'
         ? await supabase.rpc('get_registered_customer_photo_print_cost_preview', { p_submission_id: submissionId })
         : await supabase.rpc('get_registered_customer_book_binding_cost_preview', { p_submission_id: submissionId })
+  // A stale/missing quote is an editable-workspace recovery, never permission
+  // to invent a price or bypass the authoritative service/ownership checks.
+  if (previewResponse.error?.code === 'P0002') redirect(registeredCustomerConfigurationPath(submissionId))
   if (previewResponse.error) throw new Error('SwiftPress could not load the authoritative cost preview')
   const bwPreview = serviceCode === 'bw_print' ? parseBwCostPreview(previewResponse.data) : null
   const coloredPreview = serviceCode === 'colored_print' ? parseColoredCostPreview(previewResponse.data) : null

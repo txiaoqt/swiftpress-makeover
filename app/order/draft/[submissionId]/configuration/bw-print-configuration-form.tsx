@@ -52,8 +52,8 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
     unified?.preferences.paperStock !== undefined ? unified.preferences.paperStock : 'paper_stock' in initialConfiguration ? initialConfiguration.paper_stock : null,
   )
   const [copies, setCopies] = useState(unified?.preferences.copies ?? initialQuantity(initialConfiguration.quantity))
-  const [finishing, setFinishing] = useState<BwFinishingCode>(initialConfiguration.finishing_items[0]?.finishing_code === 'lamination' ? 'none' : initialConfiguration.finishing_items[0]?.finishing_code ?? 'none')
-  const [folderQuantity, setFolderQuantity] = useState(String(initialConfiguration.finishing_items.find((item) => (item.finishing_code === 'folder' || isPhysicalFinishing(item.finishing_code)))?.quantity ?? 1))
+  const [finishing, setFinishing] = useState<BwFinishingCode>(unified?.preferences.finishingCode ?? (initialConfiguration.finishing_items[0]?.finishing_code === 'lamination' ? 'none' : initialConfiguration.finishing_items[0]?.finishing_code ?? 'none'))
+  const [folderQuantity, setFolderQuantity] = useState(unified?.preferences.finishingQuantity ?? String(initialConfiguration.finishing_items.find((item) => (item.finishing_code === 'folder' || isPhysicalFinishing(item.finishing_code)))?.quantity ?? 1))
 
 
   const lamination: Record<string, number> = {}
@@ -163,7 +163,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
           </div>
         </div>
 
-        <div className={unified ? 'order-3 sm:col-span-2' : undefined}><FinishingSelection value={finishing} onChange={value => setFinishing(value as BwFinishingCode)} availability={initialConfiguration.finishing_availability} quantity={folderQuantity} onQuantityChange={setFolderQuantity} /></div>
+        <div className={unified ? 'order-3 sm:col-span-2' : undefined}><FinishingSelection value={finishing} onChange={value => { setFinishing(value as BwFinishingCode); unified?.stage({ finishingCode: value as NonNullable<typeof unified>['preferences']['finishingCode'] }) }} availability={initialConfiguration.finishing_availability} quantity={folderQuantity} onQuantityChange={value => { setFolderQuantity(value); unified?.stage({ finishingQuantity: value }) }} /></div>
 
 
       </fieldset>

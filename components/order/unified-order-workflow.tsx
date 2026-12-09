@@ -1,5 +1,7 @@
 'use client'
 
+import { FinishingSelection } from './finishing-selection'
+import type { FinishingAvailability } from '../../lib/order/finishing-semantics'
 import { ConfigurationSaveProvider } from './configuration-save-state'
 import { createContext, useContext, useEffect, useLayoutEffect, useCallback, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -287,7 +289,7 @@ export function UnifiedDraftReadRecovery({ reason = 'files' }: { reason?: 'files
   </div>
 }
 
-export function UnifiedPendingPreferences({ service, staged, onStage, disabled = false }: { service: string; staged?: UnifiedPreferences; onStage?: (preferences: UnifiedPreferences) => void; disabled?: boolean }) {
+export function UnifiedPendingPreferences({ service, staged, onStage, disabled = false, finishingAvailability = null }: { finishingAvailability?: FinishingAvailability[] | null; service: string; staged?: UnifiedPreferences; onStage?: (preferences: UnifiedPreferences) => void; disabled?: boolean }) {
   const workflow = useUnifiedOrder()
   if (service === 'photo_print' || service === 'tarpaulin_printing') {
     return <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Options' : 'Tarpaulin Details'} description="Add a file to continue.">
@@ -307,7 +309,7 @@ export function UnifiedPendingPreferences({ service, staged, onStage, disabled =
         const stock = (event.target.value || null) as UnifiedPreferences['paperStock']
         stage({ paperStock: stock, ...(preferences.paperSize && !isValidColoredStockSize(stock ?? null, preferences.paperSize) ? { paperSize: 'a4' as const } : {}) })
       }} className="order-select mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
-      {service !== 'book_binding' && <label className="text-sm font-semibold sm:col-span-2">Finishing<select disabled className="order-select mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-500"><option>Options available after file check</option></select></label>}
+      {service !== 'book_binding' && <div className="sm:col-span-2">{finishingAvailability ? <FinishingSelection value={preferences.finishingCode ?? 'none'} onChange={finishingCode => stage({ finishingCode: finishingCode as UnifiedPreferences['finishingCode'] })} availability={finishingAvailability} quantity={preferences.finishingQuantity ?? '1'} onQuantityChange={finishingQuantity => stage({ finishingQuantity })} /> : <p role="status" className="text-sm text-slate-600">Finishing options are temporarily unavailable.</p>}</div>}
     </fieldset>
   </UnifiedOrderSection>
 }

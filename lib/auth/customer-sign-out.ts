@@ -1,12 +1,14 @@
 'use server'
 
-import { redirect } from 'next/navigation'
+import { redirect, unstable_rethrow } from 'next/navigation'
+import type { SignOutResult } from './sign-out-result'
 import { clearCustomerTransientSessionState } from './customer-session-state'
 import { createClient } from '../supabase/server'
 import { requestRegisteredCustomerActiveOrderCancellation } from '../order/registered-customer-active-order-cancellation'
-import { cancelRegisteredCustomerDraftsForLogout } from '../order/registered-customer-logout-cancellation'
+import { cancelRegisteredCustomerDraftsForLogout, LogoutCancellationError } from '../order/registered-customer-logout-cancellation'
 
-export async function signOutRegisteredCustomerAction(formData: FormData) {
+export async function signOutRegisteredCustomerAction(formData: FormData): Promise<SignOutResult> {
+ try {
   const supabase = await createClient()
 
   const lifecycleEnabled = process.env.SWIFTPRESS_REGISTERED_DRAFT_LIFECYCLE_ENABLED === 'true'
@@ -30,12 +32,14 @@ export async function signOutRegisteredCustomerAction(formData: FormData) {
   })
 
   if (error) {
-    throw new Error(
-      'SwiftPress could not sign you out. Please try again.',
-    )
+    return { message: 'SwiftPress could not sign you out. Please try again.' }
   }
 
   await clearCustomerTransientSessionState()
-
-  redirect('/login')
+ } catch (error) {
+   unstable_rethrow(error)
+   if (error instanceof LogoutCancellationError) return { message: error.message, signInAgain: error.signInAgain }
+   return { message: 'Sign-out could not be confirmed. Please try again.' }
+ }
+ redirect('/login')
 }

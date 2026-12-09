@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 
 import { signOutRegisteredCustomerAction } from '../../lib/auth/customer-sign-out'
+import { SignOutForm } from './sign-out-form'
 
 type CustomerAccountMenuProps = {
   shopName: string
@@ -170,17 +171,8 @@ export function CustomerAccountMenu({
               >
                 Cancel
               </button>
-              <form action={signOutRegisteredCustomerAction}>
-                {activeSubmissionId ? (
-                  <input type="hidden" name="activeSubmissionId" value={activeSubmissionId} />
-                ) : null}
-                <button
-                  type="submit"
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 sm:w-auto"
-                >
-                  Log Out
-                </button>
-              </form>
+              <SignOutForm action={signOutRegisteredCustomerAction} activeSubmissionId={activeSubmissionId}
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 sm:w-auto" />
             </div>
           </div>
         </div>

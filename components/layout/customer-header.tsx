@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { signOutRegisteredCustomerAction } from '../../lib/auth/customer-sign-out'
 import { CustomerAccountMenu } from './customer-account-menu'
+import { SignOutForm } from './sign-out-form'
 
 export type CustomerHeaderProps = {
   shopName: string
@@ -163,15 +164,8 @@ export function CustomerHeader({
           ) : null}
 
           {notificationProfileId && notifications ? <NotificationBell key={notificationProfileId} profileId={notificationProfileId} initial={notifications} /> : null}
-          <form action={signOutRegisteredCustomerAction}>
-            {activeSubmissionId ? <input type="hidden" name="activeSubmissionId" value={activeSubmissionId} /> : null}
-            <button
-              type="submit"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-950 px-4 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-            >
-              Sign out
-            </button>
-          </form>
+          <SignOutForm action={signOutRegisteredCustomerAction} activeSubmissionId={activeSubmissionId} label="Sign out"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-950 px-4 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2" />
         </nav>
       </div>
     </header>

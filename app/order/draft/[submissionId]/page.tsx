@@ -1,10 +1,12 @@
+import { PendingDocumentPreferences } from '../../../../components/order/pending-document-preferences'
+import { readPendingDocumentPreferences } from '../../../../lib/order/pending-document-preferences'
 import { readDocumentFinishingOptions } from '../../../../lib/order/document-finishing-options'
 import { DocumentQuoteCompletion } from '../../../../components/order/document-quote-completion'
 import { completeRegisteredDocumentQuote } from './configuration/actions'
 
 import { randomUUID } from 'node:crypto'
 import { readRegisteredCustomerPaymentState } from './payment/actions'
-import { UnifiedOrderWorkflow, UnifiedAutoConfiguration, UnifiedPendingPreferences, UnifiedOrderCost, UnifiedDraftReadRecovery } from '../../../../components/order/unified-order-workflow'
+import { UnifiedOrderWorkflow, UnifiedAutoConfiguration, UnifiedOrderCost, UnifiedDraftReadRecovery } from '../../../../components/order/unified-order-workflow'
 import { UnifiedOrderSection } from '../../../../components/order/unified-order-section'
 import { unifiedFileSetKey, unifiedQuoteMatchesConfiguration, unifiedPhotoAuthority, unifiedTarpaulinAuthority, isUnifiedAnalysisIncomplete } from '../../../../lib/order/unified-order-state'
 import { registeredCustomerAnalysisObservationState } from '../../../../lib/order/registered-customer-analysis-observation'
@@ -318,7 +320,8 @@ export default async function DraftUploadPage({
   if (quotationUnavailable) quote = null
   const tarpaulinCatalog = context.service_code === 'tarpaulin_printing' && ready ? parseTarpaulinCatalog(currentConfiguration) : null
 
-  const finishingAvailability = !form && ['bw_print','colored_print'].includes(context.service_code)
+  const pendingPreferences = !form && documentService ? await readPendingDocumentPreferences(supabase, 'registered_document_preferences', { p_submission_id: submissionId }, submissionId, context.service_code, context.branch_id) : null
+  const finishingAvailability = !pendingPreferences && !form && ['bw_print','colored_print'].includes(context.service_code)
     ? await readDocumentFinishingOptions(supabase, 'get_registered_customer_document_finishing_options', { p_submission_id: submissionId }, submissionId, context.service_code, context.branch_id) : null
   return <div className={inter.className}>
     <CustomerHeader variant="order" showBranchLink={false} activeSubmissionId={submissionId} />
@@ -377,7 +380,7 @@ export default async function DraftUploadPage({
                 </div>
               </div>)} cardFooter={null} cancelAction={null} />
           {deferredConfiguration ? <UnifiedDraftReadRecovery /> : quotationUnavailable ? <UnifiedDraftReadRecovery reason="quotation" /> : null}
-          {form ? <UnifiedOrderSection step={2} title={context.service_code === 'photo_print' ? 'Photo Print Preferences' : context.service_code === 'tarpaulin_printing' ? 'Tarpaulin Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={context.service_code === 'photo_print' ? 'photo' : 'ready'} explicitSave={documentService}>{form}</UnifiedAutoConfiguration></UnifiedOrderSection> : documentService ? <UnifiedPendingPreferences service={context.service_code} finishingAvailability={finishingAvailability} /> : context.service_code === 'photo_print' ? <UnifiedOrderSection step={2} title="Photo Print Preferences" description="Configure your package or loose prints while the image is validated."><UnifiedAutoConfiguration key="photo"><PhotoPrintSetup configuration={parsedPhotoConfiguration!} showPricing={branding!.show_pricing} /></UnifiedAutoConfiguration></UnifiedOrderSection> : <UnifiedOrderSection step={2} title="Tarpaulin Preferences" description="Choose your tarpaulin options after adding a file."><p className="text-sm text-slate-600">Add and validate your artwork to load the current options.</p></UnifiedOrderSection>}
+          {form ? <UnifiedOrderSection step={2} title={context.service_code === 'photo_print' ? 'Photo Print Preferences' : context.service_code === 'tarpaulin_printing' ? 'Tarpaulin Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={context.service_code === 'photo_print' ? 'photo' : 'ready'} explicitSave={documentService}>{form}</UnifiedAutoConfiguration></UnifiedOrderSection> : documentService ? <PendingDocumentPreferences actor="registered" id={submissionId} service={context.service_code} contract={pendingPreferences} finishingAvailability={finishingAvailability} /> : context.service_code === 'photo_print' ? <UnifiedOrderSection step={2} title="Photo Print Preferences" description="Configure your package or loose prints while the image is validated."><UnifiedAutoConfiguration key="photo"><PhotoPrintSetup configuration={parsedPhotoConfiguration!} showPricing={branding!.show_pricing} /></UnifiedAutoConfiguration></UnifiedOrderSection> : <UnifiedOrderSection step={2} title="Tarpaulin Preferences" description="Choose your tarpaulin options after adding a file."><p className="text-sm text-slate-600">Add and validate your artwork to load the current options.</p></UnifiedOrderSection>}
           {validFiles ? <details className="mt-[18px] min-w-0 rounded-xl border border-slate-200 bg-white p-4"><summary className="order-disclosure min-h-11 cursor-pointer font-semibold text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-600">Preview your print-ready files</summary>{context.files.map(file => <div key={file.id}>{context.service_code === 'tarpaulin_printing' && ['png', 'jpg', 'jpeg'].includes(file.extension) ? <SecureArtifactPreview fileId={file.id} fileName={file.original_file_name} mimeType={file.mime_type} centeredOpenAction /> : context.service_code !== 'photo_print' ? <CanonicalPdfPreview fileId={file.id} fileName={file.original_file_name} /> : <p className="break-words py-3 text-sm">{file.original_file_name}</p>}</div>)}</details> : null}
           <UnifiedOrderCost payable={ready && !!quote} submissionId={submissionId} service={context.service_code}>
             {quote && <>

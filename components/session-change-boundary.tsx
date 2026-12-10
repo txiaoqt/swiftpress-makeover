@@ -13,9 +13,15 @@ export function SessionChangeBoundary({ children }: { children: ReactNode }) {
     let navigating = false
     let disposed = false
     let checking = false
+    let revision = 0
     const client = createClient()
     const observe = (next: string | null) => {
-      if (!known) { known = true; subject = next; return }
+      // INITIAL_SESSION may be empty while the browser initializes or recovers
+      // the SSR cookie session. Absence is not a previous account identity.
+      if (!known) {
+        if (next !== null) { known = true; subject = next }
+        return
+      }
       if (next === subject || navigating || disposed) return
       subject = next
       if (!/^\/(?:account|branch-selection|dashboard|files|notifications|order|orders|staff|super-admin)(?:\/|$)/.test(window.location.pathname)) return
@@ -25,18 +31,39 @@ export function SessionChangeBoundary({ children }: { children: ReactNode }) {
       // while its session lock is held. No sign-out or draft mutation occurs.
       window.setTimeout(() => { if (!disposed) window.location.replace(next === null ? '/login' : '/auth/session') }, 0)
     }
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => observe(session?.user.id ?? null))
     // SSR sign-in writes shared cookies without necessarily broadcasting an SDK
     // event. Foreground reads detect that change too, without a polling timer.
     const foreground = async () => {
       if (checking || disposed || document.visibilityState === 'hidden') return
       checking = true
+      const started = revision
+      const path = window.location.pathname
+      const stale = () => disposed || navigating || started !== revision || path !== window.location.pathname
       try {
         const { data, error } = await client.auth.getSession()
-        if (!error && !disposed) observe(data.session?.user.id ?? null)
+        if (error || stale()) return
+        if (data.session) {
+          observe(data.session.user.id)
+        } else if (known) {
+          // A temporary empty browser read is not a logout. Verify outside the
+          // Auth callback; a provider failure preserves the active order tree.
+          const verified = await client.auth.getUser()
+          if (stale()) return
+          if (!verified.error) observe(verified.data.user?.id ?? null)
+          else if (verified.error.name === 'AuthSessionMissingError') observe(null)
+        }
       } catch { /* Keep the last tree; the protected server still verifies every action. */ }
       finally { checking = false }
     }
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+      // Even a same-account refresh supersedes an earlier foreground read.
+      revision++
+      if (disposed || navigating) return
+      if (session) observe(session.user.id)
+      else if (event === 'SIGNED_OUT') observe(null)
+      // INITIAL_SESSION null (including SDK initialization failure) cannot
+      // establish a different identity or interrupt a server-rendered order.
+    })
     window.addEventListener('focus', foreground)
     window.addEventListener('pageshow', foreground)
     document.addEventListener('visibilitychange', foreground)

@@ -36,6 +36,7 @@ import {
   parseRegisteredCustomerUploadContext,
   preflightRegisteredCustomerFile,
   tarpaulinInvalidFileMessage,
+  documentInvalidFileMessage,
   uploadInputAccept,
   type RegisteredCustomerUploadContext,
 } from '../../../../lib/order/registered-customer-upload-context'
@@ -1260,7 +1261,7 @@ export function RegisteredCustomerFileUpload({
               <span className="inline-flex min-h-11 items-center rounded-lg border border-[#9ab0fc] bg-white px-4 text-sm font-bold text-[#315fdc] sm:ml-auto">Choose file</span>
             </label>
           </div>
-        ) : (
+        ) : !removalBlocks ? (
           <div className="mt-4 rounded-lg border border-teal-200 bg-teal-50 p-4">
             <p className="font-semibold text-teal-950">
               File limit reached
@@ -1272,7 +1273,7 @@ export function RegisteredCustomerFileUpload({
               available.
             </p>
           </div>
-        )}
+        ) : null}
 
         <div
           aria-live="polite"
@@ -1309,6 +1310,7 @@ export function RegisteredCustomerFileUpload({
             className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-900 outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
           >
             {errorMessage}
+            {operationState === 'halted' && <button type="button" onClick={() => window.location.reload()} className="mt-3 block min-h-11 rounded-lg border border-red-300 bg-white px-4 text-sm font-semibold">Check upload status</button>}
           </div>
         ) : null}
       </section>
@@ -1365,6 +1367,7 @@ export function RegisteredCustomerFileUpload({
                     {context.service_code === 'tarpaulin_printing' && file.validation_status === 'invalid' ? (
                       <p className="mt-2 max-w-2xl text-sm text-red-800">{tarpaulinInvalidFileMessage(file.validation_message)}</p>
                     ) : null}
+                    {supportsAnalysis && file.validation_status === 'invalid' ? <p className="mt-2 max-w-2xl text-sm text-red-800">{documentInvalidFileMessage(file.validation_message)}</p> : null}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">

@@ -240,3 +240,53 @@ def test_lost_start_acknowledgment_cannot_be_reclassified_as_no_write(monkeypatc
         headers={'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/pdf'}).status_code == 503
     assert gateway.phase == 'uncertain'
     assert gateway.calls == ['start_committed_ack_lost', 'uncertain', 'not_started']
+
+
+def test_rolled_back_admission_contention_retries_before_one_storage_dispatch(monkeypatch):
+    from app.supabase_gateway import WriterAdmissionBusy
+    class BusyGateway(Gateway):
+        attempts = 0
+        def claim_managed_write(self, attempt_id, ticket):
+            self.attempts += 1
+            if self.attempts < 3:
+                raise WriterAdmissionBusy('rolled back')
+            return super().claim_managed_write(attempt_id, ticket)
+    calls = []
+    class Storage:
+        def __init__(self, *args): pass
+        def upload_once(self, admission, source):
+            calls.append(admission.attempt_id)
+            return OBJECT
+    monkeypatch.setattr('app.main.SingleRequestStorage', Storage)
+    gateway = BusyGateway(7)
+    response = client(gateway).put(f'/v1/draft-uploads/{ATTEMPT}', content=b'content',
+        headers={'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/pdf'})
+    assert response.status_code == 200
+    assert gateway.attempts == 3 and calls == [ATTEMPT]
+    assert gateway.calls == ['start', 'accepted']
+
+
+def test_admission_contention_has_bounded_attempts_and_never_writes(monkeypatch):
+    from app.supabase_gateway import WriterAdmissionBusy
+    class BusyGateway(Gateway):
+        attempts = 0
+        def claim_managed_write(self, attempt_id, ticket):
+            self.attempts += 1
+            raise WriterAdmissionBusy('rolled back')
+    gateway = BusyGateway(7)
+    response = client(gateway).put(f'/v1/draft-uploads/{ATTEMPT}', content=b'content',
+        headers={'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/pdf'})
+    assert response.status_code == 409
+    assert gateway.attempts == 3 and gateway.calls == []
+
+
+def test_unknown_claim_failure_is_never_retried():
+    class UnknownGateway(Gateway):
+        attempts = 0
+        def claim_managed_write(self, attempt_id, ticket):
+            self.attempts += 1
+            raise RuntimeError('lost acknowledgment')
+    gateway = UnknownGateway(7)
+    response = client(gateway).put(f'/v1/draft-uploads/{ATTEMPT}', content=b'content',
+        headers={'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/pdf'})
+    assert response.status_code == 409 and gateway.attempts == 1 and gateway.calls == []

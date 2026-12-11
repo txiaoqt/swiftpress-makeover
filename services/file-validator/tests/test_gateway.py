@@ -384,3 +384,37 @@ def test_explicit_not_found_codes_are_recognized(value: object) -> None:
     error = RuntimeError("safe")
     error.code = value  # type: ignore[attr-defined]
     assert _is_not_found(error) is True
+
+
+@pytest.mark.parametrize("code", ["55P03", "57014"])
+def test_only_explicit_database_rollback_is_retryable_admission(code):
+    from postgrest.exceptions import APIError
+    from app.supabase_gateway import WriterAdmissionBusy
+    client = Client(context_data())
+    client.rpc_errors["claim_managed_draft_write"] = APIError({"code": code, "message": "synthetic rollback", "details": None, "hint": None})
+    subject = SupabaseGateway(settings(), client)
+    with pytest.raises(WriterAdmissionBusy):
+        subject.claim_managed_write(FILE_ID, "a" * 64)
+
+
+@pytest.mark.parametrize("code", ["42501", "PT409", "55000", "UNKNOWN"])
+def test_authority_and_unknown_claim_errors_are_not_retryable(code):
+    from postgrest.exceptions import APIError
+    from app.supabase_gateway import WriterAdmissionBusy
+    client = Client(context_data())
+    client.rpc_errors["claim_managed_draft_write"] = APIError({"code": code, "message": "synthetic failure", "details": None, "hint": None})
+    subject = SupabaseGateway(settings(), client)
+    with pytest.raises(GatewayUnavailable) as caught:
+        subject.claim_managed_write(FILE_ID, "a" * 64)
+    assert not isinstance(caught.value, WriterAdmissionBusy)
+
+
+def test_transport_error_with_code_attribute_does_not_prove_rollback():
+    from app.supabase_gateway import WriterAdmissionBusy
+    error = RuntimeError("lost acknowledgment")
+    error.code = "57014"
+    client = Client(context_data())
+    client.rpc_errors["claim_managed_draft_write"] = error
+    with pytest.raises(GatewayUnavailable) as caught:
+        SupabaseGateway(settings(), client).claim_managed_write(FILE_ID, "a" * 64)
+    assert not isinstance(caught.value, WriterAdmissionBusy)

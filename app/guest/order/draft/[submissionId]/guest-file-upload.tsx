@@ -1,6 +1,6 @@
 'use client'
 
-import { formatBytes } from '../../../../../lib/order/registered-customer-upload-context'
+import { documentInvalidFileMessage, formatBytes } from '../../../../../lib/order/registered-customer-upload-context'
 import { claimUnifiedAnalysis, unifiedAnalysisAttemptKey, unifiedFileSetKey } from '../../../../../lib/order/unified-order-state'
 import { useAnalysisDispatchRecovery } from '../../../../../lib/order/use-analysis-dispatch-recovery'
 import { OrderProcessingStatus } from '../../../../../components/order/order-processing-status'
@@ -31,7 +31,7 @@ type UploadContext = {
   allowed_extensions: string[]
   allowed_mime_types: string[]
   can_upload_more: boolean
-  files: Array<{ id: string; original_file_name: string; validation_status: string }>
+  files: Array<{ id: string; original_file_name: string; validation_status: string; validation_message?: string | null }>
   pending_removals: Array<{ id: string; file_sequence: number; original_file_name: string }>
 }
 
@@ -440,7 +440,7 @@ export function GuestFileUpload({
       : messageTone === 'info' ? <OrderProcessingStatus className="mt-4" indicator={busy || processingFileId !== null || message.includes('…') ? 'dots' : 'none'} label={message} />
       : <p role={messageTone === 'error' ? 'alert' : 'status'} className={`mt-4 rounded-xl border p-4 text-sm ${messageTone === 'error' ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-950'}`}>{message}</p> : null}
     <div className="mt-8 border-t border-slate-200 pt-7"><h2 className="text-2xl font-bold text-[#19285f]">Current Files</h2><p className="mt-2 text-sm text-slate-600">SwiftPress checks uploaded files automatically.</p>
-      {context.files.length ? <ul className="mt-4 space-y-3">{context.files.map(file => <li key={file.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 break-words font-semibold text-[#19285f]">{file.original_file_name}</span><div className="flex shrink-0 flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-sm font-semibold ${file.validation_status === 'valid' ? 'bg-emerald-100 text-emerald-800' : file.validation_status === 'invalid' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{guestDisplayLabel(file.validation_status)}</span>{file.validation_status === 'pending' ? <button type="button" disabled={busy || processingFileId === file.id} onClick={() => retry(file.id)} className="rounded px-2 py-1 text-sm font-semibold text-[#4774f6] underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Retry checking</button> : null}<button type="button" disabled={busy || analysisBusy}
+      {context.files.length ? <ul className="mt-4 space-y-3">{context.files.map(file => <li key={file.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><span className="break-words font-semibold text-[#19285f]">{file.original_file_name}</span>{file.validation_status === 'invalid' && ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) ? <p className="mt-1 text-sm text-red-800">{documentInvalidFileMessage(file.validation_message ?? null)}</p> : null}</div><div className="flex shrink-0 flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-sm font-semibold ${file.validation_status === 'valid' ? 'bg-emerald-100 text-emerald-800' : file.validation_status === 'invalid' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{guestDisplayLabel(file.validation_status)}</span>{file.validation_status === 'pending' ? <button type="button" disabled={busy || processingFileId === file.id} onClick={() => retry(file.id)} className="rounded px-2 py-1 text-sm font-semibold text-[#4774f6] underline outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">Retry checking</button> : null}<button type="button" disabled={busy || analysisBusy}
   onClick={() => { setSelectedRemovalId(file.id); removalDialog.current?.showModal() }}
   className="min-h-11 rounded-lg px-4 text-sm font-semibold text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50">Remove</button></div></li>)}</ul> : <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">No files uploaded yet.</p>}
       {removalBlocks ? <ul className="mt-4 space-y-3" aria-label="Pending removals">

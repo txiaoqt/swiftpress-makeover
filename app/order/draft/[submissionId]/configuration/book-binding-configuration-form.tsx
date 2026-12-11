@@ -191,9 +191,9 @@ export function BookBindingConfigurationForm({
       <fieldset disabled={isSaving} className="min-w-0">
         <legend className="sr-only">Book Binding configuration details</legend>
 
-        <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-2 lg:gap-8 [&>div]:min-w-0">
           <div>
-            <fieldset>
+            <fieldset className="min-w-0">
               <legend className="text-sm font-semibold text-slate-900">Paper Size</legend>
               <div className="mt-3 grid grid-cols-3 gap-2" aria-describedby={fieldErrors.paper_size ? 'paper-size-error' : undefined}>
                 {paperSizes.map((option) => (
@@ -237,7 +237,7 @@ export function BookBindingConfigurationForm({
                 }}
                 aria-invalid={Boolean(fieldErrors.book_title_line_count)}
                 aria-describedby={fieldErrors.book_title_line_count ? 'title-lines-error cover-details-help' : 'cover-details-help'}
-                className="mt-3 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-3 min-h-12 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
               />
               {fieldErrors.book_title_line_count ? <p id="title-lines-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.book_title_line_count}</p> : null}
             </div>
@@ -280,7 +280,7 @@ export function BookBindingConfigurationForm({
                 }}
                 aria-invalid={Boolean(fieldErrors.book_name_count)}
                 aria-describedby={fieldErrors.book_name_count ? 'names-error cover-details-help' : 'cover-details-help'}
-                className="mt-3 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-3 min-h-12 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:border-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc]/30 disabled:cursor-not-allowed disabled:opacity-60"
               />
               {fieldErrors.book_name_count ? <p id="names-error" className="mt-2 text-sm font-medium text-red-700">{fieldErrors.book_name_count}</p> : null}
             </div>

@@ -1,3 +1,4 @@
+import { openOrderSessionWithContentionRecovery } from '../../../../../lib/order/open-order-session'
 import { ActiveOrderExit } from '../../../../../components/order/active-order-exit'
 import { cancelGuestActiveOrderAction } from './cancel-actions'
 import type { ReactNode } from 'react'
@@ -13,9 +14,9 @@ export default async function GuestDraftLayout({ children, params }: {
   if (!/^[0-9a-f-]{36}$/i.test(submissionId)) redirect('/guest/session-ended')
   const session = await getGuestSession()
   if (!session) return children // Existing canonical-order anchor reads retain their own authority.
-  const result = await createAdminClient().rpc('open_customer_order_session', {
+  const result = await openOrderSessionWithContentionRecovery(() => createAdminClient().rpc('open_customer_order_session', {
     p_submission_id: submissionId, p_guest_session_id: session.sessionId,
-  }).abortSignal(AbortSignal.timeout(5_000))
+  }).abortSignal(AbortSignal.timeout(5_000)))
   if (result.error) {
     if (['PGRST202', '42883'].includes(result.error.code ?? '')) return children
     throw new Error('Your ordering session could not be verified. Please retry.')

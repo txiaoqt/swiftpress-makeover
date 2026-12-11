@@ -1,3 +1,4 @@
+import { openOrderSessionWithContentionRecovery } from '../../../../lib/order/open-order-session'
 import { redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { RegisteredDraftParticipation } from '../../../../components/order/registered-draft-participation'
@@ -14,9 +15,9 @@ export default async function DraftLayout({ children, params }: {
     throw new Error('Secure ordering is temporarily unavailable. Please try again later.')
   }
   // Only an absent additive contract permits the baseline lifecycle below.
-  const current = await supabase.rpc('open_customer_order_session', {
+  const current = await openOrderSessionWithContentionRecovery(() => supabase.rpc('open_customer_order_session', {
     p_submission_id: submissionId,
-  }).abortSignal(AbortSignal.timeout(5_000))
+  }).abortSignal(AbortSignal.timeout(5_000)))
   if (!current.error) {
     if (current.data === 'closed') redirect('/dashboard')
     const retention = await supabase.rpc('get_registered_draft_retention_state', { p_submission_id: submissionId }).abortSignal(AbortSignal.timeout(5_000))

@@ -49,8 +49,16 @@ export function tarpaulinInvalidFileMessage(message: string | null) {
     : 'Invalid artwork. Choose a readable file with exactly one printable page or design.'
 }
 
+/** Only a closed validator vocabulary may reach a customer; never backend text. */
+export function documentInvalidFileMessage(message: string | null) {
+  return safeTarpaulinValidationReasons.has(message ?? '') && !message?.startsWith('Tarpaulin ')
+    ? message!
+    : 'This file could not be validated. Remove it and choose a readable PDF or DOCX.'
+}
+
 export type RegisteredCustomerUploadContext = {
   photo_lifecycle_version?: 1
+  document_lifecycle_version?: 1
   submission_id: string
   branch_id: string
   service_code: RegisteredCustomerServiceCode
@@ -297,6 +305,7 @@ export function parseRegisteredCustomerUploadContext(
       'files',
       'pending_removals',
       ...(Object.hasOwn(value, 'photo_lifecycle_version') ? ['photo_lifecycle_version'] : []),
+      ...(Object.hasOwn(value, 'document_lifecycle_version') ? ['document_lifecycle_version'] : []),
     ]) ||
     value.submission_id !== requestedSubmissionId ||
     !isCanonicalUuid(value.submission_id) ||
@@ -324,6 +333,11 @@ export function parseRegisteredCustomerUploadContext(
   if (Object.hasOwn(value, 'photo_lifecycle_version') &&
       (value.photo_lifecycle_version !== 1 || value.service_code !== 'photo_print')) return null
   const photoLifecycle = value.photo_lifecycle_version === 1
+  if (Object.hasOwn(value, 'document_lifecycle_version') &&
+      (value.document_lifecycle_version !== 1 || !['bw_print', 'colored_print', 'book_binding'].includes(String(value.service_code)))) return null
+  const documentLifecycle = value.document_lifecycle_version === 1
+  if (value.file_count > value.maximum_files ||
+      (documentLifecycle && value.can_upload_more && value.file_count >= value.maximum_files)) return null
   if (photoLifecycle && (value.maximum_files !== 1 || value.file_count > 1 ||
       (value.can_upload_more && value.file_count !== 0))) return null
 
@@ -377,7 +391,7 @@ export function parseRegisteredCustomerUploadContext(
   if (value.can_upload_more) {
     if (
       !isPositiveSafeInteger(value.next_file_sequence) ||
-      (!photoLifecycle && value.next_file_sequence > value.maximum_files) ||
+      (!photoLifecycle && !documentLifecycle && value.next_file_sequence > value.maximum_files) ||
       fileSequences.has(value.next_file_sequence) ||
       typeof value.next_storage_object_name !== 'string' ||
       value.next_storage_object_name.trim().length === 0
@@ -406,6 +420,7 @@ export function parseRegisteredCustomerUploadContext(
 
   return {
     ...(photoLifecycle ? { photo_lifecycle_version: 1 as const } : {}),
+    ...(documentLifecycle ? { document_lifecycle_version: 1 as const } : {}),
     submission_id: value.submission_id,
     branch_id: value.branch_id,
     service_code: value.service_code,

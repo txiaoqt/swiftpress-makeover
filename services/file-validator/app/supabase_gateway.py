@@ -9,6 +9,7 @@ from typing import Any
 from uuid import UUID
 
 from supabase import Client, ClientOptions, create_client
+from postgrest.exceptions import APIError
 
 from .models import CanonicalArtifactState, Completion, ValidationContext
 from .settings import Settings
@@ -18,6 +19,10 @@ from .managed_preview import managed_preview_matches
 
 class GatewayUnavailable(RuntimeError):
     """A trusted dependency did not produce a safe authoritative answer."""
+
+
+class WriterAdmissionBusy(GatewayUnavailable):
+    """Postgres explicitly rolled back a pre-write claim; no writer was acquired."""
 
 
 class PreviewState(StrEnum):
@@ -101,6 +106,8 @@ class SupabaseGateway:
             data = self._client.rpc("claim_managed_draft_write", {"p_attempt_id": str(attempt_id), "p_ticket": ticket}).execute().data
             return WriteAdmission.parse(data, attempt_id)
         except Exception as error:
+            if isinstance(error, APIError) and error.code in {"55P03", "57014"}:
+                raise WriterAdmissionBusy("Upload claim rolled back") from None
             raise GatewayUnavailable("Writer admission unavailable") from error
 
     def start_managed_write(self, admission: WriteAdmission) -> None:

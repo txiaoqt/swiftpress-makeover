@@ -11,10 +11,10 @@ SELECT ok(NOT has_function_privilege('anon','swiftpress_abandoned_drafts.registe
  AND NOT has_function_privilege('authenticated','swiftpress_abandoned_drafts.register_upload(uuid)','EXECUTE')
  AND NOT has_function_privilege('service_role','swiftpress_abandoned_drafts.register_upload(uuid)','EXECUTE'),
  'private registration cannot be called directly by application roles');
-SELECT ok((SELECT prosrc LIKE '%s.service_code<>''photo_print'' AND v.logical_file_sequence>c.maximum_files%'
+SELECT ok((SELECT prosrc LIKE '%s.service_code NOT IN (''photo_print'',''bw_print'',''colored_print'',''book_binding'') AND v.logical_file_sequence>c.maximum_files%'
  AND prosrc LIKE '%f.submission_id=v.submission_id AND f.deleted_at IS NULL)>=c.maximum_files%'
  FROM pg_proc WHERE oid='swiftpress_abandoned_drafts.register_upload(uuid)'::regprocedure),
- 'Photo counts active capacity while other services retain their sequence boundary');
+ 'Photo and document services count active capacity; Tarpaulin retains its sequence boundary');
 SELECT ok((SELECT prosrc LIKE '%assert_upload_open(v.submission_id)%'
  AND prosrc LIKE '%assert_storage_receipt(p_attempt_id)%' AND prosrc LIKE '%assert_portal_registration(p_attempt_id)%'
  AND prosrc LIKE '%Stale logical file generation%' AND prosrc LIKE '%o.version::text IS DISTINCT FROM v.storage_version%'

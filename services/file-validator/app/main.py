@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import asyncio
 import secrets
 import threading
 import re
@@ -19,7 +20,7 @@ from .models import (
     ValidateTarpaulinRevisionRequest, ValidateTarpaulinRevisionResponse,
 )
 from .settings import Settings
-from .supabase_gateway import SupabaseGateway
+from .supabase_gateway import SupabaseGateway, WriterAdmissionBusy
 from .validator import FileValidator
 from .exclusive_writer import SingleRequestStorage, WriterUnavailable, execute_once
 
@@ -62,7 +63,16 @@ def create_app(
         if not re.fullmatch(r"Bearer [0-9a-f]{64}", authorization):
             raise HTTPException(status_code=401, detail="Upload admission required")
         try:
-            admission = await run_in_threadpool(configured_gateway.claim_managed_write, attempt_id, authorization[7:])
+            # Retry only an explicit DB rollback before claim acquisition. Lost
+            # acknowledgments and claimed/unknown writers must never be replayed.
+            for retry in range(3):
+                try:
+                    admission = await run_in_threadpool(configured_gateway.claim_managed_write, attempt_id, authorization[7:])
+                    break
+                except WriterAdmissionBusy:
+                    if retry == 2:
+                        raise
+                    await asyncio.sleep(0.1 * (retry + 1))
         except Exception as error:
             LOGGER.warning("Managed upload admission unavailable: %s", type(error).__name__)
             raise HTTPException(status_code=409, detail="Upload admission unavailable") from None

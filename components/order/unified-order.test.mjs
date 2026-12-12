@@ -31,7 +31,7 @@ test('empty Manual Photo retains its numbered configuration section without docu
   assert.match(html, /disabled=""[^>]*>Lock &amp; Proceed/)
 })
 
-test('automatic Photo waits for valid selection, clears successful progress and preserves legacy validation', async () => {
+test('explicit Photo Save validates selection, clears successful progress and preserves legacy validation', async () => {
   for (const unified of [false, true]) {
     const data = fixture('photo_print'), updates = []
     data.configuration.selected_option_code = null
@@ -50,7 +50,7 @@ test('automatic Photo waits for valid selection, clears successful progress and 
     let prevented = false
     findForm(tree).props.onSubmit({ preventDefault: () => { prevented = true } })
     assert.equal(prevented, true)
-    assert.equal(updates.some(value => typeof value === 'string' && value.includes('Choose an option')), !unified)
+    assert.equal(updates.some(value => typeof value === 'string' && value.includes('Choose an option')), true)
   }
   const data = fixture('photo_print'), updates = [], slots = [], refs = []
   let saved = 0, cursor = 0, refCursor = 0, transitions = 0, requests = 0
@@ -68,7 +68,7 @@ test('automatic Photo waits for valid selection, clears successful progress and 
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(requests, 1, 'inline pending guard rejects duplicate automatic submissions')
   assert.equal(transitions, 0, 'inline refresh must not be nested inside an additional form transition')
-  assert.ok(updates.some(value => typeof value === 'string' && value.includes('Calculating')))
+  assert.ok(updates.some(value => typeof value === 'string' && value.includes('Saving')))
   cursor = 0; refCursor = 0
   const completed = load('app/order/draft/[submissionId]/photo-print-setup.tsx').PhotoPrintSetup({ configuration: data.configuration, showPricing: false })
   assert.equal(saved, 1, 'accepted action refreshes exactly once')
@@ -705,7 +705,7 @@ test('Guest Photo binds inline reconciliation to the accepted selection and pres
       router: { push: path => pushes.push(path) },
       modules: {
         [resolve(root, 'components/order/unified-order-workflow.tsx')]: { useUnifiedOrder: () => context },
-        [resolve(root, 'app/guest/order/draft/[submissionId]/configuration/actions.ts')]: { saveGuestPhotoPrintConfiguration: async (id, input) => { calls.push({ id, input }); return mode === 'rejected' ? { status: 'error', message: 'Rejected' } : { status: 'success' } } },
+        [resolve(root, 'app/guest/order/draft/[submissionId]/configuration/actions.ts')]: { saveGuestPhotoPrintConfiguration: async (id, input) => { calls.push({ id, input }); return mode === 'rejected' ? { status: 'error', message: 'Rejected' } : { status: 'success', reviewPath:`/guest/order/draft/${data.configuration.submission_id}/review` } } },
       },
     })
     const form = load('app/guest/order/draft/[submissionId]/configuration/photo-print-form.tsx').GuestPhotoPrintForm({ configuration: data.configuration, showPricing: false })
@@ -714,7 +714,9 @@ test('Guest Photo binds inline reconciliation to the accepted selection and pres
     assert.equal(calls.length, mode === 'blocked' ? 0 : 1)
     if (calls.length) assert.equal(calls[0].input.quantity, 3)
     assert.deepEqual(saved, mode === 'inline' ? [request] : [])
-    assert.deepEqual(feedback, mode === 'blocked' ? [] : mode === 'rejected' ? ['', 'Rejected'] : [''])
+    if(mode==='blocked')assert.deepEqual(feedback,[])
+    else if(mode==='rejected')assert.equal(feedback.at(-1),'Rejected')
+    else assert.equal(feedback.at(-1),'')
     assert.deepEqual(pushes, mode === 'standalone' ? [`/guest/order/draft/${data.configuration.submission_id}/review`] : [])
   }
 })

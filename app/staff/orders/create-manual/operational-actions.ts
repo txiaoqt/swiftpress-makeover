@@ -1,4 +1,5 @@
 'use server'
+import { parsePhotoConfiguration } from '../../../../lib/order/registered-customer-photo-print'
 import { manualAnalysisComplete } from '../../../../lib/staff/manual-workflow'
 
 import { unstable_rethrow } from 'next/navigation'
@@ -62,10 +63,15 @@ export async function saveManualConfigurationAction(id:string,configuration:Reco
     const c:Record<string,unknown>={}
     for(const key of keys)if(Object.hasOwn(configuration,key))c[key]=configuration[key]
     if(c.finishing_code==='lamination')throw new Error('Lamination is no longer available.')
-    await manualRpc('set_manual_service_configuration',{p_submission_id:id,p_configuration:c})
+    if(typeof configuration.expectedRevision==='string'){
+      const saved=await manualRpc('manual_photo_preferences',{p_submission_id:id,p_preferences:{mode:c.mode,option_code:c.option_code,material:c.material,quantity:c.quantity,add_ons:c.add_ons,name_to_display:c.name_to_display},p_expected_revision:configuration.expectedRevision})
+      const parsed=parsePhotoConfiguration(saved)
+      if(!parsed||parsed.submission_id!==id||parsed.photo_preferences_version!==1)throw new Error('Photo preferences could not be verified.')
+      return null // Photo quotation completes separately once current validation is ready.
+    }else await manualRpc('set_manual_service_configuration',{p_submission_id:id,p_configuration:c})
     const files=await readManualFiles(id)
     const {draft}=await getManualDraft(id)
-    if(draft?.serviceCode!=='photo_print'&&!manualAnalysisComplete(files))return null
+    if(draft?.serviceCode==='photo_print'?!files.length||files.some(file=>file.validationStatus!=='valid'):!manualAnalysisComplete(files))return null
     return manualCost(id,'calculate')
   })
 }
@@ -87,7 +93,15 @@ export async function confirmManualPaymentAction(id:string,requestId:string,meth
 export async function closeManualDraftAction(id:string,requestId:string) {
   return staff(async()=>{
     if(!isManualDraftId(id)||!isManualDraftId(requestId))throw new Error('Invalid explicit closure request.')
-    const r=await manualRpc('close_unpaid_manual_submission',{p_submission_id:id,p_request_id:requestId})
+    let r:unknown
+    try { r=await manualRpc('close_unpaid_manual_submission',{p_submission_id:id,p_request_id:requestId}) }
+    catch(error) {
+      // A lost response or another authorized tab may already have closed it.
+      // Reconcile through the branch-scoped reader; never replay with a new ID.
+      const {draft}=await getManualDraft(id)
+      if(draft?.status==='expired')return {closedAt:null}
+      throw error
+    }
     if(!manualRecord(r)||r.submission_id!==id||r.status!=='expired'||r.reason!=='abandoned'||typeof r.closed_at!=='string'||!Number.isFinite(Date.parse(r.closed_at)))throw new Error('Terminal outcome is uncertain. Refresh this draft before retrying.')
     return {closedAt:r.closed_at}
   })

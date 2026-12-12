@@ -1,3 +1,4 @@
+import { readPhotoPreferences } from '../order/photo-preferences'
 import 'server-only'
 
 import { requireBranchAdmin } from '../auth/branch-admin'
@@ -75,8 +76,14 @@ export async function readManualConfiguration(submissionId: string): Promise<Man
   if (!draft) throw new Error('Manual draft unavailable.')
   if (draft.configurationLockedAt) throw new Error('The quotation is locked. Return to Payment to continue.')
   const files=await readManualFiles(submissionId)
-  if (!manualFilesValidated(files)) throw new Error('Complete file validation before configuring this order.')
-  const data=await manualRpc('get_manual_service_configuration',{p_submission_id:submissionId})
+  if (draft.serviceCode!=='photo_print'&&!manualFilesValidated(files)) throw new Error('Complete file validation before configuring this order.')
+  let data:unknown
+  if(draft.serviceCode==='photo_print'){
+    const {supabase}=await requireBranchAdmin()
+    const result=await readPhotoPreferences({rpc:(name,args)=>name==='get_manual_service_configuration'?readWithRecovery(name,()=>supabase.rpc(name,args)):supabase.rpc(name,args)},'manual',{p_submission_id:submissionId})
+    if(result.error)throw new Error('Photo preferences could not be loaded. Retry without uploading again.')
+    data=result.data
+  }else data=await manualRpc('get_manual_service_configuration',{p_submission_id:submissionId})
   const parsed=draft.serviceCode==='bw_print'?parseBwPrintConfiguration(data):draft.serviceCode==='colored_print'?parseColoredPrintConfiguration(data):draft.serviceCode==='book_binding'?parseRegisteredCustomerBookBindingConfiguration(data):parsePhotoConfiguration(data)
   if (!parsed || parsed.submission_id!==submissionId) throw new Error('Invalid Manual service configuration contract.')
   return parsed

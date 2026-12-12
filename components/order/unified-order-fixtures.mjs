@@ -35,6 +35,7 @@ export function fixtureLoader(data, overrides = {}) {
     calls.push(name)
     if (['registered_document_preferences','guest_document_preferences','manual_document_preferences'].includes(name)) return overrides.pendingPreferences ?? { data: null, error: { code: 'PGRST202' } }
     if (overrides.rpc) { const result = overrides.rpc(name); if (result !== undefined) return result }
+    if (['registered_photo_preferences','guest_photo_preferences','manual_photo_preferences'].includes(name)) return {data:null,error:{code:'PGRST202'}}
     if (name.includes('upload_context')) return { data: data.context, error: null }
     if (name.includes('canonical_preview_artifact')) return { data: { ready: true }, error: null }
     if (name === 'get_registered_customer_file_analysis_status') return { data: { submission_id: id(1), files: data.analysis.files.map(file => ({ file_id: file.file_id, analysis: file.analysis && { status: file.analysis.status } })) }, error: null }
@@ -53,8 +54,9 @@ export function fixtureLoader(data, overrides = {}) {
     const loaded = { exports: {} }; cache.set(file, loaded)
     const source = readFileSync(file, 'utf8')
     const requireModule = specifier => {
+      if (specifier === 'react' && overrides.react && file.endsWith('photo-preferences-form.tsx')) return {...overrides.react,useLayoutEffect:overrides.react.useLayoutEffect===React.useLayoutEffect?()=>{}:overrides.react.useLayoutEffect}
       if (specifier === 'react' && overrides.react && file.endsWith('configuration-save-state.tsx')) return { ...overrides.react, useContext: () => ({ saved: false, revision: '' }), useRef: overrides.react.useRef !== React.useRef ? overrides.react.useRef : initial => ({ current: initial }), useEffect() {}, useLayoutEffect() {} }
-      if (specifier === 'react' && overrides.react && file.endsWith(overrides.reactFile ?? 'unified-order-workflow.tsx')) return overrides.react
+      if (specifier === 'react' && overrides.react && (file.endsWith(overrides.reactFile ?? 'unified-order-workflow.tsx') || (['photo-print-setup.tsx','photo-print-form.tsx'].includes(overrides.reactFile) && file.endsWith('photo-preferences-form.tsx')))) return overrides.react
       if (specifier === 'next/navigation') return { useRouter: () => overrides.router ?? { refresh() {}, replace() {}, push() {} }, usePathname: () => overrides.pathname ?? '/order/draft/fixture', notFound: () => { throw new Error('NOT_FOUND') }, redirect: path => { throw new Error('REDIRECT:' + path) } }
       if (specifier === 'next/font/google') return { Inter: () => ({ className: 'fixture-inter' }) }
       if (specifier === 'next/link') return { __esModule: true, default: ({ children, ...props }) => { const safe = { ...props }; delete safe.prefetch; return React.createElement('a', safe, children) } }
@@ -75,6 +77,9 @@ export function fixtureLoader(data, overrides = {}) {
       return load(target)
     }
     new Function('exports', 'require', 'module', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText)(loaded.exports, requireModule, loaded)
+    if(overrides.react&&/photo-print-(setup|form)\.tsx$/.test(file))for(const key of Object.keys(loaded.exports)){
+      const component=loaded.exports[key];loaded.exports[key]=props=>{const element=component(props);return typeof element?.type==='function'?element.type(element.props):element}
+    }
     return loaded.exports
   }
   return { load, calls }

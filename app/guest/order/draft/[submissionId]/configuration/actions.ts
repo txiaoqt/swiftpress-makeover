@@ -72,11 +72,12 @@ async function mutateGuestColoredPrintConfiguration(submissionId:string,formData
   const cost=await admin.rpc('calculate_guest_colored_print_cost',args);if(cost.error?.code==='28000')return {status:'session-ended',message:''};if(analysisPending(cost.error))return {status:'accepted',message:''};if(cost.error||!parseColoredCostPreview(cost.data))return{status:'error',message:'Preferences were saved, but the trusted cost could not be calculated.'};return {status:'accepted',message:''}
 }
 
-export async function saveGuestPhotoPrintConfiguration(submissionId:string,input:{mode:PhotoMode;optionCode:string;material:PhotoMaterial|null;quantity:number;addOns:PhotoAddOnCode[];nameToDisplay:string|null}){
+export async function saveGuestPhotoPrintConfiguration(submissionId:string,input:{expectedRevision?:string;mode:PhotoMode;optionCode:string;material:PhotoMaterial|null;quantity:number;addOns:PhotoAddOnCode[];nameToDisplay:string|null}){
   if(!uuid.test(submissionId)||!['package','loose_print'].includes(input.mode)||!Number.isSafeInteger(input.quantity)||input.quantity<1||!isValidPhotoAddOnSelection(input.addOns))return{status:'error' as const,message:'Review the Photo Print preferences and try again.'}
   const credentials=await readGuestCredentials();if(!credentials)redirect('/guest/session-ended');const admin=createAdminClient();const args={p_session_id:credentials.sessionId,p_access_token:credentials.token,p_submission_id:submissionId}
-  const saved=await admin.rpc('set_guest_photo_print_configuration',{...args,p_mode:input.mode,p_option_code:input.optionCode,p_material:input.material,p_quantity:input.quantity,p_add_ons:input.addOns,p_name_to_display:input.nameToDisplay})
-  if(saved.error?.code==='28000')redirect('/guest/session-ended');if(saved.error||!parsePhotoConfiguration(saved.data))return{status:'error' as const,message:'Photo Print preferences could not be saved.'}
+  const saved=await admin.rpc(input.expectedRevision?'guest_photo_preferences':'set_guest_photo_print_configuration',input.expectedRevision?{...args,p_expected_revision:input.expectedRevision,p_preferences:{mode:input.mode,option_code:input.optionCode,material:input.material,quantity:input.quantity,add_ons:input.addOns,name_to_display:input.nameToDisplay}}:{...args,p_mode:input.mode,p_option_code:input.optionCode,p_material:input.material,p_quantity:input.quantity,p_add_ons:input.addOns,p_name_to_display:input.nameToDisplay})
+  if(saved.error?.code==='28000')redirect('/guest/session-ended');if(saved.error||!parsePhotoConfiguration(saved.data)||parsePhotoConfiguration(saved.data)?.submission_id!==submissionId||(input.expectedRevision&&parsePhotoConfiguration(saved.data)?.photo_preferences_version!==1))return{status:'error' as const,message:saved.error?.code==='PT409'?'Photo preferences changed in another tab. Reload this draft before saving again.':'Photo Print preferences could not be saved.'}
+  if(input.expectedRevision||parsePhotoConfiguration(saved.data)?.file?.validation_status!=='valid')return{status:'success' as const,reviewPath:`/guest/order/draft/${submissionId}/review`}
   const cost=await admin.rpc('calculate_guest_photo_print_cost',args);if(cost.error?.code==='28000')redirect('/guest/session-ended');if(cost.error||!parsePhotoCostPreview(cost.data))return{status:'error' as const,message:'Preferences were saved, but the trusted cost could not be calculated.'};return{status:'success' as const,reviewPath:`/guest/order/draft/${submissionId}/review`}
 }
 
@@ -147,4 +148,14 @@ export async function completeGuestDocumentQuote(submissionId:string,service:str
   if(result.error)return false
   const quote=service==='bw_print'?parseBwCostPreview(result.data):service==='colored_print'?parseColoredCostPreview(result.data):parseBookBindingCostPreview(result.data)
   return !!quote&&quote.submission_id===submissionId&&quote.service.code===service
+}
+
+export async function completeGuestPhotoQuote(id:string):Promise<boolean>{
+  if(!uuid.test(id))return false
+  const credentials=await readGuestCredentials();if(!credentials)return false
+  const admin=createAdminClient(),args={p_submission_id:id,p_session_id:credentials.sessionId,p_access_token:credentials.token}
+  const r=await admin.rpc('get_guest_photo_print_configuration',args),c=!r.error&&parsePhotoConfiguration(r.data)
+  if(!c||!c.selected_option_code||c.file?.validation_status!=='valid')return false
+  const result=await admin.rpc('calculate_guest_photo_print_cost',args)
+  return !result.error&&!!parsePhotoCostPreview(result.data)
 }

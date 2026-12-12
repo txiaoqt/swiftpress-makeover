@@ -93,6 +93,7 @@ export function GuestFileUpload({
   const [settledUploadRecovery, setSettledUploadRecovery] = useState<string | null>(null)
   const [failedUploadRecovery, setFailedUploadRecovery] = useState<string | null>(null)
   const uploadRecoveryPending = uploadRecoveryKey !== null && settledUploadRecovery !== uploadRecoveryKey
+  const uploadReconciliationBlocked = uploadRecoveryPending || (uploadRecoveryKey !== null && failedUploadRecovery === uploadRecoveryKey)
 
   async function cancelManagedAttempt(attemptId: string) {
     try {
@@ -142,14 +143,14 @@ export function GuestFileUpload({
           router.refresh()
         }
       } catch { if (!controller.signal.aborted) { setMessage('Checking is temporarily unavailable. Use Retry checking.'); setMessageTone('error') } }
-      finally { processing.current = false; if (!controller.signal.aborted) { setProcessingFileId(null); timer = setTimeout(retryNext, 5000) } }
+      finally { processing.current = false; setProcessingFileId(current => current === id ? null : current); if (!controller.signal.aborted) timer = setTimeout(retryNext, 5000) }
     }
     timer = setTimeout(retryNext, 3000)
     return () => { controller.abort(); clearTimeout(timer) }
   }, [pendingIds, busy, context.submission_id, router])
 
   const proceedToAnalysis = useCallback(async () => {
-    if (analysisInFlight.current || analysisBusy || busy || !canProceedToAnalysis || removalBlocks) return
+    if (analysisInFlight.current || analysisBusy || busy || uploadReconciliationBlocked || !canProceedToAnalysis || removalBlocks) return
     const scope = analysisScope.current
     const isCurrent = () => scope.active && analysisScope.current === scope
     const isCompleted = () => latestAnalysisState.current === 'completed'
@@ -210,7 +211,7 @@ export function GuestFileUpload({
       setMessageTone('error')
       setAnalysisBusy(false)
     } finally { if (isCurrent()) analysisInFlight.current = false }
-  }, [analysisBusy, busy, canProceedToAnalysis, removalBlocks, context.submission_id, router])
+  }, [analysisBusy, busy, uploadReconciliationBlocked, canProceedToAnalysis, removalBlocks, context.submission_id, router])
 
 
   useEffect(() => {
@@ -247,7 +248,7 @@ export function GuestFileUpload({
       onState: (state) => {
         latestAnalysisState.current = state
         setAnalysisState(state)
-        if (unified && state === 'idle' && canProceedToAnalysis && !processing.current && !busy && !analysisBusy && !analysisInFlight.current && !removalBlocks) {
+        if (unified && state === 'idle' && canProceedToAnalysis && !uploadReconciliationBlocked && !processing.current && !busy && !analysisBusy && !analysisInFlight.current && !removalBlocks) {
           const key = unifiedAnalysisAttemptKey('guest', context.submission_id, serviceCode, unifiedFileSetKey(context.files))
           if (autoAttempt.current !== key) {
             autoAttempt.current = key
@@ -293,14 +294,16 @@ export function GuestFileUpload({
     })
     observer.start()
     return () => observer.stop()
-  }, [analysisCycle, canProceedToAnalysis, context.submission_id, context.files, removalBlocks, router, serviceCode, unified, busy, analysisBusy, proceedToAnalysis])
+  // An idle observation can finish while upload recovery owns processing.current.
+  // Re-observe when that work settles, even if the file identities did not change.
+  }, [analysisCycle, canProceedToAnalysis, context.submission_id, context.files, removalBlocks, router, serviceCode, unified, busy, analysisBusy, proceedToAnalysis, uploadReconciliationBlocked, processingFileId])
 
   const recoveryExhausted = useAnalysisDispatchRecovery(context.submission_id,
     ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) &&
     (analysisState === 'queued' || analysisState === 'processing' ||
       (unified && analysisState === 'idle' && canProceedToAnalysis)) && !removalBlocks,
     analysisCycle, recoverGuestAnalysis, () => router.refresh(), unifiedFileSetKey(context.files),
-    ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) && context.files.length > 0)
+    ['bw_print', 'colored_print', 'book_binding'].includes(serviceCode) && context.files.length > 0 && !uploadReconciliationBlocked)
 
   async function retry(fileId: string) {
     if (busy || processing.current) return

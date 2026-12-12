@@ -24,6 +24,8 @@ export type PhotoOption = {
 export type PhotoConfiguration = {
   submission_id: string
   service_code: 'photo_print'
+  photo_preferences_version?: 1
+  preferences_revision?: string
   selected_option_code: string | null
   selected_material: PhotoMaterial | null
   quantity: number
@@ -141,6 +143,8 @@ export function parsePhotoConfiguration(value: unknown): PhotoConfiguration | nu
       (value.name_to_display !== null && typeof value.name_to_display !== 'string') || !Array.isArray(value.options)) return null
   const options = value.options.map(parseOption)
   if (options.some((option) => option === null)) return null
+  if ((value.photo_preferences_version !== undefined || value.preferences_revision !== undefined) &&
+      (value.photo_preferences_version !== 1 || typeof value.preferences_revision !== 'string' || !/^[0-9a-f]{32}$/.test(value.preferences_revision))) return null
   let file: PhotoConfiguration['file'] = null
   if (value.file !== null) {
     if (!isRecord(value.file) || typeof value.file.id !== 'string' || !uuidPattern.test(value.file.id) ||
@@ -155,6 +159,7 @@ export function parsePhotoConfiguration(value: unknown): PhotoConfiguration | nu
     quantity: Number(value.quantity), selected_add_ons: value.selected_add_ons as PhotoAddOnCode[],
     name_to_display: value.name_to_display as string | null,
     options: options as PhotoOption[], file,
+    ...(value.photo_preferences_version === 1 ? { photo_preferences_version: 1 as const, preferences_revision: value.preferences_revision as string } : {}),
   }
 }
 

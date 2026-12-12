@@ -1,8 +1,11 @@
+import { readPhotoPreferences } from '../../../../../lib/order/photo-preferences'
+import { ActiveOrderExit } from '../../../../../components/order/active-order-exit'
+import { cancelGuestActiveOrderAction } from './cancel-actions'
 import { PendingDocumentPreferences } from '../../../../../components/order/pending-document-preferences'
 import { readPendingDocumentPreferences } from '../../../../../lib/order/pending-document-preferences'
 import { readDocumentFinishingOptions } from '../../../../../lib/order/document-finishing-options'
 import { DocumentQuoteCompletion } from '../../../../../components/order/document-quote-completion'
-import { completeGuestDocumentQuote } from './configuration/actions'
+import { completeGuestPhotoQuote, completeGuestDocumentQuote } from './configuration/actions'
 import { readWithRecovery } from '../../../../../lib/backend/read-recovery'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
@@ -73,14 +76,9 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
   const photoReady = (photoLifecycle || uploadContext.pending_removals.length === 0) && submission.service_code === 'photo_print' && uploadContext.files.length === 1 && uploadContext.files[0].validation_status === 'valid'
   const documentService = ['bw_print', 'colored_print', 'book_binding'].includes(String(submission.service_code))
   const validatedDocuments = documentService && uploadContext.files.length > 0 && uploadContext.files.every((file) => file.validation_status === 'valid')
-  const canonicalResults = validatedDocuments
-    ? await Promise.all(uploadContext.files.map((file) => admin.rpc('get_guest_canonical_preview_artifact', {
-      p_session_id: credentials.sessionId,
-      p_access_token: credentials.token,
-      p_file_id: file.id,
-    })))
-    : []
-  const analysisReady = uploadContext.pending_removals.length === 0 && validatedDocuments && canonicalResults.every((result) => !result.error && result.data)
+  // This is a presentation eligibility hint. The admission action verifies
+  // canonical artifacts authoritatively, avoiding a stale page-level read gate.
+  const analysisReady = uploadContext.pending_removals.length === 0 && validatedDocuments
 
 
   const service = String(submission.service_code) as 'bw_print' | 'colored_print' | 'book_binding' | 'photo_print'
@@ -97,7 +95,7 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
   let quote = null
   let currentConfiguration: unknown = null
   configurationRead: if (ready || service === 'photo_print') {
-    let result = await admin.rpc(`get_guest_${service}_${documentService ? 'preferences' : 'configuration'}`, args)
+    let result = service === 'photo_print' ? await readPhotoPreferences(admin, 'guest', args) : await admin.rpc(`get_guest_${service}_${documentService ? 'preferences' : 'configuration'}`, args)
     if (documentService && ['PGRST202','42883'].includes(result.error?.code ?? '')) result = await admin.rpc(`get_guest_${service}_configuration`, args)
     if (result.error?.code === '28000') redirect('/guest/session-ended')
     // A later protected read can observe an additional file before its AFA completes.
@@ -179,15 +177,17 @@ export default async function GuestDraftPage({ params }: { params: Promise<{ sub
     <header className="mb-6 text-center"><p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-600">{title}</p><h1 id="guest-draft-heading" className="mt-1.5 text-[27px] font-bold tracking-tight text-[#19285f] sm:text-[34px]">Order Setup</h1><p className="mt-1.5 text-[15px] leading-6 text-slate-600">Add your files and choose your printing options.</p></header>
     <section className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm" aria-label="Printing branch"><div><p className="text-[11px] font-bold uppercase tracking-[0.13em] text-slate-500">Printing branch</p><p className="mt-1 font-bold text-[#19285f]">{guestBranch.name}</p><p className="mt-1 text-sm text-slate-600">Fixed to this Guest QR session</p></div><span className="shrink-0 rounded-full bg-[#eaf0ff] px-3 py-1.5 text-xs font-bold text-[#315fdc]">Fixed branch</span></section>
     {documentService && completed && form && !quote && !!(currentConfiguration as { paper_size?: string } | null)?.paper_size ? <DocumentQuoteCompletion scope={JSON.stringify([submissionId,currentConfiguration,overview])} complete={completeGuestDocumentQuote.bind(null,submissionId,service)} /> : null}
+      {service==='photo_print'&&photoReady&&photoConfiguration?.selected_option_code&&!quote?<DocumentQuoteCompletion scope={JSON.stringify([submissionId,photoConfiguration])} complete={completeGuestPhotoQuote.bind(null,submissionId)}/>:null}
       <UnifiedOrderWorkflow key={`${submissionId}:${service}`} revision={randomUUID()} hasSavedConfiguration={documentService ? !!(currentConfiguration as { paper_size?: string } | null)?.paper_size : !!quote} documentScope={documentService ? { role: 'guest', submissionId, service } : undefined} photo={photoAuthority}>
       <GuestFileUpload key={documentService ? unifiedFileSetKey(uploadContext.files) : submissionId} context={uploadContext} unified exclusiveUploads={process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true'} serviceCode={service} canProceedToAnalysis={analysisReady} photoReady={photoReady} cancelAction={null} />
       {deferredConfiguration ? <UnifiedDraftReadRecovery /> : quotationUnavailable ? <UnifiedDraftReadRecovery reason="quotation" /> : null}
-      {form ? <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={service === 'photo_print' ? 'photo' : ready ? 'ready' : 'pending'} explicitSave={documentService}><div className="[&_section]:mt-0 [&_section]:border-0 [&_section]:p-0 [&_section]:shadow-none [&_form]:mt-0">{form}</div></UnifiedAutoConfiguration></UnifiedOrderSection> : <PendingDocumentPreferences actor="guest" id={submissionId} service={service} contract={pendingPreferences} finishingAvailability={finishingAvailability} />}
+      {form ? <UnifiedOrderSection step={2} title={service === 'photo_print' ? 'Photo Print Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={service === 'photo_print' ? 'photo' : ready ? 'ready' : 'pending'} explicitSave={documentService || service === 'photo_print'}><div className="[&_section]:mt-0 [&_section]:border-0 [&_section]:p-0 [&_section]:shadow-none [&_form]:mt-0">{form}</div></UnifiedAutoConfiguration></UnifiedOrderSection> : <PendingDocumentPreferences actor="guest" id={submissionId} service={service} contract={pendingPreferences} finishingAvailability={finishingAvailability} />}
       {ready && documentService ? <details className="mt-[18px] rounded-xl border border-slate-200 bg-white p-4"><summary className="order-disclosure min-h-11 cursor-pointer font-semibold text-[#19285f]">Preview your print-ready files</summary><GuestCanonicalPreview files={uploadContext.files} /></details> : null}
       <UnifiedOrderCost payable={ready && !!quote} submissionId={submissionId} service={service} action={<UnifiedGuestProceed submissionId={submissionId} service={service} />}>
         {quote && <>{pageCosts.state === 'consolidated' ? <CustomerPageCostTable costs={pageCosts} /> : <div className="overflow-x-auto"><table className="w-full text-left text-xs sm:text-sm"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody className="divide-y divide-slate-200">{quote.cost_items.map(item => <tr key={item.id}><td className="break-words p-3 font-medium text-[#19285f]">{item.description}</td><td className="p-3 text-right">{item.quantity}</td><td className="p-3 text-right font-bold text-[#19285f]">{formatPhp(item.line_amount)}</td></tr>)}</tbody></table></div>}<div className="mt-5 flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>{formatPhp(quote.total_amount)}</span></div></>}
       </UnifiedOrderCost>
-      <div className="mx-auto mt-3 max-w-[540px]">{!photoLifecycle && uploadContext.pending_removals.length > 0 ? <span aria-disabled="true" className="flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-xl border border-slate-300 bg-slate-100 px-5 py-3 text-sm font-semibold text-slate-500">Choose another service</span> : <Link href="/guest/order/new" className="flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 outline-none transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Choose another service</Link>}</div>
+      <div className="mx-auto mt-3 max-w-[540px]"><ActiveOrderExit submissionId={submissionId} kind="cancel" label="Cancel order" destination="/guest/session-ended" cancelAction={cancelGuestActiveOrderAction} className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-600" /></div>
+
     </UnifiedOrderWorkflow>
   </div></main>
 }

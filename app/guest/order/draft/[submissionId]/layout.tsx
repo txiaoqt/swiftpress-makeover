@@ -1,3 +1,4 @@
+import { GuestLayoutExit } from '../../../../../components/order/guest-layout-exit'
 import { openOrderSessionWithContentionRecovery } from '../../../../../lib/order/open-order-session'
 import { ActiveOrderExit } from '../../../../../components/order/active-order-exit'
 import { cancelGuestActiveOrderAction } from './cancel-actions'
@@ -25,5 +26,5 @@ export default async function GuestDraftLayout({ children, params }: {
   if (result.data === 'closed') redirect('/guest/session-ended')
   if (result.data !== 'active') throw new Error('Your ordering session could not be verified. Please retry.')
   return <RegisteredDraftParticipation submissionId={submissionId}
-    endpoint="/guest/api/order/draft-participation">{children}<div className="mx-auto max-w-5xl px-4 pb-8"><ActiveOrderExit submissionId={submissionId} kind="cancel" label="Cancel order" destination="/guest/session-ended" cancelAction={cancelGuestActiveOrderAction} className="min-h-11 rounded-lg border border-red-700 px-4 py-2 font-semibold text-red-700" /></div></RegisteredDraftParticipation>
+    endpoint="/guest/api/order/draft-participation">{children}<GuestLayoutExit><div id="guest-draft-cancel" className="mx-auto max-w-[540px] px-4 pb-8"><ActiveOrderExit submissionId={submissionId} kind="cancel" label="Cancel order" destination="/guest/session-ended" cancelAction={cancelGuestActiveOrderAction} className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-600" /></div></GuestLayoutExit></RegisteredDraftParticipation>
 }

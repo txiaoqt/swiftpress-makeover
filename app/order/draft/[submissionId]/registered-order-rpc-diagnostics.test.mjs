@@ -51,6 +51,8 @@ function loadReviewAction(rpcResult, parseResult) {
     if (specifier.endsWith('/lib/order/registered-customer-colored-print')) {
       return { parseColoredCostPreview: () => parseResult }
     }
+    if (specifier.endsWith('/lib/order/registered-customer-tarpaulin')) return {parseTarpaulinCost:()=>parseResult}
+    if (specifier.endsWith('/lib/order/registered-customer-photo-print')) return {parsePhotoCostPreview:()=>parseResult}
     if (specifier.endsWith('/lib/order/registered-customer-submission')) {
       return {
         normalizeRegisteredCustomerSubmissionId: (value) => value === submissionId ? value : null,
@@ -72,6 +74,9 @@ function loadPaymentAction(rpcResult) {
       return { createPayMongoCheckout: async () => { throw new Error('PayMongo must not be reached') } }
     }
     if (specifier.endsWith('/lib/supabase/config')) return { getSiteUrl: () => 'https://example.test' }
+    if (specifier.endsWith('/lib/payments/customer-checkout')) return {customerCheckoutOpen:async()=>true,createCustomerCheckout:async()=>{throw new Error('Checkout must not be reached')}}
+    if (specifier.endsWith('/lib/payments/mr08-financial-reader')) return {readFinancialState:async()=>null}
+    if (specifier.endsWith('/lib/payments/mr08-financial-state')) return {parseFinancialState:()=>null}
     if (specifier.endsWith('/lib/order/registered-customer-submission')) {
       return {
         normalizeRegisteredCustomerSubmissionId: (value) => value === submissionId ? value : null,
@@ -90,7 +95,8 @@ function loadWebhookRoute(rpcResult) {
     if (specifier.endsWith('/lib/payments/paymongo')) {
       return {
         verifyPayMongoWebhookSignature: () => true,
-        parsePayMongoPaidEvent: () => ({
+        isPayMongoPaidNotification:()=>true,
+        parsePayMongoPaidEvents: () => [{
           paymentId: submissionId,
           checkoutSessionId: 'cs_test',
           providerPaymentId: 'pay_test',
@@ -98,7 +104,7 @@ function loadWebhookRoute(rpcResult) {
           paidAt: '2026-09-03T00:00:00.000Z',
           eventId: 'evt_test',
           livemode: false,
-        }),
+        }],
       }
     }
     if (specifier.endsWith('/lib/supabase/admin')) return { createAdminClient: () => admin }
@@ -275,7 +281,7 @@ test('webhook finalizer RPC error is sanitized and retains the HTTP 500 contract
   assert.equal(response.status, 500)
   assert.deepEqual(await response.json(), { received: false })
   assertOnlyApprovedKeys(diagnostic, false)
-  assert.equal(diagnostic.rpc, 'confirm_registered_customer_paymongo_payment')
+  assert.equal(diagnostic.rpc, 'confirm_paymongo_payment')
   assert.equal(diagnostic.stage, 'rpc_error')
   assert.equal(diagnostic.code, '57014')
   assert.equal(JSON.stringify(diagnostic).includes(sensitiveUuid), false)

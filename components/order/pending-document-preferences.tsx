@@ -1,14 +1,14 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { savePendingDocumentPreferences } from '../../app/order/document-preferences-actions'
 import { preferenceSelection, preferenceSelectionKey, validPreferenceSelection, type PendingDocumentPreferences as Contract } from '../../lib/order/pending-document-preferences'
 import type { UnifiedPreferences } from '../../lib/order/unified-order-state'
 import type { FinishingAvailability } from '../../lib/order/finishing-semantics'
 import { UnifiedPendingPreferences, useUnifiedOrder } from './unified-order-workflow'
 
-export function PendingDocumentPreferences({ actor, id, service, contract, finishingAvailability, staged, onStage, onSaved, disabled = false }: {
-  actor: 'registered' | 'guest' | 'manual'; id: string; service: string; contract: Contract | null
+export function PendingDocumentPreferences({ actor, id, service, contract, finishingAvailability, staged, onStage, onSaved, disabled = false, feedback }: {
+  feedback?: ReactNode; actor: 'registered' | 'guest' | 'manual'; id: string; service: string; contract: Contract | null
   finishingAvailability?: FinishingAvailability[] | null; staged?: UnifiedPreferences
   onStage?: (next: UnifiedPreferences) => void; onSaved?: () => void; disabled?: boolean
 }) {
@@ -37,7 +37,7 @@ export function PendingDocumentPreferences({ actor, id, service, contract, finis
   }
   return <UnifiedPendingPreferences service={service} staged={preferences} onStage={onStage} disabled={disabled || pending}
     finishingAvailability={baseline?.finishing_availability ?? finishingAvailability}
-    footer={<div className="sm:col-span-2">{message && <p role="alert" className="mb-3 text-sm text-red-800">{message}</p>}
+    footer={<div className="sm:col-span-2">{feedback}{message && <p role="alert" className="mb-3 text-sm text-red-800">{message}</p>}
       <button type="button" onClick={save} disabled={!baseline || pending || disabled || workflow?.preferencesReady === false || !needsSave || !validPreferenceSelection(service, preferences)}
         className="min-h-11 w-full rounded-lg border border-[#4774f6] bg-white px-5 font-semibold text-[#315fdc] focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 sm:w-1/2">{pending ? 'Saving…' : 'Save'}</button></div>} />
 }

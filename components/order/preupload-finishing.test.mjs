@@ -84,7 +84,7 @@ test('Manual early edits invalidate pending quotes; hydration and retained selec
  new Function('exports','preferenceGeneration','setConfigurationDirty','setCostRead','initialCost','stateKey','retained',code)(exports,generation,x=>edits.push(x),x=>costs.push(x),null,'files-A',{stage:x=>staged.push(x)})
  exports.stagePreferences({finishingCode:'folder_long',finishingQuantity:'3'})
  assert.equal(generation.current,8);assert.deepEqual(edits,[true]);assert.deepEqual(costs,[{source:null,value:null,fileKey:'files-A'}]);assert.equal(staged[0].finishingCode,'folder_long')
- const evaluate=new Function('retained','preferences',`const photo=false,analyzed=true,ready=true,config={configuration:{paper_size:'a4'}},locked=false,cost=null,configurationDirty=false,savedFileSet='A',fileSet='A';return Boolean(${condition})`)
+ const evaluate=new Function('retained','preferences',`const leaving=false,photo=false,analyzed=true,ready=true,config={configuration:{paper_size:'a4'}},locked=false,cost=null,configurationDirty=false,savedFileSet='A',fileSet='A';return Boolean(${condition})`)
  assert.equal(evaluate({ready:false},{}),false)
  assert.equal(evaluate({ready:true},{finishingCode:'folder_long'}),false)
  assert.equal(evaluate({ready:true},{}),true)

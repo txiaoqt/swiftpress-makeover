@@ -46,7 +46,11 @@ export async function runAbandonedDraftCoordinator() {
   try {
     if (process.env.SWIFTPRESS_ABANDONED_DRAFT_MAINTENANCE_ENABLED === 'true') {
       const cancellation = await reconcileCustomerOrderCancellation(budget, executionBudget)
-      if (cancellation.status !== 'idle') return { ...cancellation, files: 0, objects: 0 }
+      // A recorded cancellation result may have left the payment protected and
+      // scheduled a retry. Continue independent maintenance if time remains.
+      if (cancellation.status === 'unavailable' || budget.aborted) {
+        return { ...cancellation, files: 0, objects: 0 }
+      }
     }
     async function runRetention() {
       const removal = removalPort()

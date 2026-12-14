@@ -5,9 +5,11 @@ on:
     branches:
       - fix/20261111-quick-replenishment-restore
       - database-architecture
+      - dev
   pull_request:
     branches:
       - database-architecture
+      - dev
 
 permissions:
   contents: read

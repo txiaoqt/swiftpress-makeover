@@ -173,7 +173,7 @@ const localActions = [...browserFiles].flatMap((file) =>
     JSON.stringify(name) + ':()=>import("@/' + file + '?rpc").then(m=>m.' + name + ')'
   )
 )
-// Keep the Next reference implementation separate from the SPA credential flow.
+// Password credentials go directly from the browser to Supabase Auth.
 localActions.push('"loginAction":()=>import("@/web/password-login.mjs").then(m=>m.loginAction)')
 console.log('Browser actions', localActions.length)
 const localIds = [...browserFiles].flatMap(browserNames).concat('loginAction')

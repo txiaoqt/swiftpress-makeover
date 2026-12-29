@@ -1,0 +1,8 @@
+.env*
+.edge/
+.next/
+qa-local-evidence/
+web/dist/
+pilot/dist/
+supabase/functions/*/generated.mjs
+services/

@@ -8,6 +8,8 @@
     "pilot": "npm run pilot:build && npm run pilot:serve",
     "dev": "node web/build.mjs --dev",
     "build": "node web/build.mjs",
+    "build:vercel": "node web/vercel-build.mjs",
+    "prepare:vercel": "node web/vercel-env.mjs",
     "start": "deno run --no-config --no-lock --env-file=.env.local --allow-net --allow-read=web/dist,.edge --allow-env web/start.mjs",
     "lint": "eslint",
     "preview": "npm run build && npm start",

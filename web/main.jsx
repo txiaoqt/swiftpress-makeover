@@ -5,6 +5,7 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { SessionChangeBoundary } from '@/components/session-change-boundary'
 import { ScreenCache } from '@/components/layout/screen-preview'
 import { render, withSiblingKey } from './direct'
+import { prepareDraftComponents } from './draft-components.mjs'
 import { clients, CustomerWorkspace, direct, GuestLayout, paths } from 'virtual:registry'
 import { action, cache, request, router } from './nav'
 import Link from './link'
@@ -115,7 +116,11 @@ function Screen({ shell, pattern }) {
           </GuestLayout>
         )
       }
-      return view.missing ? <main className='p-8'>Page not found.</main> : unpack(view.tree)
+      if (view.missing) return <main className='p-8'>Page not found.</main>
+      if (!shell && matchPath('/order/draft/:submissionId', pathname)) {
+        await prepareDraftComponents(view.tree, clients, components)
+      }
+      return unpack(view.tree)
     },
   }, cache)
   if (query.isError) {

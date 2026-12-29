@@ -136,7 +136,7 @@ test('participation route only classifies established lifecycle conflicts as 409
 
 test('configuration mutation failure and post-save preview failure remain distinct, without mutation retries', async () => {
   for (const service of ['bw_print', 'colored_print']) {
-    for (const mutationFails of [true, false]) {
+    for (const legacy of [false, true]) for (const mutationFails of [true, false]) {
       const calls = [], logs = []
       const path = 'app/order/draft/[submissionId]/configuration/actions.ts'
       const dependencies = {}
@@ -146,6 +146,10 @@ test('configuration mutation failure and post-save preview failure remain distin
         '../../../../../lib/auth/registered-customer': { requireRegisteredCustomer: async () => ({ supabase: {
           rpc: async name => {
             calls.push(name)
+            if (name === 'save_and_quote_customer_document') {
+              if (legacy) return failed('PGRST202')
+              return mutationFails ? failed('57014') : ok({ configuration: { valid: true }, pending: false, quote: null, pricing_error: '55000' })
+            }
             return name.startsWith('set_') && !mutationFails ? ok({ valid: true }) : failed('57014')
           },
         } }) },
@@ -167,8 +171,9 @@ test('configuration mutation failure and post-save preview failure remain distin
       })
       assert.equal(result.status, 'error')
       assert.equal(/were saved/.test(result.message), !mutationFails)
-      assert.equal(calls.filter(name => name.startsWith('set_')).length, 1)
-      assert.equal(calls.length, mutationFails ? 1 : 2)
+      assert.equal(calls[0], 'save_and_quote_customer_document')
+      assert.equal(calls.filter(name => name.startsWith('set_')).length, legacy ? 1 : 0)
+      assert.equal(calls.length, legacy ? (mutationFails ? 2 : 3) : 1)
       if (mutationFails) {
         assert.equal(logs[0].rpc, `set_registered_customer_${service}_configuration`)
         assert.deepEqual(logs[0].error, { code: '57014' })
@@ -243,4 +248,44 @@ test('unmount aborts pending participation and removes all callbacks', async () 
     await settle()
     assert.equal(harness.calls.length, 1)
   } finally { harness.restore() }
+})
+
+
+test('one customer RPC saves and quotes each service, including unfinished analysis', async () => {
+  const path = 'app/order/draft/[submissionId]/configuration/actions.ts'
+  for (const [service, action] of Object.entries({
+    bw_print: 'saveRegisteredCustomerBwPrintConfiguration',
+    colored_print: 'saveRegisteredCustomerColoredPrintConfiguration',
+    book_binding: 'saveRegisteredCustomerBookBindingConfiguration',
+  })) for (const pending of [false, true]) {
+    const calls = []
+    const configuration = { submission_id: sid, quantity: 2 }
+    const quote = { total_amount: 354 }
+    const mocks = {
+      requireRegisteredCustomer: async () => ({ supabase: { rpc: async (name, args) => {
+        calls.push([name, args])
+        return ok({ configuration, pending, quote: pending ? null : quote })
+      } } }),
+      normalizeRegisteredCustomerSubmissionId: value => value,
+      registeredCustomerReviewPath: () => '/review',
+      postgresIntegerMaximum: 2147483647, postgresSmallintMaximum: 32767,
+      isColoredPaperSize: () => true, isValidColoredStockSize: () => true,
+      isPhysicalFinishing: () => false, isBwPaperSize: () => true, isBookBindingPaperSize: () => true,
+      parseRegisteredCustomerBookBindingConfiguration: value => value,
+      parseBwPrintConfiguration: value => value, parseColoredPrintConfiguration: value => value,
+      parseBookBindingCostPreview: value => value, parseBwCostPreview: value => value,
+      parseColoredCostPreview: value => value, documentCostDisplay: (_, value) => value,
+    }
+    const dependencies = Object.fromEntries([...read(path).matchAll(/from '([^']+)'/g)].map(m => [m[1], mocks]))
+    const result = await load(path, dependencies)[action](sid, {
+      paper_size: 'short', paper_stock: null, quantity: '2', finishing_code: 'none',
+      folder_quantity: null, lamination_targets: [], book_title_line_count: '0', book_name_count: '0',
+    })
+    assert.equal(result.status, 'success', service)
+    assert.equal(result.preview, pending ? undefined : quote)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0][0], 'save_and_quote_customer_document')
+    assert.equal(calls[0][1].p_service, service)
+    assert.equal(calls[0][1].p_quantity, 2)
+  }
 })

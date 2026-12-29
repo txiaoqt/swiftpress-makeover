@@ -22,6 +22,35 @@ import { logRegisteredOrderRpcDiagnostic } from '../../../../../lib/order/regist
 
 function analysisPending(error: {code?:string;message?:string}|null) { return error?.code === '55000' && ['SwiftPress B&W analysis is incomplete','SwiftPress Colored analysis is incomplete','SwiftPress Book Binding analysis is incomplete'].includes(error.message ?? '') }
 
+type DocumentService = 'bw_print' | 'colored_print' | 'book_binding'
+type CustomerDb = Awaited<ReturnType<typeof requireRegisteredCustomer>>['supabase']
+
+async function saveAndQuote(supabase: CustomerDb, service: DocumentService,
+  args: { p_submission_id: string; [key: string]: unknown }) {
+  const result = await supabase.rpc('save_and_quote_customer_document', { ...args, p_service: service })
+  // PostgREST rejected the call before execution. Never replay a failed or
+  // uncertain write, including an undefined function inside the wrapper.
+  if (result.error?.code === 'PGRST202') {
+    const id = { p_submission_id: args.p_submission_id }
+    const saved = await supabase.rpc(`set_registered_customer_${service}_configuration`, args)
+    let read = saved
+    if (saved.error) return { data: null, error: saved.error, previewData: null, previewError: null, pending: false }
+    if (service === 'book_binding') {
+      read = await supabase.rpc('get_registered_customer_book_binding_preferences', id)
+      if (['PGRST202','42883'].includes(read.error?.code ?? '')) {
+        read = await supabase.rpc('get_registered_customer_book_binding_configuration', id)
+      }
+      if (read.error) return { data: null, error: null, previewData: null, previewError: null, pending: false }
+    }
+    const preview = await supabase.rpc(`calculate_registered_customer_${service}_cost`, id)
+    return { data: read.data, error: null, previewData: preview.data, previewError: preview.error, pending: analysisPending(preview.error) }
+  }
+  const value = result.data
+  const valid = typeof value?.pending === 'boolean' && (!value.pending || (value.quote === null && !value.pricing_error))
+  const previewError = value?.pricing_error ? { code: value.pricing_error, message: 'Cost calculation failed' } : null
+  return { data: valid ? value.configuration : null, error: result.error, previewData: value?.quote, previewError, pending: valid && value.pending }
+}
+
 type ConfigurationField =
   | 'paper_size'
   | 'quantity'
@@ -111,8 +140,8 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
     return { status: 'invalid', fieldErrors }
   }
 
-  const { error: mutationError } = await supabase.rpc(
-    'set_registered_customer_book_binding_configuration',
+  const { data, error: mutationError, previewData, previewError, pending } = await saveAndQuote(
+    supabase, 'book_binding',
     {
       p_submission_id: normalizedSubmissionId,
       p_paper_size: paperSize,
@@ -130,12 +159,7 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
     }
   }
 
-  let read = await supabase.rpc('get_registered_customer_book_binding_preferences', { p_submission_id: normalizedSubmissionId })
-  if (['PGRST202','42883'].includes(read.error?.code ?? '')) read = await supabase.rpc('get_registered_customer_book_binding_configuration', { p_submission_id: normalizedSubmissionId })
-  const { data, error: readError } = read
-  const configuration = readError
-    ? null
-    : parseRegisteredCustomerBookBindingConfiguration(data)
+  const configuration = parseRegisteredCustomerBookBindingConfiguration(data)
 
   if (
     !configuration ||
@@ -147,12 +171,7 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
     }
   }
 
-  const { data: previewData, error: previewError } = await supabase.rpc(
-    'calculate_registered_customer_book_binding_cost',
-    { p_submission_id: normalizedSubmissionId },
-  )
-
-  if (analysisPending(previewError)) return { status: 'success', configuration, reviewPath: registeredCustomerReviewPath(normalizedSubmissionId) }
+  if (pending) return { status: 'success', configuration, reviewPath: registeredCustomerReviewPath(normalizedSubmissionId) }
   const quote = parseBookBindingCostPreview(previewData)
   if (previewError || !quote) {
     return {
@@ -203,7 +222,7 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     return { status: 'error', message: 'Select valid Lamination pages and quantities.' }
   }
   const { supabase } = await requireRegisteredCustomer()
-  const { data, error } = await supabase.rpc('set_registered_customer_bw_print_configuration', {
+  const { data, error, previewData, previewError, pending } = await saveAndQuote(supabase, 'bw_print', {
     p_submission_id: normalized, p_paper_size: submitted.paper_size, p_quantity: quantity,
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
@@ -213,8 +232,7 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
   if (error?.message.includes('Lamination target analysis is unavailable') || error?.message.includes('Lamination targets are invalid')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
   const configuration = parseBwPrintConfiguration(data)
   if (error || !configuration) return { status: 'error', message: 'B&W preferences could not be saved. Please try again.' }
-  const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_bw_print_cost', { p_submission_id: normalized })
-  if (analysisPending(previewError)) return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
+  if (pending) return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
   if (previewError) {
     logRegisteredOrderRpcDiagnostic({
       rpc: 'calculate_registered_customer_bw_print_cost', stage: 'rpc_error',
@@ -279,7 +297,7 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
       if (pages[0].is_blank) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
     }
   }
-  const { data, error } = await supabase.rpc('set_registered_customer_colored_print_configuration', {
+  const { data, error, previewData, previewError, pending } = await saveAndQuote(supabase, 'colored_print', {
     p_submission_id: normalized, p_paper_size: submitted.paper_size, p_paper_stock: submitted.paper_stock, p_quantity: quantity,
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
@@ -287,8 +305,7 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
   const configuration = parseColoredPrintConfiguration(data)
   if (error || !configuration) return { status: 'error', message: 'Colored Print preferences could not be saved. Please try again.' }
-  const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_colored_print_cost', { p_submission_id: normalized })
-  if (analysisPending(previewError)) return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
+  if (pending) return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
   if (previewError) {
     logRegisteredOrderRpcDiagnostic({
       rpc: 'calculate_registered_customer_colored_print_cost', stage: 'rpc_error',

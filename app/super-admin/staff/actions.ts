@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { randomUUID } from 'node:crypto'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { createAdminClient } from '../../../lib/supabase/admin'
-import { getSiteUrl } from '../../../lib/supabase/config'
+import { getStaffSiteUrl } from '../../../lib/supabase/config'
 import { getStaffManagement } from '../../../lib/super-admin/staff-management'
 
 export type StaffActionState = { status: 'idle' | 'success' | 'error' | 'reconcile'; message: string; recoveryLink?: string }
@@ -52,7 +52,7 @@ export async function reconcileStaffOnboardingAction(_state: StaffActionState, f
     if (update.error || update.data.user?.id !== profileId || update.data.user.app_metadata?.swiftpress_staff_invitation_generation !== generation) throw new Error('Generation unconfirmed')
     const link = await admin.auth.admin.generateLink({ type: 'recovery', email: staff.email })
     if (link.error || link.data.user?.id !== profileId || !link.data.properties?.hashed_token) throw new Error('Recovery unconfirmed')
-    const url = new URL('/auth/staff-recovery', getSiteUrl())
+    const url = new URL('/auth/staff-recovery', getStaffSiteUrl())
     url.searchParams.set('token_hash', link.data.properties.hashed_token)
     return { status: 'success', message: 'Recovery is pending. Deliver this one-use link privately to this administrator. No email was sent. Acceptance, password setup, sign-out and a separate password sign-in are required.', recoveryLink: url.toString() }
   } catch {
@@ -100,7 +100,7 @@ export async function createStaffAction(_state: StaffActionState, form: FormData
   let invitedEmail: string | undefined
   try {
     const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${getSiteUrl()}/auth/staff-invite`,
+      redirectTo: `${getStaffSiteUrl()}/auth/staff-invite`,
     })
     if (!error) { invitedId = data.user?.id; invitedEmail = data.user?.email?.trim().toLowerCase() }
   } catch { /* Only the created identity is eligible for cleanup. */ }

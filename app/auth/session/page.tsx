@@ -10,6 +10,8 @@ export default async function SessionChangedPage() {
   if (claimsError || !claims?.claims?.sub) redirect('/login')
   const { data: role, error } = await supabase.rpc('current_user_role')
   if (error) throw new Error('Current account access could not be verified. Please retry.')
+  const portal = process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL
+  if (portal && role !== portal) redirect('/auth/error')
   // Destination pages retain all role, branch, recovery and onboarding checks.
   if (role === 'customer') redirect('/branch-selection')
   if (role === 'branch_admin') redirect('/staff')

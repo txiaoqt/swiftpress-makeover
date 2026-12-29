@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 
 import { requireSuperAdmin } from '../auth/super-admin'
 
@@ -44,8 +45,11 @@ function isBranchManagement(value: unknown): value is BranchManagement {
   return active === value.counts.active
 }
 
-export async function getBranchManagement(): Promise<BranchManagement> {
-  const { supabase } = await requireSuperAdmin()
+export function getBranchManagement(expectedProfile: string): Promise<BranchManagement | null>
+export function getBranchManagement(): Promise<BranchManagement>
+export async function getBranchManagement(expectedProfile?: string) {
+  const { supabase, profileId } = await requireSuperAdmin()
+  if (expectedProfile !== undefined && expectedProfile !== profileId) return null
   const { data, error } = await supabase.rpc('get_super_admin_branch_management')
   if (error) {
     throw new Error('Unable to load branch management.')
@@ -55,3 +59,7 @@ export async function getBranchManagement(): Promise<BranchManagement> {
   }
   return data
 }
+
+// Share the layout's read with the page. Actions use the uncached function
+// above so a reconciliation after a write always sees the latest assignment.
+export const getBranchManagementForRender = cache(getBranchManagement)

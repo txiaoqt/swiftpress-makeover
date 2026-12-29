@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from functools import partial
 from uuid import UUID, uuid4
 
+from httpx import ConnectError, ConnectTimeout
+
 from .models import ClaimContext
 from .orchestrator import AnalysisOrchestrator, WorkerStopping
 from .settings import Settings
@@ -40,6 +42,7 @@ class DurableAnalysisWorker:
         self.workload_class = workload_class
         self._transport = transport or ServiceBusTransport(settings)
         self._gateway = gateway
+        self._connection_failures = 0
         self._orchestrator = orchestrator
         self._settings = settings
         self._stop = asyncio.Event()
@@ -116,6 +119,7 @@ class DurableAnalysisWorker:
         try:
             claim_state, context = await asyncio.to_thread(
                 self._gateway.claim_event, event, self.worker_id, self._settings)
+            self._connection_failures = 0
             if lock_lost.is_set():
                 # A claim may already have committed. Its lease remains final
                 # authority; request-driven recovery reconciles any stale owner.
@@ -157,14 +161,21 @@ class DurableAnalysisWorker:
                 await receiver.complete(message)
             else:
                 await receiver.abandon(message)
-        except GatewayUnavailable:
+        except GatewayUnavailable as error:
             LOGGER.warning("event claim unavailable", extra={"worker_id": self.worker_id})
             if not lock_lost.is_set():
+                # Only shorten the delay for failures before a connection was
+                # established. Redelivery still goes through the database claim.
+                delay = 5.0
+                if isinstance(error.__cause__, (ConnectError, ConnectTimeout)):
+                    delay = min(5.0, 0.5 * 2 ** self._connection_failures)
+                    self._connection_failures = min(4, self._connection_failures + 1)
                 try:
-                    await asyncio.wait_for(self._stop.wait(), timeout=5)
+                    await asyncio.wait_for(self._stop.wait(), timeout=delay)
                 except TimeoutError:
                     pass
-                await receiver.abandon(message)
+                if not lock_lost.is_set():
+                    await receiver.abandon(message)
 
     async def _dispatch_continuation(self, event) -> bool:
         # One bounded database operation after verified completion/release (or

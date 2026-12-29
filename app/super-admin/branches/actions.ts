@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { randomUUID } from 'node:crypto'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { createAdminClient } from '../../../lib/supabase/admin'
-import { getSiteUrl } from '../../../lib/supabase/config'
+import { getStaffSiteUrl } from '../../../lib/supabase/config'
 import { getBranchManagement } from '../../../lib/super-admin/branch-management'
 
 export type BranchActionState = { status: 'idle' | 'error' | 'success' | 'reconcile'; message: string }
@@ -62,7 +62,7 @@ export async function createBranchAction(_state: BranchActionState, form: FormDa
   let invitedEmail: string | undefined
   try {
     const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${getSiteUrl()}/auth/staff-invite`,
+      redirectTo: `${getStaffSiteUrl()}/auth/staff-invite`,
     })
     if (!inviteError) {
       invitedId = invited.user?.id

@@ -1,4 +1,5 @@
 'use client'
+import { SidebarLinkIcon } from '../layout/sidebar-link-icon'
 import { SignOutForm } from '../layout/sign-out-form'
 import type { SignOutResult } from '../../lib/auth/sign-out-result'
 
@@ -86,7 +87,7 @@ function Sidebar({ shopName, close, openLogout, collapsed = false, toggleCollaps
     <nav aria-label="Branch Admin navigation" className={`flex-1 overflow-y-auto py-5 ${collapsed ? 'px-2' : 'px-4'}`}>
       {navigation.map((group) => <section key={group.section} className={collapsed ? 'mb-4' : 'mb-7'}>{collapsed ? null : <h2 className="px-3 text-xs font-bold uppercase tracking-[0.13em] text-slate-400">{group.section}</h2>}<ul className={`${collapsed ? '' : 'mt-2'} space-y-1`}>{group.links.map((item) => {
         const active = item.href === '/staff' ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)
-        return <li key={item.href}><Link prefetch={false} href={item.href} onClick={close} aria-current={active ? 'page' : undefined} aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined} className={`flex min-h-11 items-center rounded-[10px] py-2.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'} ${active ? 'bg-[#dff3f0] text-[#123f5b]' : 'text-slate-700 hover:bg-slate-100 hover:text-[#123f5b]'}`}><Icon name={item.icon} />{collapsed ? null : <span>{item.label}</span>}</Link></li>
+        return <li key={item.href}><Link prefetch={false} href={item.href} onClick={close} aria-current={active ? 'page' : undefined} aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined} className={`flex min-h-11 items-center rounded-[10px] py-2.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'} ${active ? 'bg-[#dff3f0] text-[#123f5b]' : 'text-slate-700 hover:bg-slate-100 hover:text-[#123f5b]'}`}><SidebarLinkIcon><Icon name={item.icon} /></SidebarLinkIcon>{collapsed ? null : <span>{item.label}</span>}</Link></li>
       })}</ul></section>)}
     </nav>
     <div className={`border-t border-slate-200 ${collapsed ? 'p-2' : 'p-4'}`}><button type="button" onClick={openLogout} aria-label={collapsed ? 'Log out' : undefined} title={collapsed ? 'Log out' : undefined} className={`flex min-h-11 w-full items-center rounded-[10px] text-sm font-semibold text-slate-700 outline-none transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'}`}><Icon name="logout" />{collapsed ? null : <span>Log out</span>}</button></div>

@@ -1,3 +1,5 @@
+import { ProtectedScreen } from '@/components/layout/protected-screen'
+import { RememberSummary } from '@/components/layout/screen-preview'
 import { selectedReportAnalysis } from '../../../lib/reporting/category-analysis'
 import { CancelledOrders } from '../../../components/order/cancelled-orders'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
@@ -490,7 +492,6 @@ function CategoryPrintReport({ shopName, report, preparedBy, documentTitle, retu
 }
 
 export async function BranchReportView({ searchParams, printMode = false }: { searchParams: SearchParams; printMode?: boolean }) {
-  const { shop_name: shopName } = await getPublicShopBranding()
   const params = await searchParams
   const categoryRequest = printMode && params.mode === 'categories'
   const categories = categoryRequest && params.category !== undefined && params.section === undefined
@@ -509,7 +510,9 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
     <p className="mt-3 text-slate-700">The reporting period is invalid. Return to Reports and choose a valid period before printing.</p>
     <Link href="/staff/reports" className="mt-5 inline-block font-semibold text-teal-700 underline">Back to Reports</Link>
   </main>
-  const [context, report] = await Promise.all([getBranchAdminContext(), getBranchAdminReport(period)])
+  const [context, report, { shop_name: shopName }] = await Promise.all([
+    getBranchAdminContext(), getBranchAdminReport(period), getPublicShopBranding(),
+  ])
   const mostFrequent = [...report.servicePerformance].sort((a, b) => b.ordersReceived - a.ordersReceived)[0]
   const customerPhrase = `${report.kpis.uniqueRegisteredCustomers} registered customer${report.kpis.uniqueRegisteredCustomers === 1 ? '' : 's'} and ${report.kpis.walkInCustomerVisits} Walk-In customer visit${report.kpis.walkInCustomerVisits === 1 ? '' : 's'}`
   const periodLinks = [
@@ -538,6 +541,7 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
   if (printMode) return <FormalPrintReport shopName={shopName} report={report} preparedBy={context.displayName} documentTitle={documentTitle} returnUrl={reportsUrl} />
 
   return <main className="px-4 py-8 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto max-w-[90rem]">
+    <RememberSummary facts={{ 'Orders received': report.kpis.ordersReceived, Completed: report.kpis.completedOrders, 'Active orders': report.kpis.activeOrders }} />
     <header><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">Reports</h1><p className="mt-2 text-slate-600">Monitor branch performance, operations, revenue, customers, and resources.</p></header>
     <section aria-label="Reporting period controls" className="mt-7">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -888,6 +892,10 @@ export async function BranchReportView({ searchParams, printMode = false }: { se
   </div></main>
 }
 
-export default async function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
-  return <BranchReportView searchParams={searchParams} />
+export default function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
+  return (
+    <ProtectedScreen role="branch_admin" title="Reports" filters={searchParams}>
+      <BranchReportView searchParams={searchParams} />
+    </ProtectedScreen>
+  )
 }

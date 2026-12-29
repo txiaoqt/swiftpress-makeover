@@ -5,7 +5,10 @@ import { createClient } from '../lib/supabase/client'
 
 // Browser tabs share the Supabase cookie/session. Hide the previous account's
 // tree before re-entering server authorization; this does not grant any access.
-export function SessionChangeBoundary({ children }: { children: ReactNode }) {
+export function SessionChangeBoundary({ children, onIdentityChange }: {
+  children: ReactNode
+  onIdentityChange?: () => void
+}) {
   const [changed, setChanged] = useState(false)
   useEffect(() => {
     let known = false
@@ -24,6 +27,7 @@ export function SessionChangeBoundary({ children }: { children: ReactNode }) {
       }
       if (next === subject || navigating || disposed) return
       subject = next
+      onIdentityChange?.()
       if (!/^\/(?:account|branch-selection|dashboard|files|notifications|order|orders|staff|super-admin)(?:\/|$)/.test(window.location.pathname)) return
       navigating = true
       setChanged(true)
@@ -74,6 +78,6 @@ export function SessionChangeBoundary({ children }: { children: ReactNode }) {
       window.removeEventListener('pageshow', foreground)
       document.removeEventListener('visibilitychange', foreground)
     }
-  }, [])
+  }, [onIdentityChange])
   return changed ? <p role="status">Account changed. Loading current access.</p> : children
 }

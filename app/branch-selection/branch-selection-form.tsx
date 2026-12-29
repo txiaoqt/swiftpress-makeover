@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
+import { unstable_rethrow } from 'next/navigation'
 import {
   selectBranchAction,
   type BranchSelectionActionState,
@@ -18,9 +19,32 @@ type BranchSelectionFormProps = {
   submissionId: string | null
 }
 
-const initialState: BranchSelectionActionState = {
-  status: 'idle',
-  message: '',
+type FormState = {
+  result: BranchSelectionActionState
+  selectedBranchId: string | null
+  attempt: number
+}
+
+async function submitBranch(
+  state: FormState,
+  data: FormData,
+): Promise<FormState> {
+  const branchId = data.get('branchId')
+  let result: BranchSelectionActionState
+  try {
+    result = await selectBranchAction(state.result, data)
+  } catch (error) {
+    unstable_rethrow(error)
+    result = {
+      status: 'error',
+      message: 'SwiftPress could not finish saving your branch. Please try again.',
+    }
+  }
+  return {
+    result,
+    selectedBranchId: typeof branchId === 'string' ? branchId : state.selectedBranchId,
+    attempt: state.attempt + 1,
+  }
 }
 
 export function BranchSelectionForm({
@@ -29,9 +53,9 @@ export function BranchSelectionForm({
   submissionId,
 }: BranchSelectionFormProps) {
   const [state, formAction, pending] =
-    useActionState(
-      selectBranchAction,
-      initialState,
+    useActionState<FormState, FormData>(
+      submitBranch,
+      { result: { status: 'idle', message: '' }, selectedBranchId, attempt: 0 },
     )
 
   return (
@@ -47,7 +71,7 @@ export function BranchSelectionForm({
         />
       ) : null}
 
-      <fieldset>
+      <fieldset key={state.attempt}>
         <legend className="text-lg font-semibold tracking-tight text-slate-950">
           Available branches
         </legend>
@@ -74,10 +98,7 @@ export function BranchSelectionForm({
                   type="radio"
                   name="branchId"
                   value={branch.id}
-                  defaultChecked={
-                    branch.id ===
-                    selectedBranchId
-                  }
+                  defaultChecked={branch.id === state.selectedBranchId}
                   required
                   disabled={pending}
                   className="mt-1 h-4 w-4 shrink-0 accent-blue-700"
@@ -98,13 +119,13 @@ export function BranchSelectionForm({
         </div>
       </fieldset>
 
-      {state.status === 'error' ? (
+      {state.result.status === 'error' ? (
         <p
           role="alert"
           aria-live="polite"
           className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm leading-6 text-red-800"
         >
-          {state.message}
+          {state.result.message}
         </p>
       ) : null}
 

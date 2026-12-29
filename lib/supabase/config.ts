@@ -12,6 +12,22 @@ export function getSupabasePublicConfig() {
   return { url, publishableKey }
 }
 
+export function getPortalCookieOptions() {
+  const portal = process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL
+  return portal ? {
+    name: `swiftpress-${portal}-auth`,
+    secure: getSiteUrl().startsWith('https:'),
+  } : undefined
+}
+
+export function getStaffSiteUrl() {
+  const origin = process.env.NEXT_PUBLIC_STAFF_SITE_URL
+  if (process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL && !origin) {
+    throw new Error('SwiftPress staff site URL is not configured.')
+  }
+  return origin ? new URL(origin).origin : getSiteUrl()
+}
+
 export function getSiteUrl() {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
 

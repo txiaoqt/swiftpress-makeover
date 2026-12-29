@@ -28,25 +28,43 @@ export function observeRegisteredCustomerAnalysis(options: {
   onStatus: (status: RegisteredCustomerAnalysisStatus) => boolean
   schedule: (callback: () => void, delay: number) => number
   clear: (timer: number) => void
+  now?: () => number
 }) {
+  const now = options.now ?? (() => performance.now())
   let stopped = false
   let timer: number | null = null
   let failures = 0
+  let activeReads = 0
   const controller = new AbortController()
   function schedule(delay: number) {
     if (!stopped) timer = options.schedule(() => { void tick() }, delay)
   }
   async function tick() {
     if (stopped) return
-    if (options.inFlight.current) { schedule(10_000); return }
+    if (options.inFlight.current) { schedule(500); return }
     options.inFlight.current = true
     try {
+      const started = now()
       const data = await options.read(controller.signal)
       if (stopped) return
       const status = parseRegisteredCustomerAnalysisStatus(data)
       if (!status || status.submission_id !== options.submissionId) throw new Error('Invalid analysis status')
       failures = 0
-      if (options.onStatus(status)) schedule(10_000)
+      if (options.onStatus(status)) {
+        // A short initial window catches typical PDF completions. Back off
+        // for long queues, inactive tabs and idle handoffs.
+        const active = status.files.some(file =>
+          file.analysis?.status === 'processing' || file.analysis?.status === 'queued')
+        if (!active || (typeof document !== 'undefined' && document.hidden)) schedule(10_000)
+        else {
+          activeReads++
+          const processing = status.files.length === 1 && status.files[0].analysis?.status === 'processing'
+          // Count network time toward the interval. Keep a gap even on slow
+          // connections and never start another request while one is pending.
+          if (processing && activeReads <= 6) schedule(Math.max(150, 500 - (now() - started)))
+          else schedule(activeReads <= 6 ? 1_500 : activeReads <= 10 ? 4_000 : 10_000)
+        }
+      }
     } catch {
       if (!stopped) {
         failures = Math.min(failures + 1, 3)

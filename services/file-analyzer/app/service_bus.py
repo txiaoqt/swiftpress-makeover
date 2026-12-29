@@ -1,6 +1,8 @@
 """Peek-Lock messaging adapter, with no database discovery or recovery timers."""
 from __future__ import annotations
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, ExitStack
+from threading import Lock
+from time import monotonic
 from datetime import timedelta
 from uuid import uuid4
 from .supabase_gateway import GatewayUnavailable
@@ -13,36 +15,56 @@ def queue_name(settings, lane):
 class ServiceBusTransport:
     def __init__(self, settings):
         self.settings = settings
+        self._lock = Lock()
+        self._prepared = None
+
+    def _take_sender(self):
+        # A synchronous sender must have exactly one owner. Never share it
+        # between concurrent requests or replay a send after an uncertain reply.
+        with self._lock:
+            prepared, self._prepared = self._prepared, None
+            return prepared
+
+    def close(self):
+        prepared = self._take_sender()
+        if prepared:
+            prepared[2].close()
 
     def publish(self, event):
         from azure.servicebus import ServiceBusClient, ServiceBusMessage
         from azure.identity import ManagedIdentityCredential
-        settings, credential = self.settings, None
+        settings = self.settings
         try:
-            if settings.swiftpress_afa_bus_connection_string is not None:
-                client = ServiceBusClient.from_connection_string(
-                    settings.swiftpress_afa_bus_connection_string.get_secret_value(), retry_total=2)
-            else:
-                if not settings.swiftpress_afa_bus_namespace:
-                    raise GatewayUnavailable("Service Bus is not configured")
-                credential = ManagedIdentityCredential(client_id=settings.swiftpress_afa_bus_identity_client_id)
-                client = ServiceBusClient(settings.swiftpress_afa_bus_namespace, credential, retry_total=2)
-            with client, client.get_queue_sender(queue_name(settings, event.lane)) as sender:
+            with ExitStack() as stack:
+                prepared = self._take_sender() if event.lane == "general" else None
+                if prepared:
+                    stack.enter_context(prepared[2])
+                if prepared and monotonic() < prepared[0]:
+                    sender = prepared[1]
+                else:
+                    if settings.swiftpress_afa_bus_connection_string is not None:
+                        client = ServiceBusClient.from_connection_string(
+                            settings.swiftpress_afa_bus_connection_string.get_secret_value(), retry_total=2)
+                    else:
+                        if not settings.swiftpress_afa_bus_namespace:
+                            raise GatewayUnavailable("Service Bus is not configured")
+                        credential = ManagedIdentityCredential(client_id=settings.swiftpress_afa_bus_identity_client_id)
+                        stack.callback(credential.close)
+                        client = ServiceBusClient(settings.swiftpress_afa_bus_namespace, credential, retry_total=2)
+                    client = stack.enter_context(client)
+                    sender = stack.enter_context(client.get_queue_sender(queue_name(settings, event.lane)))
                 sender.send_messages(ServiceBusMessage(event.model_dump_json(), content_type="application/json",
                     # Retries must remain deliverable with broker deduplication
                     # enabled. PostgreSQL handles execution deduplication.
                     message_id=str(uuid4()), time_to_live=timedelta(days=1)), timeout=10)
         except Exception as error:
             raise GatewayUnavailable("analysis dispatch unavailable") from error
-        finally:
-            if credential is not None:
-                credential.close()
 
     def check_readiness(self):
         """Open the active General sender link without publishing any message."""
         from azure.servicebus import ServiceBusClient
         from azure.identity import ManagedIdentityCredential
-        settings, credential = self.settings, None
+        settings = self.settings
         try:
             if settings.swiftpress_afa_bus_connection_string is not None:
                 client = ServiceBusClient.from_connection_string(
@@ -50,8 +72,17 @@ class ServiceBusTransport:
             else:
                 if not settings.swiftpress_afa_bus_namespace:
                     raise GatewayUnavailable("Service Bus is not configured")
-                credential = ManagedIdentityCredential(client_id=settings.swiftpress_afa_bus_identity_client_id)
-                client = ServiceBusClient(settings.swiftpress_afa_bus_namespace, credential, retry_total=0)
+                self.close()
+                with ExitStack() as stack:
+                    credential = ManagedIdentityCredential(client_id=settings.swiftpress_afa_bus_identity_client_id)
+                    stack.callback(credential.close)
+                    client = stack.enter_context(ServiceBusClient(
+                        settings.swiftpress_afa_bus_namespace, credential, retry_total=2))
+                    sender = stack.enter_context(client.get_queue_sender(
+                        queue_name(settings, "general"), socket_timeout=5))
+                    with self._lock:
+                        self._prepared = (monotonic() + 45, sender, stack.pop_all())
+                return
             # DispatchEvent permits only General. Opening its sender link checks
             # the API's actual send authority; no receive permission or retired
             # Interactive queue is required, and no message is published.
@@ -59,9 +90,6 @@ class ServiceBusTransport:
                 pass
         except Exception as error:
             raise GatewayUnavailable("broker readiness unavailable") from error
-        finally:
-            if credential is not None:
-                credential.close()
 
     @asynccontextmanager
     async def receiver(self, lane):

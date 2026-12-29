@@ -1,4 +1,5 @@
 'use client'
+import { SidebarLinkIcon } from '../layout/sidebar-link-icon'
 import { SignOutForm } from '../layout/sign-out-form'
 import type { SignOutResult } from '../../lib/auth/sign-out-result'
 
@@ -154,7 +155,7 @@ function Sidebar({ shopName, close, openLogout, collapsed = false, toggleCollaps
         const configurationItem = item.href === '/super-admin/configuration'
         const showConfigurationNavigation = configurationItem && active && !collapsed
         const mainItemClass = `flex min-h-11 w-full items-center rounded-[10px] py-2.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'} ${active ? 'bg-[#dff3f0] text-[#123f5b]' : 'text-slate-700 hover:bg-slate-100 hover:text-[#123f5b]'}`
-        return <li key={item.href}><Link prefetch={false} href={item.href} onClick={close} aria-current={active ? 'page' : undefined} aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined} className={mainItemClass}><Icon name={item.icon} />{collapsed ? null : <span>{item.label}</span>}</Link>
+        return <li key={item.href}><Link prefetch={false} href={item.href} onClick={close} aria-current={active ? 'page' : undefined} aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined} className={mainItemClass}><SidebarLinkIcon><Icon name={item.icon} /></SidebarLinkIcon>{collapsed ? null : <span>{item.label}</span>}</Link>
           {showConfigurationNavigation ? <div className="ml-5 mt-2 border-l border-slate-200 pl-3">
             {configurationNavigation.map((configurationGroup) => <section key={configurationGroup.group} className="mb-1 last:mb-1">
               <h3 className="px-2 py-1.5 text-[0.65rem] font-bold uppercase tracking-[0.13em] text-slate-400">{configurationGroup.group}</h3>

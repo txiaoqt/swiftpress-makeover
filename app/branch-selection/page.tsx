@@ -1,3 +1,5 @@
+import { ProtectedScreen } from '@/components/layout/protected-screen'
+import { RememberSummary } from '@/components/layout/screen-preview'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from 'next/link'
 import { Inter } from 'next/font/google'
@@ -28,14 +30,18 @@ const inter = Inter({
   display: 'swap',
 })
 
-export default async function BranchSelectionPage({
-  searchParams,
-}: BranchSelectionPageProps) {
-  const { shop_name: shopName } = await getPublicShopBranding()
-  const { supabase } =
-    await requireRegisteredCustomer()
+export default function BranchSelectionPage({ searchParams }: BranchSelectionPageProps) {
+  return (
+    <ProtectedScreen role="customer" title="Choose a branch" filters={searchParams}>
+      <Content searchParams={searchParams} />
+    </ProtectedScreen>
+  )
+}
 
-  const query = await searchParams
+async function Content({ searchParams }: BranchSelectionPageProps) {
+  const [{ shop_name: shopName }, { supabase }, query, selectedBranchId] = await Promise.all([
+    getPublicShopBranding(), requireRegisteredCustomer(), searchParams, getSelectedBranchId(),
+  ])
   const submissionParameterPresent =
     query.submissionId !== undefined
   const submissionId =
@@ -49,9 +55,6 @@ export default async function BranchSelectionPage({
   ) {
     notFound()
   }
-
-  const selectedBranchId =
-    await getSelectedBranchId()
 
   const {
     data,
@@ -117,6 +120,7 @@ export default async function BranchSelectionPage({
       />
 
       <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-12">
+        <RememberSummary facts={{ 'Active branches': branches.length, Locations: branches.slice(0, 3).map(branch => branch.name).join(', ') || 'None' }} />
         <div className="mx-auto w-full max-w-2xl">
           {!submissionId ? (
             <Link

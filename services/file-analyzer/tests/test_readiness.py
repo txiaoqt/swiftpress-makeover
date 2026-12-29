@@ -51,6 +51,42 @@ def test_readiness_requires_auth_and_does_not_expose_provider_errors():
     assert response.status_code==503 and response.json()=={"status":"unavailable"}
 
 
+@pytest.mark.parametrize("expired,failed", [(False, False), (True, False), (False, True)])
+def test_managed_sender_is_single_use_and_never_replays(monkeypatch, expired, failed):
+    from unittest.mock import MagicMock
+    import azure.identity
+    import azure.servicebus
+    from app import service_bus
+    client = MagicMock()
+    factory = Mock(return_value=client)
+    monkeypatch.setattr(azure.servicebus, "ServiceBusClient", factory)
+    monkeypatch.setattr(azure.identity, "ManagedIdentityCredential", MagicMock())
+    clock = [0]
+    monkeypatch.setattr(service_bus, "monotonic", lambda: clock[0])
+    transport = service_bus.ServiceBusTransport(configured().model_copy(update={
+        "swiftpress_afa_bus_namespace": "example.invalid",
+    }))
+    transport.check_readiness()
+    sender = client.__enter__.return_value.get_queue_sender.return_value
+    send = sender.__enter__.return_value.send_messages
+    send.assert_not_called()
+    event = Mock(lane="general")
+    event.model_dump_json.return_value = "{}"
+    if expired:
+        clock[0] += 46
+    if failed:
+        send.side_effect = TimeoutError()
+        with pytest.raises(gateway_module.GatewayUnavailable):
+            transport.publish(event)
+    else:
+        transport.publish(event)
+    send.assert_called_once()
+    assert factory.call_count == 1 + int(expired)
+    assert sender.__exit__.call_count == factory.call_count
+    transport.close()
+    assert sender.__exit__.call_count == factory.call_count
+
+
 def test_broker_readiness_uses_only_general_send_authority_without_messages(monkeypatch):
     from unittest.mock import MagicMock
     from pydantic import SecretStr

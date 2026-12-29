@@ -1,4 +1,5 @@
 import { completeRegisteredPhotoQuote } from './photo-actions'
+import { readWithRecovery } from '../../../../lib/backend/read-recovery'
 import { readPhotoPreferences } from '../../../../lib/order/photo-preferences'
 import { PendingDocumentPreferences } from '../../../../components/order/pending-document-preferences'
 import { readPendingDocumentPreferences } from '../../../../lib/order/pending-document-preferences'
@@ -32,6 +33,7 @@ import { Inter } from 'next/font/google'
 import { notFound, redirect } from 'next/navigation'
 import { CustomerHeader } from '../../../../components/layout/customer-branding-header'
 import { requireRegisteredCustomer } from '../../../../lib/auth/registered-customer'
+import { warmDocumentServices } from '../../../../lib/order/warm-document-services'
 import {
   parseRegisteredCustomerUploadContext,
 } from '../../../../lib/order/registered-customer-upload-context'
@@ -192,7 +194,13 @@ export default async function DraftUploadPage({
     )
   }
 
-  const [branchResult, serviceResult] =
+  const documentService = ['bw_print', 'colored_print', 'book_binding'].includes(context.service_code)
+  if (documentService && !context.files.length && !context.pending_removals.length) {
+    warmDocumentServices()
+  }
+  const validFiles = (context.photo_lifecycle_version === 1 || context.pending_removals.length === 0) && context.files.length > 0 && context.files.every(file => file.validation_status === 'valid')
+  const args = { p_submission_id: submissionId }
+  const [branchResult, serviceResult, statusResult, documentPreferences] =
     await Promise.all([
       supabase
         .from('public_active_branches')
@@ -207,6 +215,15 @@ export default async function DraftUploadPage({
         .eq('code', context.service_code)
         .eq('allows_registered_orders', true)
         .maybeSingle(),
+      documentService && validFiles
+        ? readWithRecovery('get_registered_customer_file_analysis_status', () =>
+            supabase.rpc('get_registered_customer_file_analysis_status', args))
+        : null,
+      // Both protected projections depend only on the authorized draft.
+      // Keep the file-set and configuration checks below before using either.
+      documentService && validFiles
+        ? supabase.rpc(`get_registered_customer_${context.service_code}_preferences`, args)
+        : null,
     ])
 
   if (
@@ -238,10 +255,6 @@ export default async function DraftUploadPage({
   const branding = parsedPhotoConfiguration ? await getPublicShopBranding() : null
 
 
-  const documentService = ['bw_print', 'colored_print', 'book_binding'].includes(context.service_code)
-  const validFiles = (context.photo_lifecycle_version === 1 || context.pending_removals.length === 0) && context.files.length > 0 && context.files.every(file => file.validation_status === 'valid')
-  const args = { p_submission_id: submissionId }
-  const statusResult = documentService && validFiles ? await supabase.rpc('get_registered_customer_file_analysis_status', args) : null
   const status = statusResult && !statusResult.error ? parseRegisteredCustomerAnalysisStatus(statusResult.data) : null
   const sameFiles = (ids: string[]) => unifiedFileSetKey(ids.map(id => ({ id }))) === unifiedFileSetKey(context.files)
   const analyzed = !!status && status.submission_id === submissionId && sameFiles(status.files.map(file => file.file_id)) && status.files.every(file => file.analysis?.status === 'completed')
@@ -254,7 +267,13 @@ export default async function DraftUploadPage({
   configurationRead: if (ready) {
     const code = context.service_code
     const configurationRpc = code === 'tarpaulin_printing' ? 'get_registered_customer_tarpaulin_configuration' : `get_registered_customer_${code}_configuration`
-    let configurationResult = code === 'photo_print' ? photoConfiguration! : await supabase.rpc(documentService ? configurationRpc.replace('_configuration', '_preferences') : configurationRpc, args)
+    const [preferences, analysisResult] = await Promise.all([
+      code === 'photo_print' ? photoConfiguration! : documentPreferences ?? supabase.rpc(configurationRpc, args),
+      analyzed && (code === 'bw_print' || code === 'colored_print')
+        ? supabase.rpc(`get_registered_customer_${code}_analysis_results`, args)
+        : { data: null, error: null },
+    ])
+    let configurationResult = preferences
     if (documentService && ['PGRST202','42883'].includes(configurationResult.error?.code ?? '')) configurationResult = await supabase.rpc(configurationRpc, args)
     // A later protected read can observe an additional file before its AFA completes.
     if (documentService && isUnifiedAnalysisIncomplete(configurationResult.error)) {
@@ -265,7 +284,6 @@ export default async function DraftUploadPage({
     currentConfiguration = configurationResult.data
     if (code === 'bw_print' || code === 'colored_print') {
       const configuration = code === 'bw_print' ? parseBwPrintConfiguration(configurationResult.data) : parseColoredPrintConfiguration(configurationResult.data)
-      const analysisResult = analyzed ? await supabase.rpc(`get_registered_customer_${code}_analysis_results`, args) : { data: null, error: null }
       const analysis = analysisResult.error ? null : code === 'bw_print' ? parseBwAnalysisResults(analysisResult.data) : parseColoredAnalysisResults(analysisResult.data)
       if (isUnifiedAnalysisIncomplete(analysisResult.error)) { deferredConfiguration = true; break configurationRead }
       if (!configuration || configuration.submission_id !== submissionId || (analyzed && (!analysis || analysis.submission_id !== submissionId))) throw new Error('SwiftPress could not verify current printing preferences.')
@@ -339,7 +357,9 @@ export default async function DraftUploadPage({
         {documentService && analyzed && form && !quote && !!(currentConfiguration as { paper_size?: string } | null)?.paper_size ? <DocumentQuoteCompletion scope={JSON.stringify([submissionId,currentConfiguration,status])} complete={completeRegisteredDocumentQuote.bind(null,submissionId,context.service_code)} /> : null}
         {context.service_code==='photo_print'&&validFiles&&parsedPhotoConfiguration?.selected_option_code&&!quote?<DocumentQuoteCompletion scope={JSON.stringify([submissionId,parsedPhotoConfiguration])} complete={completeRegisteredPhotoQuote.bind(null,submissionId)}/>:null}
           <UnifiedOrderWorkflow key={`${customerId}:${submissionId}:${context.service_code}`} revision={randomUUID()} hasSavedConfiguration={documentService ? !!(currentConfiguration as { paper_size?: string } | null)?.paper_size : !!quote} documentScope={documentService ? { role: 'registered', submissionId, service: context.service_code } : undefined} photo={context.service_code === 'photo_print' ? unifiedPhotoAuthority(context.branch_id, parsedPhotoConfiguration!, ready ? quote as PhotoCostPreview | null : null) : undefined} tarpaulin={tarpaulinCatalog ? unifiedTarpaulinAuthority(context.branch_id, tarpaulinCatalog, quote as ReturnType<typeof parseTarpaulinCost>, context.files) : undefined}>
-          <RegisteredCustomerFileUpload customerId={customerId} key={`${customerId}:${documentService ? unifiedFileSetKey(context.files) : context.file_count}:${context.next_storage_object_name ?? 'full'}`} context={context} unified initialAnalysisState={status ? registeredCustomerAnalysisObservationState(status) : 'idle'} analysisFiles={status?.files} cardHeader={(                <div key="printing-branch" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <RegisteredCustomerFileUpload customerId={customerId} key={`${customerId}:${documentService ? unifiedFileSetKey(context.files) : context.file_count}:${context.next_storage_object_name ?? 'full'}`} context={context} unified
+            initialCompletionConfirmed={context.service_code === 'bw_print' && analyzed && !!form && !deferredConfiguration && !quotationUnavailable}
+            initialAnalysisState={status ? registeredCustomerAnalysisObservationState(status) : 'idle'} analysisFiles={status?.files} cardHeader={(                <div key="printing-branch" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Printing branch

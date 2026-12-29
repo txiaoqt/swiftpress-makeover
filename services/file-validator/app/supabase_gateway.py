@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
+import httpx
 from supabase import Client, ClientOptions, create_client
 from postgrest.exceptions import APIError
 
@@ -72,6 +73,24 @@ def _error_code(error: Exception) -> str | None:
     )
 
 
+def _provider_options() -> ClientOptions:
+    # Retry only TCP/TLS establishment. Never replay a sent RPC or Storage write.
+    # Use the same pool across PostgREST and Storage for this service process.
+    def set_deadline(request: httpx.Request) -> None:
+        seconds = 120 if request.url.path.startswith("/storage/v1/") else 15
+        request.extensions["timeout"] = httpx.Timeout(seconds, connect=1.5).as_dict()
+
+    transport = httpx.HTTPTransport(
+        http2=True, retries=3, limits=httpx.Limits(keepalive_expiry=60),
+    )
+    return ClientOptions(
+        auto_refresh_token=False, persist_session=False,
+        httpx_client=httpx.Client(
+            transport=transport, event_hooks={"request": [set_deadline]},
+        ),
+    )
+
+
 class SupabaseGateway:
     """The sole service-role boundary for database RPCs and private Storage."""
 
@@ -82,7 +101,7 @@ class SupabaseGateway:
         self._client = client or create_client(
             settings.supabase_url,
             settings.supabase_service_role_key.get_secret_value(),
-            options=ClientOptions(postgrest_client_timeout=15, storage_client_timeout=120, auto_refresh_token=False, persist_session=False),
+            options=_provider_options(),
         )
 
     def check_readiness(self) -> None:

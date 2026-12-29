@@ -1,4 +1,5 @@
 import { SessionChangeBoundary } from '../components/session-change-boundary';
+import { ScreenCache } from '@/components/layout/screen-preview';
 import { getPublicShopBranding } from '@/lib/public/shop-branding';
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
@@ -32,7 +33,7 @@ export default function RootLayout({
       className={`${inter.className} h-full bg-slate-50`}
     >
       <body className="min-h-full bg-slate-50 text-slate-950 antialiased">
-        <SessionChangeBoundary>{children}</SessionChangeBoundary>
+        <SessionChangeBoundary><ScreenCache>{children}</ScreenCache></SessionChangeBoundary>
       </body>
     </html>
   );

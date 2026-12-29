@@ -1,3 +1,5 @@
+import { ProtectedScreen } from '@/components/layout/protected-screen'
+import { RememberSummary } from '@/components/layout/screen-preview'
 import Link from 'next/link'
 
 import { getDashboardInsights } from '../../lib/staff/dashboard-insights'
@@ -56,7 +58,15 @@ function OrdersTrend({ points }: { points: Array<{ date: string; ordersReceived:
   return <svg role="img" aria-label={`Daily orders received for the past ${points.length} days`} viewBox={`0 0 ${width} ${height}`} className="h-auto w-full xl:h-full"><title>Daily orders received for the selected period</title>{coordinates.map((point) => <line key={point.date} x1={point.x} y1={top} x2={point.x} y2={baseline} stroke="#eef2f7" strokeWidth="1"/>)}{ticks.map((value) => { const y = top + chartHeight - (value / maximum) * chartHeight; return <g key={value}><line x1={left} y1={y} x2={width - right} y2={y} stroke={value === 0 ? '#cbd5e1' : '#e2e8f0'} strokeWidth="1"/><text x={left - 9} y={y + 4} textAnchor="end" className="fill-slate-400 text-[10px]">{value}</text></g> })}{area ? <path d={area} fill="#bfdbfe" fillOpacity="0.38"/> : null}<polyline points={polyline} fill="none" stroke="#315fdc" strokeWidth="2.75" strokeLinejoin="round" strokeLinecap="round"/>{coordinates.map((point) => <circle key={point.date} cx={point.x} cy={point.y} r="4" fill="#315fdc" stroke="white" strokeWidth="2"><title>{`${point.date}: ${point.ordersReceived} orders`}</title></circle>)}{coordinates.map((point, index) => points.length <= 7 || index === 0 || index === points.length - 1 || index % 5 === 0 ? <text key={point.date} x={point.x} y={height - 9} textAnchor="middle" className="fill-slate-500 text-[10px]">{new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${point.date}T00:00:00Z`))}</text> : null)}</svg>
 }
 
-export default async function BranchDashboardPage({ searchParams }: { searchParams: SearchParams }) {
+export default function BranchDashboardPage({ searchParams }: { searchParams: SearchParams }) {
+  return (
+    <ProtectedScreen role="branch_admin" title="Dashboard" filters={searchParams}>
+      <Content searchParams={searchParams} />
+    </ProtectedScreen>
+  )
+}
+
+async function Content({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams
   const requestedTrend = Array.isArray(params.trend) ? params.trend[0] : params.trend
   const trendDays = requestedTrend === '30d' ? 30 : 7
@@ -93,6 +103,7 @@ export default async function BranchDashboardPage({ searchParams }: { searchPara
   ]
   const todayLabel = new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${today}T00:00:00Z`))
   return <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><div className="mx-auto max-w-[90rem] @container">
+    <RememberSummary facts={{ 'Active orders': dashboard.counts.active, Pending: dashboard.counts.pending, Processing: dashboard.counts.processing }} />
     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl lg:text-[2.5rem]">Hustle Harder, Print Smarter.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">Here&apos;s an overview of your branch&apos;s operations today.</p></div><div className="flex min-w-52 items-center gap-3 self-start rounded-xl border border-slate-200 bg-white px-4 py-3 sm:self-auto"><span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700"><svg viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span><div><p className="text-sm font-bold text-[#19285f]">Today</p><p className="mt-0.5 text-xs font-medium text-slate-500">{todayLabel}</p></div></div></header>
     <section aria-labelledby="metrics-heading" className="mt-5"><h2 id="metrics-heading" className="sr-only">Order totals</h2><div className="grid gap-4 @min-[30rem]:grid-cols-2 @min-[64rem]:grid-cols-4">{cards.map((card) => <Link key={card.label} href={card.href} className="group flex min-h-32 items-center gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 outline-none transition-colors hover:border-blue-200 hover:bg-slate-50/70 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><span className={`grid size-14 shrink-0 place-items-center rounded-xl ${card.icon}`}><MetricIcon kind={card.kind} /></span><span className="min-w-0"><span className="block text-sm font-semibold text-slate-600">{card.label}</span><span className={`mt-1 block min-w-0 text-3xl font-extrabold tabular-nums [overflow-wrap:anywhere] ${card.kind === 'pending' ? 'text-amber-950' : card.kind === 'ready' ? 'text-emerald-950' : 'text-blue-950'}`}>{card.value}</span><span className="mt-0.5 block text-xs text-slate-500">{card.note}</span></span></Link>)}</div></section>
     <div className="mt-5 grid min-w-0 items-start gap-5 [&>section:last-child]:flex-col @min-[64rem]:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] @min-[64rem]:items-stretch">

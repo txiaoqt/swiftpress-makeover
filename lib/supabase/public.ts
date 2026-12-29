@@ -9,6 +9,7 @@ export function createPublicClient() {
   const { url, publishableKey } = getSupabasePublicConfig()
   return createClient(url, publishableKey, {
     global: { fetch: boundedProviderFetch() },
-    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    // Skip GoTrue entirely. Public queries use the publishable key.
+    accessToken: async () => null,
   })
 }

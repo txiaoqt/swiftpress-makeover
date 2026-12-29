@@ -76,6 +76,7 @@ const page = load('app/staff/reports/page.tsx', name => {
   if (name.includes('category-analysis')) return load('lib/reporting/category-analysis.ts')
   if (name.includes('reporting-classification')) return load('lib/payments/reporting-classification.ts')
   if (name === 'react/jsx-runtime') return require(name)
+  if (name === '@/components/layout/screen-preview') return { RememberSummary: () => null }
   if (name.includes('components/order/cancelled-orders')) return load('components/order/cancelled-orders.tsx', name => require(name))
   if (name === 'next/link' || name === 'next/form') return { default: ({ children, ...props }) => React.createElement('a', props, children) }
   if (name.includes('inventory-status-table')) return { default: () => null }

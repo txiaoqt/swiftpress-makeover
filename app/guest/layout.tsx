@@ -1,3 +1,4 @@
+import { LinkProgress } from '@/components/layout/link-progress'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -5,10 +6,11 @@ import { getGuestSession } from '../../lib/auth/guest-session'
 import { recoverAnchoredGuestOrder } from '../../lib/guest/anchored-order-recovery'
 
 export default async function GuestLayout({ children }: { children: React.ReactNode }) {
-  const { shop_name: shopName } = await getPublicShopBranding()
+  const branding = getPublicShopBranding()
   const session = await getGuestSession()
   const canChooseService = session?.status === 'open'
   const recovery = session?.status === 'anchored' ? await recoverAnchoredGuestOrder(session) : null
+  const { shop_name: shopName } = await branding
   return (
     <div>
       <header className="border-b border-white/10 bg-[#123f5b] text-white">
@@ -30,7 +32,7 @@ export default async function GuestLayout({ children }: { children: React.ReactN
             <span className="min-w-0 break-words text-xl font-bold tracking-tight text-white">
               {shopName}
             </span>
-          </Link>
+          <LinkProgress /></Link>
 
           <nav
             aria-label="Guest navigation"
@@ -39,7 +41,7 @@ export default async function GuestLayout({ children }: { children: React.ReactN
             <span className="inline-flex min-h-10 items-center rounded-md border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold text-white">
               Guest / Walk-In
             </span>
-            {canChooseService ? <Link href="/guest/order/new" className="rounded-lg px-3 py-2 text-sm font-semibold text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white">Choose service</Link> : recovery ? <Link href={`/guest/order/${recovery.orderId}`} className="rounded-lg px-3 py-2 text-sm font-semibold text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white">Track order</Link> : null}
+            {canChooseService ? <Link href="/guest/order/new" className="rounded-lg px-3 py-2 text-sm font-semibold text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white"><LinkProgress />Choose service</Link> : recovery ? <Link href={`/guest/order/${recovery.orderId}`} className="rounded-lg px-3 py-2 text-sm font-semibold text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white"><LinkProgress />Track order</Link> : null}
           </nav>
         </div>
       </header>

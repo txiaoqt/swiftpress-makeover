@@ -1,3 +1,5 @@
+import { ProtectedScreen } from '@/components/layout/protected-screen'
+import { RememberSummary } from '@/components/layout/screen-preview'
 import Link from 'next/link'
 import Form from 'next/form'
 
@@ -14,7 +16,15 @@ function queryString(values: Record<string, string | number | null | undefined>)
 
 const statusLabels: Record<StaffStatus, string> = { pending: 'Pending', confirmed: 'Confirmed', processing: 'Processing', ready_for_claiming: 'Ready for Claiming', completed: 'Completed' }
 
-export default async function BranchOrdersPage({ searchParams }: { searchParams: SearchParams }) {
+export default function BranchOrdersPage({ searchParams }: { searchParams: SearchParams }) {
+  return (
+    <ProtectedScreen role="branch_admin" title="Orders" filters={searchParams}>
+      <Content searchParams={searchParams} />
+    </ProtectedScreen>
+  )
+}
+
+async function Content({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams
   const selectedStatus = normalizeStatus(raw.status)
   const filters = { status: selectedStatus === 'closed' ? 'confirmed' as const : selectedStatus, service: normalizeService(raw.service), orderType: normalizeOrderType(raw.type), search: normalizeSearch(raw.q), page: normalizePage(raw.page) }
@@ -29,6 +39,7 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
   const emptyMessage = hasActiveFilters ? 'No orders match these filters.' : `No ${statusLabels[filters.status].toLowerCase()} orders.`
   const emptyDescription = hasActiveFilters ? 'Try adjusting or clearing your filters.' : 'Orders will appear here when available.'
   return <main className="min-w-0 px-4 py-7 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto min-w-0 max-w-[90rem]">
+    <RememberSummary facts={{ 'Active orders': dashboard.counts.active, Pending: dashboard.counts.pending, Processing: dashboard.counts.processing }} />
     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">Orders</h1><p className="mt-2 text-slate-600">Manage and track orders assigned to your branch.</p></div><div className="flex flex-wrap items-center gap-3">
       <Link href="/staff/orders/create-manual" style={{ color: '#FFFFFF' }} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#315fdc] px-4 py-2 text-sm font-bold text-white outline-none transition hover:bg-[#2449b5] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Create Manual Order</Link>
       <Link href="/staff/job-batches" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-lg border border-teal-200 bg-teal-50/70 px-4 text-sm font-semibold text-[#123f5b] outline-none transition hover:border-teal-300 hover:bg-teal-100/70 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 sm:self-auto"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="5" rx="1"/><rect x="3" y="14" width="18" height="5" rx="1"/><path d="M7 10v4M17 10v4"/></svg><span>View Job Batches</span></Link>

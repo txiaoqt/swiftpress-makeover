@@ -77,8 +77,11 @@ function parse(value: unknown): Projection {
   return value as Projection
 }
 
-export async function getStaffManagement(): Promise<StaffManagement> {
-  const { supabase } = await requireSuperAdmin()
+export function getStaffManagement(): Promise<StaffManagement>
+export function getStaffManagement(expectedProfile: string): Promise<StaffManagement | null>
+export async function getStaffManagement(expectedProfile?: string) {
+  const { supabase, profileId } = await requireSuperAdmin()
+  if (expectedProfile !== undefined && expectedProfile !== profileId) return null
   const { data, error } = await supabase.rpc('get_super_admin_staff_management')
   if (error) throw new Error('Unable to load staff management.')
   const parsed = parse(data)

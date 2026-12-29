@@ -2,13 +2,14 @@ import { boundedProviderFetch } from '../backend/bounded-fetch'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 
-import { getSupabasePublicConfig } from './config'
+import { getPortalCookieOptions, getSupabasePublicConfig } from './config'
 
 export async function createClient() {
   const { url, publishableKey } = getSupabasePublicConfig()
   const cookieStore = await cookies()
 
   return createServerClient(url, publishableKey, {
+    cookieOptions: getPortalCookieOptions(),
     global: { fetch: boundedProviderFetch() },
     cookies: {
       getAll() {

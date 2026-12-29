@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from time import monotonic
 from typing import Protocol
 from uuid import UUID
 
@@ -97,35 +98,58 @@ class AnalysisOrchestrator:
         if self._default_processors and context.service_code == "colored_print" and context.colored_commercial_policy == V8_COMMERCIAL_TIER_POLICY:
             processor = ColoredPrintV8Processor()
 
-        checkpoint = lambda: self._checkpoint(context.analysis_id, should_stop)
-        try:
-            checkpoint()
-        except AnalysisCancelled:
-            return self.cancel(context)
+        # Only page-level callbacks may reuse a recent negative answer. Keep
+        # the deadline private to this attempt, even when workers run in parallel.
+        next_check = 0.0
+
+        def checkpoint(*, force: bool = False) -> None:
+            nonlocal next_check
+            if force or monotonic() >= next_check:
+                try:
+                    canceled = self._gateway.is_cancellation_requested(context.analysis_id)
+                except GatewayUnavailable:
+                    # A failed read is not evidence that the job is still active.
+                    next_check = 0.0
+                else:
+                    if canceled:
+                        raise AnalysisCancelled
+                    next_check = monotonic() + 0.5
+            # Lease loss and shutdown must interrupt even between database reads.
+            if should_stop is not None and should_stop():
+                raise WorkerStopping
 
         artifact: AnalysisArtifact | None = None
-        if getattr(processor, "requires_artifact", False):
-            try:
-                artifact = self._gateway.download_analysis_artifact(context)
-            except AnalysisNotEligible:
-                if self.is_cancellation_requested(context.analysis_id):
-                    return self.cancel(context)
-                return self._fail_processing(
-                    context,
-                    "artifact_ineligible",
-                    "Validated analysis artifact is unavailable.",
+        requires_artifact = getattr(processor, "requires_artifact", False)
+        try:
+            if requires_artifact and isinstance(self._gateway, SupabaseGateway):
+                artifact = self._gateway.download_analysis_artifact(
+                    context, before_download=lambda: checkpoint(force=True)
                 )
-            except GatewayUnavailable:
-                return self._retryable(context.file_id, context.analysis_id)
+            else:
+                checkpoint(force=True)
+                if requires_artifact:
+                    artifact = self._gateway.download_analysis_artifact(context)
+        except AnalysisCancelled:
+            return self.cancel(context)
+        except AnalysisNotEligible:
+            if self.is_cancellation_requested(context.analysis_id):
+                return self.cancel(context)
+            return self._fail_processing(
+                context,
+                "artifact_ineligible",
+                "Validated analysis artifact is unavailable.",
+            )
+        except GatewayUnavailable:
+            return self._retryable(context.file_id, context.analysis_id)
 
         try:
-            checkpoint()
+            checkpoint(force=True)
             result = processor.process(
                 context,
                 artifact,
                 cancellation_checkpoint=checkpoint,
             )
-            checkpoint()
+            checkpoint(force=True)
             try:
                 self._gateway.complete_analysis(
                     context.analysis_id, context.worker_id, result
@@ -137,7 +161,7 @@ class AnalysisOrchestrator:
                 cause = error.__cause__
                 if not transaction_rolled_back(cause):
                     raise
-                checkpoint()
+                checkpoint(force=True)
                 # The existing completion RPC fences the current worker and
                 # unexpired lease. No document reprocessing or new admission.
                 self._gateway.complete_analysis(
@@ -172,14 +196,6 @@ class AnalysisOrchestrator:
             return self._gateway.is_cancellation_requested(analysis_id)
         except GatewayUnavailable:
             return False
-
-    def _checkpoint(
-        self, analysis_id: UUID, should_stop: Callable[[], bool] | None
-    ) -> None:
-        if self.is_cancellation_requested(analysis_id):
-            raise AnalysisCancelled
-        if should_stop is not None and should_stop():
-            raise WorkerStopping
 
     def cancel(self, context: ClaimContext) -> AnalyzeResponse:
         try:

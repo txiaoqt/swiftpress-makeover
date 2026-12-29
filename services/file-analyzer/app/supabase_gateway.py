@@ -3,12 +3,15 @@ from __future__ import annotations
 import logging
 import random
 import time
+from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
 
 from typing import Any
 from uuid import UUID
 
 from pydantic import TypeAdapter, ValidationError
 from httpx import TransportError
+import httpx
 from supabase import Client, ClientOptions, create_client
 
 from .canonical_artifact import CanonicalArtifactError, resolve_canonical_artifact
@@ -73,6 +76,25 @@ def transaction_rolled_back(error: Exception | None) -> bool:
     return error is not None and _error_code(error) in {"57014", "40001", "40P01", "55P03"}
 
 
+def _provider_options() -> ClientOptions:
+    # Retry only TCP/TLS establishment. Never replay a sent RPC or Storage write.
+    # Use the same pool across PostgREST and Storage for this service process.
+    def set_deadline(request: httpx.Request) -> None:
+        seconds = 120 if request.url.path.startswith("/storage/v1/") else 15
+        request.extensions["timeout"] = httpx.Timeout(seconds, connect=1.5).as_dict()
+
+    transport = httpx.HTTPTransport(
+        http2=True, retries=3, limits=httpx.Limits(keepalive_expiry=60),
+    )
+    return ClientOptions(
+        auto_refresh_token=False, persist_session=False,
+        postgrest_client_timeout=15, storage_client_timeout=120,
+        httpx_client=httpx.Client(
+            transport=transport, event_hooks={"request": [set_deadline]},
+        ),
+    )
+
+
 class SupabaseGateway:
     """Sole service-role boundary for protected RPC state and private artifacts."""
 
@@ -80,7 +102,7 @@ class SupabaseGateway:
         self._client = client or create_client(
             str(settings.supabase_url),
             settings.supabase_service_role_key.get_secret_value(),
-            options=ClientOptions(postgrest_client_timeout=15, storage_client_timeout=120, auto_refresh_token=False, persist_session=False),
+            options=_provider_options(),
         )
         self._guest_analysis_ids: set[UUID] = set()
         self._combined_claim_missing_until = 0.0
@@ -102,7 +124,11 @@ class SupabaseGateway:
             raise GatewayUnavailable("provider readiness unavailable") from error
 
     def _execute(self, name: str, parameters: dict[str, object]) -> Any:
-        read_only = name in {"get_registered_customer_file_analysis_state", "get_guest_file_analysis_state", "get_manual_file_analysis_state"}
+        read_only = name in {
+            "get_registered_customer_file_analysis_state", "get_guest_file_analysis_state",
+            "get_manual_file_analysis_state", "get_registered_customer_canonical_analysis_artifact",
+            "get_guest_canonical_analysis_artifact",
+        }
         for attempt in range(2):
             started = time.monotonic()
             try:
@@ -362,7 +388,7 @@ class SupabaseGateway:
         except ValidationError as error:
             raise GatewayUnavailable("analysis recovery returned an invalid response") from error
 
-    def download_analysis_artifact(self, context: ClaimContext) -> AnalysisArtifact:
+    def _artifact_identity(self, context: ClaimContext) -> CanonicalArtifactContext:
         parameters = {"p_analysis_id": str(context.analysis_id)}
         try:
             data = self._execute(
@@ -376,11 +402,27 @@ class SupabaseGateway:
             raise AnalysisNotEligible("canonical artifact identity is unavailable") from error
         if canonical.file_id != context.file_id:
             raise AnalysisNotEligible("canonical artifact file identity does not match")
+        return canonical
+
+    def download_analysis_artifact(self, context: ClaimContext, *,
+                                   before_download: Callable[[], None] | None = None) -> AnalysisArtifact:
+        if before_download is None:
+            canonical = self._artifact_identity(context)
+        else:
+            # The claim already belongs to this worker. Only overlap the two
+            # protected reads. No Storage request until both checks finish.
+            with ThreadPoolExecutor(max_workers=1) as reads:
+                identity = reads.submit(self._artifact_identity, context)
+                before_download()
+                canonical = identity.result()
 
         try:
-            content = self._client.storage.from_(canonical.canonical_bucket).download(
-                canonical.canonical_object_path
-            )
+            bucket = self._client.storage.from_(canonical.canonical_bucket)
+            try:
+                content = bucket.download(canonical.canonical_object_path)
+            except (httpx.ReadError, httpx.RemoteProtocolError):
+                time.sleep(random.uniform(0.1, 0.25))
+                content = bucket.download(canonical.canonical_object_path)
         except Exception as error:
             raise GatewayUnavailable("analysis artifact download is unavailable") from error
         if not isinstance(content, bytes):

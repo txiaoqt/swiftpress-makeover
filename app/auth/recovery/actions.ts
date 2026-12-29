@@ -48,6 +48,15 @@ export async function continuePasswordRecoveryAction(
     redirect('/forgot-password')
   }
 
+  const portal = process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL
+  if (portal) {
+    const { data: role, error: roleError } = await supabase.rpc('current_user_role')
+    if (roleError || role !== portal) {
+      await supabase.auth.signOut({ scope: 'local' })
+      redirect('/auth/error')
+    }
+  }
+
   const cookieStore = await cookies()
 
   cookieStore.set(

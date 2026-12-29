@@ -192,6 +192,26 @@ def test_repeated_header_branding_is_still_confirmed(tiers):
     assert all(p['analysis_payload']['visual_content_union_pct']==0 for p in pages)
 
 
+@pytest.mark.parametrize("trace_box", [
+    (0, 0, 10, 10), (10, 0, 20, 10), (9.99, 0, 20, 10),
+    (1, 1, 1, 5), (1, 5, 5, 1), tuple(fitz.INFINITE_RECT()),
+])
+def test_native_span_overlap_matches_pymupdf(trace_box):
+    class Page:
+        rect = fitz.Rect(0, 0, 100, 100)
+        rotation = 0
+
+        def get_texttrace(self):
+            return [{"bbox": trace_box, "seqno": 0}]
+
+        def get_text(self, _):
+            span = dict(text="abc", size=10, font="test", origin=(0, 9), bbox=(0, 0, 10, 10))
+            return {"blocks": [{"type": 0, "lines": [{"bbox": span["bbox"], "spans": [span]}]}]}
+
+    expected = fitz.Rect(0, 0, 10, 10).intersects(fitz.Rect(trace_box))
+    assert v9.native_lines(Page()).characters == (3 if expected else 0)
+
+
 def test_nonprinting_text_is_excluded(tiers):
     result,_=pdf_result(tiers,lambda p: p.insert_text((20,40),'Hidden text',render_mode=3))
     assert result.page_results[0]['analysis_payload']['native_text_line_count']==0

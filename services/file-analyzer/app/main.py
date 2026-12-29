@@ -52,6 +52,8 @@ def create_app(
             if start_worker:
                 assert durable_worker is not None
                 await durable_worker.stop()
+            if isinstance(transport, ServiceBusTransport):
+                transport.close()
 
     application = FastAPI(
         title="SwiftPress File Analyzer",

@@ -11,13 +11,13 @@ type AccountPageProps = {
 }
 
 export default async function BranchAdminAccountPage({ searchParams }: AccountPageProps) {
-  const { shop_name: shopName } = await getPublicShopBranding()
-  const params = await searchParams
+  const [params, { shop_name: shopName }, context, { data: { user }, error: userError }] = await Promise.all([
+    searchParams, getPublicShopBranding(), getBranchAdminContext(),
+    requireBranchAdmin().then(({ supabase }) => supabase.auth.getUser()),
+  ])
   const tabValue = Array.isArray(params.tab) ? params.tab[0] : params.tab
   const activeTab = tabValue === 'password' ? 'password' : 'personal'
   const resetValue = Array.isArray(params.reset) ? params.reset[0] : params.reset
-  const [{ supabase }, context] = await Promise.all([requireBranchAdmin(), getBranchAdminContext()])
-  const { data: { user }, error: userError } = await supabase.auth.getUser()
   const email = user?.email?.trim()
 
   if (userError || !email) redirect('/auth/error')

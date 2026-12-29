@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Inter } from 'next/font/google'
 import { CustomerHeader } from '../../../components/layout/customer-notification-header'
 import { requireRegisteredCustomerBranch } from '../../../lib/auth/registered-customer-branch'
+import { createPublicClient } from '../../../lib/supabase/public'
 import { ServiceSelectionForm } from './service-selection-form'
 
 type PublicService = {
@@ -43,21 +44,16 @@ function isPublicService(
 }
 
 export default async function NewOrderPage() {
-  const { supabase } =
-    await requireRegisteredCustomerBranch()
-
-  const { data, error } = await supabase
+  const catalog = createPublicClient()
     .from('public_service_catalog')
-    .select(
-      'code, display_name, allows_registered_orders, sort_order',
-    )
+    .select('code, display_name, allows_registered_orders, sort_order')
     .eq('allows_registered_orders', true)
-    .order('sort_order', {
-      ascending: true,
-    })
-    .order('code', {
-      ascending: true,
-    })
+    .order('sort_order', { ascending: true })
+    .order('code', { ascending: true })
+  const [, { data, error }] = await Promise.all([
+    requireRegisteredCustomerBranch(),
+    catalog,
+  ])
 
   const servicesAreValid =
     Array.isArray(data) &&

@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '../../lib/supabase/server'
+import { getSiteUrl } from '../../lib/supabase/config'
 
 export type RegisterActionState = {
   status: 'idle' | 'error' | 'success'
@@ -60,6 +61,9 @@ export async function registerAction(
     email,
     password,
     options: {
+      ...(process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer' && {
+        emailRedirectTo: new URL('/login', getSiteUrl()).toString(),
+      }),
       data: {
         full_name: fullName,
         swiftpress_account_type: 'customer',

@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import {
   createRegisteredCustomerDraftAction,
   type ServiceSelectionActionState,
@@ -193,6 +193,7 @@ const initialState: ServiceSelectionActionState = {
 export function ServiceSelectionForm({
   services,
 }: ServiceSelectionFormProps) {
+  const [selected, setSelected] = useState<string | null>(null)
   const [state, formAction, pending] =
     useActionState(
       createRegisteredCustomerDraftAction,
@@ -231,6 +232,7 @@ export function ServiceSelectionForm({
                 type="submit"
                 name="serviceCode"
                 value={service.code}
+                onClick={() => setSelected(service.code)}
                 disabled={pending}
                 aria-disabled={pending}
                 className={`group relative flex min-h-40 w-full flex-col items-start rounded-lg border border-slate-200 bg-white p-4 text-left shadow-sm outline-none transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 ${isTarpaulin ? 'sm:col-span-2 sm:min-h-32' : ''}`}
@@ -247,7 +249,9 @@ export function ServiceSelectionForm({
                   aria-hidden="true"
                   className="absolute right-4 top-5 text-xl leading-none text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-[#19285f]"
                 >
-                  ›
+                  {pending && selected === service.code
+                    ? <span className="block size-5 rounded-full border-2 border-blue-600 border-t-transparent motion-safe:animate-spin" />
+                    : '›'}
                 </span>
 
                 <span className="mt-4 block text-xl font-bold leading-tight text-[#19285f]">

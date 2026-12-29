@@ -26,5 +26,5 @@ export const requireBranchAdmin = cache(async () => {
     redirect('/auth/error')
   }
 
-  return { supabase, branchId }
+  return { supabase, branchId, profileId: claims.claims.sub.toLowerCase() }
 })

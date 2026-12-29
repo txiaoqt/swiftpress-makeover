@@ -15,5 +15,5 @@ export const requireSuperAdmin = cache(async () => {
   const { data: role, error } = await supabase.rpc('current_user_role')
   if (error) throw new Error('Super Admin access could not be checked. Please retry when the service is available.')
   if (role !== 'super_admin') redirect('/auth/error')
-  return { supabase }
+  return { supabase, profileId: claims.claims.sub.toLowerCase() }
 })

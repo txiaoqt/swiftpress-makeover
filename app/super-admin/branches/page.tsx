@@ -1,9 +1,8 @@
-import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import { BranchManagementWorkspace } from '../../../components/super-admin/branch-management'
-import { getBranchManagement } from '../../../lib/super-admin/branch-management'
+import { randomUUID } from 'node:crypto'
+import { DirectoryWorkspace } from '@/components/super-admin/staff-query-workspace'
+import { requireSuperAdmin } from '@/lib/auth/super-admin'
 
 export default async function BranchesPage() {
-  const { shop_name: shopName } = await getPublicShopBranding()
-  const management = await getBranchManagement()
-  return <BranchManagementWorkspace shopName={shopName} management={management} />
+  const { profileId } = await requireSuperAdmin()
+  return <DirectoryWorkspace directory="branches" profileId={profileId} revision={randomUUID()} />
 }

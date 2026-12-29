@@ -1,5 +1,6 @@
 // Bounded recovery of an active request; never scan idle database jobs.
-export const activeAnalysisRecoveryDelays = [30_000, 120_000, 150_000, 150_000] as const
+// Reconcile queued work early. Keep the later lease checks at 150/300/450 s.
+export const activeAnalysisRecoveryDelays = [8_000, 142_000, 150_000, 150_000] as const
 
 export function scheduleAnalysisDispatchRetry(options: {
   recover: (queuedOnly?: boolean) => Promise<unknown>

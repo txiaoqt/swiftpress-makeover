@@ -59,9 +59,15 @@ def native_lines(page: fitz.Page) -> NativeLines:
     Uncertain gaps (including separate blocks) remain unoccupied. Gap width is
     the overlap of the two actual lines, never the page or block width.
     """
-    visible = [s for s in page.get_texttrace() if s.get("type") != 3
-               and s.get("opacity", 1) > 0
-               and any(c < .97 for c in s.get("color", (0,)))]
+    # Normalize each rectangle once. PyMuPDF's intersects constructs another
+    # rectangle for every pair, even if the input is already a Rect.
+    visible = []
+    for trace in page.get_texttrace():
+        if (trace.get("type") != 3 and trace.get("opacity", 1) > 0
+                and any(c < .97 for c in trace.get("color", (0,)))):
+            box = fitz.Rect(trace["bbox"])
+            if not box.is_empty and not box.is_infinite:
+                visible.append((box, trace["seqno"]))
     regions: list[v8.LayoutRegion] = []
     gaps: list[v8.LayoutRegion] = []
     characters = 0
@@ -70,9 +76,21 @@ def native_lines(page: fitz.Page) -> NativeLines:
         if block.get("type") != 0:
             continue
         for line in block.get("lines", []):
-            spans = [s for s in line.get("spans", []) if s.get("text", "").strip()
-                     and any(fitz.Rect(s["bbox"]).intersects(fitz.Rect(t["bbox"]))
-                             for t in visible)]
+            spans = []
+            runs = set()
+            for span in line.get("spans", []):
+                if not span.get("text", "").strip():
+                    continue
+                box = fitz.Rect(span["bbox"])
+                if box.is_empty or box.is_infinite:
+                    continue
+                # Strict overlap: touching edges are not an intersection.
+                matches = {seq for other, seq in visible
+                           if box.y0 < other.y1 and other.y0 < box.y1
+                           and box.x0 < other.x1 and other.x0 < box.x1}
+                if matches:
+                    spans.append(span)
+                    runs.update(matches)
             region = v8._region_from_bbox(line.get("bbox"), page.rect)
             if not spans or region is None:
                 previous = None
@@ -83,8 +101,6 @@ def native_lines(page: fitz.Page) -> NativeLines:
             signature = {(s["font"], round(float(s["size"]), 2)) for s in spans}
             horizontal = tuple(line.get("dir", ())) == (1.0, 0.0) and page.rotation == 0
             baseline = float(spans[0]["origin"][1])
-            runs = {t['seqno'] for t in visible if any(
-                fitz.Rect(s['bbox']).intersects(fitz.Rect(t['bbox'])) for s in spans)}
             if previous and horizontal:
                 old, old_size, old_signature, old_baseline, old_horizontal, old_block, old_runs = previous
                 width = min(old.x1, region.x1) - max(old.x0, region.x0)

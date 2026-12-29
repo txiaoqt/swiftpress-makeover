@@ -415,6 +415,57 @@ def test_canceled_submission_cleanup_rejects_legacy_path_only_objects(settings: 
     assert client.calls == [("finalize_registered_customer_active_order_cancellation", {"p_submission_id": str(SUBMISSION_ID)})]
 
 
+def test_artifact_read_recovers_once_without_replaying_writes(settings, monkeypatch):
+    from httpx import RemoteProtocolError
+
+    subject, client = gateway(settings)
+    name = "get_registered_customer_canonical_analysis_artifact"
+    client.responses[name] = canonical_data()
+    calls = []
+    original = client.rpc
+
+    def interrupted(operation, parameters):
+        calls.append(operation)
+        if len(calls) == 1 or operation != name:
+            raise RemoteProtocolError("connection closed")
+        return original(operation, parameters)
+
+    monkeypatch.setattr(client, "rpc", interrupted)
+    assert subject.download_analysis_artifact(bw_context()).source == "validated_original"
+    assert calls == [name, name]
+    with pytest.raises(GatewayUnavailable):
+        subject.queue_analysis(FILE_ID)
+    assert calls[2:] == ["queue_registered_customer_file_analysis"]
+
+
+def test_identity_read_overlaps_cancellation_but_storage_waits(settings, monkeypatch):
+    from threading import Event
+    from app.models import AnalysisCancelled
+
+    subject, client = gateway(settings)
+    client.responses["get_registered_customer_canonical_analysis_artifact"] = canonical_data()
+    started, checked = Event(), Event()
+    original = subject._artifact_identity
+
+    def identity(context):
+        started.set()
+        assert checked.wait(2)
+        return original(context)
+
+    def cancel():
+        assert started.wait(2)
+        checked.set()
+        raise AnalysisCancelled
+
+    monkeypatch.setattr(subject, "_artifact_identity", identity)
+    with pytest.raises(AnalysisCancelled):
+        subject.download_analysis_artifact(bw_context(), before_download=cancel)
+    assert not client.storage.calls
+    artifact = subject.download_analysis_artifact(bw_context(), before_download=lambda: None)
+    assert artifact.source == "validated_original"
+    assert client.storage.calls == [("order-files", "registered/source.pdf")]
+
+
 def test_pdf_analysis_downloads_only_the_trusted_private_original(
     settings: Settings,
 ) -> None:

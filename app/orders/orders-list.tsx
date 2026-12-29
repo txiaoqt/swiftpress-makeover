@@ -1,5 +1,6 @@
 'use client'
 
+import { LinkProgress } from '@/components/layout/link-progress'
 import { formatOrderDate } from '../../lib/presentation/order-date'
 import { BulkOrderBadge } from '../../components/order/bulk-order-badge'
 
@@ -72,7 +73,7 @@ export function OrdersList({ orders }: { orders: CustomerOrderSummary[] }) {
               <path d="M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3" />
             </svg>
             New Order
-          </Link>
+          <LinkProgress /></Link>
         </div>
       </div>
 
@@ -90,7 +91,7 @@ export function OrdersList({ orders }: { orders: CustomerOrderSummary[] }) {
                 <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${order.closed_at ? 'bg-red-100 text-red-950' : order.status === 'pending' ? 'bg-amber-100 text-amber-950' : order.status === 'confirmed' || order.status === 'processing' ? 'bg-blue-100 text-blue-950' : order.status === 'ready_for_claiming' ? 'bg-emerald-100 text-emerald-950' : order.status === 'completed' ? 'bg-slate-200 text-slate-800' : ['cancelled', 'rejected', 'failed'].includes(order.status) ? 'bg-red-100 text-red-950' : 'bg-slate-200 text-slate-800'}`}>{order.closed_at ? 'Cancelled — Not Fulfilled' : readableOrderStatus(order.status)}</span>
                 <span aria-hidden="true" className="hidden text-xl text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-[#315fdc] md:block">→</span>
               </div>
-            </Link>
+            <LinkProgress /></Link>
           ))}
         </div>
       )}

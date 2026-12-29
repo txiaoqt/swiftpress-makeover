@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from uuid import UUID
 
+import pytest
+
 from app.models import AnalyzeOutcome, ClaimContext, ProcessorResult
 from app.orchestrator import AnalysisOrchestrator, WorkerStopping
 from app.processors.bw_print_v9 import BwPrintV9Processor
@@ -116,6 +118,69 @@ def test_cancellation_prevents_completion(settings) -> None:
     assert response.status is AnalyzeOutcome.CANCELED
     assert all(call[0] != "complete" for call in gateway.calls)
     assert [call[0] for call in gateway.calls][-2:] == ["retire", "finalize"]
+
+
+def test_dense_checkpoints_keep_final_cancellation_check(settings, monkeypatch):
+    monkeypatch.setattr("app.orchestrator.monotonic", lambda: 1.0)
+    gateway = Gateway()
+
+    class Pages(Processor):
+        def process(self, claim, artifact=None, cancellation_checkpoint=None):
+            for _ in range(103):
+                cancellation_checkpoint()
+            gateway.canceled = True
+            return ProcessorResult(total_pages=claim.page_count, summary={}, page_results=[])
+
+    subject = AnalysisOrchestrator(gateway, settings, {"book_binding": Pages()})
+    assert subject.execute_claimed(context()).status is AnalyzeOutcome.CANCELED
+    assert [op for op, _ in gateway.calls] == ["cancel-check"] * 3 + ["retire", "finalize"]
+
+
+def test_mid_processing_cancel_at_deadline(settings, monkeypatch):
+    now = 1.0
+    monkeypatch.setattr("app.orchestrator.monotonic", lambda: now)
+    gateway = Gateway()
+
+    class Pages(Processor):
+        def process(self, claim, artifact=None, cancellation_checkpoint=None):
+            nonlocal now
+            gateway.canceled = True
+            now += 0.5
+            cancellation_checkpoint()
+            pytest.fail("processing continued after cancellation")
+
+    subject = AnalysisOrchestrator(gateway, settings, {"book_binding": Pages()})
+    assert subject.execute_claimed(context()).status is AnalyzeOutcome.CANCELED
+    assert all(op != "complete" for op, _ in gateway.calls)
+
+
+def test_stop_is_checked_even_inside_reuse_window(settings, monkeypatch):
+    monkeypatch.setattr("app.orchestrator.monotonic", lambda: 1.0)
+    gateway = Gateway()
+    subject = AnalysisOrchestrator(gateway, settings, {"book_binding": Processor()})
+    with pytest.raises(WorkerStopping):
+        subject.execute_claimed(context(), should_stop=iter([False, False, True]).__next__)
+    assert [op for op, _ in gateway.calls] == ["cancel-check"] * 2
+
+
+def test_failed_read_is_rechecked_at_next_checkpoint(settings, monkeypatch):
+    from app.supabase_gateway import GatewayUnavailable
+
+    monkeypatch.setattr("app.orchestrator.monotonic", lambda: 1.0)
+    gateway = Gateway()
+    answers = iter([False, GatewayUnavailable("timeout"), True])
+
+    def read(_):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    gateway.is_cancellation_requested = read
+    processor = Processor()
+    subject = AnalysisOrchestrator(gateway, settings, {"book_binding": processor})
+    assert subject.execute_claimed(context()).status is AnalyzeOutcome.CANCELED
+    assert processor.checkpoints == 0
 
 
 def test_shutdown_checkpoint_never_completes(settings) -> None:

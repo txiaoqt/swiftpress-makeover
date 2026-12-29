@@ -308,6 +308,39 @@ def test_lost_completion_response_reconciles_without_reexecuting(settings,reconc
         finally: await worker.stop()
     asyncio.run(scenario())
 
+def test_connect_failure_backoff_is_bounded_and_preserves_ambiguous_claim_delay(settings, monkeypatch):
+    from httpx import ConnectTimeout, ReadTimeout
+
+    class Gateway(QueueGateway):
+        def claim_event(self, *args):
+            self.claim_calls += 1
+            cause = ConnectTimeout if self.claim_calls <= 6 else ReadTimeout
+            raise GatewayUnavailable("claim unavailable") from cause("timeout")
+
+    async def scenario():
+        gateway, bus = Gateway([claim(0)]), MemoryBus()
+        worker = DurableAnalysisWorker(gateway, BoundedOrchestrator(), settings, transport=bus)
+        delays = []
+
+        async def wait(stop, timeout):
+            stop.close()
+            delays.append(timeout)
+            raise TimeoutError
+
+        monkeypatch.setattr(asyncio, "wait_for", wait)
+        try:
+            async with bus.receiver("general") as receiver:
+                for _ in range(7):
+                    await worker._handle_message(receiver, DispatchEvent(
+                        analysis_id=AID, event_id=EID, lane="general").model_dump_json())
+            assert delays == [0.5, 1, 2, 4, 5, 5, 5]
+            assert len(bus.abandoned) == gateway.claim_calls == 7
+            assert not bus.completed
+        finally:
+            await worker.stop()
+    asyncio.run(scenario())
+
+
 def test_claim_outage_abandons_once_without_fallback_or_database_recovery(settings):
     class Gateway(QueueGateway):
         def claim_event(self,*args):

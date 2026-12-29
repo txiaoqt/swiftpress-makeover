@@ -16,6 +16,7 @@ import { notifyPhotoFileChange } from '../../../../lib/order/photo-file-events'
 import { OrderProcessingStatus } from '../../../../components/order/order-processing-status'
 
 import { createClient } from '../../../../lib/supabase/client'
+import { readWithRecovery } from '../../../../lib/backend/read-recovery'
 import { useRegisteredDraftLifecycle, useRegisteredDraftWriteTracking, useRegisteredDraftExclusiveWrites } from '../../../../components/order/registered-draft-participation'
 import { parseManagedUpload, uploadManagedFile } from '../../../../lib/files/managed-upload'
 import { DOCX_CANONICAL_WARNING } from '../../../../lib/order/canonical-artifact'
@@ -53,6 +54,7 @@ type RegisteredCustomerFileUploadProps = {
   context: RegisteredCustomerUploadContext
   unified?: boolean
   initialAnalysisState?: RegisteredCustomerAnalysisObservationState
+  initialCompletionConfirmed?: boolean
   analysisFiles?: Array<{ file_id: string; analysis: null | { status: string } }>
   cardHeader: ReactNode
   cardFooter: ReactNode
@@ -113,15 +115,25 @@ function wait(milliseconds: number) {
 
 export function RegisteredCustomerFileUpload({
   customerId,
-  context,
+  context: renderedContext,
   unified = false,
   initialAnalysisState = 'idle',
+  initialCompletionConfirmed = false,
   analysisFiles = [],
   cardHeader,
   cardFooter,
   cancelAction,
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
+  // Bridge the empty draft only until the keyed page refresh arrives. Use
+  // the server-verified file set so the normal status observer can start now.
+  const [handoff, setHandoff] = useState<{
+    owner: string; previous: RegisteredCustomerUploadContext; draft: RegisteredCustomerUploadContext
+  } | null>(null)
+  const context = handoff && handoff.previous === renderedContext && handoff.owner === customerId && !renderedContext.files.length &&
+    !renderedContext.pending_removals.length && handoff.draft.submission_id === renderedContext.submission_id &&
+    handoff.draft.branch_id === renderedContext.branch_id && handoff.draft.service_code === renderedContext.service_code
+    ? handoff.draft : renderedContext
   const autoAnalysisAttempt = useRef('')
   const analysisScope = useRef({ active: true })
   const latestAnalysisState = useRef(initialAnalysisState)
@@ -132,7 +144,7 @@ export function RegisteredCustomerFileUpload({
     analysisScope.current = scope
     return () => { scope.active = false }
   }, [customerId, context.submission_id, analysisFileSet])
-  const startDocumentAnalysisAfterValidationRef = useRef<(() => Promise<void>) | null>(null)
+  const startDocumentAnalysisAfterValidationRef = useRef<((files?: Array<{ id: string }>) => Promise<void>) | null>(null)
   useRegisteredDraftLifecycle()
   const writeTrackingEnabled = useRegisteredDraftWriteTracking()
   const exclusiveWritesEnabled = useRegisteredDraftExclusiveWrites()
@@ -173,8 +185,10 @@ export function RegisteredCustomerFileUpload({
     useState<OperationState>('idle')
   const [errorMessage, setErrorMessage] =
     useState('')
-  const [statusMessage, setStatusMessage] =
-    useState('')
+  // The page has already checked this draft's exact files and configuration.
+  // Preserve the message across the keyed remount while the live check runs.
+  const completionMessage = 'All current files have completed validation and analysis.'
+  const [statusMessage, setStatusMessage] = useState(initialCompletionConfirmed ? completionMessage : '')
   // Photo only: show selected file while upload/validation is still in-flight;
   // do not pretend the file is already registered or valid.
   const [photoPendingName, setPhotoPendingName] = useState<string | null>(null)
@@ -284,7 +298,7 @@ export function RegisteredCustomerFileUpload({
 
   const validateRegisteredFile =
     useCallback(
-      async (fileId: string) => {
+      async (fileId: string, newlyRegistered = false) => {
         validationAttemptsRef.current.add(
           fileId,
         )
@@ -310,17 +324,48 @@ export function RegisteredCustomerFileUpload({
         )
 
         let documentValidated = false
+        let validatedFiles: Array<{ id: string }> | undefined
         let validatedNewArtwork = false
-        let artworkValidationUnavailable = false
+        let validationUnavailable = false
+        const reportUnavailable = () => {
+          validationUnavailable = true
+          showError(context.service_code === 'tarpaulin_printing'
+            ? 'Artwork validation could not be confirmed. Refresh this order before uploading again.'
+            : 'Your file is saved. Validation could not be confirmed. Check upload status to retry.')
+        }
         try {
+          const firstDocument = newlyRegistered && unified && !context.files.length &&
+            isUnifiedDocumentService(context.service_code)
           const result = await requestRegisteredCustomerFileValidation(
             context.submission_id,
             fileId,
+            firstDocument ? customerId : undefined,
           )
           validatedNewArtwork = unified && context.service_code === 'tarpaulin_printing' && context.files.length === 0 && result.status === 'valid'
-          artworkValidationUnavailable = context.service_code === 'tarpaulin_printing' && result.status === 'unavailable'
-          if (artworkValidationUnavailable) showError('Artwork validation could not be confirmed. Refresh this order before uploading again.')
+          if (result.status === 'unavailable' || result.status === 'pending') {
+            reportUnavailable()
+            return
+          }
+          if (firstDocument && result.analysisAdmitted && result.status === 'valid') {
+            const admitted = parseRegisteredCustomerUploadContext(result.admittedContext, context.submission_id)
+            if (admitted && admitted.files.length === 1 && admitted.files[0].id === fileId &&
+                admitted.files[0].validation_status === 'valid' && !admitted.pending_removals.length) {
+              setHandoff({ owner: customerId, previous: context, draft: admitted })
+            }
+            const key = unifiedAnalysisAttemptKey('registered', context.submission_id,
+              context.service_code, unifiedFileSetKey([{ id: fileId }]), customerId)
+            autoAnalysisAttempt.current = key
+            try {
+              claimUnifiedAnalysis(window.sessionStorage, key)
+            } catch {
+              // Storage is optional once the server has confirmed admission.
+            }
+            analysisCycleArmedRef.current = true
+            armRegisteredCustomerAnalysisCycle(context.submission_id)
+            return
+          }
           documentValidated = unified && isUnifiedDocumentService(context.service_code) && result.status === 'valid'
+          validatedFiles = result.validatedFiles
           if (
             result.status === 'valid' &&
             isTarpaulinDirectImage
@@ -335,19 +380,17 @@ export function RegisteredCustomerFileUpload({
               'SwiftPress could not reconcile the validated Tarpaulin artwork. Refresh to retry.',
             )
           }
-        } catch (error) {
-          if (context.service_code !== 'tarpaulin_printing') throw error
-          artworkValidationUnavailable = true
-          showError('Artwork validation could not be confirmed. Refresh this order before uploading again.')
+        } catch {
+          reportUnavailable()
         } finally {
           operationInFlightRef.current =
             false
-          setOperationState(artworkValidationUnavailable ? 'halted' : 'idle')
-          if (context.service_code === 'tarpaulin_printing') setStatusMessage('')
+          setOperationState(validationUnavailable ? 'halted' : 'idle')
+          setStatusMessage('')
           // Read the fresh validated document file set and queue analysis before
           // the refresh can unmount this upload component.
           if (documentValidated) {
-            try { await startDocumentAnalysisAfterValidationRef.current?.() } catch {
+            try { await startDocumentAnalysisAfterValidationRef.current?.(validatedFiles) } catch {
               setStatusMessage('Automatic analysis is unavailable. Select Retry analysis to continue.')
             }
           }
@@ -355,7 +398,7 @@ export function RegisteredCustomerFileUpload({
           // coordinator leave that continuation before refreshing its authority.
           if (photoLifecycle && unified) {
             notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'changed' })
-          } else if (artworkValidationUnavailable) {
+          } else if (validationUnavailable) {
             // Keep uncertainty visible and do not resend validation or hide it
             // behind a second automatic router transition.
           } else if (validatedNewArtwork) {
@@ -371,6 +414,7 @@ export function RegisteredCustomerFileUpload({
       [
         clearInput,
         context,
+        customerId,
         photoLifecycle,
         router,
         showError,
@@ -512,7 +556,7 @@ export function RegisteredCustomerFileUpload({
           setOperationState('idle'); operationInFlightRef.current = false; router.refresh()
           return
         }
-        await validateRegisteredFile(registered.data)
+        await validateRegisteredFile(registered.data, true)
       } catch {
         setOperationState('halted'); operationInFlightRef.current = false
         showError('Upload status could not be confirmed. Refresh before trying again.')
@@ -606,6 +650,7 @@ export function RegisteredCustomerFileUpload({
         }
         await validateRegisteredFile(
           registeredFileId,
+          true,
         )
 
         return
@@ -982,21 +1027,25 @@ export function RegisteredCustomerFileUpload({
   }, [unified, supportsAnalysis, customerId, context.service_code, context.submission_id, proceedToAnalysis, recoverScopedAnalysis, setReconciliationPending, router])
 
   useEffect(() => {
-    startDocumentAnalysisAfterValidationRef.current = async () => {
+    startDocumentAnalysisAfterValidationRef.current = async (files) => {
       if (!unified || !supportsAnalysis) return
       const scope = analysisScope.current
-      const { data, error } = await createClient().rpc('get_registered_customer_upload_context', {
-        p_submission_id: context.submission_id,
-      })
-      const fresh = error ? null : parseRegisteredCustomerUploadContext(data, context.submission_id)
-      if (!scope.active || analysisScope.current !== scope || !fresh || fresh.pending_removals.length > 0 || fresh.files.length === 0 ||
-          fresh.files.some(file => file.validation_status !== 'valid')) return
-      const analysis = await createClient().rpc('get_registered_customer_file_analysis_status', {
-        p_submission_id: context.submission_id,
-      })
+      if (!files) {
+        const { data, error } = await createClient().rpc('get_registered_customer_upload_context', {
+          p_submission_id: context.submission_id,
+        })
+        const fresh = error ? null : parseRegisteredCustomerUploadContext(data, context.submission_id)
+        if (!fresh || fresh.pending_removals.length || fresh.files.some(file => file.validation_status !== 'valid')) return
+        files = fresh.files
+      }
+      if (!scope.active || analysisScope.current !== scope || files.length === 0) return
+      const analysis = await readWithRecovery('get_registered_customer_file_analysis_status', () =>
+        createClient().rpc('get_registered_customer_file_analysis_status', {
+          p_submission_id: context.submission_id,
+        }))
       const status = analysis.error ? null : parseRegisteredCustomerAnalysisStatus(analysis.data)
-      if (!scope.active || analysisScope.current !== scope || !status || status.submission_id !== context.submission_id || unifiedFileSetKey(status.files.map(file => ({ id: file.file_id }))) !== unifiedFileSetKey(fresh.files) || registeredCustomerAnalysisObservationState(status) !== 'idle') return
-      startUnifiedDocumentAnalysis(fresh.files)
+      if (!scope.active || analysisScope.current !== scope || !status || status.submission_id !== context.submission_id || unifiedFileSetKey(status.files.map(file => ({ id: file.file_id }))) !== unifiedFileSetKey(files) || registeredCustomerAnalysisObservationState(status) !== 'idle') return
+      startUnifiedDocumentAnalysis(files)
     }
     return () => { startDocumentAnalysisAfterValidationRef.current = null }
   }, [unified, supportsAnalysis, context.service_code, context.submission_id, startUnifiedDocumentAnalysis])
@@ -1039,10 +1088,13 @@ export function RegisteredCustomerFileUpload({
       schedule: (callback, delay) => window.setTimeout(callback, delay),
       clear: (timer) => window.clearTimeout(timer),
       read: async (signal) => {
-        const { data, error } = await createClient().rpc(
+        const { data, error } = await readWithRecovery(
           'get_registered_customer_file_analysis_status',
-          { p_submission_id: context.submission_id },
-        ).abortSignal(signal)
+          () => createClient().rpc('get_registered_customer_file_analysis_status', {
+            p_submission_id: context.submission_id,
+          }).abortSignal(signal),
+          signal,
+        )
         if (error) throw error
         return data
       },
@@ -1056,6 +1108,7 @@ export function RegisteredCustomerFileUpload({
           return false
         }
         const nextState = registeredCustomerAnalysisObservationState(results)
+        const alreadyRendered = initialCompletionConfirmed && latestAnalysisState.current === 'completed'
         latestAnalysisState.current = nextState
 
         if (nextState === 'idle') {
@@ -1106,8 +1159,8 @@ export function RegisteredCustomerFileUpload({
               if (window.sessionStorage.getItem(reconciliationAttemptKey) === 'reconciliation-pending') return false
               window.sessionStorage.removeItem(reconciliationAttemptKey)
             } catch {}
-            setStatusMessage('All current files have completed validation and analysis.')
-            if (!analysisNavigationStartedRef.current) { analysisNavigationStartedRef.current = true; router.refresh() }
+            setStatusMessage(completionMessage)
+            if (!alreadyRendered && !analysisNavigationStartedRef.current) { analysisNavigationStartedRef.current = true; router.refresh() }
             return false
           }
           const shouldRedirect =
@@ -1157,6 +1210,7 @@ export function RegisteredCustomerFileUpload({
     proceedToAnalysis,
     startUnifiedDocumentAnalysis,
     canObserveAnalysis,
+    initialCompletionConfirmed,
     unified,
     context.files,
     removalBlocks,
@@ -1383,7 +1437,10 @@ export function RegisteredCustomerFileUpload({
                     }`}
                   >
                     {
-                      unified && ['queued', 'processing'].includes(analysisFiles.find(result => result.file_id === file.id)?.analysis?.status ?? '') ? 'Analyzing…' : validationLabels[file.validation_status]
+                      file.validation_status === 'pending' && operationState === 'halted'
+                        ? 'Validation pending'
+                        : unified && !(analysisObservationState === 'completed' && analysisObservedFileSetRef.current === analysisFileSet) &&
+                          ['queued', 'processing'].includes(analysisFiles.find(result => result.file_id === file.id)?.analysis?.status ?? '') ? 'Analyzing…' : validationLabels[file.validation_status]
                     }
                   </span>
                   <button type="button" disabled={isBusy || isProceeding}

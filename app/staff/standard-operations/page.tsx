@@ -1,3 +1,5 @@
+import { ProtectedScreen } from '@/components/layout/protected-screen'
+import { RememberSummary } from '@/components/layout/screen-preview'
 import { BulkOrderBadge } from '../../../components/order/bulk-order-badge'
 import Link from 'next/link'
 
@@ -49,9 +51,16 @@ function Section({ title, description, orders, emptyTitle, emptyHelp, kind }: { 
   </section>
 }
 
-export default async function StandardOperationsPage() {
-  const orders = await getStandardOperations()
-  const capacity = await getStandardCapacity()
+export default function StandardOperationsPage() {
+  return (
+    <ProtectedScreen role="branch_admin" title="Standard Operations">
+      <Content />
+    </ProtectedScreen>
+  )
+}
+
+async function Content() {
+  const [orders, capacity] = await Promise.all([getStandardOperations(), getStandardCapacity()])
   const current = orders.filter((order) => order.status === 'processing')
   const queue = orders.filter((order) => order.status === 'confirmed').sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER))
   const ready = orders.filter((order) => order.status === 'ready_for_claiming')
@@ -60,6 +69,7 @@ export default async function StandardOperationsPage() {
   const progressMaximum = Math.max(1, capacity.capacity)
 
   return <main className="min-h-screen min-w-0 px-4 py-8 sm:px-6 lg:px-8 lg:py-10"><div className="mx-auto min-w-0 max-w-[90rem]">
+    <RememberSummary facts={{ 'In production': current.length, 'Ready for claiming': ready.length }} />
     <header><h1 className="text-3xl font-extrabold tracking-tight text-[#19285f] sm:text-4xl">Standard Operations</h1><p className="mt-2 max-w-3xl text-slate-600">One operational workspace for B&amp;W Print, Colored Print, Book Binding, and Photo Print.</p><div className="mt-3 flex w-full items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2.5 text-sm leading-5 text-slate-600"><svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 fill-none stroke-blue-700 stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>Walk-ins are prioritized ahead of Registered orders. Each group remains FIFO; after five consecutive Walk-in starts, one waiting Registered order receives a turn.</p></div></header>
 
     <section aria-label="Standard operations summary" className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

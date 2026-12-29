@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
-import { getBranchManagement } from '../../../lib/super-admin/branch-management'
+import { getBranchManagementForRender } from '../../../lib/super-admin/branch-management'
 import { requestSuperAdminPasswordResetAction } from './actions'
 
 type AccountPageProps = {
@@ -11,13 +11,13 @@ type AccountPageProps = {
 }
 
 export default async function SuperAdminAccountPage({ searchParams }: AccountPageProps) {
-  const { shop_name: shopName } = await getPublicShopBranding()
-  const params = await searchParams
+  const [params, { shop_name: shopName }, management, { data: { user }, error: userError }] = await Promise.all([
+    searchParams, getPublicShopBranding(), getBranchManagementForRender(),
+    requireSuperAdmin().then(({ supabase }) => supabase.auth.getUser()),
+  ])
   const tabValue = Array.isArray(params.tab) ? params.tab[0] : params.tab
   const activeTab = tabValue === 'password' ? 'password' : 'personal'
   const resetValue = Array.isArray(params.reset) ? params.reset[0] : params.reset
-  const [{ supabase }, management] = await Promise.all([requireSuperAdmin(), getBranchManagement()])
-  const { data: { user }, error: userError } = await supabase.auth.getUser()
   const email = user?.email?.trim()
 
   if (userError || !email) redirect('/auth/error')

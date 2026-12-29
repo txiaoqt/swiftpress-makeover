@@ -1,7 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
+import { requireCustomerForBranchSelection } from '../../lib/auth/registered-customer'
 import {
   isBranchUuid,
   setSelectedBranchId,
@@ -62,23 +62,18 @@ export async function selectBranchAction(
     }
   }
 
-  const { supabase } =
-    await requireRegisteredCustomer()
-
-  const {
-    data: branch,
-    error: branchError,
-  } = await supabase
-    .from('public_active_branches')
-    .select('id')
-    .eq('id', branchId)
-    .maybeSingle()
+  const verified = await requireCustomerForBranchSelection(branchId)
+  if (!verified || verified.branch.error) {
+    return {
+      status: 'error',
+      message: 'We couldn’t verify your account or branch. Please try again.',
+    }
+  }
+  const { supabase, branch: { data: branch } } = verified
 
   if (
-    branchError ||
     !branch ||
-    typeof branch.id !== 'string' ||
-    !isBranchUuid(branch.id)
+    branch.id !== branchId
   ) {
     return {
       status: 'error',

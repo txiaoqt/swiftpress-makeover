@@ -11,7 +11,7 @@ import {
   type RegisteredCustomerAnalysisResult,
 } from '../../../../lib/order/registered-customer-analysis-results'
 import { normalizeRegisteredCustomerSubmissionId } from '../../../../lib/order/registered-customer-submission'
-import { parseRegisteredCustomerUploadContext } from '../../../../lib/order/registered-customer-upload-context'
+import { parseRegisteredCustomerUploadContext, type RegisteredCustomerUploadContext } from '../../../../lib/order/registered-customer-upload-context'
 import { admitAnalysisFiles } from '../../../../lib/order/analysis-admission'
 import { readWithRecovery } from '../../../../lib/backend/read-recovery'
 
@@ -21,6 +21,7 @@ export type ProceedToAnalysisResult = {
     | 'blocked'
     | 'unavailable'
   reconciliationPending?: boolean
+  admittedContext?: RegisteredCustomerUploadContext
 }
 
 export type AnalysisServiceReadinessResult = {
@@ -71,6 +72,7 @@ export async function checkRegisteredCustomerAnalysisServiceReadiness(expectedCu
 export async function proceedToRegisteredCustomerAnalysis(
   submissionId: unknown,
   expectedCustomerId?: string,
+  firstDocumentId?: string,
 ): Promise<ProceedToAnalysisResult> {
   const normalizedSubmissionId =
     normalizeRegisteredCustomerSubmissionId(
@@ -85,9 +87,12 @@ export async function proceedToRegisteredCustomerAnalysis(
 
   const { supabase: contextClient, customerId } = await requireRegisteredCustomer()
   if (expectedCustomerId !== undefined && expectedCustomerId !== customerId) return { status: 'unavailable' }
-  const uploadContextRead = await readWithRecovery('get_registered_customer_upload_context', () => contextClient.rpc('get_registered_customer_upload_context', {
-    p_submission_id: normalizedSubmissionId,
-  }))
+  const [uploadContextRead, results] = await Promise.all([
+    readWithRecovery('get_registered_customer_upload_context', () => contextClient.rpc('get_registered_customer_upload_context', {
+      p_submission_id: normalizedSubmissionId,
+    })),
+    readResults(normalizedSubmissionId, contextClient),
+  ])
   const uploadContext = uploadContextRead.error ? null : parseRegisteredCustomerUploadContext(
     uploadContextRead.data,
     normalizedSubmissionId,
@@ -95,11 +100,7 @@ export async function proceedToRegisteredCustomerAnalysis(
   if (!uploadContext) return { status: 'unavailable' }
   if (uploadContext.pending_removals.length > 0) return { status: 'blocked' }
 
-  let initial =
-    await readResults(
-      normalizedSubmissionId,
-      contextClient,
-    )
+  let initial = results
 
   if (
     !initial ||
@@ -117,6 +118,16 @@ export async function proceedToRegisteredCustomerAnalysis(
   if (initial.files.length === 0 || initial.files.some(file => file.validation_status !== 'valid')) {
     return { status: 'blocked' }
   }
+
+  // The inline upload handoff can only start a single, still-idle document.
+  // Both independent protected projections must agree after validation.
+  if (firstDocumentId !== undefined && (
+    !expectedCustomerId || initial.service_code !== uploadContext.service_code ||
+    uploadContext.files.length !== 1 || uploadContext.files[0].id !== firstDocumentId ||
+    uploadContext.files[0].validation_status !== 'valid' ||
+    initial.files.length !== 1 || initial.files[0].file_id !== firstDocumentId ||
+    initial.files[0].analysis !== null
+  )) return { status: 'blocked' }
 
   // Persist missing request identities before stale-result reconciliation or
   // external dispatch. A canceled stale check must not strand a new sibling.
@@ -189,6 +200,8 @@ export async function proceedToRegisteredCustomerAnalysis(
 
   if (
     reconciled.files.length === 0 ||
+    (firstDocumentId !== undefined &&
+      (reconciled.files.length !== 1 || reconciled.files[0].file_id !== firstDocumentId)) ||
     reconciled.files.some(
       (file) =>
         file.validation_status !== 'valid',
@@ -212,6 +225,7 @@ export async function proceedToRegisteredCustomerAnalysis(
 
   return {
     status: 'ready',
+    ...(firstDocumentId !== undefined ? { admittedContext: uploadContext } : {}),
   }
 }
 

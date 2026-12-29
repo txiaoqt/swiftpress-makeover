@@ -1,8 +1,8 @@
-import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import { StaffManagementWorkspace } from '../../../components/super-admin/staff-management'
-import { getStaffManagement } from '../../../lib/super-admin/staff-management'
+import { randomUUID } from 'node:crypto'
+import { DirectoryWorkspace } from '@/components/super-admin/staff-query-workspace'
+import { requireSuperAdmin } from '@/lib/auth/super-admin'
 
 export default async function StaffPage() {
-  const { shop_name: shopName } = await getPublicShopBranding()
-  return <StaffManagementWorkspace shopName={shopName} management={await getStaffManagement()} />
+  const { profileId } = await requireSuperAdmin()
+  return <DirectoryWorkspace directory="staff" profileId={profileId} revision={randomUUID()} />
 }

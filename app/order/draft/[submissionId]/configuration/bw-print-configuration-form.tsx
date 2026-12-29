@@ -1,5 +1,6 @@
 'use client'
 
+import { useDocumentAutosave } from '@/components/order/use-document-autosave'
 import { useConfigurationSave } from '@/components/order/configuration-save-state'
 import { printSelection } from '@/lib/order/configuration-save'
 import { useUnifiedOrder } from '../../../../../components/order/unified-order-workflow'
@@ -66,7 +67,11 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
     printSelection(initialConfiguration.paper_size, 'paper_stock' in initialConfiguration ? initialConfiguration.paper_stock : null,
       initialConfiguration.quantity, savedFinishing, initialConfiguration.finishing_items[0]?.quantity ?? 1,
       Object.fromEntries(initialConfiguration.finishing_items.filter(item => item.finishing_code === 'lamination').map(item => [`${item.target_file_id}:${item.target_page_number}`, item.quantity]))),
-    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen ? unified.recheck : undefined })
+    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen && !unified.savingPreferences ? unified.recheck : undefined })
+  const automatic = !!unified?.autosave
+  const autosave = useDocumentAutosave(automatic, saveState.key,
+    saveState.needsSave && !!paperSize && Object.keys(unified?.preferences ?? {}).length > 0, !!(unified?.savingPreferences || unified?.frozen))
+
 
 
   function changeCopies(delta: number) {
@@ -100,11 +105,15 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (inFlight.current || !saveState.needsSave) return
+    if (inFlight.current || !saveState.needsSave || (automatic && unified?.savingPreferences)) return
     if (initialConfiguration.finishing_availability !== null && finishing === 'folder') {
       setMessageTone('error'); setMessage('Choose Short or Long for Folder before continuing.'); return
     }
-    unified?.start()
+    if (automatic) {
+      autosave.begin()
+      saveState.requireSave()
+      unified?.beginPreferences?.()
+    } else unified?.start()
     inFlight.current = true; setSaving(true); setMessageTone('info'); setMessage('Saving…')
     const targets = Object.entries(lamination).filter(([, quantity]) => quantity > 0).map(([key, quantity]) => {
       const [fileId, page] = key.split(':')
@@ -120,19 +129,22 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
         folder_quantity: (finishing === 'folder' || isPhysicalFinishing(finishing)) ? folderQuantity : null,
         lamination_targets: finishing === 'lamination' ? targets : [],
       })
+      if (!autosave.isLatest()) { setMessage(''); return }
       if (result.status === 'error') { setMessageTone('error'); setMessage(result.message); return }
       saveState.markSaved()
       setMessage('')
+      if (automatic) unified?.showPreview?.(result.preview)
       if (unified) unified.saved()
       else router.push(result.reviewPath)
-    } catch { setMessageTone('error'); setMessage('Preferences could not be saved. Please try again.') }
+    } catch { if (!autosave.isLatest()) { setMessage(''); return }
+      setMessageTone('error'); setMessage('Preferences could not be saved. Please try again.') }
     finally { inFlight.current = false; setSaving(false); unified?.finish() }
   }
 
-  return <form onSubmit={submit} noValidate>
+  return <form ref={autosave.form} onSubmit={submit} noValidate>
     <section aria-labelledby="print-preferences-heading" className="mt-8 min-w-0 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <h2 id="print-preferences-heading" className={unified ? 'sr-only' : 'text-2xl font-bold text-[#19285f]'}>Print Preferences</h2>
-      <fieldset disabled={saving} className={unified ? 'grid gap-6 sm:grid-cols-2' : 'mt-5 space-y-6'}>
+      <fieldset disabled={saving && !automatic} className={unified ? 'grid gap-6 sm:grid-cols-2' : 'mt-5 space-y-6'}>
         <fieldset>
           <legend className="text-sm font-semibold text-slate-900">Paper Size</legend>
           <div className={`mt-3 grid min-w-0 gap-2 ${isColored ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
@@ -168,7 +180,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
 
       </fieldset>
       {message ? saving && messageTone === 'info' ? <OrderProcessingStatus className="mt-5" label="Saving" /> : <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-5 font-medium">{message}</StatusNotice> : null}
-      {unified ? <button type="submit" disabled={saving || !saveState.needsSave} aria-busy={saving} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{saving ? 'Saving…' : 'Save'}</button> : null}
+      {automatic && !(message && messageTone === 'error') ? <p role="status" className="mt-3 text-sm text-slate-600">{saving ? '' : unified?.savingPreferences ? 'Updating cost�' : saveState.needsSave ? 'Changes save automatically.' : 'Preferences saved'}</p> : unified ? <button type="submit" disabled={saving || !saveState.needsSave} aria-busy={saving} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{saving ? 'Saving…' : automatic ? 'Retry save' : 'Save'}</button> : null}
     </section>
     {!unified ? <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
       <button disabled={saving} aria-busy={saving} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Calculating Cost...' : 'Proceed to Cost Summary'}</button>

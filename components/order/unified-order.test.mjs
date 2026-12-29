@@ -845,3 +845,20 @@ for (const suffix of ['page.tsx', 'configuration/page.tsx', 'review/page.tsx']) 
   await assert.rejects(load(`app/guest/order/draft/[submissionId]/${suffix}`).default({ params: Promise.resolve({ submissionId: id(1) }) }), code === 'P0002' ? /NOT_FOUND/ : /could not load the Guest draft/)
  })
 }
+
+
+for (const service of ['bw_print', 'colored_print', 'book_binding']) {
+  test(`${service}: a save preview must match the draft preferences and reconcile to the cent`, () => {
+    const data = fixture(service)
+    const { load } = fixtureLoader(data)
+    const { documentCostDisplay } = load('lib/order/document-cost-display.ts')
+    const display = documentCostDisplay(data.configuration, data.quote)
+    assert.equal(display.total_amount, 24)
+    assert.equal(display.cost_items[0].description, 'Synthetic authoritative line')
+    assert.equal(display.files, JSON.stringify([id(2)]))
+    assert.equal(display.branch, id(3))
+    for (const change of [{ quantity: 4 }, { submission_id: id(9) }, { total_amount: 23.99 }]) {
+      assert.equal(documentCostDisplay(data.configuration, { ...data.quote, ...change }), undefined)
+    }
+  })
+}

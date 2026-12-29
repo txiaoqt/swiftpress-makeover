@@ -14,7 +14,7 @@ const workflow=`const React=require('react');exports.Context=React.createContext
 function add(file){
  if(modules.has(file))return file
  modules.set(file,{source:'',deps:{}})
- let source=file==='mock:save'?`exports.savePendingDocumentPreferences=(...args)=>window.savePreferences(...args)`:file==='mock:workflow'?workflow:file==='mock:actions'?`module.exports=new Proxy({},{get:()=>()=>{window.actionCalls++;throw Error('Unexpected server action')}})`:file==='mock:router'?`exports.useRouter=()=>({push(){},refresh(){window.refreshes=(window.refreshes||0)+1;window.refreshOrder?.()}})`:readFileSync(file,'utf8')
+ let source=file==='mock:save'?`exports.savePendingDocumentPreferences=(...args)=>window.savePreferences(...args)`:file==='mock:workflow'?workflow:file==='mock:actions'?`module.exports=new Proxy({},{get:()=> (...args)=>window.saveReady(...args)})`:file==='mock:router'?`exports.useRouter=()=>({push(){},refresh(){window.refreshes=(window.refreshes||0)+1;window.refreshOrder?.()}})`:readFileSync(file,'utf8')
  if(/\.tsx?$/.test(file))source=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
  const deps={}
  for(const [,name] of source.matchAll(/\brequire\(['"]([^'"]+)['"]\)/g)){
@@ -38,6 +38,16 @@ const setup=`
 window.actionCalls=0;window.db={};window.failure=false;window.hold=false;let root;const W=exportsByKey.workflow;
 const availability=['folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short'].map(code=>({code,is_active:true,quantity_available:10,status:'available'}));
 window.savePreferences=async(role,id,service,branch,revision,preferences)=>{window.actionCalls++;const expected=window.db[id];if(window.hold)await new Promise(resolve=>window.release=resolve);if(window.failure)return {ok:false,message:'Synthetic save failed'};if(expected.revision!==revision)return {ok:false,message:'Changed in another tab'};const result={...expected,preferences:structuredClone(preferences),revision:String(window.actionCalls+1).padStart(32,'0')};window.db[id]=result;return {ok:true,value:result}};
+window.writes=[];
+window.saveReady=async (id,input)=>{
+ const quantity=String(input.quantity)
+ window.writes.push(quantity)
+ if(window.hold)await new Promise(resolve=>window.release=resolve)
+ if(window.failure)return {status:'error',message:'Synthetic save failed'}
+ const p=window.db[id].preferences
+ p.copies=quantity
+ return {status:'success',configuration:{paper_size:p.paperSize,quantity:Number(quantity),book_title_line_count:0,book_name_count:0}}
+};
 function Harness({role,service,id}){
  const [ready,setReady]=React.useState(false);const [cycle,setCycle]=React.useState(0);window.refreshOrder=()=>setCycle(x=>x+1);window.complete=()=>setReady(true);window.empty=()=>setReady(false);
  const contract=window.db[id],p=contract.preferences,scope={role,submissionId:id,service};
@@ -85,9 +95,31 @@ try{
   await evaluate('window.failure=false;window.hold=true;saveButton().click()');await until('saveButton().textContent.startsWith("Saving")');
   const inflight=await evaluate('actionCalls');await evaluate('saveButton().click()');assert.equal(await evaluate('actionCalls'),inflight);
   await evaluate('window.hold=false;release()');await until('saveButton()?.disabled&&saveButton()?.textContent==="Save"');
-  await evaluate('complete()');await until('!!document.querySelector("button[type=submit]")');
+  await evaluate('complete()');
+  if(role==='registered') await until('document.body.innerText.includes("Preferences saved")')
+  else await until('!!document.querySelector("button[type=submit]")');
   const savedCopies=await evaluate('document.querySelector("input[id$=copies],#manual-print-quantity,input[name=quantity]")?.value');
   assert.equal(savedCopies,'3');
+  if(role==='registered'){
+    await evaluate('window.writes=[];window.hold=true;window.control=document.querySelector("input[id$=copies],input[name=quantity]");window.more=()=>control.parentElement.querySelectorAll("button")[1].click()')
+    await evaluate('more()');await until('control.value==="4"')
+    await evaluate('more()');await until('writes.length===1')
+    await evaluate('more()');await until('control.value==="6"')
+    assert.deepEqual(await evaluate('writes'),['5'])
+    await evaluate('window.hold=false;release()')
+    await until('writes.length===2&&document.body.innerText.includes("Preferences saved")')
+    assert.deepEqual(await evaluate('writes'),['5','6'])
+    assert.equal(await evaluate('control.isConnected && control.value==="6"'),true)
+    assert.equal(await evaluate(`db[${JSON.stringify(id)}].preferences.copies`),'6')
+    if(service==='bw_print'){
+      await evaluate('window.failure=true;more()')
+      await until('document.body.innerText.includes("Retry save")')
+      await new Promise(resolve=>setTimeout(resolve,550))
+      assert.equal(await evaluate('writes.length'),3)
+      await evaluate('window.failure=false;document.querySelector("button[type=submit]").click()')
+      await until('writes.length===4&&document.body.innerText.includes("Preferences saved")')
+    }
+  }
   results.push({role,service,saveBeforeValidation:true,disabledAfterSave:true,reEnabledAfterChange:true,failedSaveRetainsEdits:true,duplicateClickRejected:true,validatedFormRetainsSavedCopies:true});
  }
  console.log(JSON.stringify({browser:'Chromium',actualReact:true,journeys:results}));

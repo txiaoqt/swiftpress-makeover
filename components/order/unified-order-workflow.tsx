@@ -1,5 +1,7 @@
 'use client'
 
+import { ItemizedLines } from './itemized-lines'
+import type { DocumentCostDisplay } from '../../lib/order/document-cost-display'
 import { FinishingSelection } from './finishing-selection'
 import type { FinishingAvailability } from '../../lib/order/finishing-semantics'
 import { ConfigurationSaveProvider } from './configuration-save-state'
@@ -28,6 +30,11 @@ type TarpaulinStaging = {
 }
 
 type Workflow = {
+  autosave?: boolean
+  preview?: DocumentCostDisplay
+  showPreview?: (preview?: DocumentCostDisplay) => void
+  savingPreferences?: boolean
+  beginPreferences?: () => void
   preferences: UnifiedPreferences
   preferencesReady?: boolean
   stage: (preferences: UnifiedPreferences) => void
@@ -192,31 +199,33 @@ function UnifiedPhotoWorkflow({ children, revision, authority, service, staging 
 
 function DocumentUnifiedOrderWorkflow({ children, revision, staging, scope }: { children: ReactNode; revision: string; staging: TarpaulinStaging; scope: DocumentPreferenceScope }) {
   const retained = useDocumentPreferences(scope)
-  return <LegacyUnifiedOrderWorkflow revision={revision} staging={staging} retained={retained}>{children}</LegacyUnifiedOrderWorkflow>
+  return <LegacyUnifiedOrderWorkflow revision={revision} staging={staging} retained={retained} autosave={scope.role === 'registered'}>{children}</LegacyUnifiedOrderWorkflow>
 }
 
-export function LegacyUnifiedOrderWorkflow({ children, revision, staging, retained }: { children: ReactNode; revision: string; staging?: TarpaulinStaging; retained?: ReturnType<typeof useDocumentPreferences> }) {
+export function LegacyUnifiedOrderWorkflow({ children, revision, staging, retained, autosave = false }: { autosave?: boolean; children: ReactNode; revision: string; staging?: TarpaulinStaging; retained?: ReturnType<typeof useDocumentPreferences> }) {
   const router = useRouter()
+  const [preview, showPreview] = useState<DocumentCostDisplay>()
+  const [savingPreferences, setSavingPreferences] = useState(false)
   const [localPreferences, stageLocal] = useState<UnifiedPreferences>({})
   const preferences = retained?.preferences ?? localPreferences
   const preferencesReady = retained?.ready ?? true
   const [edit, setEdit] = useState<{ dirty: boolean; awaiting: string | null }>({ dirty: false, awaiting: null })
   const [refreshing, startRefresh] = useTransition()
   const [writing, setWriting] = useState(false)
-  const current = preferencesReady && Object.keys(preferences).length === 0 && (!edit.dirty || (edit.awaiting !== null && edit.awaiting !== revision))
-  const invalidate = () => setEdit({ dirty: true, awaiting: null })
+  const current = !savingPreferences && preferencesReady && Object.keys(preferences).length === 0 && (!edit.dirty || (edit.awaiting !== null && edit.awaiting !== revision))
+  const invalidate = () => { showPreview(undefined); setEdit({ dirty: true, awaiting: null }) }
   const stage = (next: UnifiedPreferences) => { invalidate(); if (retained) retained.stage(next); else stageLocal(previous => ({ ...previous, ...next })) }
   const saved = () => {
     if (retained) retained.clear(); else stageLocal({})
     setEdit({ dirty: true, awaiting: revision })
-    startRefresh(() => router.refresh())
+    startRefresh(() => autosave && router.refreshPage ? router.refreshPage() : router.refresh())
   }
   useEffect(() => {
     const reconcile = () => {
       if (document.visibilityState !== 'visible') return
-      if (writing) return
+      if (writing || savingPreferences) return
       setEdit(previous => previous.dirty ? previous : { dirty: true, awaiting: revision })
-      startRefresh(() => router.refresh())
+      startRefresh(() => autosave && router.refreshPage ? router.refreshPage() : router.refresh())
     }
     window.addEventListener('focus', reconcile)
     window.addEventListener('pageshow', reconcile)
@@ -226,9 +235,18 @@ export function LegacyUnifiedOrderWorkflow({ children, revision, staging, retain
       window.removeEventListener('pageshow', reconcile)
       document.removeEventListener('visibilitychange', reconcile)
     }
-  }, [revision, router, writing])
-  const frozen = !preferencesReady || writing || refreshing || edit.awaiting === revision
-  return <Context.Provider value={{ preferences, preferencesReady, stage, saved, recheck: saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => setWriting(false), ...staging }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
+  }, [revision, router, writing, savingPreferences, autosave])
+  const updating = refreshing || edit.awaiting === revision
+  const frozen = !preferencesReady || writing || (!autosave && updating)
+  return <Context.Provider value={{ autosave, showPreview, preview: edit.awaiting === revision ? preview : undefined, savingPreferences: savingPreferences || updating,
+    beginPreferences: () => { invalidate(); setSavingPreferences(true) },
+    preferences, preferencesReady, stage, saved, recheck: saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => { setWriting(false); setSavingPreferences(false) }, ...staging }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
+}
+
+export function DocumentFileControls({ children }: { children: ReactNode }) {
+  const order = useUnifiedOrder()
+  if (!order?.autosave) return <>{children}</>
+  return <fieldset className="min-w-0 border-0 p-0" disabled={order.savingPreferences}>{children}</fieldset>
 }
 
 /** Owns only presentation timing. The existing form and protected action own validation and writes. */
@@ -315,12 +333,17 @@ export function UnifiedPendingPreferences({ service, staged, onStage, disabled =
   </UnifiedOrderSection>
 }
 
-export function UnifiedOrderCost({ children, payable, submissionId, service, action }: { children: ReactNode; payable: boolean; submissionId: string; service: RegisteredCustomerServiceCode; action?: ReactNode }) {
+export function UnifiedOrderCost({ children, payable, submissionId, service, action, documentContext }: { documentContext?: { branch: string; files: string }; children: ReactNode; payable: boolean; submissionId: string; service: RegisteredCustomerServiceCode; action?: ReactNode }) {
   const workflow = useUnifiedOrder()
   const router = useRouter()
   const inFlight = useRef(false)
   const [locked, setLocked] = useState(false)
   const [message, setMessage] = useState('')
+  const candidate = workflow?.preview
+  const preview = candidate && documentContext && candidate.branch === documentContext.branch &&
+    candidate.files === documentContext.files && candidate.submissionId === submissionId && candidate.service === service
+    ? candidate : null
+  const updatingCost = workflow?.autosave && workflow.preferencesReady && !workflow.current && !locked
   const current = payable && workflow?.current && !workflow.frozen && !locked
   async function proceed() {
     if (!current || inFlight.current) return
@@ -336,10 +359,10 @@ export function UnifiedOrderCost({ children, payable, submissionId, service, act
     // An uncertain lock never re-enables editing or submits a second lock automatically.
   }
   return <>
-    <UnifiedOrderSection step={3} title="Itemized Cost" description="Review your order cost." status={<span className={'shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ' + (current ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{current ? 'Current quote' : 'Cost pending'}</span>}>
-      {current ? children : <div role="status" className="py-5 text-sm text-slate-600"><table className="w-full text-left text-xs"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody><tr><td colSpan={3} className="border border-slate-200 p-4">Your order cost will appear here.</td></tr></tbody></table><div className="mt-6 flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>—</span></div></div>}
+    <UnifiedOrderSection step={3} title="Itemized Cost" description="Review your order cost." status={<span className={'shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ' + (current ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{current ? 'Current quote' : preview ? 'Verifying quote' : updatingCost && payable ? 'Previous quote' : 'Cost pending'}</span>}>
+      {preview ? <ItemizedLines quote={preview} pageCosts={preview.pageCosts} /> : current || (updatingCost && payable) ? children : <div role="status" className="py-5 text-sm text-slate-600"><table className="w-full text-left text-xs"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody><tr><td colSpan={3} className="border border-slate-200 p-4">Your order cost will appear here.</td></tr></tbody></table><div className="mt-6 flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>—</span></div></div>}
     </UnifiedOrderSection>
-    <div className="mx-auto mt-6 max-w-[540px]">{action ? <fieldset disabled={!current}>{action}</fieldset> : <button type="button" disabled={!current || !!action} onClick={() => void proceed()} className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-5 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Proceed to Payment</button>}{message || (!current && payable) ? <p role="status" className="mt-2.5 text-center text-xs leading-5 text-slate-500">{message || 'Save your changes to update the cost.'}</p> : null}</div>
+    <div className="mx-auto mt-6 max-w-[540px]">{action ? <fieldset disabled={!current}>{action}</fieldset> : <button type="button" disabled={!current || !!action} onClick={() => void proceed()} className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-5 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Proceed to Payment</button>}{message || (!current && payable) ? <p role="status" className="mt-2.5 text-center text-xs leading-5 text-slate-500">{message || (updatingCost ? 'Payment is paused until your latest preferences and price are verified.' : 'Save your changes to update the cost.')}</p> : null}</div>
     {locked && createPortal(<div className="fixed inset-0 z-50 grid place-items-center bg-white/90 p-5" role="status"><div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center"><p>{message}</p><button type="button" onClick={() => window.location.reload()} className="mt-4 min-h-11 rounded-lg border border-slate-300 px-4 font-semibold">Refresh order status</button></div></div>, document.body)}
   </>
 }

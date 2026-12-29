@@ -1,5 +1,6 @@
 'use server'
 
+import { documentCostDisplay, type DocumentCostDisplay } from '../../../../../lib/order/document-cost-display'
 import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
 
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
@@ -31,7 +32,7 @@ export type SaveBookBindingConfigurationResult =
   | {
       status: 'success'
       configuration: RegisteredCustomerBookBindingConfiguration
-      reviewPath: string
+      preview?: DocumentCostDisplay; reviewPath: string
     }
   | {
       status: 'invalid'
@@ -152,7 +153,8 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
   )
 
   if (analysisPending(previewError)) return { status: 'success', configuration, reviewPath: registeredCustomerReviewPath(normalizedSubmissionId) }
-  if (previewError || !parseBookBindingCostPreview(previewData)) {
+  const quote = parseBookBindingCostPreview(previewData)
+  if (previewError || !quote) {
     return {
       status: 'unavailable',
       message: 'Configuration was saved, but the authoritative cost could not be calculated. Please try again.',
@@ -162,6 +164,7 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
   return {
     status: 'success',
     configuration,
+    preview: documentCostDisplay(configuration, quote),
     reviewPath: registeredCustomerReviewPath(normalizedSubmissionId),
   }
 }
@@ -176,7 +179,7 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     folder_quantity: unknown
     lamination_targets: unknown
   },
-): Promise<{ status: 'success'; reviewPath: string } | { status: 'error'; message: string }> {
+): Promise<{ status: 'success'; preview?: DocumentCostDisplay; reviewPath: string } | { status: 'error'; message: string }> {
   const normalized = normalizeRegisteredCustomerSubmissionId(submissionId)
   const quantity = parseIntegerText(submitted.quantity)
   const folderQuantity = submitted.folder_quantity === null ? null : parseIntegerText(submitted.folder_quantity)
@@ -208,7 +211,8 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
   if (error?.message.includes('Lamination quantity is invalid')) return { status: 'error', message: 'Lamination quantity must be a whole number from 1 through Copies.' }
   if (error?.message.includes('Lamination target analysis is unavailable') || error?.message.includes('Lamination targets are invalid')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
-  if (error || !parseBwPrintConfiguration(data)) return { status: 'error', message: 'B&W preferences could not be saved. Please try again.' }
+  const configuration = parseBwPrintConfiguration(data)
+  if (error || !configuration) return { status: 'error', message: 'B&W preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_bw_print_cost', { p_submission_id: normalized })
   if (analysisPending(previewError)) return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
   if (previewError) {
@@ -218,14 +222,15 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     })
     return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
   }
-  if (!parseBwCostPreview(previewData)) {
+  const quote = parseBwCostPreview(previewData)
+  if (!quote) {
     logRegisteredOrderRpcDiagnostic({
       rpc: 'calculate_registered_customer_bw_print_cost', stage: 'parser_rejection',
       error: null, data: previewData, serviceCode: 'bw_print',
     })
     return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
   }
-  return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
+  return { status: 'success', preview: documentCostDisplay(configuration, quote), reviewPath: registeredCustomerReviewPath(normalized) }
 }
 
 export async function saveRegisteredCustomerColoredPrintConfiguration(
@@ -238,7 +243,7 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
     folder_quantity: unknown
     lamination_targets: unknown
   },
-): Promise<{ status: 'success'; reviewPath: string } | { status: 'error'; message: string }> {
+): Promise<{ status: 'success'; preview?: DocumentCostDisplay; reviewPath: string } | { status: 'error'; message: string }> {
   const normalized = normalizeRegisteredCustomerSubmissionId(submissionId)
   const quantity = parseIntegerText(submitted.quantity)
   const folderQuantity = submitted.folder_quantity === null ? null : parseIntegerText(submitted.folder_quantity)
@@ -280,7 +285,8 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
   })
   if (error) logRegisteredOrderRpcDiagnostic({ rpc: 'set_registered_customer_colored_print_configuration', stage: 'rpc_error', error: { code: error.code }, data: null, serviceCode: 'colored_print' })
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
-  if (error || !parseColoredPrintConfiguration(data)) return { status: 'error', message: 'Colored Print preferences could not be saved. Please try again.' }
+  const configuration = parseColoredPrintConfiguration(data)
+  if (error || !configuration) return { status: 'error', message: 'Colored Print preferences could not be saved. Please try again.' }
   const { data: previewData, error: previewError } = await supabase.rpc('calculate_registered_customer_colored_print_cost', { p_submission_id: normalized })
   if (analysisPending(previewError)) return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
   if (previewError) {
@@ -290,14 +296,15 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
     })
     return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
   }
-  if (!parseColoredCostPreview(previewData)) {
+  const quote = parseColoredCostPreview(previewData)
+  if (!quote) {
     logRegisteredOrderRpcDiagnostic({
       rpc: 'calculate_registered_customer_colored_print_cost', stage: 'parser_rejection',
       error: null, data: previewData, serviceCode: 'colored_print',
     })
     return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
   }
-  return { status: 'success', reviewPath: registeredCustomerReviewPath(normalized) }
+  return { status: 'success', preview: documentCostDisplay(configuration, quote), reviewPath: registeredCustomerReviewPath(normalized) }
 }
 
 /** Completes only the existing protected quote after analysis has finished. */

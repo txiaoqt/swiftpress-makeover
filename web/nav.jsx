@@ -24,6 +24,9 @@ export const cache = new QueryClient({
 })
 export const router = {
   refresh: () => cache.invalidateQueries(),
+  refreshPage: () => cache.invalidateQueries({
+    queryKey: ['page', location.pathname + location.search], exact: true,
+  }),
   push: (url) => router.navigate(url),
   replace: (url) => router.navigate(url, { replace: true }),
   back: () => history.back(),

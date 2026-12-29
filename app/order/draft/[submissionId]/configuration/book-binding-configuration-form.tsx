@@ -1,4 +1,5 @@
 'use client'
+import { useDocumentAutosave } from '@/components/order/use-document-autosave'
 import { useConfigurationSave } from '@/components/order/configuration-save-state'
 import { bookSelection } from '@/lib/order/configuration-save'
 import { OrderProcessingStatus } from '@/components/order/order-processing-status'
@@ -75,7 +76,11 @@ export function BookBindingConfigurationForm({
   const saveState = useConfigurationSave(initialConfiguration.submission_id,
     bookSelection(paperSize, quantity, titleLineCount, nameCount),
     bookSelection(initialConfiguration.paper_size, initialConfiguration.quantity, initialConfiguration.book_title_line_count, initialConfiguration.book_name_count),
-    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen ? unified.recheck : undefined })
+    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen && !unified.savingPreferences ? unified.recheck : undefined })
+  const automatic = !!unified?.autosave
+  const autosave = useDocumentAutosave(automatic, saveState.key,
+    saveState.needsSave && !!paperSize && Object.keys(unified?.preferences ?? {}).length > 0, !!(unified?.savingPreferences || unified?.frozen))
+
 
 
   function resetOperationFeedback() {
@@ -94,7 +99,7 @@ export function BookBindingConfigurationForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (inFlightRef.current || !saveState.needsSave) return
+    if (inFlightRef.current || !saveState.needsSave || (automatic && unified?.savingPreferences)) return
 
     const nextErrors: FieldErrors = {}
     if (!paperSize) nextErrors.paper_size = 'Select a paper size.'
@@ -136,7 +141,11 @@ export function BookBindingConfigurationForm({
       return
     }
 
-    unified?.start()
+    if (automatic) {
+      autosave.begin()
+      saveState.requireSave()
+      unified?.beginPreferences?.()
+    } else unified?.start()
     inFlightRef.current = true
     setFieldErrors({})
     setStatus('saving')
@@ -153,6 +162,7 @@ export function BookBindingConfigurationForm({
         },
       )
 
+      if (!autosave.isLatest()) { resetOperationFeedback(); return }
       if (result.status === 'invalid') {
         setFieldErrors(result.fieldErrors)
         setStatus('error')
@@ -173,9 +183,11 @@ export function BookBindingConfigurationForm({
       saveState.markSaved()
       setStatus('idle')
       setStatusMessage('')
+      if (automatic) unified?.showPreview?.(result.preview)
       if (unified) unified.saved()
       else router.push(result.reviewPath)
     } catch {
+      if (!autosave.isLatest()) { resetOperationFeedback(); return }
       setStatus('error')
       setStatusMessage('Configuration could not be saved. Please try again.')
     } finally {
@@ -184,10 +196,10 @@ export function BookBindingConfigurationForm({
     }
   }
 
-  const isSaving = status === 'saving'
+  const isSaving = status === 'saving' && !automatic
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form ref={autosave.form} onSubmit={handleSubmit} noValidate>
       <fieldset disabled={isSaving} className="min-w-0">
         <legend className="sr-only">Book Binding configuration details</legend>
 
@@ -300,9 +312,9 @@ export function BookBindingConfigurationForm({
         ) : null}
       </div>
 
-      <button type="submit" disabled={isSaving || !saveState.needsSave} aria-busy={isSaving} className={unified ? "ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10" : "mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"}>
-        {isSaving ? 'Saving…' : unified ? 'Save' : 'Save and Review Cost'}
-      </button>
+      {automatic && status !== 'error' ? <p role="status" className="mt-3 text-sm text-slate-600">{status === 'saving' ? '' : unified?.savingPreferences ? 'Updating cost�' : saveState.needsSave ? 'Changes save automatically.' : 'Preferences saved'}</p> : <button type="submit" disabled={isSaving || !saveState.needsSave} aria-busy={isSaving} className={unified ? "ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10" : "mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"}>
+        {isSaving ? 'Saving…' : automatic ? 'Retry save' : unified ? 'Save' : 'Save and Review Cost'}
+      </button>}
     </form>
   )
 }

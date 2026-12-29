@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useDocumentAutosave } from './use-document-autosave'
 import { savePendingDocumentPreferences } from '../../app/order/document-preferences-actions'
 import { preferenceSelection, preferenceSelectionKey, validPreferenceSelection, type PendingDocumentPreferences as Contract } from '../../lib/order/pending-document-preferences'
 import type { UnifiedPreferences } from '../../lib/order/unified-order-state'
@@ -21,23 +22,33 @@ export function PendingDocumentPreferences({ actor, id, service, contract, finis
   const baseline = ack && ack.value.submission_id === id && ack.value.branch_id === contract?.branch_id && ack.source === contract.revision ? ack.value : contract
   const preferences = preferenceSelection(service, { ...baseline?.preferences, ...(staged ?? workflow?.preferences) })
   const needsSave = !baseline || preferenceSelectionKey(service, preferences) !== preferenceSelectionKey(service, baseline.preferences)
+  const automatic = actor === 'registered' && !!workflow?.autosave
+  const autosave = useDocumentAutosave(automatic, preferenceSelectionKey(service, preferences),
+    !!baseline && needsSave && validPreferenceSelection(service, preferences),
+    pending || disabled || !!workflow?.frozen || !!workflow?.savingPreferences, save)
   function save() {
     if (!baseline || flight.current || pending || disabled || !needsSave || !validPreferenceSelection(service, preferences)) return
+    if (automatic) {
+      autosave.begin()
+      workflow?.beginPreferences?.()
+    }
     flight.current = true; setMessage('')
     startTransition(async () => {
       try {
         const result = await savePendingDocumentPreferences(actor, id, service, baseline.branch_id, baseline.revision, preferences)
         if (!mounted.current) return
-        if (!result.ok) { setMessage(result.message); return }
+        if (!result.ok) { if (autosave.isLatest()) setMessage(result.message); return }
         setAck({ source: contract!.revision, value: result.value })
+        if (!autosave.isLatest()) return
         if (onSaved) onSaved(); else workflow?.saved()
-      } catch { if (mounted.current) setMessage('Print preferences could not be saved. Your selections are retained; try again.') }
-      finally { flight.current = false }
+      } catch { if (mounted.current && autosave.isLatest()) setMessage('Print preferences could not be saved. Your selections are retained; try again.') }
+      finally { flight.current = false; if (automatic) workflow?.finish() }
     })
   }
-  return <UnifiedPendingPreferences service={service} staged={preferences} onStage={onStage} disabled={disabled || pending}
+  return <UnifiedPendingPreferences service={service} staged={preferences} onStage={onStage} disabled={disabled || (pending && !automatic)}
     finishingAvailability={baseline?.finishing_availability ?? finishingAvailability}
     footer={<div className="sm:col-span-2">{feedback}{message && <p role="alert" className="mb-3 text-sm text-red-800">{message}</p>}
+      {automatic && <p className="mb-2 text-sm text-slate-600">Changes save automatically.</p>}
       <button type="button" onClick={save} disabled={!baseline || pending || disabled || workflow?.preferencesReady === false || !needsSave || !validPreferenceSelection(service, preferences)}
         className="min-h-11 w-full rounded-lg border border-[#4774f6] bg-white px-5 font-semibold text-[#315fdc] focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 sm:w-1/2">{pending ? 'Saving…' : 'Save'}</button></div>} />
 }

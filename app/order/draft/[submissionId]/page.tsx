@@ -9,7 +9,7 @@ import { completeRegisteredDocumentQuote } from './configuration/actions'
 
 import { randomUUID } from 'node:crypto'
 import { readRegisteredCustomerPaymentState } from './payment/actions'
-import { UnifiedOrderWorkflow, UnifiedAutoConfiguration, UnifiedOrderCost, UnifiedDraftReadRecovery } from '../../../../components/order/unified-order-workflow'
+import { UnifiedOrderWorkflow, DocumentFileControls, UnifiedAutoConfiguration, UnifiedOrderCost, UnifiedDraftReadRecovery } from '../../../../components/order/unified-order-workflow'
 import { UnifiedOrderSection } from '../../../../components/order/unified-order-section'
 import { unifiedFileSetKey, unifiedQuoteMatchesConfiguration, unifiedPhotoAuthority, unifiedTarpaulinAuthority, isUnifiedAnalysisIncomplete } from '../../../../lib/order/unified-order-state'
 import { registeredCustomerAnalysisObservationState } from '../../../../lib/order/registered-customer-analysis-observation'
@@ -17,11 +17,11 @@ import { parseRegisteredCustomerAnalysisStatus } from '../../../../lib/order/reg
 import { parseBwPrintConfiguration, parseBwAnalysisResults, parseBwCostPreview } from '../../../../lib/order/registered-customer-bw-print'
 import { parseColoredPrintConfiguration, parseColoredAnalysisResults, parseColoredCostPreview } from '../../../../lib/order/registered-customer-colored-print'
 import { parseRegisteredCustomerBookBindingConfiguration } from '../../../../lib/order/registered-customer-book-binding-configuration'
-import { parseBookBindingCostPreview, formatPhp } from '../../../../lib/order/registered-customer-book-binding-cost'
+import { parseBookBindingCostPreview } from '../../../../lib/order/registered-customer-book-binding-cost'
 import { parsePhotoCostPreview, type PhotoCostPreview } from '../../../../lib/order/registered-customer-photo-print'
 import { parseTarpaulinCatalog, parseTarpaulinCost } from '../../../../lib/order/registered-customer-tarpaulin'
 import { consolidateCustomerPageCosts, amountCentavos } from '../../../../lib/order/customer-page-costs'
-import { CustomerPageCostTable } from '../../../../components/order/customer-page-cost-table'
+import { ItemizedLines } from '../../../../components/order/itemized-lines'
 import { CanonicalPdfPreview } from '../../../../components/order/canonical-pdf-preview'
 import { SecureArtifactPreview } from '../../../../components/order/secure-artifact-preview'
 import { TarpaulinInstructions } from '../../../../components/order/tarpaulin-instructions'
@@ -287,11 +287,11 @@ export default async function DraftUploadPage({
       }
       const blankPageKeys = (analysis?.files ?? []).flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
       const printablePageKeys = (analysis?.files ?? []).flatMap(file => file.analysis?.status === 'completed' ? file.analysis.pages.filter(page => !page.is_blank).map(page => `${file.file_id}:${page.page_number}`) : [])
-      form = <BwPrintConfigurationForm key={JSON.stringify(configuration)} initialConfiguration={configuration} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} />
+      form = <BwPrintConfigurationForm key={unifiedFileSetKey(context.files)} initialConfiguration={configuration} blankPageKeys={blankPageKeys} printablePageKeys={printablePageKeys} />
     } else if (code === 'book_binding') {
       const configuration = parseRegisteredCustomerBookBindingConfiguration(configurationResult.data)
       if (!configuration || configuration.submission_id !== submissionId) throw new Error('SwiftPress could not verify Book Binding preferences.')
-      form = <div className="rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5"><BookBindingConfigurationForm key={JSON.stringify(configuration)} initialConfiguration={configuration} /></div>
+      form = <div className="rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5"><BookBindingConfigurationForm key={unifiedFileSetKey(context.files)} initialConfiguration={configuration} /></div>
     } else if (code === 'photo_print') {
       form = <PhotoPrintSetup configuration={parsedPhotoConfiguration!} showPricing={branding!.show_pricing} />
     } else {
@@ -351,7 +351,7 @@ export default async function DraftUploadPage({
         {documentService && analyzed && form && !quote && !!(currentConfiguration as { paper_size?: string } | null)?.paper_size ? <DocumentQuoteCompletion scope={JSON.stringify([submissionId,currentConfiguration,status])} complete={completeRegisteredDocumentQuote.bind(null,submissionId,context.service_code)} /> : null}
         {context.service_code==='photo_print'&&validFiles&&parsedPhotoConfiguration?.selected_option_code&&!quote?<DocumentQuoteCompletion scope={JSON.stringify([submissionId,parsedPhotoConfiguration])} complete={completeRegisteredPhotoQuote.bind(null,submissionId)}/>:null}
           <UnifiedOrderWorkflow key={`${customerId}:${submissionId}:${context.service_code}`} revision={randomUUID()} hasSavedConfiguration={documentService ? !!(currentConfiguration as { paper_size?: string } | null)?.paper_size : !!quote} documentScope={documentService ? { role: 'registered', submissionId, service: context.service_code } : undefined} photo={context.service_code === 'photo_print' ? unifiedPhotoAuthority(context.branch_id, parsedPhotoConfiguration!, ready ? quote as PhotoCostPreview | null : null) : undefined} tarpaulin={tarpaulinCatalog ? unifiedTarpaulinAuthority(context.branch_id, tarpaulinCatalog, quote as ReturnType<typeof parseTarpaulinCost>, context.files) : undefined}>
-          <RegisteredCustomerFileUpload customerId={customerId} key={`${customerId}:${documentService ? unifiedFileSetKey(context.files) : context.file_count}:${context.next_storage_object_name ?? 'full'}`} context={context} unified
+          <DocumentFileControls><RegisteredCustomerFileUpload customerId={customerId} key={`${customerId}:${documentService ? unifiedFileSetKey(context.files) : context.file_count}:${context.next_storage_object_name ?? 'full'}`} context={context} unified
             initialCompletionConfirmed={context.service_code === 'bw_print' && analyzed && !!form && !deferredConfiguration && !quotationUnavailable}
             initialAnalysisState={status ? registeredCustomerAnalysisObservationState(status) : 'idle'} analysisFiles={status?.files} cardHeader={(                <div key="printing-branch" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -395,16 +395,15 @@ export default async function DraftUploadPage({
                     </Link>
                   )}
                 </div>
-              </div>)} cardFooter={null} cancelAction={null} />
+              </div>)} cardFooter={null} cancelAction={null} /></DocumentFileControls>
           {deferredConfiguration ? <UnifiedDraftReadRecovery /> : quotationUnavailable ? <UnifiedDraftReadRecovery reason="quotation" /> : null}
           {form ? <UnifiedOrderSection step={2} title={context.service_code === 'photo_print' ? 'Photo Print Preferences' : context.service_code === 'tarpaulin_printing' ? 'Tarpaulin Preferences' : 'Print Preferences'} description="Choose your printing options."><UnifiedAutoConfiguration key={context.service_code === 'photo_print' ? 'photo' : 'ready'} explicitSave={documentService || context.service_code === 'photo_print'}>{form}</UnifiedAutoConfiguration></UnifiedOrderSection> : documentService ? <PendingDocumentPreferences actor="registered" id={submissionId} service={context.service_code} contract={pendingPreferences} finishingAvailability={finishingAvailability} /> : context.service_code === 'photo_print' ? <UnifiedOrderSection step={2} title="Photo Print Preferences" description="Configure your package or loose prints while the image is validated."><UnifiedAutoConfiguration key="photo" explicitSave><PhotoPrintSetup configuration={parsedPhotoConfiguration!} showPricing={branding!.show_pricing} /></UnifiedAutoConfiguration></UnifiedOrderSection> : <UnifiedOrderSection step={2} title="Tarpaulin Preferences" description="Choose your tarpaulin options after adding a file."><p className="text-sm text-slate-600">Add and validate your artwork to load the current options.</p></UnifiedOrderSection>}
           {validFiles ? <details className="mt-[18px] min-w-0 rounded-xl border border-slate-200 bg-white p-4"><summary className="order-disclosure min-h-11 cursor-pointer font-semibold text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-600">Preview your print-ready files</summary>{context.files.map(file => <div key={file.id}>{context.service_code === 'tarpaulin_printing' && ['png', 'jpg', 'jpeg'].includes(file.extension) ? <SecureArtifactPreview fileId={file.id} fileName={file.original_file_name} mimeType={file.mime_type} centeredOpenAction /> : context.service_code !== 'photo_print' ? <CanonicalPdfPreview fileId={file.id} fileName={file.original_file_name} /> : <p className="break-words py-3 text-sm">{file.original_file_name}</p>}</div>)}</details> : null}
-          <UnifiedOrderCost payable={ready && !!quote} submissionId={submissionId} service={context.service_code}>
+          <UnifiedOrderCost documentContext={documentService && analyzed && ready && !quotationUnavailable ? { branch: context.branch_id, files: unifiedFileSetKey(context.files) } : undefined} payable={ready && !!quote} submissionId={submissionId} service={context.service_code}>
             {quote && <>
               {'photo_configuration' in quote ? <div className="mb-4 rounded-lg bg-[#edf0ff] p-4 text-sm"><strong>{quote.photo_configuration.option_name}</strong><p>{quote.photo_configuration.dimensions} · {quote.photo_configuration.material_display_name} · {quote.photo_configuration.total_physical_pieces} pieces</p>{quote.photo_configuration.components.map(component => <p key={component.size_code}>{component.quantity} × {component.display_name} per set · {component.total_quantity} total</p>)}{quote.photo_configuration.name_to_display && <p>Name to Display: {quote.photo_configuration.name_to_display}</p>}</div> : null}
               {'configuration' in quote ? <TarpaulinInstructions configuration={quote.configuration} /> : null}
-              {pageCosts.state === 'consolidated' ? <CustomerPageCostTable costs={pageCosts} /> : <div className="overflow-x-auto"><table className="w-full text-left text-xs sm:text-sm"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody className="divide-y divide-slate-200">{quote.cost_items.map(item => <tr key={item.id}><td className="break-words p-3 font-medium text-[#19285f]">{item.description}<span className="mt-1 block text-xs font-normal text-slate-500">{formatPhp(item.unit_amount)} per unit</span></td><td className="p-3 text-right">{item.quantity}</td><td className="p-3 text-right font-bold text-[#19285f]">{formatPhp(item.line_amount)}</td></tr>)}</tbody></table></div>}
-              <div className="mt-5 flex justify-between gap-3 border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>{formatPhp(quote.total_amount)}</span></div>
+              <ItemizedLines quote={quote} pageCosts={pageCosts} />
             </>}
           </UnifiedOrderCost>
           <div className="mx-auto mt-3 max-w-[540px]">                <ActiveOrderExit

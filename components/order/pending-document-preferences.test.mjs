@@ -37,7 +37,7 @@ const bundle=`const process={env:{NODE_ENV:'development'}};const modules={${[...
 const setup=`
 window.actionCalls=0;window.db={};window.failure=false;window.hold=false;let root;const W=exportsByKey.workflow;
 const availability=['folder_long','folder_short','expanding_envelope_long','expanding_envelope_short','brown_envelope_long','brown_envelope_short'].map(code=>({code,is_active:true,quantity_available:10,status:'available'}));
-window.savePreferences=async(role,id,service,branch,revision,preferences)=>{window.actionCalls++;const expected=window.db[id];if(window.hold)await new Promise(resolve=>window.release=resolve);if(window.failure)return {ok:false,message:'Synthetic save failed'};if(expected.revision!==revision)return {ok:false,message:'Changed in another tab'};const result={...expected,preferences:structuredClone(preferences),revision:String(window.actionCalls+1).padStart(32,'0')};window.db[id]=result;return {ok:true,value:result}};
+window.availability=availability;window.savePreferences=async(role,id,service,branch,revision,preferences)=>{window.actionCalls++;const expected=window.db[id];if(window.hold)await new Promise(resolve=>window.release=resolve);if(window.failure)return {ok:false,message:'Synthetic save failed'};if(expected.revision!==revision)return {ok:false,message:'Changed in another tab'};const result={...expected,preferences:structuredClone(preferences),revision:String(window.actionCalls+1).padStart(32,'0')};window.db[id]=result;return {ok:true,value:result}};
 window.writes=[];
 window.saveReady=async (id,input)=>{
  const quantity=String(input.quantity)
@@ -111,6 +111,17 @@ try{
     assert.deepEqual(await evaluate('writes'),['5','6'])
     assert.equal(await evaluate('control.isConnected && control.value==="6"'),true)
     assert.equal(await evaluate(`db[${JSON.stringify(id)}].preferences.copies`),'6')
+    if(service!=='book_binding'){
+      await evaluate(`window.stock=availability.find(r=>r.code==='folder_short');window.stock.quantity_available=1;
+        window.finish=document.querySelector('select:has(option[value=folder])');finish.value='folder';finish.dispatchEvent(new Event('change',{bubbles:true}))`)
+      await until('!!document.querySelector("input[name=folder_quantity]")')
+      await evaluate(`{const q=document.querySelector('input[name=folder_quantity]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(q,'2');q.dispatchEvent(new Event('input',{bubbles:true}))}`)
+      await until('document.body.innerText.includes("Only 1 available")')
+      await new Promise(resolve=>setTimeout(resolve,500))
+      assert.equal(await evaluate('writes.length'),2)
+      await evaluate(`stock.quantity_available=10;finish.value='none';finish.dispatchEvent(new Event('change',{bubbles:true}))`)
+      await until('document.body.innerText.includes("Preferences saved")')
+    }
     if(service==='bw_print'){
       await evaluate('window.failure=true;more()')
       await until('document.body.innerText.includes("Retry save")')

@@ -5,7 +5,7 @@ import { useDocumentAutosave } from './use-document-autosave'
 import { savePendingDocumentPreferences } from '../../app/order/document-preferences-actions'
 import { preferenceSelection, preferenceSelectionKey, validPreferenceSelection, type PendingDocumentPreferences as Contract } from '../../lib/order/pending-document-preferences'
 import type { UnifiedPreferences } from '../../lib/order/unified-order-state'
-import type { FinishingAvailability } from '../../lib/order/finishing-semantics'
+import { finishingIssue, type FinishingAvailability } from '../../lib/order/finishing-semantics'
 import { UnifiedPendingPreferences, useUnifiedOrder } from './unified-order-workflow'
 
 export function PendingDocumentPreferences({ actor, id, service, contract, finishingAvailability, staged, onStage, onSaved, disabled = false, feedback }: {
@@ -22,12 +22,13 @@ export function PendingDocumentPreferences({ actor, id, service, contract, finis
   const baseline = ack && ack.value.submission_id === id && ack.value.branch_id === contract?.branch_id && ack.source === contract.revision ? ack.value : contract
   const preferences = preferenceSelection(service, { ...baseline?.preferences, ...(staged ?? workflow?.preferences) })
   const needsSave = !baseline || preferenceSelectionKey(service, preferences) !== preferenceSelectionKey(service, baseline.preferences)
+  const stockIssue = finishingIssue(baseline?.finishing_availability ?? finishingAvailability, preferences.finishingCode, preferences.finishingQuantity)
   const automatic = actor === 'registered' && !!workflow?.autosave
   const autosave = useDocumentAutosave(automatic, preferenceSelectionKey(service, preferences),
-    !!baseline && needsSave && validPreferenceSelection(service, preferences),
+    !stockIssue && !!baseline && needsSave && validPreferenceSelection(service, preferences),
     pending || disabled || !!workflow?.frozen || !!workflow?.savingPreferences, save)
   function save() {
-    if (!baseline || flight.current || pending || disabled || !needsSave || !validPreferenceSelection(service, preferences)) return
+    if (stockIssue || !baseline || flight.current || pending || disabled || !needsSave || !validPreferenceSelection(service, preferences)) return
     if (automatic) {
       autosave.begin()
       workflow?.beginPreferences?.()
@@ -49,6 +50,6 @@ export function PendingDocumentPreferences({ actor, id, service, contract, finis
     finishingAvailability={baseline?.finishing_availability ?? finishingAvailability}
     footer={<div className="sm:col-span-2">{feedback}{message && <p role="alert" className="mb-3 text-sm text-red-800">{message}</p>}
       {automatic && <p className="mb-2 text-sm text-slate-600">Changes save automatically.</p>}
-      <button type="button" onClick={save} disabled={!baseline || pending || disabled || workflow?.preferencesReady === false || !needsSave || !validPreferenceSelection(service, preferences)}
+      <button type="button" onClick={save} disabled={!!stockIssue || !baseline || pending || disabled || workflow?.preferencesReady === false || !needsSave || !validPreferenceSelection(service, preferences)}
         className="min-h-11 w-full rounded-lg border border-[#4774f6] bg-white px-5 font-semibold text-[#315fdc] focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 sm:w-1/2">{pending ? 'Saving…' : 'Save'}</button></div>} />
 }

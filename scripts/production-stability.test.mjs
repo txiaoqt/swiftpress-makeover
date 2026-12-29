@@ -142,7 +142,7 @@ test('configuration mutation failure and post-save preview failure remain distin
       const dependencies = {}
       for (const match of read(path).matchAll(/from '([^']+)'/g)) dependencies[match[1]] = {}
       Object.assign(dependencies, {
-        '@/lib/order/finishing-semantics': { isPhysicalFinishing: () => false },
+        '@/lib/order/finishing-semantics': { isPhysicalFinishing: () => false, finishingSaveError: () => null },
         '../../../../../lib/auth/registered-customer': { requireRegisteredCustomer: async () => ({ supabase: {
           rpc: async name => {
             calls.push(name)
@@ -270,7 +270,7 @@ test('one customer RPC saves and quotes each service, including unfinished analy
       registeredCustomerReviewPath: () => '/review',
       postgresIntegerMaximum: 2147483647, postgresSmallintMaximum: 32767,
       isColoredPaperSize: () => true, isValidColoredStockSize: () => true,
-      isPhysicalFinishing: () => false, isBwPaperSize: () => true, isBookBindingPaperSize: () => true,
+      finishingSaveError: () => null, isPhysicalFinishing: () => false, isBwPaperSize: () => true, isBookBindingPaperSize: () => true,
       parseRegisteredCustomerBookBindingConfiguration: value => value,
       parseBwPrintConfiguration: value => value, parseColoredPrintConfiguration: value => value,
       parseBookBindingCostPreview: value => value, parseBwCostPreview: value => value,

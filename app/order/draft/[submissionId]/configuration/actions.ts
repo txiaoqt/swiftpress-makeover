@@ -1,7 +1,7 @@
 'use server'
 
 import { documentCostDisplay, type DocumentCostDisplay } from '../../../../../lib/order/document-cost-display'
-import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
+import { finishingSaveError, isPhysicalFinishing } from '@/lib/order/finishing-semantics'
 
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
 import { parseBookBindingCostPreview } from '../../../../../lib/order/registered-customer-book-binding-cost'
@@ -227,6 +227,8 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
   if (error) logRegisteredOrderRpcDiagnostic({ rpc: 'set_registered_customer_bw_print_configuration', stage: 'rpc_error', error: { code: error.code }, data: null, serviceCode: 'bw_print' })
+  const stockMessage = finishingSaveError(error?.message)
+  if (stockMessage) return { status: 'error', message: stockMessage }
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
   if (error?.message.includes('Lamination quantity is invalid')) return { status: 'error', message: 'Lamination quantity must be a whole number from 1 through Copies.' }
   if (error?.message.includes('Lamination target analysis is unavailable') || error?.message.includes('Lamination targets are invalid')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
@@ -302,6 +304,8 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
   if (error) logRegisteredOrderRpcDiagnostic({ rpc: 'set_registered_customer_colored_print_configuration', stage: 'rpc_error', error: { code: error.code }, data: null, serviceCode: 'colored_print' })
+  const stockMessage = finishingSaveError(error?.message)
+  if (stockMessage) return { status: 'error', message: stockMessage }
   if (error?.message.includes('Lamination targets must be printable')) return { status: 'error', message: 'This page is not currently available for lamination. Refresh the analysis results and try again.' }
   const configuration = parseColoredPrintConfiguration(data)
   if (error || !configuration) return { status: 'error', message: 'Colored Print preferences could not be saved. Please try again.' }

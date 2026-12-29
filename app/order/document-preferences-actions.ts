@@ -1,4 +1,5 @@
 'use server'
+import { finishingSaveError } from '../../lib/order/finishing-semantics'
 
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
 import { requireBranchAdmin } from '../../lib/auth/branch-admin'
@@ -20,6 +21,8 @@ export async function savePendingDocumentPreferences(actor: 'registered' | 'gues
   } else if (actor === 'manual') client = (await requireBranchAdmin()).supabase
   else client = (await requireRegisteredCustomer()).supabase
   const { data, error } = await client.rpc(`${actor}_document_preferences`, args)
+  const stockMessage = finishingSaveError(error?.message)
+  if (stockMessage) return { ok: false as const, message: stockMessage }
   if (error) return { ok: false as const, message: error.code === 'PT409'
     ? 'This draft changed in another tab or device. Refresh the order and review your preferences before saving again.'
     : ['PGRST202', '42883'].includes(error.code ?? '') ? 'Saving preferences is temporarily unavailable. Your selections are retained.'

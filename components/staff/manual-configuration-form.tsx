@@ -8,7 +8,7 @@ import type { UnifiedPreferences } from '../../lib/order/unified-order-state'
 import { useRef,useState } from 'react'
 import { OrderProcessingStatus } from '../order/order-processing-status'
 import { FinishingSelection } from '../order/finishing-selection'
-import { isPhysicalFinishing } from '../../lib/order/finishing-semantics'
+import { finishingIssue, isPhysicalFinishing } from '../../lib/order/finishing-semantics'
 import { isValidColoredStockSize,type ColoredPaperStock,type ColoredPaperSize } from '../../lib/order/registered-customer-colored-print'
 import type { ManualConfiguration,ManualDocumentPage,ManualCost } from '../../lib/staff/manual-contract'
 import { saveManualConfigurationAction, readManualConfigurationAction, readManualCostAction } from '../../app/staff/orders/create-manual/operational-actions'
@@ -18,6 +18,7 @@ export function ManualConfigurationForm({configuration:c,pages,initialPreference
   const photo=c.service_code==='photo_print'?c:null,print=c.service_code==='bw_print'||c.service_code==='colored_print'?c:null,book=c.service_code==='book_binding'?c:null
   const [paper,setPaper]=useState(initialPreferences.paperSize??('paper_size'in c?c.paper_size??'':'')),[stock,setStock]=useState(initialPreferences.paperStock!==undefined?initialPreferences.paperStock??'':(c.service_code==='colored_print'?c.paper_stock??'':'')),[quantity,setQuantity]=useState(initialPreferences.copies!==undefined?(initialPreferences.copies===''?NaN:Number(initialPreferences.copies)):c.quantity)
   const [finishing,setFinishing]=useState<string>(initialPreferences.finishingCode ?? (print?.finishing_items[0]?.finishing_code==='lamination'?'none':print?.finishing_items[0]?.finishing_code??'none')),[finishingQuantity,setFinishingQuantity]=useState(initialPreferences.finishingQuantity ?? String(print?.finishing_items.find(x=>x.finishing_code==='folder'||isPhysicalFinishing(x.finishing_code))?.quantity??1))
+  const stockIssue = finishingIssue(print?.finishing_availability, finishing, finishingQuantity)
   const lamination: Record<string, number> = {}
   const [titleLines,setTitleLines]=useState(initialPreferences.titleLines!==undefined?(initialPreferences.titleLines===''?NaN:Number(initialPreferences.titleLines)):book?.book_title_line_count??0),[names,setNames]=useState(initialPreferences.names!==undefined?(initialPreferences.names===''?NaN:Number(initialPreferences.names)):book?.book_name_count??0)
   const initialPhoto=photo?.options.find(x=>x.code===photo.selected_option_code)
@@ -50,7 +51,7 @@ export function ManualConfigurationForm({configuration:c,pages,initialPreference
   function dirty(){onDirty();setMessage('')}
   const selectedPhoto=photo?.options.find(x=>x.code===option)
   async function save(event:React.FormEvent<HTMLFormElement>){
-    event.preventDefault();if(inFlight.current||!saveState.needsSave)return
+    event.preventDefault();if(stockIssue||inFlight.current||!saveState.needsSave)return
     if(!photo&&!['short','a4','long',...(c.service_code==='colored_print'?['a5']:[])].includes(paper)){setMessage('Choose a paper size.');return}
     if(!Number.isSafeInteger(quantity)||quantity<1||quantity>2147483647){setMessage('Quantity must be a positive whole number.');return}
     if(c.service_code==='colored_print'&&!isValidColoredStockSize((stock||null)as ColoredPaperStock|null,paper as ColoredPaperSize)){setMessage('Choose a valid stock and paper-size combination.');return}
@@ -70,6 +71,6 @@ export function ManualConfigurationForm({configuration:c,pages,initialPreference
     {photo&&<><label className="text-sm font-semibold">Photo option<select required value={option} onChange={e=>{setOption(e.target.value);setAddOns([])}} className={`order-select ${control}`}><option value="">Choose option</option>{photo.options.map(o=><option key={o.code} value={o.code}>{o.display_name}</option>)}</select></label>{selectedPhoto?.category==='loose_print'&&<label className="text-sm font-semibold">Photo paper<select value={material} onChange={e=>setMaterial(e.target.value as typeof material)} className={`order-select ${control}`}><option value="matte">Matte</option><option value="glossy">Glossy</option></select></label>}{selectedPhoto?.category==='package'&&<div className="space-y-3"><p className="text-sm">Matte Photo Paper and White Background follow this package’s protected configuration.</p>{Object.entries(selectedPhoto.configuration.add_ons).map(([code,v])=><label key={code} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={addOns.includes(code)} onChange={()=>setAddOns(old=>old.includes(code)?old.filter(x=>x!==code):[...old.filter(x=>code==='formal_attire'?x!=='toga':code==='toga'?x!=='formal_attire':true),code])}/>{v?.display_name}</label>)}{addOns.includes('with_name')&&<label className="block text-sm font-semibold">Name to Display<input maxLength={120} required value={name} onChange={e=>setName(e.target.value)} className={control}/></label>}</div>}</>}
   </fieldset>
 
-  <button type="submit" disabled={busy||!saveState.needsSave} aria-busy={busy} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{busy ? 'Saving…' : 'Save'}</button>{busy&&<OrderProcessingStatus label="Saving" />}{message&&<p role="alert" className="text-sm text-red-800">{message}</p>}
+  <button type="submit" disabled={!!stockIssue||busy||!saveState.needsSave} aria-busy={busy} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{busy ? 'Saving…' : 'Save'}</button>{busy&&<OrderProcessingStatus label="Saving" />}{message&&<p role="alert" className="text-sm text-red-800">{message}</p>}
   </form>
 }

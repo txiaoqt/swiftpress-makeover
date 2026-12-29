@@ -9,7 +9,7 @@ import { PositiveQuantityInput } from '@/components/order/positive-quantity-inpu
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
 import { FinishingSelection } from '@/components/order/finishing-selection'
-import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
+import { finishingIssue, isPhysicalFinishing } from '@/lib/order/finishing-semantics'
 
 import { useRef, useState, type FormEvent } from 'react'
 import { useRouter } from '@/web/nav'
@@ -68,9 +68,10 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
       initialConfiguration.quantity, savedFinishing, initialConfiguration.finishing_items[0]?.quantity ?? 1,
       Object.fromEntries(initialConfiguration.finishing_items.filter(item => item.finishing_code === 'lamination').map(item => [`${item.target_file_id}:${item.target_page_number}`, item.quantity]))),
     { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen && !unified.savingPreferences ? unified.recheck : undefined })
+  const stockIssue = finishingIssue(initialConfiguration.finishing_availability, finishing, folderQuantity)
   const automatic = !!unified?.autosave
   const autosave = useDocumentAutosave(automatic, saveState.key,
-    saveState.needsSave && !!paperSize && Object.keys(unified?.preferences ?? {}).length > 0, !!(unified?.savingPreferences || unified?.frozen))
+    !stockIssue && saveState.needsSave && !!paperSize && Object.keys(unified?.preferences ?? {}).length > 0, !!(unified?.savingPreferences || unified?.frozen))
 
 
 
@@ -105,7 +106,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (inFlight.current || !saveState.needsSave || (automatic && unified?.savingPreferences)) return
+    if (stockIssue || inFlight.current || !saveState.needsSave || (automatic && unified?.savingPreferences)) return
     if (initialConfiguration.finishing_availability !== null && finishing === 'folder') {
       setMessageTone('error'); setMessage('Choose Short or Long for Folder before continuing.'); return
     }
@@ -179,11 +180,11 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
 
 
       </fieldset>
-      {message ? saving && messageTone === 'info' ? <OrderProcessingStatus className="mt-5" label="Saving" /> : <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-5 font-medium">{message}</StatusNotice> : null}
-      {automatic && !(message && messageTone === 'error') ? <p role="status" className="mt-3 text-sm text-slate-600">{saving ? '' : unified?.savingPreferences ? 'Updating cost…' : saveState.needsSave ? 'Changes save automatically.' : 'Preferences saved'}</p> : unified ? <button type="submit" disabled={saving || !saveState.needsSave} aria-busy={saving} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{saving ? 'Savingâ€¦' : automatic ? 'Retry save' : 'Save'}</button> : null}
+      {message && !stockIssue ? saving && messageTone === 'info' ? <OrderProcessingStatus className="mt-5" label="Saving" /> : <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-5 font-medium">{message}</StatusNotice> : null}
+      {stockIssue ? null : automatic && !(message && messageTone === 'error') ? <p role="status" className="mt-3 text-sm text-slate-600">{saving ? '' : unified?.savingPreferences ? 'Updating cost…' : saveState.needsSave ? 'Changes save automatically.' : 'Preferences saved'}</p> : unified ? <button type="submit" disabled={saving || !saveState.needsSave} aria-busy={saving} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{saving ? 'Savingâ€¦' : automatic ? 'Retry save' : 'Save'}</button> : null}
     </section>
     {!unified ? <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
-      <button disabled={saving} aria-busy={saving} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Calculating Cost...' : 'Proceed to Cost Summary'}</button>
+      <button disabled={saving || !!stockIssue} aria-busy={saving} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Calculating Cost...' : 'Proceed to Cost Summary'}</button>
     </div> : null}
   </form>
 }

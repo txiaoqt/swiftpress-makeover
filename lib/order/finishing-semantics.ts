@@ -13,3 +13,20 @@ export function parseFinishingAvailability(value: unknown): FinishingAvailabilit
   }
   return value as FinishingAvailability[]
 }
+
+export function finishingIssue(rows: FinishingAvailability[] | null | undefined, code: string | undefined, quantity: unknown) {
+  if (!isPhysicalFinishing(code)) return null
+  const item = rows?.find(row => row.code === code)
+  if (!item?.is_active || item.status === 'not_available') return 'This size is unavailable. Choose another size or finishing.'
+  if (item.status === 'out_of_stock' || item.quantity_available < 1) return 'This size is out of stock. Choose another size or finishing.'
+  const count = Number(quantity)
+  if (!Number.isSafeInteger(count) || count < 1) return 'Enter a whole finishing quantity of at least 1.'
+  if (count > item.quantity_available) return `Only ${item.quantity_available} available in this size. Reduce the quantity or choose another size.`
+  return null
+}
+
+export function finishingSaveError(message?: string) {
+  if (message?.includes('Finishing is OUT OF STOCK')) return 'Insufficient finishing stock. Reduce the quantity or choose another size or finishing.'
+  if (message?.includes('Finishing is NOT AVAILABLE')) return 'This finishing is unavailable. Choose another option.'
+  return null
+}

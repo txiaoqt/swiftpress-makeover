@@ -15,6 +15,8 @@ import { validateRegisteredManualFile } from './manual-validation'
 import { manualAnalysisComplete, manualFilesValidated } from './manual-workflow'
 import { readWithRecovery } from '../backend/read-recovery'
 
+import { finishingSaveError } from '../order/finishing-semantics'
+
 export class ManualContractUnavailable extends Error {}
 export async function manualRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
   const { supabase } = await requireBranchAdmin()
@@ -22,6 +24,10 @@ export async function manualRpc(name: string, args: Record<string, unknown>): Pr
     ? await readWithRecovery(name, () => supabase.rpc(name,args))
     : await supabase.rpc(name,args)
   if (error) {
+    if (name === 'set_manual_service_configuration') {
+      const stockMessage = finishingSaveError(error.message)
+      if (stockMessage) throw new Error(stockMessage)
+    }
     if (name === 'get_manual_service_configuration' || name === 'get_manual_document_pages') {
       // Deliberately exclude SQL messages, request arguments and user/file IDs.
       console.error('Manual configuration read failed', { operation: name, code: error.code ?? 'unknown' })

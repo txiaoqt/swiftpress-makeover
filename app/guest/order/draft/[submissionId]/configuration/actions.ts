@@ -1,4 +1,5 @@
 'use server'
+import { finishingSaveError } from '@/lib/order/finishing-semantics'
 
 import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
 
@@ -32,6 +33,8 @@ function laminationTargets(formData:FormData,copies:number){
   return targets
 }
 function laminationError(message:string|undefined){
+  const stockMessage = finishingSaveError(message)
+  if (stockMessage) return stockMessage
   if(message?.includes('Lamination targets must be printable'))return 'Blank pages are skipped and cannot be selected for lamination.'
   if(message?.includes('Lamination quantity is invalid'))return 'Lamination quantity must be a whole number from 1 through Copies.'
   if(message?.includes('Lamination target analysis is unavailable')||message?.includes('Lamination targets are invalid'))return 'This page is not currently available for lamination. Refresh the analysis results and try again.'

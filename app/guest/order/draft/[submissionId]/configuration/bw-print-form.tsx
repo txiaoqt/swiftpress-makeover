@@ -7,6 +7,7 @@ import { useUnifiedOrder } from '../../../../../../components/order/unified-orde
 import { PositiveQuantityInput } from '@/components/order/positive-quantity-input'
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
+import { finishingIssue } from '@/lib/order/finishing-semantics'
 import { FinishingSelection } from '@/components/order/finishing-selection'
 
 import { useActionState, useState } from 'react'
@@ -23,7 +24,7 @@ export function GuestBwPrintForm({ configuration, printablePageKeys }: { configu
   const unified = useUnifiedOrder()
   const router = useRouter()
   async function saveInline(previous: GuestBwPrintState, formData: FormData): Promise<GuestBwPrintState> {
-    if (!saveState.needsSave) return initial
+    if (stockIssue || !saveState.needsSave) return initial
     if (!unified) return saveGuestBwPrintConfiguration(configuration.submission_id, previous, formData)
     unified.start()
     try {
@@ -39,6 +40,7 @@ export function GuestBwPrintForm({ configuration, printablePageKeys }: { configu
   const lamination: Record<string, number> = {}
   const [state, formAction, pending] = useActionState(saveInline, initial)
   const [paperSize, setPaperSize] = useState(unified?.preferences.paperSize ?? configuration.paper_size)
+  const stockIssue = finishingIssue(configuration.finishing_availability, finishing, folderQuantity)
   const saveState = useConfigurationSave(JSON.stringify([configuration.submission_id, configuration.files, printablePageKeys]),
     printSelection(paperSize, null, copies, finishing, folderQuantity, lamination),
     printSelection(configuration.paper_size, null, configuration.quantity, configuration.finishing_items[0]?.finishing_code ?? 'none',
@@ -66,9 +68,9 @@ export function GuestBwPrintForm({ configuration, printablePageKeys }: { configu
 
         </fieldset>
         {state.message ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-900">{state.message}</p> : null}
-        {unified ? <button type="submit" disabled={pending || !saveState.needsSave} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{pending ? 'Saving…' : 'Save'}</button> : null}
+        {unified ? <button type="submit" disabled={!!stockIssue || pending || !saveState.needsSave} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{pending ? 'Saving…' : 'Save'}</button> : null}
       </form>
     </section>
-    {!unified && <div className="mx-auto mt-6 w-full sm:w-[70%]"><button form={formId} disabled={pending || !saveState.needsSave} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? 'Calculating authoritative cost…' : 'Save and Review Cost'}</button></div>}
+    {!unified && <div className="mx-auto mt-6 w-full sm:w-[70%]"><button form={formId} disabled={!!stockIssue || pending || !saveState.needsSave} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#4774f6] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? 'Calculating authoritative cost…' : 'Save and Review Cost'}</button></div>}
   </>
 }

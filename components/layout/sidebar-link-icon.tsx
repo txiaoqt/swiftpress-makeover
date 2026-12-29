@@ -1,6 +1,6 @@
 'use client'
 
-import { useLinkStatus } from 'next/link'
+import { useLinkStatus } from '@/web/link'
 
 // The link goes pending before the server can stream the destination's loading UI.
 export function SidebarLinkIcon({ children }: { children: React.ReactNode }) {

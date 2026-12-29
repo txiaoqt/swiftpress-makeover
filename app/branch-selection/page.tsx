@@ -1,9 +1,8 @@
 import { ProtectedScreen } from '@/components/layout/protected-screen'
 import { RememberSummary } from '@/components/layout/screen-preview'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import Link from 'next/link'
-import { Inter } from 'next/font/google'
-import { notFound } from 'next/navigation'
+import Link from '@/web/link'
+import { notFound } from '@/web/nav'
 import { CustomerHeader } from '../../components/layout/customer-notification-header'
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
 import { getSelectedBranchId } from '../../lib/auth/selected-branch'
@@ -24,11 +23,6 @@ type BranchSelectionPageProps = {
     submissionId?: string | string[]
   }>
 }
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-})
 
 export default function BranchSelectionPage({ searchParams }: BranchSelectionPageProps) {
   return (
@@ -68,7 +62,7 @@ async function Content({ searchParams }: BranchSelectionPageProps) {
 
   if (error) {
     return (
-      <div className={inter.className}>
+      <div className="font-inter">
         <CustomerHeader
           showBranchLink={false}
         />
@@ -114,7 +108,7 @@ async function Content({ searchParams }: BranchSelectionPageProps) {
       : null
 
   return (
-    <div className={inter.className}>
+    <div className="font-inter">
       <CustomerHeader
         showBranchLink={false}
       />

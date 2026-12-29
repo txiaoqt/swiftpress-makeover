@@ -39,10 +39,10 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      '@/web/link': here('src/link.tsx'),
+      '@/web/nav': here('src/navigation.ts'),
+      '@/web/image': here('src/image.tsx'),
       '@': here('../'),
-      'next/link': here('src/link.tsx'),
-      'next/navigation': here('src/navigation.ts'),
-      'next/image': here('src/image.tsx'),
     },
   },
   plugins: [{

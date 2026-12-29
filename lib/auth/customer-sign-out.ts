@@ -1,6 +1,6 @@
 'use server'
 
-import { redirect, unstable_rethrow } from 'next/navigation'
+import { redirect, rethrowNavigation } from '@/web/nav'
 import type { SignOutResult } from './sign-out-result'
 import { clearCustomerTransientSessionState } from './customer-session-state'
 import { createClient } from '../supabase/server'
@@ -37,7 +37,7 @@ export async function signOutRegisteredCustomerAction(formData: FormData): Promi
 
   await clearCustomerTransientSessionState()
  } catch (error) {
-   unstable_rethrow(error)
+   rethrowNavigation(error)
    if (error instanceof LogoutCancellationError) return { message: error.message, signInAgain: error.signInAgain }
    return { message: 'Sign-out could not be confirmed. Please try again.' }
  }

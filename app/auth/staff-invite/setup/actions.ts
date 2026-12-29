@@ -1,7 +1,7 @@
 'use server'
 
-import { cookies } from 'next/headers'
-import { redirect } from 'next/navigation'
+import { cookies } from '@/web/customer-context.mjs'
+import { redirect } from '@/web/nav'
 import { createClient } from '../../../../lib/supabase/server'
 import { recordStaffOnboarding, resolveStaffOnboardingContext } from '../../../../lib/auth/staff-onboarding'
 
@@ -12,7 +12,7 @@ export async function setStaffInvitePasswordAction(_state: StaffInviteState, for
   const marker = store.get('swiftpress_staff_invite_setup')?.value
   const supabase = await createClient()
   const { data: claims, error: claimsError } = await supabase.auth.getClaims()
-  if (!marker || claimsError || claims?.claims?.sub !== marker) {
+  if (!marker || claimsError || !claims || claims.claims?.sub !== marker) {
     return { status: 'error', message: 'Invitation session expired or invalid. Request a new invitation.' }
   }
   const password = form.get('password')

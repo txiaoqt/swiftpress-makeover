@@ -1,6 +1,6 @@
 import { ProtectedScreen } from '@/components/layout/protected-screen'
 import { RememberSummary } from '@/components/layout/screen-preview'
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { getDashboardInsights } from '../../lib/staff/dashboard-insights'
 import { BranchOrderTable } from '../../components/staff/branch-order-table'

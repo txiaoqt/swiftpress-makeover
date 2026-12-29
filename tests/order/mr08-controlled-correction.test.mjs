@@ -56,7 +56,7 @@ let reader=readFileSync(new URL('../../lib/payments/mr08-financial-reader.ts',im
 const readerUrl=moduleUrl(ts.transpileModule(withRpcFailureImport(reader),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText)
 const clientUrl=moduleUrl('export async function createClient(){return globalThis.__correctionClient}')
 const cacheUrl=moduleUrl('export function revalidatePath(path){globalThis.__correctionPaths.push(path)}')
-let actions=readFileSync(new URL('../../lib/payments/mr08-actions.ts',import.meta.url),'utf8').replace("'next/cache'",JSON.stringify(cacheUrl)).replace("'../supabase/server'",JSON.stringify(clientUrl)).replace("'./mr08-financial-reader'",JSON.stringify(readerUrl)).replace("'./mr08-financial-state'",JSON.stringify(parserUrl))
+let actions=readFileSync(new URL('../../lib/payments/mr08-actions.ts',import.meta.url),'utf8').replace("'@/web/invalidation'",JSON.stringify(cacheUrl)).replace("'../supabase/server'",JSON.stringify(clientUrl)).replace("'./mr08-financial-reader'",JSON.stringify(readerUrl)).replace("'./mr08-financial-state'",JSON.stringify(parserUrl))
 const {refreshOrderSettlement,closeOrder}=await import(moduleUrl(ts.transpileModule(withRpcFailureImport(actions),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText))
 test('refresh authenticates, rereads exact protected order and invalidates its routes',async()=>{
  const calls=[];globalThis.__correctionPaths=[]
@@ -104,7 +104,7 @@ const displayUrl=moduleUrl(compiled)
 const transportUrl=moduleUrl('export async function closeOrder(){throw Error("SSR must not mutate")} export async function collectCounterBalance(){throw Error("SSR must not mutate")} export async function resolveProviderAttempt(){throw Error("SSR must not mutate")} export async function refreshOrderSettlement(){throw Error("SSR must not read")} export async function readSuperAdminOrderFinancialState(){throw Error("SSR must not read")}')
 const navigationUrl=moduleUrl('export function useRouter(){return {refresh(){}}}')
 const checkoutUrl=moduleUrl('export async function startPayMongoCheckout(){throw Error("SSR must not start checkout")}')
-const {FinancialActions}=await import(compileView('../../components/order/financial-actions.tsx',{'next/navigation':navigationUrl,'../../lib/payments/mr08-actions':transportUrl,'../../app/order/draft/[submissionId]/payment/actions':checkoutUrl,'../ui/status-notice':noticeUrl,'../../lib/payments/financial-display':displayUrl,'../../lib/order/registered-customer-book-binding-cost':moneyUrl}))
+const {FinancialActions}=await import(compileView('../../components/order/financial-actions.tsx',{'@/web/nav':navigationUrl,'../../lib/payments/mr08-actions':transportUrl,'../../app/order/draft/[submissionId]/payment/actions':checkoutUrl,'../ui/status-notice':noticeUrl,'../../lib/payments/financial-display':displayUrl,'../../lib/order/registered-customer-book-binding-cost':moneyUrl}))
 const {FinancialSummary}=await import(compileView('../../components/order/financial-summary.tsx',{'../../lib/order/registered-customer-book-binding-cost':moneyUrl,'./bulk-order-badge':badgeUrl,'../../lib/payments/financial-display':displayUrl}))
 const view=(component,props)=>renderToStaticMarkup(createElement(component,props))
 test('rendered customer and staff collection actions appear only when Ready and collectible',()=>{

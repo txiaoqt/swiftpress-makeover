@@ -1,6 +1,6 @@
 'use server'
 
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 
 import {
   readGuestCredentials,

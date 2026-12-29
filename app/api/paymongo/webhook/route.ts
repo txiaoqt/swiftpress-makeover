@@ -2,7 +2,6 @@ import { isPayMongoPaidNotification, parsePayMongoPaidEvents, verifyPayMongoWebh
 import { createAdminClient } from '../../../../lib/supabase/admin'
 import { logRegisteredOrderRpcDiagnostic } from '../../../../lib/order/registered-order-rpc-diagnostic'
 
-export const runtime = 'nodejs'
 
 export async function POST(request: Request) {
   const rawBody = await request.text()

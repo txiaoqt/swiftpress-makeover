@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
-import { unstable_rethrow } from 'next/navigation'
+import { rethrowNavigation } from '@/web/nav'
 import {
   selectBranchAction,
   type BranchSelectionActionState,
@@ -34,7 +34,7 @@ async function submitBranch(
   try {
     result = await selectBranchAction(state.result, data)
   } catch (error) {
-    unstable_rethrow(error)
+    rethrowNavigation(error)
     result = {
       status: 'error',
       message: 'SwiftPress could not finish saving your branch. Please try again.',

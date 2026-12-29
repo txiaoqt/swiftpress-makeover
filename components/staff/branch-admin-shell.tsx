@@ -7,9 +7,9 @@ import { NotificationBadge, NotificationList } from '../notifications/notificati
 import type { StaffNotificationRefresh } from '../../lib/notifications/staff-refresh'
 import { useStaffNotificationRefresh } from '../../lib/notifications/use-staff-notification-refresh'
 
-import Link from 'next/link'
-import Image from 'next/image'
-import { usePathname } from 'next/navigation'
+import Link from '@/web/link'
+import Image from '@/web/image'
+import { usePathname } from '@/web/nav'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { BranchAdminContext } from '../../lib/staff/branch-admin-workspace'

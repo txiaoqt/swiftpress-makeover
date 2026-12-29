@@ -1,8 +1,7 @@
-import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
+import type { Metadata } from '@/web/metadata'
+import { redirect } from '@/web/nav'
 import { continueStaffRecoveryAction } from '../staff-invite/actions'
 
-export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Recover staff onboarding', robots: { index: false, follow: false }, referrer: 'no-referrer' }
 
 export default async function StaffRecoveryPage({ searchParams }: { searchParams: Promise<{ token_hash?: string | string[] }> }) {

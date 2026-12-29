@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 
 export type ConfigurationActionState = { status: 'idle' | 'success' | 'error'; message: string }

@@ -7,7 +7,7 @@ import { PositiveQuantityInput } from '@/components/order/positive-quantity-inpu
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { tarpaulinOrientationLabels, type TarpaulinCatalog } from '../../../../../lib/order/registered-customer-tarpaulin'
 import { saveTarpaulinConfiguration } from './tarpaulin-actions'
 import { unifiedTarpaulinSelectionKey } from '../../../../../lib/order/unified-order-state'

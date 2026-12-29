@@ -1,9 +1,8 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
+import type { Metadata } from '@/web/metadata'
+import { redirect } from '@/web/nav'
 import { continueStaffInviteAction } from './actions'
 
-export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Accept staff invitation', robots: { index: false, follow: false }, referrer: 'no-referrer' }
 
 export default async function StaffInvitePage({ searchParams }: { searchParams: Promise<{ token_hash?: string | string[] }> }) {

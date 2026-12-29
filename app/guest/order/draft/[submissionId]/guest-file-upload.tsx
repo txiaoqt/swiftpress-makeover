@@ -6,9 +6,9 @@ import { useAnalysisDispatchRecovery } from '../../../../../lib/order/use-analys
 import { OrderProcessingStatus } from '../../../../../components/order/order-processing-status'
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { notifyPhotoFileChange } from '../../../../../lib/order/photo-file-events'
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { createClient } from '../../../../../lib/supabase/client'
 import { parseManagedUpload, uploadManagedFile } from '../../../../../lib/files/managed-upload'

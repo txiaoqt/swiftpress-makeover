@@ -10,7 +10,7 @@ import { initialQuantity } from '@/lib/order/positive-quantity'
 import { FinishingSelection } from '@/components/order/finishing-selection'
 
 import { useActionState, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import type { BwFinishingCode, BwPrintConfiguration } from '../../../../../../lib/order/registered-customer-bw-print'
 import { postgresIntegerMaximum } from '../../../../../../lib/order/registered-customer-book-binding-configuration'
 import { saveGuestBwPrintConfiguration, saveGuestBwPrintConfigurationInline, type GuestBwPrintState } from './actions'

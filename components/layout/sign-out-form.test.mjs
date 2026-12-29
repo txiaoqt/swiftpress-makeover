@@ -10,9 +10,9 @@ function setup({pending=false,result,action=async()=>({message:'Retry safely'})}
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('./sign-out-form.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require(name) {
     if(name==='react')return {useRef:()=>ref,useActionState(fn){callback=fn;return [result,fn,pending]}}
     if(name==='react/jsx-runtime')return {jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})}
-    if(name==='next/link')return {default:'Link'}
-    assert.equal(name,'next/navigation')
-    return {unstable_rethrow(error){if(error.message==='REDIRECT')throw error}}
+    if(name==='@/web/link')return {default:'Link'}
+    assert.equal(name,'@/web/nav')
+    return {rethrowNavigation(error){if(error.message==='REDIRECT')throw error}}
   }})
   const form=exports.SignOutForm({action,activeSubmissionId:'current-draft',className:'button'})
   return {form,run:formData=>callback(undefined,formData),ref}

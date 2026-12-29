@@ -12,7 +12,7 @@ const root=process.cwd(), target='swiftpress-srpc-closure-8754d8a'
 const output=resolve(root,'qa-local-evidence/srpc/closure/browser')
 mkdirSync(output,{recursive:true})
 const privateConfig=JSON.parse(readFileSync('node_modules/.cache/srpc-closure/private.json'))
-const origin='http://127.0.0.1:3416', api='http://127.0.0.1:58481'
+const origin='http://127.0.0.1:4173', api='http://127.0.0.1:58481'
 const results={startedAt:new Date().toISOString(),mockedActions:false,brokerVerified:false,uploadMode:'baseline legacy-compatible; database readiness gates unchanged',checks:[],journeys:[]}
 const save=()=>writeFileSync(resolve(output,'results.json'),JSON.stringify(results,null,2))
 // Include failures before server/browser creation rather than retaining an old run.
@@ -71,15 +71,15 @@ try {
   const log=openSync(resolve(output,'app.log'),'a')
   const build=JSON.parse(readFileSync(resolve(output,'../build-runtime.json')))
   assert.equal(build.exit_code,0,'Use the successful actual-QA configured production artifact')
-  assert.equal(build.build_id,readFileSync('.next/BUILD_ID','utf8').trim(),'Preserve verified artifact identity')
+  assert.equal(build.build_id,readFileSync('.edge/preview-id','utf8').trim(),'Preserve verified artifact identity')
   assert.equal(build.public_config_sha256,createHash('sha256').update(JSON.stringify([api,privateConfig.anon_key,origin])).digest('hex'),'Require the exact isolated public configuration')
   for(const entry of build.runtime_source_hashes) assert.equal(createHash('sha256').update(readFileSync(entry.file)).digest('hex'),entry.sha256,'Never reuse a build after runtime source changes')
-  app=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3416'],{cwd:root,windowsHide:true,stdio:['ignore',log,log],env:environment})
+  app=spawn(process.execPath,['node_modules/deno/bin.cjs', 'run', '--no-config', '--no-lock', '--allow-net', '--allow-read=web/dist,.edge', '--allow-env', 'web/start.mjs', 'customer'],{cwd:root,windowsHide:true,stdio:['ignore',log,log],env:environment})
   let serverReady=false
   // Readiness establishes the listener only. The fresh authenticated browser
   // navigation below verifies HTTP rendering; favicon compilation is no gate.
   for(let n=0;n<120;n++) {
-    serverReady=await new Promise(resolve=>{const probe=createConnection({host:'127.0.0.1',port:3416});probe.setTimeout(1000);const done=ok=>{probe.destroy();resolve(ok)};probe.once('connect',()=>done(true));probe.once('error',()=>done(false));probe.once('timeout',()=>done(false))})
+    serverReady=await new Promise(resolve=>{const probe=createConnection({host:'127.0.0.1',port:4173});probe.setTimeout(1000);const done=ok=>{probe.destroy();resolve(ok)};probe.once('connect',()=>done(true));probe.once('error',()=>done(false));probe.once('timeout',()=>done(false))})
     if(serverReady)break
     await new Promise(r=>setTimeout(r,500))
   }
@@ -101,8 +101,8 @@ try {
   for(let n=0;n<40;n++){if(await evaluate('location.href==="about:blank" && document.readyState==="complete"'))break;await new Promise(r=>setTimeout(r,100))}
   assert.equal(await evaluate('location.href'),'about:blank','Begin with a new empty document')
   const previousTimeOrigin=await evaluate('performance.timeOrigin')
-  const cookies=[{name:'swiftpress_selected_branch',value:fixture.branch,url:origin,path:'/',httpOnly:true}]
-  const ssr=createServerClient(api,privateConfig.anon_key,{cookies:{getAll:()=>[],setAll:values=>{for(const c of values)cookies.push({name:c.name,value:c.value,url:origin,path:c.options.path??'/'})}},auth:{autoRefreshToken:false}})
+  const cookies=[{name:'swiftpress-customer-state-swiftpress_selected_branch',value:fixture.branch,url:origin,path:'/',httpOnly:true}]
+  const ssr=createServerClient(api,privateConfig.anon_key,{cookieOptions:{name:'swiftpress-customer-auth'},cookies:{getAll:()=>[],setAll:values=>{for(const c of values)cookies.push({name:c.name,value:c.value,url:origin,path:c.options.path??'/'})}},auth:{autoRefreshToken:false}})
   expect(await ssr.auth.setSession(session),'SSR session cookie')
   await command('Network.setCookies',{cookies})
   results.navigation=await command('Page.navigate',{url:origin+'/order/draft/'+fixture.submission})

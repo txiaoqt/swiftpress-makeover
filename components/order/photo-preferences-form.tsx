@@ -9,7 +9,7 @@ import { PositiveQuantityInput } from '@/components/order/positive-quantity-inpu
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 import { OrderProcessingStatus } from '@/components/order/order-processing-status'
 

@@ -1,7 +1,7 @@
 import { ProtectedScreen } from '@/components/layout/protected-screen'
 import { RememberSummary } from '@/components/layout/screen-preview'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { ReportingAndExport } from '../../../components/super-admin/reporting-and-export'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'

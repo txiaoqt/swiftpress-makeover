@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 
 import { formatPhp } from '../../../../../lib/order/registered-customer-book-binding-cost'

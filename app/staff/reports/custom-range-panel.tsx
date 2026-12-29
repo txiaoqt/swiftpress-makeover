@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 import { useState } from 'react'
 
 export function CustomRangePanel({ active, children, href, triggerClassName }: { active: boolean; children: React.ReactNode; href: string; triggerClassName: string }) {

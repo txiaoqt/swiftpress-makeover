@@ -61,7 +61,7 @@ test('Super Admin desktop and mobile balances share bottle/threshold formatting 
     if (name.includes('unit-presentation')) return units
     if (name.includes('inventory-on-hand')) return onHand
     if (name.includes('package-reconciliation-form')) return {PackageReconciliationProvider:({children})=>children,PackageReconciliationForm:()=>null}
-    if (name === 'next/navigation') return { useRouter: () => ({}) }
+    if (name === '@/web/nav') return { useRouter: () => ({}) }
     if (name.includes('pagination-controls')) return { PaginationControls: () => null }
     if (name.includes('status-badge')) return { StatusBadge: ({ children }) => children }
     return {}
@@ -84,7 +84,7 @@ test('Super Admin desktop and mobile balances share bottle/threshold formatting 
 
 test('Back links use deterministic Inventory destinations for both roles', () => {
   const { InventoryTransferWorkspace } = load('components/inventory-transfer-workspace.tsx', name =>
-    name === 'next/link' ? { default: ({ children, ...props }) => React.createElement('a', props, children) } : {})
+    name === '@/web/link' ? { default: ({ children, ...props }) => React.createElement('a', props, children) } : {})
   for (const [role, href] of [['branch', '/staff/inventory'], ['super', '/super-admin/inventory']]) {
     const html = renderToStaticMarkup(React.createElement(InventoryTransferWorkspace, {
       role, transfers: [], catalog: { branches: [], items: [] }, operationKeys: {},
@@ -111,7 +111,7 @@ for (const role of ['staff', 'super-admin']) {
     const { default: layout } = load(`app/${role}/layout.tsx`, name => {
       if (name.includes('shop-branding')) return { getPublicShopBranding: read('branding', { shop_name: 'SwiftPress' }) }
       if (name.includes('branch-admin-workspace')) return { getBranchAdminContext: read('context', {}) }
-      if (name.includes('branch-management')) return { getBranchManagement: read('context', { display_name: 'Admin' }) }
+      if (name.includes('branch-management')) return { getBranchManagementForRender: read('context', { display_name: 'Admin' }) }
       if (name.includes('notifications/server')) return { getStaffNotificationRefresh: read('notifications', notifications) }
       if (name.includes('auth/branch-admin')) return { requireBranchAdmin: async () => {
         authChecks++
@@ -125,7 +125,7 @@ for (const role of ['staff', 'super-admin']) {
     assert.deepEqual(started, ['branding', 'context', 'notifications'])
     releases.splice(0).forEach(resolve => resolve())
     const output = await pending
-    assert.equal(output.props.notifications, notifications)
+    assert.equal((role === 'staff' ? output : output.props.children).props.notifications, notifications)
     if (role === 'staff') { assert.equal(authChecks, 1); assert.equal(claimsChecks, 1) }
     started.length = 0; fail = true
     const rejected = layout({ children: 'protected child' })

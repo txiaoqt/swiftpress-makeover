@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/web/link";
 import { useActionState } from "react";
 import { PasswordInput } from "../../components/auth/password-input";
 import {

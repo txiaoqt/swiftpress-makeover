@@ -1,5 +1,5 @@
-import Link from'next/link'
-import{notFound,redirect}from'next/navigation'
+import Link from'@/web/link'
+import{notFound,redirect}from'@/web/nav'
 import{readGuestPaymentState}from'./actions'
 import { GuestWorkflowProgress } from '../../../../workflow-progress'
 import { GuestPaymentRefresh } from './payment-refresh'

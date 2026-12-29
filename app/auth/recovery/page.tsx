@@ -1,12 +1,11 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
+import type { Metadata } from '@/web/metadata'
+import { redirect } from '@/web/nav'
 
 import {
   continuePasswordRecoveryAction,
 } from './actions'
 
-export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title:

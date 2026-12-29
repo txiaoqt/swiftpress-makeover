@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 import { createClient } from '../../../lib/supabase/server'
 
 // A shared-cookie account switch may change roles. Resolve the destination from

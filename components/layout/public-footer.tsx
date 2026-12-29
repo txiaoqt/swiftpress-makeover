@@ -1,5 +1,5 @@
-import Image from "next/image";
-import Link from "next/link";
+import Image from "@/web/image";
+import Link from "@/web/link";
 
 export function PublicFooter({ shopName = "SwiftPress" }: { shopName?: string }) {
   return (

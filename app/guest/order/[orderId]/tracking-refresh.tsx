@@ -2,7 +2,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { useEffect, useRef, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { startGuestTracking, type GuestLease } from '../../../../lib/guest/realtime-tracking'
 import { getSupabasePublicConfig } from '../../../../lib/supabase/config'
 

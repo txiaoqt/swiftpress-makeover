@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { standardServices, type StandardService } from '../../../lib/staff/standard-operations'
 

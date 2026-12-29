@@ -1,6 +1,6 @@
 import { ProtectedScreen } from '@/components/layout/protected-screen'
 import { RememberSummary } from '@/components/layout/screen-preview'
-import Link from 'next/link'
+import Link from '@/web/link'
 import { DashboardView } from '@/components/super-admin/dashboard-view'
 import { dashboardFilters, getDashboard } from '@/lib/super-admin/dashboard'
 

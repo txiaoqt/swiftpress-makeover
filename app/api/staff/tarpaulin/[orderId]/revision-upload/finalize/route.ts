@@ -1,4 +1,4 @@
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 
 import { requireBranchAdmin } from '@/lib/auth/branch-admin'
 import { parseTarpaulinQueue, tarpaulinUuid } from '@/lib/order/registered-customer-tarpaulin'
@@ -8,7 +8,6 @@ import {
   verifyRevisionUploadIntent,
 } from '@/lib/staff/tarpaulin-revision-upload'
 
-export const runtime = 'nodejs'
 
 function result(status: 'error' | 'retryable', message: string, code: number) {
   return Response.json({ status, message }, { status: code })

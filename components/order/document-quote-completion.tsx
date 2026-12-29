@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 /** One bounded calculation when verified analysis meets saved preferences. */
 export function DocumentQuoteCompletion({scope,complete}:{scope:string;complete:()=>Promise<boolean>}) {
   const router=useRouter(),attempt=useRef<string|null>(null),inFlight=useRef<string|null>(null),current=useRef<string|null>(scope)

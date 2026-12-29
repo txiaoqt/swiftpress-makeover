@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { readableOrderStatus } from '../../lib/order/registered-customer-orders'
 import { CanonicalPdfPreview } from '../order/canonical-pdf-preview'

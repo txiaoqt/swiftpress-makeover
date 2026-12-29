@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { PortalResponse } from '@/web/edge/runtime.mjs'
 
 import { readGuestCredentials } from '../../../../../lib/auth/guest-session'
 import { cleanupGuestStagedUpload, removeCustomerDraftFile } from '../../../../../lib/order/customer-draft-file-removal'
@@ -6,7 +6,7 @@ import { cleanupGuestStagedUpload, removeCustomerDraftFile } from '../../../../.
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function response(status: string, httpStatus = 200) {
-  return NextResponse.json({ status }, {
+  return PortalResponse.json({ status }, {
     status: httpStatus,
     headers: { 'Cache-Control': 'private, no-store' },
   })

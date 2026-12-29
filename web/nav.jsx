@@ -2,7 +2,8 @@ import { useLocation, useSearchParams as useParams } from 'react-router-dom'
 import { QueryClient } from '@tanstack/react-query'
 import loaders from 'virtual:actions'
 let scheduled = false
-export function revalidatePath() {
+/** @param {string} path @param {'page'|'layout'} [scope] */
+export function revalidatePath(path, scope) {
   if (scheduled) return
   scheduled = true
   queueMicrotask(() => {
@@ -38,10 +39,7 @@ export function usePathname() {
 export function useSearchParams() {
   return useParams()[0]
 }
-export function Inter() {
-  return { className: '' }
-}
-export function unstable_rethrow(error) {
+export function rethrowNavigation(error) {
   if (error instanceof Navigation || error?.name === 'AbortError') throw error
 }
 export async function request(path, headers, body, signal) {
@@ -102,9 +100,11 @@ export function action(name) {
   }
 }
 export class Navigation extends Error {}
+/** @param {string} url @returns {never} */
 export function redirect(url) {
   throw Object.assign(new Navigation(), { url })
 }
+/** @returns {never} */
 export function notFound() {
   throw new Navigation()
 }

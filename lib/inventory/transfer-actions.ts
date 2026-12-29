@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { randomUUID } from 'node:crypto'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 
 export type TransferActionState = { status: 'idle' | 'error' | 'success'; message: string; key: string }
 type Role = 'branch' | 'super'

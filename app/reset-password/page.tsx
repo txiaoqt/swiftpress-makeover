@@ -1,6 +1,6 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import { cookies } from 'next/headers'
-import { redirect } from 'next/navigation'
+import { cookies } from '@/web/customer-context.mjs'
+import { redirect } from '@/web/nav'
 import { createClient } from '../../lib/supabase/server'
 import { ResetPasswordForm } from './reset-password-form'
 

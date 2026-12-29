@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 
 export function GuestPaymentRefresh({ active }: { active: boolean }) {
   const router = useRouter()

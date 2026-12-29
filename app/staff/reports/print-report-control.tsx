@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 import { useCallback, useEffect, useState } from 'react'
 
 export function PrintReportControl({ returnUrl, title }: { returnUrl: string; title: string }) {

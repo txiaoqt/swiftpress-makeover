@@ -1,7 +1,7 @@
 'use client'
 
-import Link from 'next/link'
-import { unstable_rethrow } from 'next/navigation'
+import Link from '@/web/link'
+import { rethrowNavigation } from '@/web/nav'
 import { useActionState, useRef } from 'react'
 import type { SignOutResult } from '../../lib/auth/sign-out-result'
 
@@ -17,7 +17,7 @@ export function SignOutForm({ action, activeSubmissionId, className, label = 'Lo
     try {
       return await action(form)
     } catch (error) {
-      unstable_rethrow(error)
+      rethrowNavigation(error)
       return { message: 'Sign-out could not be confirmed. Please try again.' }
     } finally {
       inFlight.current = false

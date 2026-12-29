@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { getPhysicalInventoryConfiguration } from '../../../lib/super-admin/physical-inventory-configuration'
 

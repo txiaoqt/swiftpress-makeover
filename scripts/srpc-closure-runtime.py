@@ -144,7 +144,7 @@ if '--services' in sys.argv:
         'GOTRUE_API_HOST':'0.0.0.0','GOTRUE_API_PORT':'9999','GOTRUE_DB_DRIVER':'postgres',
         'GOTRUE_DB_DATABASE_URL':db('supabase_auth_admin'),'GOTRUE_DB_MIGRATIONS_PATH':'/usr/local/etc/auth/migrations',
         'GOTRUE_JWT_SECRET':private['jwt_secret'],'GOTRUE_JWT_AUD':'authenticated','GOTRUE_JWT_ADMIN_ROLES':'service_role',
-        'GOTRUE_DISABLE_SIGNUP':'true','GOTRUE_SITE_URL':'http://127.0.0.1:3416',
+        'GOTRUE_DISABLE_SIGNUP':'true','GOTRUE_SITE_URL':'http://127.0.0.1:4173',
         'API_EXTERNAL_URL':'http://127.0.0.1:58481','GOTRUE_LOG_LEVEL':'warn'})
     storage_volume=TARGET+'-storage'
     if storage_volume not in run(['docker','volume','ls','--format','{{.Name}}']).decode().splitlines():
@@ -170,7 +170,7 @@ if '--services' in sys.argv:
         'SWIFTPRESS_VALIDATOR_SHARED_SECRET':private['validator_secret'],'LIBREOFFICE_BINARY':'libreoffice',
         'SWIFTPRESS_DRAFT_WRITE_TRACKING_ENABLED':'false' if '--legacy' in sys.argv else 'true',
         'SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED':'false' if '--legacy' in sys.argv else 'true',
-        'SWIFTPRESS_DRAFT_UPLOAD_ORIGINS':'["http://127.0.0.1:3416"]'},'127.0.0.1:58491:8000',
+        'SWIFTPRESS_DRAFT_UPLOAD_ORIGINS':'["http://127.0.0.1:4173"]'},'127.0.0.1:58491:8000',
         [(ROOT/'services/file-validator/app','/service/app:ro')])
     service('analyzer','swiftpress-srpc-analyzer-test:8754d8a',{
         'SUPABASE_URL':'http://'+TARGET+'-kong:8000','SUPABASE_SERVICE_ROLE_KEY':private['service_key'],

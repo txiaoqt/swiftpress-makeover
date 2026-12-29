@@ -1,6 +1,6 @@
 'use server'
 
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { sendPasswordResetInstructions } from '../../../lib/auth/password-recovery'

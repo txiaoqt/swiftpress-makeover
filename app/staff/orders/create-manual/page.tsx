@@ -1,6 +1,6 @@
 
-import { notFound } from 'next/navigation'
-import Link from 'next/link'
+import { notFound } from '@/web/nav'
+import Link from '@/web/link'
 
 import { ManualDraftEntry } from '../../../../components/staff/manual-draft-entry'
 import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'

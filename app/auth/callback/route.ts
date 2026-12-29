@@ -1,12 +1,12 @@
 import { isTemporaryDependencyFailure } from '../../../lib/backend/rpc-failure'
-import { NextResponse } from 'next/server'
+import { PortalResponse } from '@/web/edge/runtime.mjs'
 import { clearCustomerTransientSessionState } from '../../../lib/auth/customer-session-state'
 import { getSiteUrl } from '../../../lib/supabase/config'
 import { createClient } from '../../../lib/supabase/server'
 import { createAdminClient } from '../../../lib/supabase/admin'
 
 function applicationRedirect(path: string) {
-  return NextResponse.redirect(
+  return PortalResponse.redirect(
     new URL(path, getSiteUrl()),
   )
 }

@@ -9,8 +9,8 @@ const declaration = { submissionId: '00000000-0000-4000-8000-000000000001', orig
 function scenario({ enabled = true, error = null } = {}) {
   const calls = []
   const exports = {}
-  class NextResponse extends Response {
-    static json(value, init) { return new NextResponse(JSON.stringify(value), init) }
+  class PortalResponse extends Response {
+    static json(value, init) { return new PortalResponse(JSON.stringify(value), init) }
   }
   const source = ts.transpileModule(readFileSync(new URL('./route.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -18,7 +18,7 @@ function scenario({ enabled = true, error = null } = {}) {
   vm.runInNewContext(source, { exports, URL, Buffer, AbortSignal,
     process: { env: { SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED: enabled ? 'true' : 'false' } },
     require(name) {
-      if (name === 'next/server') return { NextResponse }
+      if (name === '@/web/edge/runtime.mjs') return { PortalResponse }
       if (name.endsWith('backend/rpc-failure')) return { reportRpcFailure: () => {} }
       if (name.endsWith('supabase/server')) return { createClient: async () => {
         calls.push('authenticated-client')

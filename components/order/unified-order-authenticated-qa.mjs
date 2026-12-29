@@ -10,7 +10,7 @@ import { connect } from 'node:net'
 import { deflateSync } from 'node:zlib'
 import { root, evidence, project, assertOwned, sql, closeSql, docker, applicationSourceFingerprint } from './unified-order-qa.mjs'
 
-const origin = 'http://127.0.0.1:3415'
+const origin = 'http://127.0.0.1:4173'
 const q = v => "'" + v.replaceAll("'", "''") + "'"
 const artworkProbe = process.argv.includes('--artwork-probe')
 const output = resolve(evidence, artworkProbe ? 'authenticated-artwork-probe' : 'authenticated-verified')
@@ -126,20 +126,20 @@ try {
     const proof = JSON.parse(readFileSync(resolve(evidence, 'production-build-proof.json')))
     assert.equal(proof.application, applicationSourceFingerprint(), 'Never reuse a build after application source changes')
     assert.equal(proof.publicConfig, createHash('sha256').update(JSON.stringify([config.API_URL, config.ANON_KEY, origin])).digest('hex'))
-    assert.equal(proof.buildId, readFileSync(resolve(root, '.next/BUILD_ID'), 'utf8').trim())
+    assert.equal(proof.buildId, readFileSync(resolve(root, '.edge/preview-id'), 'utf8').trim())
     assert.equal(proof.exitCode, 0)
     record('Reuse verified unchanged actual-QA production build', true, proof)
   } else {
     const application = applicationSourceFingerprint()
-    const build = spawnSync(process.execPath, ['node_modules/next/dist/bin/next', 'build'], { cwd: root, windowsHide: true, encoding: 'utf8', timeout: 900000, maxBuffer: 16 * 1024 * 1024, env: appEnvironment })
+    const build = spawnSync(process.execPath, ['web/build.mjs'], { cwd: root, windowsHide: true, encoding: 'utf8', timeout: 900000, maxBuffer: 16 * 1024 * 1024, env: appEnvironment })
     writeFileSync(resolve(output, 'production-build.log'), (build.stdout ?? '') + (build.stderr ?? ''))
     record('Production build with actual local QA public configuration', build.status === 0, { exitCode: build.status, error: build.error?.message })
     assert.equal(build.status, 0, 'Authenticated QA production build must succeed')
     assert.equal(applicationSourceFingerprint(), application, 'Application changed during production build')
-    writeFileSync(resolve(evidence, 'production-build-proof.json'), JSON.stringify({ application, publicConfig: createHash('sha256').update(JSON.stringify([config.API_URL, config.ANON_KEY, origin])).digest('hex'), buildId: readFileSync(resolve(root, '.next/BUILD_ID'), 'utf8').trim(), exitCode: 0 }, null, 2))
+    writeFileSync(resolve(evidence, 'production-build-proof.json'), JSON.stringify({ application, publicConfig: createHash('sha256').update(JSON.stringify([config.API_URL, config.ANON_KEY, origin])).digest('hex'), buildId: readFileSync(resolve(root, '.edge/preview-id'), 'utf8').trim(), exitCode: 0 }, null, 2))
   }
-  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3415'], { cwd: root, windowsHide: true, stdio: ['ignore', log, log], env: appEnvironment })
-  for (let i = 0; i < 120; i++) { try { await new Promise((res, rej) => { const s = connect(3415, '127.0.0.1'); s.once('connect', () => { s.end(); res() }); s.once('error', rej) }); break } catch { await new Promise(r => setTimeout(r, 500)) } }
+  app = spawn(process.execPath, ['node_modules/deno/bin.cjs', 'run', '--no-config', '--no-lock', '--allow-net', '--allow-read=web/dist,.edge', '--allow-env', 'web/start.mjs'], { cwd: root, windowsHide: true, stdio: ['ignore', log, log], env: appEnvironment })
+  for (let i = 0; i < 120; i++) { try { await new Promise((res, rej) => { const s = connect(4173, '127.0.0.1'); s.once('connect', () => { s.end(); res() }); s.once('error', rej) }); break } catch { await new Promise(r => setTimeout(r, 500)) } }
   browser = spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless', '--disable-gpu', '--no-sandbox', '--no-first-run', '--disable-background-networking', '--disable-extensions', '--hide-scrollbars', '--remote-debugging-port=19474', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${resolve(output, 'chrome-profile')}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' })
   let targets
   for (let i = 0; i < 60; i++) { try { targets = await (await fetch('http://127.0.0.1:19474/json/list')).json(); if (targets.some(t => t.type === 'page')) break } catch {} await new Promise(r => setTimeout(r, 250)) }
@@ -193,17 +193,19 @@ try {
     activeEntry = entry
     try {
       await command('Network.clearBrowserCookies')
-      const cookies = [{ name: 'swiftpress_selected_branch', value: branch, url: origin, path: '/', httpOnly: true }]
-      if (guest) cookies.push({ name: 'swiftpress_guest_session', value: guest.session_id, url: origin, path: '/guest', httpOnly: true }, { name: 'swiftpress_guest_token', value: guest.access_token, url: origin, path: '/guest', httpOnly: true })
+      const role = entry.role === 'manual' ? 'branch_admin' : 'customer'
+      const portalOrigin = role === 'branch_admin' ? 'http://127.0.0.1:4174' : origin
+      const cookies = [{ name: 'swiftpress-customer-state-swiftpress_selected_branch', value: branch, url: origin, path: '/', httpOnly: true }]
+      if (guest) cookies.push({ name: 'swiftpress-customer-state-swiftpress_guest_session', value: guest.session_id, url: origin, path: '/guest', httpOnly: true }, { name: 'swiftpress-customer-state-swiftpress_guest_token', value: guest.access_token, url: origin, path: '/guest', httpOnly: true })
       else {
-        const ssr = createServerClient(config.API_URL, config.ANON_KEY, { cookies: { getAll: () => [], setAll: values => { for (const c of values) cookies.push({ name: c.name, value: c.value, url: origin, path: c.options.path ?? '/', httpOnly: false }) } }, auth: { autoRefreshToken: false } })
+        const ssr = createServerClient(config.API_URL, config.ANON_KEY, { cookieOptions: { name: 'swiftpress-' + role + '-auth' }, cookies: { getAll: () => [], setAll: values => { for (const c of values) cookies.push({ name: c.name, value: c.value, url: origin, path: c.options.path ?? '/', httpOnly: false }) } }, auth: { autoRefreshToken: false } })
         expect(await ssr.auth.setSession(user.session), 'SSR auth cookies')
       }
       await command('Network.setCookies', { cookies })
       const path = entry.role === 'manual' ? '/staff/orders/create-manual/' : entry.role === 'guest' ? '/guest/order/draft/' : '/order/draft/'
       await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false })
       const exactPath = path + entry.submissionId
-      await command('Page.navigate', { url: origin + exactPath })
+      await command('Page.navigate', { url: portalOrigin + exactPath })
       const body = await waitForPage(exactPath)
       for (let i = 0; i < 60; i++) {
         if (await evaluate('(()=>{const e=document.querySelector("input[type=file]");return !!e&&Object.keys(e).some(k=>k.startsWith("__reactProps"))})()')) break

@@ -3,7 +3,7 @@
 
 import { formatOrderDate } from '../../lib/presentation/order-date'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 import { useEffect, useRef, useState, useTransition } from 'react'
 
 import {

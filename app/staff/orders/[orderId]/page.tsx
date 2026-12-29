@@ -3,8 +3,8 @@ import { FileAvailabilityControls } from '../../../../components/order/file-avai
 import { readFinancialState } from '../../../../lib/payments/mr08-financial-reader'
 import { StaffFinancialPanel } from '../../../../components/order/staff-financial-panel'
 import { BulkOrderBadge } from '../../../../components/order/bulk-order-badge'
-import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import Link from '@/web/link'
+import { notFound } from '@/web/nav'
 
 import { CanonicalPdfPreview } from '../../../../components/order/canonical-pdf-preview'
 import { TarpaulinInstructions } from '../../../../components/order/tarpaulin-instructions'

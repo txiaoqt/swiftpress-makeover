@@ -1,5 +1,5 @@
 import { formatOrderDate } from '../../../../lib/presentation/order-date'
-import { notFound } from 'next/navigation'
+import { notFound } from '@/web/nav'
 import QRCode from 'qrcode'
 import { ClaimTokenCard } from '../../../orders/[orderId]/claim-token-card'
 import { readGuestClaimCredential, readGuestOrderTracking } from './actions'

@@ -17,7 +17,7 @@ From the repository root, use the development Supabase project's `.env.local` an
 | Branch Admin | [localhost:5174/login](http://localhost:5174/login) | [127.0.0.1:4174/login](http://127.0.0.1:4174/login) | 5182 |
 | Super Admin | [localhost:5175/login](http://localhost:5175/login) | [127.0.0.1:4175/login](http://127.0.0.1:4175/login) | 5183 |
 
-Use the exact hostnames above for origin checks and cookies. Restart development after changes to environment variables, the worker, or the build configuration. Node runs Vite and the build tools. The original Next.js sources and reference scripts remain available. The Vite app maps shared Next imports to adapters and runs independently of the Next server.
+Use the exact hostnames above for origin checks and cookies. Restart development after changes to environment variables, the worker, or the build configuration. Node runs Vite and the build tools. React Router uses the explicit paths in web/routes.json. The app directory contains the React page modules and HTTP handlers. The worker bundles private operations separately. Keep NEXT_PUBLIC_* environment names for compatibility with existing deployments.
 
 ## Request paths
 

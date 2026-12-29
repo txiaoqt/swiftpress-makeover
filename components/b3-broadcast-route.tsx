@@ -1,6 +1,6 @@
 'use client'
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from '@/web/nav'
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { verifyStaffBroadcastScope } from '../app/staff/broadcast-scope-action'

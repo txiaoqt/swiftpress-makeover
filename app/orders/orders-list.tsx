@@ -4,7 +4,7 @@ import { LinkProgress } from '@/components/layout/link-progress'
 import { formatOrderDate } from '../../lib/presentation/order-date'
 import { BulkOrderBadge } from '../../components/order/bulk-order-badge'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 import { useMemo, useState } from 'react'
 
 import { formatPhp } from '../../lib/order/registered-customer-book-binding-cost'

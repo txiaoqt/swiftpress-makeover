@@ -1,15 +1,9 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import { Inter } from 'next/font/google'
 import { Suspense } from 'react'
 
 import { CustomerHeader } from '../../components/layout/customer-notification-header'
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
 import { ChangePasswordDialog } from './change-password-dialog'
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-})
 
 function getFullName(metadata: Record<string, unknown> | undefined) {
   const candidates = [metadata?.full_name, metadata?.name]
@@ -27,7 +21,7 @@ export default async function AccountPage() {
   const [{ shop_name: shopName }, { supabase }] = await Promise.all([getPublicShopBranding(), requireRegisteredCustomer()])
 
   return (
-    <div className={inter.className}>
+    <div className="font-inter">
       <CustomerHeader variant="dashboard" activeItem="account" />
 
       <main className="min-h-screen bg-[#edf1ff] px-5 py-8 sm:px-8 sm:py-10">

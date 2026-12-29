@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 import { useEffect, useRef, useState } from 'react'
 
 import { signOutRegisteredCustomerAction } from '../../lib/auth/customer-sign-out'

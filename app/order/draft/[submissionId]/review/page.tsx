@@ -2,8 +2,8 @@ import { BulkOrderBadge } from '../../../../../components/order/bulk-order-badge
 import { consolidateCustomerPageCosts } from '../../../../../lib/order/customer-page-costs'
 import { CustomerPageCostTable } from '../../../../../components/order/customer-page-cost-table'
 import { TarpaulinReview } from './tarpaulin-review'
-import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import Link from '@/web/link'
+import { notFound, redirect } from '@/web/nav'
 
 import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'

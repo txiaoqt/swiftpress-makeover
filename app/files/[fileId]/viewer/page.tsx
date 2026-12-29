@@ -1,5 +1,5 @@
-import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import type { Metadata } from '@/web/metadata'
+import { notFound } from '@/web/nav'
 
 import { SecurePdfViewer } from '../../../../components/order/secure-pdf-viewer'
 import { getSecurePdfViewerContext } from '../../../../lib/order/secure-pdf-viewer-context'

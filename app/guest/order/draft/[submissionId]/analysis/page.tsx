@@ -1,5 +1,5 @@
-import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import Link from '@/web/link'
+import { notFound, redirect } from '@/web/nav'
 import { readGuestCredentials } from '../../../../../../lib/auth/guest-session'
 import { readGuestAnalysisOverview } from '../../../../../../lib/guest/guest-analysis-overview'
 import { parseBwAnalysisResults } from '../../../../../../lib/order/registered-customer-bw-print'

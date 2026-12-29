@@ -10,7 +10,7 @@ import { initialQuantity } from '@/lib/order/positive-quantity'
 import { FinishingSelection } from '@/components/order/finishing-selection'
 
 import { useActionState, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { isValidColoredStockSize, type ColoredPaperSize, type ColoredPaperStock, type ColoredPrintConfiguration } from '../../../../../../lib/order/registered-customer-colored-print'
 import { postgresIntegerMaximum } from '../../../../../../lib/order/registered-customer-book-binding-configuration'
 import { saveGuestColoredPrintConfiguration, saveGuestColoredPrintConfigurationInline, type GuestServiceConfigurationState } from './actions'

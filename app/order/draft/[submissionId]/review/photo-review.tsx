@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { formatPhp } from '../../../../../lib/order/registered-customer-book-binding-cost'

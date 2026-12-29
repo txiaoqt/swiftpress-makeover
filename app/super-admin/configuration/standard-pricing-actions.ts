@@ -1,5 +1,5 @@
 'use server'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { parseStandardPricing } from '../../../lib/super-admin/standard-pricing'
 export type PricingActionState = { status: 'idle' | 'success' | 'error'; message: string }

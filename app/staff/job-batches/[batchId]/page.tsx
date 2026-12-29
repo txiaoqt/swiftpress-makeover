@@ -1,5 +1,5 @@
-import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import Link from '@/web/link'
+import { notFound } from '@/web/nav'
 
 import { ClickableOrderRow } from '../../../../components/staff/clickable-order-row'
 import { formatStaffDate } from '../../../../lib/staff/branch-admin-workspace'

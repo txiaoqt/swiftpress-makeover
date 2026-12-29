@@ -7,8 +7,8 @@ import { readDocumentFinishingOptions } from '../../../../../lib/order/document-
 import { DocumentQuoteCompletion } from '../../../../../components/order/document-quote-completion'
 import { completeGuestPhotoQuote, completeGuestDocumentQuote } from './configuration/actions'
 import { readWithRecovery } from '../../../../../lib/backend/read-recovery'
-import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import Link from '@/web/link'
+import { notFound, redirect } from '@/web/nav'
 
 import { readGuestCredentials } from '../../../../../lib/auth/guest-session'
 import { createAdminClient } from '../../../../../lib/supabase/admin'

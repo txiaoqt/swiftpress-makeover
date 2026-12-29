@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/web/link";
 import type { ReactNode } from "react";
 
 type ActionLinkVariant = "primary" | "secondary" | "text";

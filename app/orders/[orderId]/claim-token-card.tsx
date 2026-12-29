@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Image from 'next/image'
+import Image from '@/web/image'
 
 export function ClaimTokenCard({ token, qrDataUrl }: { token: string; qrDataUrl: string }) {
   const [visible, setVisible] = useState(false)

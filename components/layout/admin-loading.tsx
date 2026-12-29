@@ -1,6 +1,6 @@
 'use client'
 
-import { usePathname } from 'next/navigation'
+import { usePathname } from '@/web/nav'
 
 const titles: Record<string, string> = {
   '/dashboard': 'Dashboard',

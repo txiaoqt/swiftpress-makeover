@@ -1,6 +1,6 @@
 'use client'
 
-import Image from 'next/image'
+import Image from '@/web/image'
 import { useActionState, useEffect, useRef } from 'react'
 
 import {

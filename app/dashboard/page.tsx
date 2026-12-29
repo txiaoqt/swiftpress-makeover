@@ -1,15 +1,9 @@
 import { LinkProgress } from '@/components/layout/link-progress'
 import { Suspense } from 'react'
-import Link from 'next/link'
-import { Inter } from 'next/font/google'
+import Link from '@/web/link'
 import { ServicePricingGuide } from '../../components/dashboard/service-pricing-guide'
 import { CustomerHeader } from '../../components/layout/customer-notification-header'
 import { requireRegisteredCustomerBranch } from '../../lib/auth/registered-customer-branch'
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-})
 
 function getFirstName(metadata: Record<string, unknown> | undefined) {
   const candidates = [metadata?.first_name, metadata?.firstName, metadata?.name, metadata?.full_name]
@@ -28,7 +22,7 @@ export default async function DashboardPage() {
   const { branch, supabase } = await requireRegisteredCustomerBranch()
 
   return (
-    <div className={inter.className}>
+    <div className="font-inter">
       <CustomerHeader variant="dashboard" />
       <main className="min-h-screen bg-[#edf1ff] px-5 py-8 sm:px-8 sm:py-10">
         <div className="mx-auto w-full max-w-7xl">

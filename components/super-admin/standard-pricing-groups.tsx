@@ -1,6 +1,6 @@
 'use client'
 import { useActionState, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import type { StandardPricing, PricingGroup } from '../../lib/super-admin/standard-pricing'
 import type { CoverageTier, DocumentRate } from '../../lib/super-admin/global-configuration'
 import { updateStandardPricing } from '../../app/super-admin/configuration/standard-pricing-actions'

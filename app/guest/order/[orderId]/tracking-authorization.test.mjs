@@ -18,7 +18,7 @@ function action({ access = credentials, error = null, data = payload } = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText
   new Function('exports', 'module', 'require', code)(loaded.exports, loaded, name => {
-    if (name === 'next/navigation') return { redirect: path => { throw new Error(`redirect:${path}`) } }
+    if (name === '@/web/nav') return { redirect: path => { throw new Error(`redirect:${path}`) } }
     if (name.includes('auth/guest-session')) return { readGuestCredentials: async () => { credentialReads++; return access } }
     if (name.includes('supabase/admin')) return { createAdminClient: () => ({ rpc: async (name, args) => {
       calls.push({ name, args }); return { data, error }

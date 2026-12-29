@@ -8,7 +8,7 @@ import { PositiveQuantityInput } from '@/components/order/positive-quantity-inpu
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
 import { useActionState, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import type { RegisteredCustomerBookBindingConfiguration } from '../../../../../../lib/order/registered-customer-book-binding-configuration'
 import { saveGuestBookBindingConfiguration, saveGuestBookBindingConfigurationInline,type GuestBookBindingState } from './actions'
 

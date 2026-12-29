@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 import { requireRegisteredCustomer } from './registered-customer'
 import {
   getSelectedBranchId,

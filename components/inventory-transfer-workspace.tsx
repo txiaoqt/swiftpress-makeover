@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 import { useActionState, useState } from 'react'
 
 import { branchTransferAction } from '../app/staff/inventory/transfers/actions'

@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers'
+import { cookies } from '@/web/customer-context.mjs'
 
 export const selectedBranchCookieName =
   'swiftpress_selected_branch'

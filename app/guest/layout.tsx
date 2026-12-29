@@ -1,7 +1,7 @@
 import { LinkProgress } from '@/components/layout/link-progress'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import Image from 'next/image'
-import Link from 'next/link'
+import Image from '@/web/image'
+import Link from '@/web/link'
 import { getGuestSession } from '../../lib/auth/guest-session'
 import { recoverAnchoredGuestOrder } from '../../lib/guest/anchored-order-recovery'
 

@@ -180,7 +180,9 @@ const workspaceStub = url('export async function getBranchAdminContext(){return 
 const linkStub = url('export default function Link({children}){return children}')
 const { BranchReportView } = await import(compile('../../app/staff/reports/page.tsx', {
   '../../../lib/payments/reporting-classification': classification, '../../../components/order/cancelled-orders': cancelledComponent,
-  '@/lib/public/shop-branding': sharedStub, 'next/link': linkStub, 'next/form': linkStub,
+  '@/components/layout/protected-screen': url('export function ProtectedScreen({children}){return children}'),
+  '@/components/layout/screen-preview': url('export function RememberSummary(){return null}'),
+  '@/lib/public/shop-branding': sharedStub, '@/web/link': linkStub, '@/web/form': linkStub,
   '../../../lib/staff/branch-admin-workspace': workspaceStub, '../../../lib/staff/branch-admin-reports': reportStub,
   './inventory-status-table': sharedStub, './print-report-control': sharedStub, './custom-range-panel': sharedStub,
 }))
@@ -265,8 +267,16 @@ export const {normalizeOrderType,normalizePage,normalizeSearch,normalizeService,
 export async function getBranchOrders(filters){globalThis.__ordersFilters=filters;return actual.getBranchOrders(filters)}
 export async function getBranchDashboard(){return {counts:{active:1,readyForClaiming:0}}}`)
 const orderTable = url('export function BranchOrderTable({orders}){return orders.map(row=>row.orderReference).join(", ")}')
-const { default: OrdersPage } = await import(compile('../../app/staff/orders/page.tsx', { 'next/link':linkStub, 'next/form':linkStub,
+const { default: OrdersScreen } = await import(compile('../../app/staff/orders/page.tsx', { '@/web/link':linkStub, '@/web/form':linkStub,
+  '@/components/layout/protected-screen': url('export function ProtectedScreen({children}){return children}'),
+  '@/components/layout/screen-preview': url('export function RememberSummary(){return null}'),
   '../../../components/staff/branch-order-table':orderTable, '../../../lib/staff/branch-admin-workspace':ordersWorkspace }))
+async function OrdersPage(props) {
+  const screen = OrdersScreen(props)
+  assert.equal(screen.props.role, 'branch_admin')
+  const content = screen.props.children
+  return content.type(content.props)
+}
 test('actual Orders page shows exactly the five operational tabs and normal Confirmed content on the corrected contract', async()=>{
   globalThis.__mr08Client={rpc:async()=>({error:null,data:page([row()])})}
   const result=html(await OrdersPage({searchParams:Promise.resolve({status:'closed'})}))

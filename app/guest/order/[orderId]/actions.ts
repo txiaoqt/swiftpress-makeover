@@ -1,6 +1,6 @@
 'use server'
 
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 import { readGuestCredentials } from '../../../../lib/auth/guest-session'
 import { createAdminClient } from '../../../../lib/supabase/admin'
 

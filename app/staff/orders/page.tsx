@@ -1,7 +1,7 @@
 import { ProtectedScreen } from '@/components/layout/protected-screen'
 import { RememberSummary } from '@/components/layout/screen-preview'
-import Link from 'next/link'
-import Form from 'next/form'
+import Link from '@/web/link'
+import Form from '@/web/form'
 
 import { BranchOrderTable } from '../../../components/staff/branch-order-table'
 import { getBranchDashboard, getBranchOrders, normalizeOrderType, normalizePage, normalizeSearch, normalizeService, normalizeStatus, serviceLabels, staffStatuses, CancellationContractUnavailableError, type StaffStatus } from '../../../lib/staff/branch-admin-workspace'

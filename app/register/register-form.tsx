@@ -1,8 +1,7 @@
 'use client'
 
-import Link from 'next/link'
-import Image from 'next/image'
-import { Inter } from 'next/font/google'
+import Link from '@/web/link'
+import Image from '@/web/image'
 import { useActionState } from 'react'
 import { GoogleAuthButton } from '../../components/auth/google-auth-button'
 import { PasswordInput } from '../../components/auth/password-input'
@@ -17,11 +16,6 @@ const initialState: RegisterActionState = {
   message: '',
 }
 
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-})
-
 const inputClassName =
   'mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-900 focus:ring-2 focus:ring-blue-900/15 disabled:cursor-not-allowed disabled:bg-slate-50'
 
@@ -33,7 +27,7 @@ export function RegisterForm({ shopName }: { shopName: string }) {
 
   return (
     <main
-      className={`${inter.className} grid min-h-screen content-center bg-slate-100 px-4 py-8 sm:px-6 sm:py-10 lg:pb-24 lg:pt-12`}
+      className={`font-inter grid min-h-screen content-center bg-slate-100 px-4 py-8 sm:px-6 sm:py-10 lg:pb-24 lg:pt-12`}
     >
       <div className="mx-auto w-full max-w-md">
         <Link

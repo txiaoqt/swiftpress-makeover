@@ -1,7 +1,7 @@
 'use server'
 
 import { randomUUID } from 'node:crypto'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 
 import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
 import { readPackageChoices, readPackageReceipt, type PackageChoices, type PackageReceipt } from '../../../../lib/inventory/package-transfer-read'

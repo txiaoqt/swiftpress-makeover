@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/web/link";
 import { SwiftPressWordmark } from "@/components/brand/swiftpress-wordmark";
 
 interface ErrorStateProps {

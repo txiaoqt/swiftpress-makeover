@@ -23,8 +23,8 @@ if (process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer') {
   document.documentElement.dataset.swiftpressPortal = 'customer'
 }
 
-const components = new Map([['next/link#default', Link], ['next/image#default', Image], [
-  'next/form#default',
+const components = new Map([['@/web/link#default', Link], ['@/web/image#default', Image], [
+  '@/web/form#default',
   Form,
 ]])
 function component(id) {

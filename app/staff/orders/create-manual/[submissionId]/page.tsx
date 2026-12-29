@@ -2,8 +2,8 @@ import { readPendingDocumentPreferences } from '../../../../../lib/order/pending
 
 import { readDocumentFinishingOptions } from '../../../../../lib/order/document-finishing-options'
 import { formatOrderDate } from '../../../../../lib/presentation/order-date'
-import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import Link from '@/web/link'
+import { notFound } from '@/web/nav'
 
 import { requireBranchAdmin } from '../../../../../lib/auth/branch-admin'
 import { getManualDraft, isManualDraftId } from '../../../../../lib/staff/manual-drafts'

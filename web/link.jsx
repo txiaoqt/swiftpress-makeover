@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+/** @param {import('react').ComponentProps<'a'> & {href: string, replace?: boolean, scroll?: boolean, prefetch?: boolean | null}} props */
 export default function AppLink({ href, replace, scroll, ...props }) {
   delete props.prefetch
   if (

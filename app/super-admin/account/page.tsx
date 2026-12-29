@@ -1,6 +1,6 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import Link from '@/web/link'
+import { redirect } from '@/web/nav'
 
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { getBranchManagementForRender } from '../../../lib/super-admin/branch-management'

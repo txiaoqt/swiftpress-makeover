@@ -1,5 +1,5 @@
-import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import Link from '@/web/link'
+import { redirect } from '@/web/nav'
 import { getGuestSession } from '../../../lib/auth/guest-session'
 import { recoverAnchoredGuestOrder } from '../../../lib/guest/anchored-order-recovery'
 

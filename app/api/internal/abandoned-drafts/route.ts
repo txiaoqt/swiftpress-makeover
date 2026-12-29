@@ -1,8 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { runAbandonedDraftCoordinator } from '../../../../lib/files/abandoned-draft-server'
 
-export const runtime = 'nodejs'
-export const maxDuration = 30
 
 /** Fixed-coordinator target. No scheduler is installed or activated by this route. */
 export async function POST(request: Request) {

@@ -2,7 +2,7 @@
 
 import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
 
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 import { readGuestCredentials } from '../../../../../../lib/auth/guest-session'
 import { isBookBindingPaperSize, postgresIntegerMaximum, postgresSmallintMaximum } from '../../../../../../lib/order/registered-customer-book-binding-configuration'
 import { parseBookBindingCostPreview } from '../../../../../../lib/order/registered-customer-book-binding-cost'

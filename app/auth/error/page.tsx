@@ -1,5 +1,5 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import Link from 'next/link'
+import Link from '@/web/link'
 
 export default async function AuthenticationErrorPage({ searchParams }: { searchParams?: Promise<{ reason?: string }> }) {
   const { shop_name: shopName } = await getPublicShopBranding()

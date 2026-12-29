@@ -1,6 +1,6 @@
 import { cache } from 'react'
-import { cookies } from 'next/headers'
-import { redirect } from 'next/navigation'
+import { cookies } from '@/web/customer-context.mjs'
+import { redirect } from '@/web/nav'
 import { createClient } from '../supabase/server'
 import { readWithRecovery } from '../backend/read-recovery'
 import { isTemporaryDependencyFailure } from '../backend/rpc-failure'

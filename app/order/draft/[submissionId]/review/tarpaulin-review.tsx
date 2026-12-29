@@ -1,5 +1,5 @@
 import { BulkOrderBadge } from '../../../../../components/order/bulk-order-badge'
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { CustomerHeader } from '../../../../../components/layout/customer-branding-header'
 import { ActiveOrderExit } from '../../../../../components/order/active-order-exit'

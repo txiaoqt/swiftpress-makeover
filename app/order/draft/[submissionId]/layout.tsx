@@ -1,5 +1,5 @@
 import { openOrderSessionWithContentionRecovery } from '../../../../lib/order/open-order-session'
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 import type { ReactNode } from 'react'
 import { RegisteredDraftParticipation } from '../../../../components/order/registered-draft-participation'
 import { requireRegisteredCustomer } from '../../../../lib/auth/registered-customer'

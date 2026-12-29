@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 import { formatPhp } from '../../../../../../lib/order/registered-customer-book-binding-cost'
 import { selectGuestPayment, type GuestPaymentMethod, type GuestPaymentState } from './actions'

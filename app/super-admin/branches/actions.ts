@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 import { randomUUID } from 'node:crypto'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { createAdminClient } from '../../../lib/supabase/admin'

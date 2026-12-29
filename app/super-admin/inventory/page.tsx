@@ -1,7 +1,7 @@
 import { ProtectedScreen } from '@/components/layout/protected-screen'
 import { RememberSummary } from '@/components/layout/screen-preview'
 import { randomUUID } from 'node:crypto'
-import Link from 'next/link'
+import Link from '@/web/link'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 
 import { InventoryAdministrationLive } from '../../../components/super-admin/inventory-administration-live'

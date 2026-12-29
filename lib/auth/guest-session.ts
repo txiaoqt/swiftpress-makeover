@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { cookies } from 'next/headers'
+import { cookies } from '@/web/customer-context.mjs'
 import { cache } from 'react'
 
 import { createAdminClient } from '../supabase/admin'

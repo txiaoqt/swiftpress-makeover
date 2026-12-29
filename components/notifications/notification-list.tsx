@@ -1,6 +1,6 @@
 'use client'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import Link from '@/web/link'
+import { useRouter } from '@/web/nav'
 import { startTransition, useCallback, useId, useMemo, useRef, useState, useEffect, useTransition } from 'react'
 import { loadCustomerNotificationRefreshAction, markAllNotificationsReadAction, markNotificationReadAction } from '../../app/notifications/actions'
 import { notificationHref, type JsonValue, type NotificationRole, type NotificationSnapshot } from '../../lib/notifications/types'

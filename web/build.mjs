@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import ts from 'typescript'
@@ -17,6 +18,14 @@ const hosted = process.argv.includes('--hosted')
 const roleArgument = process.argv.find((arg) => arg.startsWith('--portal='))?.slice(9)
 if (!roleArgument && !edgeFunction) {
   await runPortalBuilds(portals, process.argv.slice(2), development)
+  if (!development && !hosted && !process.exitCode) {
+    const digest = createHash('sha256')
+    for (const { role } of portals) {
+      digest.update(fs.readFileSync('.edge/server-' + role + '.mjs'))
+      digest.update(fs.readFileSync('web/dist/' + role + '/index.html'))
+    }
+    fs.writeFileSync('.edge/preview-id', digest.digest('hex'))
+  }
   process.exit(process.exitCode || 0)
 }
 const portal = portals.find(({ role }) => role === (roleArgument ?? 'customer'))
@@ -59,6 +68,7 @@ function exportsOf(file, code) {
   }
   return names
 }
+const routes = JSON.parse(fs.readFileSync('web/routes.json', 'utf8'))
 const files = ['app', 'components', 'lib'].flatMap((dir) =>
   fs.readdirSync(dir, { recursive: true }).map((name) => dir + '/' + normalizePath(name))
 ).sort()
@@ -76,8 +86,8 @@ for (const file of files) {
     if (allowsAction(role, file)) entries.push('import {' + names.join(',') + '} from "./' + file + '"')
     actions.set(file, names)
   }
-  if (!/^app\/.*(?:page\.tsx|layout\.tsx|route\.ts)$/.test(file) || file === 'app/layout.tsx') continue
-  const pattern = file.slice(3, file.lastIndexOf('/')).replace(/\[(\w+)\]/g, ':$1') || '/'
+  if (!Object.hasOwn(routes, file)) continue
+  const pattern = routes[file]
   const list = file.endsWith('/route.ts') ? api : file.endsWith('/layout.tsx') ? layouts : pages
   const name = 'M' + (pages.length + layouts.length + api.length)
   if (list === api) {
@@ -232,10 +242,10 @@ await bundle({
     name: 'edge',
     setup(b) {
       b.onResolve(
-        { filter: /^(next\/(navigation|server|cache|headers|font\/google)|server-only)$/ },
+        { filter: /^(@\/web\/(nav|invalidation|request-scope\.mjs|customer-context\.mjs)|server-only)$/ },
         () => ({ path: here('web/edge/runtime.mjs') }),
       )
-      b.onResolve({ filter: /^next\/(link|image|form)$/ }, ({ path }) => ({ path, namespace: 'ui' }))
+      b.onResolve({ filter: /^@\/web\/(link|image|form)$/ }, ({ path }) => ({ path, namespace: 'ui' }))
       b.onLoad({ filter: /.*/, namespace: 'ui' }, ({ path }) => ({ contents: stub(path, ['default']) }))
       b.onLoad({ filter: /\.tsx?$/ }, ({ path }) => {
         if (path.includes('node_modules')) return
@@ -257,21 +267,14 @@ await bundle({
   }],
 })
 if (edgeFunction) process.exit(0)
-const aliases = {
-  '@': here('.'),
-  'next/link': here('web/link.jsx'),
-  'next/navigation': here('web/nav.jsx'),
-  'next/form': here('web/form.jsx'),
-  'next/font/google': here('web/nav.jsx'),
-  'next/image': here('web/image.tsx'),
-  'next/cache': here('web/nav.jsx'),
-  'next/headers': here('web/customer-context.mjs'),
-}
+const aliases = { '@': here('.'), 'node:crypto': here('web/reads.mjs') }
 const registry = [...clients.keys()].sort().map((f) => JSON.stringify(f) + ':()=>import("@/' + f + '")')
 
+const pageFiles = new Map(Object.entries(routes).filter(([file]) => file.endsWith('/page.tsx'))
+  .map(([file, path]) => [path, file]))
 const loaders = direct.map((p) =>
-  JSON.stringify(p) + ':()=>import("@/app' +
-    (p === '/' ? role === 'customer' ? '' : '/login' : p.replace(/:(\w+)/g, '[$1]')) + '/page.tsx")'
+  JSON.stringify(p) + ':()=>import("@/' +
+    pageFiles.get(p === '/' && role !== 'customer' ? '/login' : p) + '")'
 )
 for (const p of ['/staff', '/super-admin'].filter((p) => allowsRoute(role, p))) {
   loaders.push('"' + p + '/layout":()=>import("@/app' + p + '/layout.tsx")')
@@ -288,7 +291,7 @@ const virtual = 'export const clients={' + registry.join(',') + '};export const 
       'import {getBranchManagement} from "@/lib/super-admin/branch-management";' +
       'configureBrowserBranchSource(getBranchManagement);'
     : '')
-aliases['node:crypto'] = aliases['next/server'] = here('web/reads.mjs')
+
 const reads = new Set([
   'auth/password-recovery',
   'auth/registered-customer',
@@ -353,7 +356,7 @@ const config = {
     resolveId(id, importer) {
       if (id === 'virtual:actions') return '\0actions'
       if (id === 'virtual:registry') return '\0registry'
-      if (id === 'server-only' || id.startsWith('node:') || id.startsWith('next/')) {
+      if (id === 'server-only' || id.startsWith('node:') || id.startsWith('@/web/edge/')) {
         this.error('Unexpected browser import ' + id + ' from ' + importer)
       }
     },
@@ -374,7 +377,7 @@ const config = {
         const markup = layout.body.statements.find(ts.isReturnStatement).getText(source)
         const imports = source.statements.filter((n) =>
           ts.isImportDeclaration(n) &&
-          ['next/link', 'next/image', '@/components/layout/link-progress'].includes(n.moduleSpecifier.text)
+          ['@/web/link', '@/web/image', '@/components/layout/link-progress'].includes(n.moduleSpecifier.text)
         )
         return imports.map((n) => n.getText(source)).join('\n') +
           '\nexport default function GuestLayout({children, shopName, canChooseService, recovery}) {' +

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { PortalResponse } from '@/web/edge/runtime.mjs'
 
 import { readGuestCredentials } from '../../../../../lib/auth/guest-session'
 import { processGuestFile } from '../../../../../lib/guest/file-processing'
@@ -48,7 +48,7 @@ function parseAuthoritativeUploadContext(
 export async function POST(request: Request) {
   const credentials = await readGuestCredentials()
   if (!credentials) {
-    return NextResponse.json(
+    return PortalResponse.json(
       { message: 'Walk-in session unavailable.' },
       { status: 401 },
     )
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ message: 'Invalid request.' }, { status: 400 })
+    return PortalResponse.json({ message: 'Invalid request.' }, { status: 400 })
   }
 
   const value =
@@ -67,11 +67,11 @@ export async function POST(request: Request) {
       : {}
   if ('cancelAttemptId' in value) {
     if (process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED !== 'true' || typeof value.cancelAttemptId !== 'string' ||
-      !new RegExp(`^${uuidPattern}$`, 'i').test(value.cancelAttemptId)) return NextResponse.json({ message: 'Invalid cancellation.' }, { status: 400 })
+      !new RegExp(`^${uuidPattern}$`, 'i').test(value.cancelAttemptId)) return PortalResponse.json({ message: 'Invalid cancellation.' }, { status: 400 })
     const result = await createAdminClient().rpc('cancel_managed_guest_upload', {
       p_session_id: credentials.sessionId, p_access_token: credentials.token, p_attempt_id: value.cancelAttemptId,
     }).abortSignal(AbortSignal.timeout(5_000))
-    return NextResponse.json({ canceled: !result.error && result.data === true }, {
+    return PortalResponse.json({ canceled: !result.error && result.data === true }, {
       status: result.error ? 503 : 200, headers: { 'Cache-Control': 'no-store' },
     })
   }
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       (value.recover === true
         ? typeof value.submissionId !== 'string' || !new RegExp(`^${uuidPattern}$`, 'i').test(value.submissionId)
         : typeof value.attemptId !== 'string' || !new RegExp(`^${uuidPattern}$`, 'i').test(value.attemptId))) {
-      return NextResponse.json({ message: 'Managed registration unavailable.' }, { status: 409 })
+      return PortalResponse.json({ message: 'Managed registration unavailable.' }, { status: 409 })
     }
     const admin = createAdminClient()
     const registered = await admin.rpc(value.recover === true ? 'recover_managed_guest_draft_upload' : 'register_managed_guest_draft_file', {
@@ -88,22 +88,22 @@ export async function POST(request: Request) {
       ...(value.recover === true ? { p_submission_id: value.submissionId } : { p_attempt_id: value.attemptId }),
     }).abortSignal(AbortSignal.timeout(5_000))
     const data = registered.data as { file_id?: unknown; submission_id?: unknown } | null
-    if (!registered.error && value.recover === true && data?.file_id === null) return NextResponse.json({ recovered: false }, { headers: { 'Cache-Control': 'no-store' } })
+    if (!registered.error && value.recover === true && data?.file_id === null) return PortalResponse.json({ recovered: false }, { headers: { 'Cache-Control': 'no-store' } })
     if (registered.error || !data || typeof data.file_id !== 'string' || typeof data.submission_id !== 'string') {
-      return NextResponse.json({ message: 'File status could not be confirmed. Refresh before trying again.' }, { status: 503 })
+      return PortalResponse.json({ message: 'File status could not be confirmed. Refresh before trying again.' }, { status: 503 })
     }
     try {
       const processing = await processGuestFile(credentials, data.submission_id, data.file_id)
-      return NextResponse.json({ fileId: data.file_id, ...processing }, { headers: { 'Cache-Control': 'no-store' } })
+      return PortalResponse.json({ fileId: data.file_id, ...processing }, { headers: { 'Cache-Control': 'no-store' } })
     } catch {
-      return NextResponse.json({ fileId: data.file_id, status: 'unavailable', retryable: true,
+      return PortalResponse.json({ fileId: data.file_id, status: 'unavailable', retryable: true,
         message: 'File added. Refresh or retry file checking while your Walk-in session is active.' })
     }
   }
   // A legacy signed capability may still dispatch Storage bytes. Reject its
   // adoption here; the database independently fences older deployments/RPCs.
   if (process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true') {
-    return NextResponse.json({ message: 'Managed upload registration required.' }, {
+    return PortalResponse.json({ message: 'Managed upload registration required.' }, {
       status: 409, headers: { 'Cache-Control': 'no-store' },
     })
   }
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
     typeof value.path !== 'string' ||
     typeof value.originalFileName !== 'string'
   ) {
-    return NextResponse.json(
+    return PortalResponse.json(
       { message: 'Invalid file registration.' },
       { status: 400 },
     )
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
 
   const pathMatch = stagedPathPattern.exec(value.path)
   if (!pathMatch || pathMatch[1].toLowerCase() !== credentials.sessionId.toLowerCase()) {
-    return NextResponse.json(
+    return PortalResponse.json(
       { message: 'Invalid file registration.' },
       { status: 400 },
     )
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
   const submissionId = pathMatch[2]
   const fileSequence = Number(pathMatch[3])
   if (!Number.isSafeInteger(fileSequence)) {
-    return NextResponse.json(
+    return PortalResponse.json(
       { message: 'Invalid file registration.' },
       { status: 400 },
     )
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
     uploadContextArguments,
   )
   if (precheck.error?.code === '28000') {
-    return NextResponse.json(
+    return PortalResponse.json(
       { message: 'Walk-in session expired.' },
       { status: 401 },
     )
@@ -159,7 +159,7 @@ export async function POST(request: Request) {
         value.path,
       )
   if (!authorized) {
-    return NextResponse.json(
+    return PortalResponse.json(
       { message: 'File registration is no longer authorized.' },
       { status: 409 },
     )
@@ -172,7 +172,7 @@ export async function POST(request: Request) {
     p_original_file_name: value.originalFileName,
   })
   if (error?.code === '28000') {
-    return NextResponse.json(
+    return PortalResponse.json(
       { message: 'Walk-in session expired.' },
       { status: 401 },
     )
@@ -182,12 +182,12 @@ export async function POST(request: Request) {
       credentials, submissionId, authorized.next_storage_object_name, false,
     )
     if (cleanup === 'registered') {
-      return NextResponse.json({
+      return PortalResponse.json({
         status: 'unavailable', retryable: true,
         message: 'File added. Refresh or retry file checking while your Walk-in session is active.',
       })
     }
-    return NextResponse.json(
+    return PortalResponse.json(
       {
         message:
           error?.code === '22023' || error?.code === '23514'
@@ -204,10 +204,10 @@ export async function POST(request: Request) {
       authorized.submission_id,
       data,
     )
-    return NextResponse.json({ fileId: data, ...processing })
+    return PortalResponse.json({ fileId: data, ...processing })
   } catch {
     // Registration succeeded. Do not repeat registration or remove its bytes.
-    return NextResponse.json({
+    return PortalResponse.json({
       fileId: data,
       status: 'unavailable',
       retryable: true,

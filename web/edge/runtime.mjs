@@ -2,6 +2,9 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { parseCookie, stringifySetCookie } from 'cookie'
 
 export const requests = new AsyncLocalStorage()
+export function requireRequest() {
+  if (!requests.getStore()) throw Error('Missing request context')
+}
 export function cache(fn) {
   return (...args) => {
     const { memo } = requests.getStore()
@@ -16,8 +19,6 @@ export const cookies = async () => requests.getStore().jar
 export const revalidatePath = () => {
   requests.getStore().refresh = true
 }
-export const connection = async () => {}
-export const Inter = () => ({ className: '' })
 export class Navigation extends Error {}
 export function redirect(url) {
   throw Object.assign(new Navigation(), { url })
@@ -25,7 +26,7 @@ export function redirect(url) {
 export function notFound() {
   throw new Navigation()
 }
-export function unstable_rethrow(e) {
+export function rethrowNavigation(e) {
   if (e instanceof Navigation) throw e
 }
 function set(headers, name, value, options) {
@@ -38,13 +39,13 @@ function set(headers, name, value, options) {
     domain: undefined,
   }))
 }
-export class NextResponse extends Response {
+export class PortalResponse extends Response {
   static json(data, opts) {
     const response = Response.json(data, opts)
-    return new NextResponse(response.body, response)
+    return new PortalResponse(response.body, response)
   }
   static redirect(url, opts = 307) {
-    const response = new NextResponse(null, typeof opts === 'number' ? { status: opts } : opts)
+    const response = new PortalResponse(null, typeof opts === 'number' ? { status: opts } : opts)
     response.headers.set('Location', String(url))
     return response
   }

@@ -20,7 +20,7 @@ function add(file){
  for(const [,name] of source.matchAll(/\brequire\(['"]([^'"]+)['"]\)/g)){
   let target
   if(name.endsWith('document-preferences-actions'))target='mock:save'
-  else if(name==='next/navigation')target='mock:router'
+  else if(name==='@/web/nav')target='mock:router'
   else if(/(?:^|\/)(?:actions|operational-actions)$/.test(name))target='mock:actions'
   else if(file.endsWith('book-binding-configuration-form.tsx')&&name==='./actions')target='mock:actions'
   else if(name.startsWith('.')||name.startsWith('@/')){target=name.startsWith('@/')?resolve(root,name.slice(2)):resolve(dirname(file),name);if(!extname(target))target=['.ts','.tsx','.js'].map(x=>target+x).find(existsSync)}

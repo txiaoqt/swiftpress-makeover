@@ -1,6 +1,6 @@
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
-import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import Link from '@/web/link'
+import { redirect } from '@/web/nav'
 
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { getBranchAdminContext } from '../../../lib/staff/branch-admin-workspace'

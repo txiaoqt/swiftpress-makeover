@@ -289,9 +289,9 @@ test('typing cancels the initial automatic save and debounces to one valid submi
 test('registered all-AFA validation handoff checks the fresh file set and offers a usable Retry action', () => {
   const source = readFileSync(resolve(root, 'app/order/draft/[submissionId]/registered-customer-file-upload.tsx'), 'utf8')
   assert.match(source, /documentValidated = unified && isUnifiedDocumentService\(context\.service_code\) && result\.status === 'valid'/)
-  assert.match(source, /startDocumentAnalysisAfterValidationRef\.current\?\.\(\)/)
+  assert.match(source, /startDocumentAnalysisAfterValidationRef\.current\?\.\(validatedFiles\)/)
   assert.match(source, /get_registered_customer_upload_context/)
-  assert.match(source, /startUnifiedDocumentAnalysis\(fresh\.files\)/)
+  assert.match(source, /files = fresh\.files[\s\S]*startUnifiedDocumentAnalysis\(files\)/)
   assert.match(source, /statusMessage\.includes\('Retry analysis'\)/)
 })
 

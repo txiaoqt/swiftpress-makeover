@@ -2,7 +2,7 @@
 import { parsePhotoConfiguration } from '../../../../lib/order/registered-customer-photo-print'
 import { manualAnalysisComplete } from '../../../../lib/staff/manual-workflow'
 
-import { unstable_rethrow } from 'next/navigation'
+import { rethrowNavigation } from '@/web/nav'
 import { requireBranchAdmin } from '../../../../lib/auth/branch-admin'
 import { getManualDraft, isManualDraftId } from '../../../../lib/staff/manual-drafts'
 import { manualRecord, type ManualActionResult, type ManualDocumentPage } from '../../../../lib/staff/manual-contract'
@@ -11,7 +11,7 @@ import { manualLinkForStaff } from '../../../../lib/staff/manual-link-server'
 
 async function staff<T>(operation:()=>Promise<T>):Promise<ManualActionResult<T>> {
   await requireBranchAdmin()
-  try { return {ok:true,value:await operation()} } catch(error) { unstable_rethrow(error); return {ok:false,message:error instanceof Error?error.message:'Manual operation unavailable.'} }
+  try { return {ok:true,value:await operation()} } catch(error) { rethrowNavigation(error); return {ok:false,message:error instanceof Error?error.message:'Manual operation unavailable.'} }
 }
 export async function readManualFilesAction(id:string) { return staff(()=>readManualFiles(id)) }
 export async function issueManualFileAction(id:string,name:string,mime:string,size:number) {
@@ -23,7 +23,7 @@ export async function registerManualFileAction(id:string,attemptId:string) {
     if(r.status!=='available')throw new Error('Protected registration is not installed.')
     if(typeof r.value.file_id!=='string'||!isManualDraftId(r.value.file_id))throw new Error('Registration could not be confirmed.')
     // Validation failure cannot turn a confirmed registration into a lost upload.
-    try { await validateManualFile(id,r.value.file_id) } catch(error) { unstable_rethrow(error) /* protected status/recovery remains available */ }
+    try { await validateManualFile(id,r.value.file_id) } catch(error) { rethrowNavigation(error) /* protected status/recovery remains available */ }
     return r.value
   })
 }
@@ -32,7 +32,7 @@ export async function recoverManualFilesAction(id:string) {
     const r=await (await manualFileContractsForStaff(id)).recover()
     if(r.status!=='available')throw new Error('Protected upload recovery is not installed.')
     if(typeof r.value.file_id==='string'&&isManualDraftId(r.value.file_id)){
-      try { await validateManualFile(id,r.value.file_id) } catch(error) { unstable_rethrow(error) }
+      try { await validateManualFile(id,r.value.file_id) } catch(error) { rethrowNavigation(error) }
     }
     return r.value
   })

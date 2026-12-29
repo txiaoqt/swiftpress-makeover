@@ -7,9 +7,9 @@ import { NotificationBadge, NotificationList } from '../notifications/notificati
 import type { StaffNotificationRefresh } from '../../lib/notifications/staff-refresh'
 import { useStaffNotificationRefresh } from '../../lib/notifications/use-staff-notification-refresh'
 
-import Image from 'next/image'
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import Image from '@/web/image'
+import Link from '@/web/link'
+import { usePathname } from '@/web/nav'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 type IconName = 'dashboard' | 'branches' | 'staff' | 'configuration' | 'inventory' | 'reports' | 'menu' | 'close' | 'logout' | 'bell' | 'collapse' | 'expand' | 'account' | 'chevron'

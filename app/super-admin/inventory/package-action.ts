@@ -1,7 +1,7 @@
 'use server'
 
 import { randomUUID } from 'node:crypto'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { parseInventorySnapshot } from '../../../lib/super-admin/inventory-administration'
 import type { InventoryActionState } from './actions'

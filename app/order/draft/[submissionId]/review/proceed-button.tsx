@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 
 import { proceedBookBindingSubmission } from './actions'

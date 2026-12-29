@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers'
+import { cookies } from '@/web/customer-context.mjs'
 import { selectedBranchCookieName } from './selected-branch'
 
 const passwordRecoveryCookieName =

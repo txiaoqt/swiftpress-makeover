@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { ReportPeriod, SuperAdminReport } from '../../lib/super-admin/reporting-and-export'

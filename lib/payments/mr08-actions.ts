@@ -1,5 +1,5 @@
 'use server'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 import { createClient } from '../supabase/server'
 import { readFinancialState } from './mr08-financial-reader'
 import { parseFinancialState } from './mr08-financial-state'

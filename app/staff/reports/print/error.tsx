@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 
 export default function ReportPrintError() {
   return <main className="mx-auto max-w-2xl px-4 py-10" role="alert">

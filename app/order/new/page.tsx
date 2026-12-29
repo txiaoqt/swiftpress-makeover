@@ -1,5 +1,4 @@
-import Link from 'next/link'
-import { Inter } from 'next/font/google'
+import Link from '@/web/link'
 import { CustomerHeader } from '../../../components/layout/customer-notification-header'
 import { requireRegisteredCustomerBranch } from '../../../lib/auth/registered-customer-branch'
 import { createPublicClient } from '../../../lib/supabase/public'
@@ -11,11 +10,6 @@ type PublicService = {
   allows_registered_orders: boolean
   sort_order: number
 }
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-})
 
 function isPublicService(
   value: unknown,
@@ -61,7 +55,7 @@ export default async function NewOrderPage() {
 
   if (error || !servicesAreValid) {
     return (
-      <div className={inter.className}>
+      <div className="font-inter">
         <CustomerHeader variant="dashboard" />
 
         <main className="min-h-screen bg-[#edf1ff] px-5 py-8 sm:px-8 sm:py-10">
@@ -96,7 +90,7 @@ export default async function NewOrderPage() {
   }))
 
   return (
-    <div className={inter.className}>
+    <div className="font-inter">
       <CustomerHeader variant="dashboard" />
 
       <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-10">

@@ -2,7 +2,7 @@
 
 import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useContext, useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/web/link'
 import { createClient } from '@/lib/supabase/client'
 import { parseCustomerOrders, type CustomerOrderSummary } from '@/lib/order/registered-customer-orders'
 import { OrdersList } from './orders-list'

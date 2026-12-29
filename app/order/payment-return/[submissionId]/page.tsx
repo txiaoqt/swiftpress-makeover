@@ -1,4 +1,4 @@
-import { notFound, redirect } from 'next/navigation'
+import { notFound, redirect } from '@/web/nav'
 
 import { CustomerHeader } from '../../../../components/layout/customer-branding-header'
 import { normalizeRegisteredCustomerSubmissionId } from '../../../../lib/order/registered-customer-submission'

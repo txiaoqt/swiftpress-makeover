@@ -1,5 +1,5 @@
 import 'server-only'
-import { redirect, unstable_rethrow } from 'next/navigation'
+import { redirect, rethrowNavigation } from '@/web/nav'
 import { createClient } from '../supabase/server'
 import type { SignOutResult } from './sign-out-result'
 
@@ -9,7 +9,7 @@ export async function signOutStaff(): Promise<SignOutResult> {
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) return { message: 'SwiftPress could not sign you out. Please try again.' }
   } catch (error) {
-    unstable_rethrow(error)
+    rethrowNavigation(error)
     return { message: 'Sign-out could not be confirmed. Please try again.' }
   }
   redirect('/login')

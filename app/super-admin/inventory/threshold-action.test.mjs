@@ -26,7 +26,7 @@ function actionFor(item, options = {}) {
   } }).outputText
   new Function('exports', 'module', 'require', output)(loaded.exports, loaded, name => {
     if (name === 'node:crypto') return require(name)
-    if (name === 'next/cache') return { revalidatePath: () => { revalidated = true } }
+    if (name === '@/web/invalidation') return { revalidatePath: () => { revalidated = true } }
     if (name === '../../../lib/auth/super-admin') return { requireSuperAdmin: async () => {
       if (options.authError) throw options.authError
       return { supabase }

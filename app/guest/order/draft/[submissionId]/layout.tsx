@@ -3,7 +3,7 @@ import { openOrderSessionWithContentionRecovery } from '../../../../../lib/order
 import { ActiveOrderExit } from '../../../../../components/order/active-order-exit'
 import { cancelGuestActiveOrderAction } from './cancel-actions'
 import type { ReactNode } from 'react'
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 import { getGuestSession } from '../../../../../lib/auth/guest-session'
 import { createAdminClient } from '../../../../../lib/supabase/admin'
 import { RegisteredDraftParticipation } from '../../../../../components/order/registered-draft-participation'

@@ -23,7 +23,7 @@ function setup({ status = 'accepted', throws = false, kind = 'main', response } 
       useTransition: () => [false, (callback) => pending.push(callback())],
     },
     'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'fragment' },
-    'next/navigation': { useRouter: () => ({ push: (path) => calls.navigation.push(path) }) },
+    '@/web/nav': { useRouter: () => ({ push: (path) => calls.navigation.push(path) }) },
     '../../app/order/draft/[submissionId]/cancel-actions': {
       cancelRegisteredCustomerActiveOrderAction: async (id) => {
         calls.cancellations.push(id)

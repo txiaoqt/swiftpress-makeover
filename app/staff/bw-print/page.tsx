@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 
 export default function BwPrintOperationsPage() {
   redirect('/staff/standard-operations')

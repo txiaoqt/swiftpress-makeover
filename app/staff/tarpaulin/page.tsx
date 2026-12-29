@@ -1,5 +1,5 @@
 import { BulkOrderBadge } from '../../../components/order/bulk-order-badge'
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { StandardOrderAction } from '../../../components/staff/standard-order-action'
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'

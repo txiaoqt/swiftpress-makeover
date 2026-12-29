@@ -9,7 +9,7 @@ import { PositiveQuantityInput } from '@/components/order/positive-quantity-inpu
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
 import { useRef, useState, type FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import {
   postgresIntegerMaximum,
   postgresSmallintMaximum,

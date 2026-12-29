@@ -6,7 +6,6 @@ import {
   readSmallRevisionJson, signRevisionUploadIntent,
 } from '@/lib/staff/tarpaulin-revision-upload'
 
-export const runtime = 'nodejs'
 
 function failure(message: string, status: number) {
   return Response.json({ status: 'error', message }, { status })

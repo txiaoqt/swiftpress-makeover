@@ -1,7 +1,7 @@
 'use server'
 
-import { cookies } from 'next/headers'
-import { redirect } from 'next/navigation'
+import { cookies } from '@/web/customer-context.mjs'
+import { redirect } from '@/web/nav'
 import { createClient } from '../../../lib/supabase/server'
 import { recordStaffOnboarding, resolveStaffOnboardingContext } from '../../../lib/auth/staff-onboarding'
 import { createAdminClient } from '../../../lib/supabase/admin'

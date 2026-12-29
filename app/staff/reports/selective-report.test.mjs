@@ -78,7 +78,7 @@ const page = load('app/staff/reports/page.tsx', name => {
   if (name === 'react/jsx-runtime') return require(name)
   if (name === '@/components/layout/screen-preview') return { RememberSummary: () => null }
   if (name.includes('components/order/cancelled-orders')) return load('components/order/cancelled-orders.tsx', name => require(name))
-  if (name === 'next/link' || name === 'next/form') return { default: ({ children, ...props }) => React.createElement('a', props, children) }
+  if (name === '@/web/link' || name === '@/web/form') return { default: ({ children, ...props }) => React.createElement('a', props, children) }
   if (name.includes('inventory-status-table')) return { default: () => null }
   if (name.includes('custom-range-panel')) return { CustomRangePanel: () => null }
   if (name.includes('selective-export-control')) return { SelectiveExportControl: () => null }

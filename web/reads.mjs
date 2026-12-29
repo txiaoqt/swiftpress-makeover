@@ -14,4 +14,3 @@ export function cache(fn) {
   }
 }
 export const randomUUID = () => crypto.randomUUID()
-export const connection = async () => {}

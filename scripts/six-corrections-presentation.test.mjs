@@ -10,8 +10,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 const require = createRequire(import.meta.url)
 // Frozen package comparison uses its committed release; current presentation is
 // covered by tests/controlled-corrections and stock-presentation tests.
-const read = path => execFileSync('git',['show','fdc6637:'+path],{encoding:'utf8'}).replace(/\r\n/g,'\n')
-const baseline = path => execFileSync('git', ['show', '403fca39de6834bbb17fd45fcd84a64c34b0dd32:' + path], { encoding: 'utf8' })
+const read = path => execFileSync('git',['show','3bf41a9d5f196359940548fd2660bae61ffe964f:'+path],{encoding:'utf8'}).replace(/\r\n/g,'\n')
+const baseline = path => execFileSync('git', ['show', '71404f5c830c6a67baf1c1c6cc84fb0fbe796787:' + path], { encoding: 'utf8' })
 function load(source, dependencies = {}) {
   const loaded = { exports: {} }
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText

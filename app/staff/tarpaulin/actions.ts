@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { parseTarpaulinQueue, tarpaulinUuid } from '../../../lib/order/registered-customer-tarpaulin'
 

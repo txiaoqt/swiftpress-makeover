@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from '@/web/invalidation'
 import { requireRegisteredCustomer } from '../../../lib/auth/registered-customer'
 import { tarpaulinSha, tarpaulinUuid } from '../../../lib/order/registered-customer-tarpaulin'
 

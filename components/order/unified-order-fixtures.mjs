@@ -57,10 +57,9 @@ export function fixtureLoader(data, overrides = {}) {
       if (specifier === 'react' && overrides.react && file.endsWith('photo-preferences-form.tsx')) return {...overrides.react,useLayoutEffect:overrides.react.useLayoutEffect===React.useLayoutEffect?()=>{}:overrides.react.useLayoutEffect}
       if (specifier === 'react' && overrides.react && file.endsWith('configuration-save-state.tsx')) return { ...overrides.react, useContext: () => ({ saved: false, revision: '' }), useRef: overrides.react.useRef !== React.useRef ? overrides.react.useRef : initial => ({ current: initial }), useEffect() {}, useLayoutEffect() {} }
       if (specifier === 'react' && overrides.react && (file.endsWith(overrides.reactFile ?? 'unified-order-workflow.tsx') || (['photo-print-setup.tsx','photo-print-form.tsx'].includes(overrides.reactFile) && file.endsWith('photo-preferences-form.tsx')))) return overrides.react
-      if (specifier === 'next/navigation') return { useRouter: () => overrides.router ?? { refresh() {}, replace() {}, push() {} }, usePathname: () => overrides.pathname ?? '/order/draft/fixture', notFound: () => { throw new Error('NOT_FOUND') }, redirect: path => { throw new Error('REDIRECT:' + path) } }
-      if (specifier === 'next/font/google') return { Inter: () => ({ className: 'fixture-inter' }) }
-      if (specifier === 'next/link') return { __esModule: true, default: ({ children, ...props }) => { const safe = { ...props }; delete safe.prefetch; return React.createElement('a', safe, children) } }
-      if (specifier === 'next/image') return { __esModule: true, default: props => { const safe = { ...props }; delete safe.priority; delete safe.unoptimized; return React.createElement('img', safe) } }
+      if (specifier === '@/web/nav') return { useRouter: () => overrides.router ?? { refresh() {}, replace() {}, push() {} }, usePathname: () => overrides.pathname ?? '/order/draft/fixture', notFound: () => { throw new Error('NOT_FOUND') }, redirect: path => { throw new Error('REDIRECT:' + path) } }
+      if (specifier === '@/web/link') return { __esModule: true, default: ({ children, ...props }) => { const safe = { ...props }; delete safe.prefetch; return React.createElement('a', safe, children) } }
+      if (specifier === '@/web/image') return { __esModule: true, default: props => { const safe = { ...props }; delete safe.priority; delete safe.unoptimized; return React.createElement('img', safe) } }
       if (specifier === 'server-only') return {}
       if (!specifier.startsWith('.') && !specifier.startsWith('@/')) return requirePackage(specifier)
       const target = specifier.startsWith('@/') ? resolve(root, specifier.slice(2)) : resolve(dirname(file), specifier)

@@ -1,6 +1,6 @@
 'use server'
 
-import { redirect } from 'next/navigation'
+import { redirect } from '@/web/nav'
 
 import { requireSuperAdmin } from '../../../lib/auth/super-admin'
 import { sendPasswordResetInstructions } from '../../../lib/auth/password-recovery'

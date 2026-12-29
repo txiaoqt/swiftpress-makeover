@@ -1,5 +1,5 @@
-import type { Metadata } from 'next'
-import Link from 'next/link'
+import type { Metadata } from '@/web/metadata'
+import Link from '@/web/link'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 
 export const metadata: Metadata = { title: 'Staff invitation unavailable', robots: { index: false, follow: false }, referrer: 'no-referrer' }

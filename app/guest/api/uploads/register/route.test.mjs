@@ -11,8 +11,8 @@ const file = '00000000-0000-4000-8000-000000243040'
 const path = `walk-in/${session}/${submission}/1`
 function setup({ enabled = true, credentials = true, error = null, recovered = true } = {}) {
   const calls = [], exports = {}
-  class NextResponse extends Response {
-    static json(data, init) { return new NextResponse(JSON.stringify(data), init) }
+  class PortalResponse extends Response {
+    static json(data, init) { return new PortalResponse(JSON.stringify(data), init) }
   }
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('./route.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -20,7 +20,7 @@ function setup({ enabled = true, credentials = true, error = null, recovered = t
     exports, AbortSignal, process: { env: { SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED: String(enabled) } },
     fetch() { throw new Error('External network forbidden') },
     require(name) {
-      if (name === 'next/server') return { NextResponse }
+      if (name === '@/web/edge/runtime.mjs') return { PortalResponse }
       if (name.endsWith('auth/guest-session')) return { readGuestCredentials: async () => credentials ? { sessionId: session, token: 'synthetic' } : null }
       if (name.endsWith('guest/file-processing')) return { processGuestFile: async () => { calls.push('process'); return { status: 'valid' } } }
       if (name.endsWith('order/customer-draft-file-removal')) return { cleanupGuestStagedUpload: async () => { calls.push('cleanup'); return 'unresolved' } }

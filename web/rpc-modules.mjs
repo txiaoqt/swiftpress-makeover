@@ -22,7 +22,7 @@ export const parts = new Map([
     imports: [
       'order/registered-customer-photo-print',
       'staff/manual-workflow',
-      'next/navigation',
+      '@/web/nav',
       'auth/branch-admin',
       'staff/manual-drafts',
       'staff/manual-contract',
@@ -32,7 +32,7 @@ export const parts = new Map([
   [branches, {
     names: ['activateBranchAction', 'deactivateBranchAction'],
     helpers: ['uuidPattern', 'read', 'changeBranchStatus', 'BranchActionState'],
-    imports: ['next/cache', '../../../lib/auth/super-admin'],
+    imports: ['@/web/invalidation', '../../../lib/auth/super-admin'],
   }],
   [payments, {
     names: ['readRegisteredCustomerPaymentState', 'selectPaymentArrangement'],

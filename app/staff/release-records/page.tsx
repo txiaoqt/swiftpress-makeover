@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { formatStaffDate, normalizePage } from '../../../lib/staff/branch-admin-workspace'

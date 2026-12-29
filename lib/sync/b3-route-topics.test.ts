@@ -66,5 +66,6 @@ test('Super Admin operational views use existing role topics without duplicating
   for (const path of ['/super-admin/configuration', '/super-admin/inventory', '/super-admin/inventory/transfers', '/super-admin/reports/print']) assert.deepEqual(superB3Topics(path, true), [])
   assert.deepEqual(superB3Topics('/super-admin/configuration'), ['swiftpress:configuration'])
   const layout = readFileSync(join(process.cwd(), 'app/super-admin/layout.tsx'), 'utf8')
-  assert.match(layout, /accountId=\{notifications.scope.profileId\} role="super_admin" operationalOnly/)
+  assert.match(layout, /const \{ profileId \} = notifications\.scope/)
+  assert.match(layout, /accountId=\{profileId\} role="super_admin" operationalOnly/)
 })

@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/web/link'
 import { OrderFinancialLookup } from './order-financial-lookup'
 import { SUPER_ADMIN_STAT_CARD_SURFACE, SUPER_ADMIN_STAT_ICON } from './stat-card-styles'
 import { StatusBadge } from './status-badge'

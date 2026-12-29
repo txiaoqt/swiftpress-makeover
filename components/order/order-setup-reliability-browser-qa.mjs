@@ -11,7 +11,7 @@ const workflow=`const React=require('react');exports.Context=React.createContext
 const mocks={
  'mock:workflow':workflow,
  'mock:actions':`module.exports=new Proxy({__esModule:true},{get:(target,name)=>name==='__esModule'?true:(...args)=>window.qa.action(name,args)})`,
- 'mock:router':`const router={push:p=>window.qa.navigation.push(p),replace:p=>window.qa.navigation.push(p),refresh:()=>window.qa.refreshes++};exports.useRouter=()=>router;exports.unstable_rethrow=()=>{}`,
+ 'mock:router':`const router={push:p=>window.qa.navigation.push(p),replace:p=>window.qa.navigation.push(p),refresh:()=>window.qa.refreshes++};exports.useRouter=()=>router;exports.rethrowNavigation=()=>{}`,
  'mock:client':`exports.createClient=()=>({})`,
  'mock:link':`exports.default=props=>require('react').createElement('a',props)`,
  'mock:image':`exports.default=({unoptimized,...props})=>require('react').createElement('img',props)`,
@@ -25,12 +25,12 @@ function add(file){
  const deps={}
  for(const [,name] of source.matchAll(/\brequire\(['"]([^'"]+)['"]\)/g)){
   let target
-  if(name==='next/navigation')target='mock:router'
+  if(name==='@/web/nav')target='mock:router'
   else if(name.endsWith('/unified-order-workflow'))target='mock:workflow'
   else if(/(^|\/)[^/]*actions$/.test(name))target='mock:actions'
   else if(name.endsWith('/supabase/client'))target='mock:client'
-  else if(name==='next/link')target='mock:link'
-  else if(name==='next/image')target='mock:image'
+  else if(name==='@/web/link')target='mock:link'
+  else if(name==='@/web/image')target='mock:image'
   else if(name==='qrcode')target='mock:qrcode'
   else if(name.startsWith('.')||name.startsWith('@/')){target=name.startsWith('@/')?resolve(root,name.slice(2)):resolve(dirname(file),name);if(!extname(target))target=['.ts','.tsx','.js'].map(x=>target+x).find(existsSync)}
   else target=require.resolve(name,{paths:[file.startsWith('mock:')?root:dirname(file)]})
@@ -55,7 +55,7 @@ window.mount=(kind,state)=>{root?.unmount();window.qa={navigation:[],refreshes:0
 window.saveButton=()=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent==='Save');
 `;
 const source=bundle+setup;
-const styles=readFileSync((await import('node:fs')).readdirSync('.next/static/css').map(x=>'.next/static/css/'+x)[0],'utf8')
+const styles=readFileSync((await import('node:fs')).readdirSync('web/dist/customer/assets').filter(x=>x.endsWith('.css')).map(x=>'web/dist/customer/assets/'+x)[0],'utf8')
 const server=createServer((_q,r)=>{r.setHeader('Content-Type','text/html');r.end('<meta name="viewport" content="width=device-width,initial-scale=1"><style>'+styles+'</style><main style="padding:14px"><section id="root" style="padding:20px;border:1px solid #ccc;max-width:1080px;margin:auto"></section></main><script>'+source+'</script>')});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
 const browserPath=[process.env.SWIFTPRESS_TEST_BROWSER,'/usr/bin/google-chrome','/usr/bin/chromium','C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(x=>x&&existsSync(x));assert.ok(browserPath)
 const browser=spawn(browserPath,['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+mkdtempSync(join(tmpdir(),'swiftpress-config-')),'about:blank'],{stdio:['ignore','ignore','pipe'],windowsHide:true});let socket;const pending=new Map();let seq=0

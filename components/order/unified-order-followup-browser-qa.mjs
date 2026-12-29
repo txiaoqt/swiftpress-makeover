@@ -58,7 +58,7 @@ const bundle = await build({
   plugins: [{
     name: 'strict-fixture-boundaries',
     setup(plugin) {
-      plugin.onResolve({filter:/^next\/(navigation|link|image)$/}, args=>({path:args.path,namespace:'fixture'}))
+      plugin.onResolve({filter:/^@\/web\/(nav|link|image)$/}, args=>({path:args.path,namespace:'fixture'}))
       plugin.onResolve({filter:/(^|\/)(actions|operational-actions)$/}, args=>{
         const target=resolve(args.resolveDir,args.path)
         if(target.startsWith(resolve(root,'app')+'/'))return {path:'actions',namespace:'fixture'}
@@ -66,8 +66,8 @@ const bundle = await build({
       plugin.onLoad({filter:/.*/,namespace:'fixture'}, args=>{
         let contents
         if(args.path==='actions')contents=actionNames.map(name=>'export async function '+name+'(...args){return await call("'+name+'",args)}').join('\n')+'\nasync function call(name,args){const result=await fetch("/qa-action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,args:args.map(a=>a instanceof FormData?Object.fromEntries(a):a)})});if(!result.ok)throw Error("Unexpected fixture action "+name);return result.json()}'
-        else if(args.path==='next/navigation')contents='const router={refresh(){window.__qa.refreshRequests++;if(!window.__qa.holdRefresh)queueMicrotask(()=>window.__qa.commitRead?.())},push(){throw Error("Unexpected navigation")},replace(){throw Error("Unexpected navigation")}};export const useRouter=()=>router;'
-        else if(args.path==='next/link')contents='import React from "react";export default function Link({href,children,...props}){return React.createElement("a",{href,...props},children)}'
+        else if(args.path==='@/web/nav')contents='const router={refresh(){window.__qa.refreshRequests++;if(!window.__qa.holdRefresh)queueMicrotask(()=>window.__qa.commitRead?.())},push(){throw Error("Unexpected navigation")},replace(){throw Error("Unexpected navigation")}};export const useRouter=()=>router;'
+        else if(args.path==='@/web/link')contents='import React from "react";export default function Link({href,children,...props}){return React.createElement("a",{href,...props},children)}'
         else contents='import React from "react";export default function Image({unoptimized,priority,...props}){return React.createElement("img",props)}'
         return {contents,loader:'js',resolveDir:root}
       })

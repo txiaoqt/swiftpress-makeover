@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react'
 import type { Html5Qrcode } from 'html5-qrcode'
 

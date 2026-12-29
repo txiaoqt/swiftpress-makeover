@@ -1,6 +1,6 @@
 import { boundedProviderFetch } from '../backend/bounded-fetch'
 import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { cookies } from '@/web/customer-context.mjs'
 
 import { getPortalCookieOptions, getSupabasePublicConfig } from './config'
 

@@ -1,4 +1,4 @@
-import { notFound, redirect } from 'next/navigation'
+import { notFound, redirect } from '@/web/nav'
 
 import { getGuestSession } from '../../../lib/auth/guest-session'
 import { recoverAnchoredGuestOrder } from '../../../lib/guest/anchored-order-recovery'

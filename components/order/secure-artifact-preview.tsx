@@ -10,7 +10,6 @@ export function SecureArtifactPreview({ fileId, fileName, orderId, mimeType, rev
   const preview = mimeType === 'application/pdf'
     ? <iframe title={`Secure preview: ${fileName}`} src={source} className="h-[32rem] w-full rounded-lg bg-white" />
     // The protected same-origin stream requires session cookies and must bypass image optimization.
-    // eslint-disable-next-line @next/next/no-img-element
     : <img src={source} alt={`Artwork preview: ${fileName}`} className="mx-auto max-h-[32rem] max-w-full object-contain" />
 
   if (centeredOpenAction) {

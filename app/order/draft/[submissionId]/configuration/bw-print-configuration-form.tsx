@@ -11,7 +11,7 @@ import { FinishingSelection } from '@/components/order/finishing-selection'
 import { isPhysicalFinishing } from '@/lib/order/finishing-semantics'
 
 import { useRef, useState, type FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { StatusNotice, type StatusNoticeTone } from '@/components/ui/status-notice'
 import { OrderProcessingStatus } from '@/components/order/order-processing-status'
 import {

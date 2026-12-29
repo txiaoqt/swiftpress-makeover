@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/web/link'
 import { useEffect } from 'react'
 
 export function ReportPrintControl({ backHref, title }: { backHref: string; title: string }) {

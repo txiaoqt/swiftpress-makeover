@@ -10,7 +10,7 @@
   src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
 }
 
-html {
+html, .font-inter {
   font-family: "Inter Variable", Arial, sans-serif;
 }
 

@@ -1,11 +1,11 @@
-import { NextResponse } from 'next/server'
+import { PortalResponse } from '@/web/edge/runtime.mjs'
 import { createClient } from '../../../../lib/supabase/server'
 import { logRegisteredOrderRpcDiagnostic } from '../../../../lib/order/registered-order-rpc-diagnostic'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export async function POST(request: Request) {
-  const reply = (body: object, status: number) => NextResponse.json(body, {
+  const reply = (body: object, status: number) => PortalResponse.json(body, {
     status, headers: { 'Cache-Control': 'no-store' },
   })
   if (process.env.SWIFTPRESS_REGISTERED_DRAFT_LIFECYCLE_ENABLED !== 'true') return reply({}, 404)

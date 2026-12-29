@@ -1,6 +1,6 @@
 'use client'
 
-import { useLinkStatus } from 'next/link'
+import { useLinkStatus } from '@/web/link'
 
 export function LinkProgress() {
   const { pending } = useLinkStatus()

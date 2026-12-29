@@ -1,5 +1,5 @@
 'use client'
-import Image from 'next/image'
+import Image from '@/web/image'
 import { useEffect,useRef,useState } from 'react'
 import { OrderProcessingStatus } from '../order/order-processing-status'
 import { uploadManagedFile } from '../../lib/files/managed-upload'

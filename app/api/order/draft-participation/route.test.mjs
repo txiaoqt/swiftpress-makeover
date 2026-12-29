@@ -14,7 +14,7 @@ function setup({ enabled = true, authenticated = true, error = null, data = { pr
   const calls = [], exports = {}
   const mocks = {
     '../../../../lib/order/registered-order-rpc-diagnostic': { logRegisteredOrderRpcDiagnostic() {} },
-    'next/server': { NextResponse: { json: (value, init) => Response.json(value, init) } },
+    '@/web/edge/runtime.mjs': { PortalResponse: { json: (value, init) => Response.json(value, init) } },
     '../../../../lib/supabase/server': { createClient: async () => {
       clients++
       return { auth: { getClaims: async () => ({ data: authenticated ? { claims: { sub: id } } : null }) },

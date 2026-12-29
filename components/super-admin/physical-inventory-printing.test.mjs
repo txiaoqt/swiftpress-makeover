@@ -118,7 +118,7 @@ test('package action returns exact confirmed values only after a successful prot
   for (const error of [null, { code: '40001' }]) {
     const calls = []
     const api = load('../../app/super-admin/configuration/physical-inventory-actions.ts', {
-      'next/cache': { revalidatePath() {} },
+      '@/web/invalidation': { revalidatePath() {} },
       '../../../lib/auth/super-admin': { requireSuperAdmin: async () => ({ supabase: { rpc: async (name, args) => { calls.push({ name, args }); return { error } } } }) },
       '../../../lib/super-admin/physical-inventory-configuration': { getPhysicalInventoryConfiguration: async () => ({ items: [item] }) },
     })

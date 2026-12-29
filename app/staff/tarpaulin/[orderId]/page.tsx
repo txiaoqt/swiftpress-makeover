@@ -1,8 +1,8 @@
 import { getFileAvailability } from '../../../../lib/files/availability'
 import { FileAvailabilityControls } from '../../../../components/order/file-availability'
 import { BulkOrderBadge } from '../../../../components/order/bulk-order-badge'
-import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import Link from '@/web/link'
+import { notFound } from '@/web/nav'
 
 import { SecureArtifactPreview } from '../../../../components/order/secure-artifact-preview'
 import { TarpaulinInstructions } from '../../../../components/order/tarpaulin-instructions'

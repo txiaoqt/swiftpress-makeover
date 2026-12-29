@@ -1,8 +1,8 @@
 'use server'
 
 import { isTemporaryDependencyFailure } from '../../lib/backend/rpc-failure'
-import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
+import { revalidatePath } from '@/web/invalidation'
+import { redirect } from '@/web/nav'
 
 import { recordStaffOnboarding, staffOnboardingContext, resolveStaffOnboardingContext } from '../../lib/auth/staff-onboarding'
 import { clearCustomerTransientSessionState } from '../../lib/auth/customer-session-state'

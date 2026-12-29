@@ -79,8 +79,8 @@ function harness(profileId = 'customer-a') {
   const { NotificationBell } = load('components/notifications/notification-list.tsx', {
     'react/jsx-runtime': require('react/jsx-runtime'),
     react,
-    'next/link': { default: () => null },
-    'next/navigation': { useRouter: () => ({ refresh() { routeRefreshes++ } }) },
+    '@/web/link': { default: () => null },
+    '@/web/nav': { useRouter: () => ({ refresh() { routeRefreshes++ } }) },
     '../../app/notifications/actions': { loadCustomerNotificationRefreshAction: action, markNotificationReadAction: async () => ({ status: 'success' }) },
     '../../lib/notifications/types': { notificationHref: () => null },
     '../../lib/notifications/customer-refresh': customerRefresh,

@@ -15,8 +15,8 @@ function setup({ error = null, data = [{ session_id: sessionId, access_token: 'a
   const calls = { rpc: 0, cookies: [], revalidated: [] }
   const exports = {}
   const mocks = {
-    'next/cache': { revalidatePath: (...args) => calls.revalidated.push(args) },
-    'next/navigation': { redirect: (path) => { throw new Error(`REDIRECT:${path}`) } },
+    '@/web/invalidation': { revalidatePath: (...args) => calls.revalidated.push(args) },
+    '@/web/nav': { redirect: (path) => { throw new Error(`REDIRECT:${path}`) } },
     '../../../lib/auth/guest-session': {
       getGuestSession: async () => { if (sessionThrows) throw new Error('private failure'); return existing },
       setGuestCredentials: async (...args) => calls.cookies.push(args),

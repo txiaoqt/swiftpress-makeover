@@ -33,7 +33,7 @@ function run(command, args, options = {}) {
 export function docker(args, input) { return run('docker', args, { input }) }
 export function applicationSourceFingerprint() {
   const files = run('rg', ['--files', 'app', 'components', 'lib']).split(/\r?\n/).filter(path => /\.(?:tsx?|jsx?|css|json)$/.test(path))
-  files.push('package-lock.json', 'package.json', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json')
+  files.push('package-lock.json', 'package.json', 'web/build.mjs', 'web/routes.json', 'web/main.jsx', 'postcss.config.mjs', 'tsconfig.json')
   const hash = createHash('sha256')
   for (const path of files.sort()) { hash.update(path.replaceAll('\\', '/')); hash.update(readFileSync(resolve(root, path))) }
   return hash.digest('hex')

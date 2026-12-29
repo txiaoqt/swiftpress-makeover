@@ -28,9 +28,8 @@ import { TarpaulinInstructions } from '../../../../components/order/tarpaulin-in
 import { BwPrintConfigurationForm } from './configuration/bw-print-configuration-form'
 import { BookBindingConfigurationForm } from './configuration/book-binding-configuration-form'
 import { TarpaulinConfigurationForm } from './configuration/tarpaulin-configuration-form'
-import Link from 'next/link'
-import { Inter } from 'next/font/google'
-import { notFound, redirect } from 'next/navigation'
+import Link from '@/web/link'
+import { notFound, redirect } from '@/web/nav'
 import { CustomerHeader } from '../../../../components/layout/customer-branding-header'
 import { requireRegisteredCustomer } from '../../../../lib/auth/registered-customer'
 import { warmDocumentServices } from '../../../../lib/order/warm-document-services'
@@ -64,11 +63,6 @@ type PublicService = {
   display_name: string
   allows_registered_orders: boolean
 }
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-})
 
 function isNonBlankText(
   value: unknown,
@@ -343,7 +337,7 @@ export default async function DraftUploadPage({
   const pendingPreferences = !form && documentService ? await readPendingDocumentPreferences(supabase, 'registered_document_preferences', { p_submission_id: submissionId }, submissionId, context.service_code, context.branch_id) : null
   const finishingAvailability = !pendingPreferences && !form && ['bw_print','colored_print'].includes(context.service_code)
     ? await readDocumentFinishingOptions(supabase, 'get_registered_customer_document_finishing_options', { p_submission_id: submissionId }, submissionId, context.service_code, context.branch_id) : null
-  return <div className={inter.className}>
+  return <div className="font-inter">
     <CustomerHeader variant="order" showBranchLink={false} activeSubmissionId={submissionId} />
     <main className="min-h-screen bg-slate-50 px-[13px] pb-16 pt-6 sm:px-5 sm:pt-7">
       <div className="mx-auto w-full max-w-[1080px]">

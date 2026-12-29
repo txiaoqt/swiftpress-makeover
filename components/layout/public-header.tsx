@@ -1,5 +1,5 @@
-import Image from "next/image";
-import Link from "next/link";
+import Image from "@/web/image";
+import Link from "@/web/link";
 import { ActionLink } from "@/components/ui/action-link";
 
 export function PublicHeader({ shopName = "SwiftPress" }: { shopName?: string }) {

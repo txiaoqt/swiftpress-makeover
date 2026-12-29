@@ -1,4 +1,4 @@
-﻿name: System reliability application regressions
+name: System reliability application regressions
 
 on:
   push:
@@ -18,10 +18,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      NEXT_TELEMETRY_DISABLED: '1'
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-ci-placeholder
-      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:4173
       SUPABASE_SERVICE_ROLE_KEY: offline-ci-placeholder
     steps:
       - uses: actions/checkout@v4
@@ -33,13 +32,18 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Complete Node unit regression inventory
-        run: node scripts/run-system-reliability-tests.mjs --unit-only
-      - name: Production build with an offline font fixture
-        env:
-          NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/scripts/fixtures/reliability-fonts.cjs
-        run: npm run build -- --webpack
-      - name: Generated route types and full TypeScript project
+      - name: Production Vite builds with bundled Inter fonts
+        run: npm run build
+      - name: Complete Node regression inventory with isolated portal previews
+        run: |
+          node_modules/.bin/deno run --no-config --no-lock --allow-net --allow-read=web/dist,.edge --allow-env web/start.mjs &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for port in 4173 4174 4175; do
+            curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/login" >/dev/null
+          done
+          node scripts/run-system-reliability-tests.mjs --unit-only
+      - name: TypeScript project
         run: npx tsc --noEmit
 
   analyzer:

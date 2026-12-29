@@ -1,8 +1,7 @@
-import { notFound } from 'next/navigation'
+import { notFound } from '@/web/nav'
 import { ManualUploadPortal } from '../../../components/staff/manual-upload-portal'
 import { manualUuid } from '../../../lib/staff/manual-contract'
 
-export const dynamic='force-dynamic'
 export const metadata={title:'SwiftPress secure file intake',referrer:'no-referrer',robots:{index:false,follow:false}} as const
 export default async function ManualIntakePage({params}:{params:Promise<{capabilityId:string}>}) {
   const {capabilityId}=await params

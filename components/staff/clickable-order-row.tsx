@@ -1,6 +1,6 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import type { KeyboardEvent, ReactNode } from 'react'
 
 export function ClickableOrderRow({

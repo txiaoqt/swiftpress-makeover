@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { claimUnifiedAnalysis, unifiedAnalysisAttemptKey, unifiedFileSetKey, isUnifiedDocumentService } from '../../../../lib/order/unified-order-state'
 import { useAnalysisDispatchRecovery } from '../../../../lib/order/use-analysis-dispatch-recovery'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 import { notifyPhotoFileChange } from '../../../../lib/order/photo-file-events'
 import { OrderProcessingStatus } from '../../../../components/order/order-processing-status'
 

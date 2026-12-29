@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useRef, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/web/nav'
 
 import { cancelRegisteredCustomerActiveOrderAction } from '../../app/order/draft/[submissionId]/cancel-actions'
 import { consumeRegisteredCustomerAnalysisCycle } from '../../lib/order/registered-customer-analysis-cycle'

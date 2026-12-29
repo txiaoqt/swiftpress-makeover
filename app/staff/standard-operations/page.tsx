@@ -1,7 +1,7 @@
 import { ProtectedScreen } from '@/components/layout/protected-screen'
 import { RememberSummary } from '@/components/layout/screen-preview'
 import { BulkOrderBadge } from '../../../components/order/bulk-order-badge'
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { StandardOrderAction } from '../../../components/staff/standard-order-action'
 import { formatStaffDate } from '../../../lib/staff/branch-admin-workspace'

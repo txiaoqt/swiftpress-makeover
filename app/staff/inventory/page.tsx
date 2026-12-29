@@ -1,6 +1,6 @@
 import { ProtectedScreen } from '@/components/layout/protected-screen'
 import { RememberSummary } from '@/components/layout/screen-preview'
-import Link from 'next/link'
+import Link from '@/web/link'
 
 import { requireBranchAdmin } from '../../../lib/auth/branch-admin'
 import { parseBranchInventory } from '../../../lib/staff/branch-inventory-read'

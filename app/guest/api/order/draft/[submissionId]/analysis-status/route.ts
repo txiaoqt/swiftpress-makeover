@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { PortalResponse } from '@/web/edge/runtime.mjs'
 
 import { readGuestCredentials } from '../../../../../../../lib/auth/guest-session'
 import { unifiedFileSetKey } from '../../../../../../../lib/order/unified-order-state'
@@ -13,15 +13,15 @@ export async function GET(
 ) {
   const { submissionId } = await params
   if (!uuidPattern.test(submissionId)) {
-    return NextResponse.json({ state: 'idle' }, { status: 400, headers })
+    return PortalResponse.json({ state: 'idle' }, { status: 400, headers })
   }
   const credentials = await readGuestCredentials()
-  if (!credentials) return NextResponse.json({ state: 'expired' }, { status: 401, headers })
+  if (!credentials) return PortalResponse.json({ state: 'expired' }, { status: 401, headers })
   const { results, errorCode } = await readGuestAnalysisOverview(credentials, submissionId)
-  if (errorCode === '28000') return NextResponse.json({ state: 'expired' }, { status: 401, headers })
-  if (errorCode === 'P0002') return NextResponse.json({ state: 'idle' }, { status: 404, headers })
+  if (errorCode === '28000') return PortalResponse.json({ state: 'expired' }, { status: 401, headers })
+  if (errorCode === 'P0002') return PortalResponse.json({ state: 'idle' }, { status: 404, headers })
   if (errorCode || !results) {
-    return NextResponse.json({ status: 'unavailable' }, { status: 503, headers })
+    return PortalResponse.json({ status: 'unavailable' }, { status: 503, headers })
   }
-  return NextResponse.json({ state: results.state, fileSet: unifiedFileSetKey(results.files.map(file => ({ id: file.file_id }))) }, { headers })
+  return PortalResponse.json({ state: results.state, fileSet: unifiedFileSetKey(results.files.map(file => ({ id: file.file_id }))) }, { headers })
 }

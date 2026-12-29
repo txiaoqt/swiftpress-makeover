@@ -41,8 +41,8 @@ test('migration predecessor fingerprint matches the exact committed definition p
 })
 function analysisPage(responses, logs = []) {
   const dependencies = {
-    'next/link': {},
-    'next/navigation': {
+    '@/web/link': {},
+    '@/web/nav': {
       notFound() { throw new Error('TEST_404') },
       redirect(path) { throw new Error(`TEST_REDIRECT:${path}`) },
     },
@@ -113,7 +113,7 @@ test('participation route only classifies established lifecycle conflicts as 409
     for (const [code, expected] of [['55000', 409], ['PT409', 409], ['42501', 403], ['57014', 503], ['PGRST202', 503], ['42883', 503], ['XX000', 503]]) {
       const logs = []
       const { POST } = load('app/api/order/draft-participation/route.ts', {
-        'next/server': { NextResponse: { json: (body, options) => Response.json(body, options) } },
+        '@/web/edge/runtime.mjs': { PortalResponse: { json: (body, options) => Response.json(body, options) } },
         '../../../../lib/supabase/server': { createClient: async () => ({
           auth: { getClaims: async () => ok({ claims: { sub: sid } }) },
           rpc: () => ({ abortSignal: async () => failed(code) }),

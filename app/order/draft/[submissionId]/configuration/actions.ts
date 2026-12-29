@@ -48,7 +48,7 @@ async function saveAndQuote(supabase: CustomerDb, service: DocumentService,
   const value = result.data
   const valid = typeof value?.pending === 'boolean' && (!value.pending || (value.quote === null && !value.pricing_error))
   const previewError = value?.pricing_error ? { code: value.pricing_error, message: 'Cost calculation failed' } : null
-  return { data: valid ? value.configuration : null, error: result.error, previewData: value?.quote, previewError, pending: valid && value.pending }
+  return { data: valid ? value.configuration : null, error: result.error, previewData: value?.quote, previewError, pending: valid && value.pending, verified: valid && value.verified === true }
 }
 
 type ConfigurationField =
@@ -140,7 +140,7 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
     return { status: 'invalid', fieldErrors }
   }
 
-  const { data, error: mutationError, previewData, previewError, pending } = await saveAndQuote(
+  const { data, error: mutationError, previewData, previewError, pending, verified } = await saveAndQuote(
     supabase, 'book_binding',
     {
       p_submission_id: normalizedSubmissionId,
@@ -183,7 +183,7 @@ export async function saveRegisteredCustomerBookBindingConfiguration(
   return {
     status: 'success',
     configuration,
-    preview: documentCostDisplay(configuration, quote),
+    preview: documentCostDisplay(configuration, quote, verified),
     reviewPath: registeredCustomerReviewPath(normalizedSubmissionId),
   }
 }
@@ -222,7 +222,7 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     return { status: 'error', message: 'Select valid Lamination pages and quantities.' }
   }
   const { supabase } = await requireRegisteredCustomer()
-  const { data, error, previewData, previewError, pending } = await saveAndQuote(supabase, 'bw_print', {
+  const { data, error, previewData, previewError, pending, verified } = await saveAndQuote(supabase, 'bw_print', {
     p_submission_id: normalized, p_paper_size: submitted.paper_size, p_quantity: quantity,
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
@@ -250,7 +250,7 @@ export async function saveRegisteredCustomerBwPrintConfiguration(
     })
     return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
   }
-  return { status: 'success', preview: documentCostDisplay(configuration, quote), reviewPath: registeredCustomerReviewPath(normalized) }
+  return { status: 'success', preview: documentCostDisplay(configuration, quote, verified), reviewPath: registeredCustomerReviewPath(normalized) }
 }
 
 export async function saveRegisteredCustomerColoredPrintConfiguration(
@@ -299,7 +299,7 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
       if (pages[0].is_blank) return { status: 'error', message: 'Blank pages are skipped and cannot be selected for lamination.' }
     }
   }
-  const { data, error, previewData, previewError, pending } = await saveAndQuote(supabase, 'colored_print', {
+  const { data, error, previewData, previewError, pending, verified } = await saveAndQuote(supabase, 'colored_print', {
     p_submission_id: normalized, p_paper_size: submitted.paper_size, p_paper_stock: submitted.paper_stock, p_quantity: quantity,
     p_finishing_code: finishing, p_folder_quantity: folderQuantity, p_lamination_targets: targets,
   })
@@ -325,7 +325,7 @@ export async function saveRegisteredCustomerColoredPrintConfiguration(
     })
     return { status: 'error', message: 'Preferences were saved, but the trusted cost could not be calculated. Please try again.' }
   }
-  return { status: 'success', preview: documentCostDisplay(configuration, quote), reviewPath: registeredCustomerReviewPath(normalized) }
+  return { status: 'success', preview: documentCostDisplay(configuration, quote, verified), reviewPath: registeredCustomerReviewPath(normalized) }
 }
 
 /** Completes only the existing protected quote after analysis has finished. */

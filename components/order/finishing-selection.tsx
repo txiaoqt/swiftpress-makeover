@@ -7,7 +7,8 @@ import { finishingIssue, isPhysicalFinishing, type FinishingAvailability } from 
 
 const groups = [['none','None'],['staple','Staple'],['folder','Folder'],['expanding_envelope','Expanding Envelope'],['brown_envelope','Brown Envelope']] as const
 const control = 'mt-3 min-h-11 w-full min-w-0 max-w-md rounded-lg border border-slate-300 bg-white px-4 text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-blue-600'
-export function FinishingSelection({ value, onChange, availability, quantity, onQuantityChange }: {
+export function FinishingSelection({ prices, value, onChange, availability, quantity, onQuantityChange }: {
+  prices?: Record<string, number>
   value: string; onChange: (value: string) => void; availability: FinishingAvailability[] | null; quantity: string; onQuantityChange: (value: string) => void
 }) {
   const id = useId()
@@ -17,6 +18,19 @@ export function FinishingSelection({ value, onChange, availability, quantity, on
   const group = physical ? value.replace(/_(long|short)$/, '') : value
   const count = Number(quantity)
   const issue = finishingIssue(availability, value, count)
+  function price(code: string) {
+    if (!prices) return ''
+    const amount = code === 'none' ? 0 : prices[code]
+    if (!Number.isFinite(amount) || amount < 0) return ''
+    return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP',
+      minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount)
+  }
+  function optionLabel(code: string, label: string) {
+    const unit = price(code)
+    if (unit) return `${label} - ${unit}`
+    const short = price(code + '_short'), long = price(code + '_long')
+    return short && long ? `${label} - Short ${short} / Long ${long} each` : label
+  }
   const choices = groups.filter(([code]) => !legacy || !['expanding_envelope','brown_envelope'].includes(code)).map(([code,label]) => {
     if (legacy || code === 'none' || code === 'staple') return { code, label, selected: code }
     const sizes = ['short','long'].map(size => availability.find(row => row.code === `${code}_${size}`))
@@ -32,7 +46,7 @@ export function FinishingSelection({ value, onChange, availability, quantity, on
   const available = physical ? availability?.find(row => row.code === value) : undefined
   return <div className="min-w-0">
     <label htmlFor={id} className="block text-sm font-semibold text-slate-900">Finishing</label>
-    <select id={id} value={group} onChange={event => selectGroup(event.target.value)} className={`order-select ${control}`}>{choices.map(({code,label,selected}) => <option key={code} value={code} disabled={!selected}>{label}</option>)}</select>
+    <select id={id} value={group} onChange={event => selectGroup(event.target.value)} className={`order-select ${control}`}>{choices.map(({code,label,selected}) => <option key={code} value={code} disabled={!selected}>{optionLabel(code, label)}</option>)}</select>
     <input type="hidden" name="finishing_code" value={value} />
     <input type="hidden" name="finishing_capability" value={legacy ? 'legacy' : 'physical'} />
     {legacy && value === 'folder' ? <div className="mt-4">
@@ -47,7 +61,7 @@ export function FinishingSelection({ value, onChange, availability, quantity, on
         const unavailable = !row?.is_active || row.status === 'not_available'
         const insufficient = !unavailable && (row.status === 'out_of_stock' || row.quantity_available < Math.max(1, Number.isSafeInteger(count) ? count : 1))
         const disabled = unavailable || insufficient
-        return <button key={size} type="button" disabled={disabled} aria-pressed={value === code} onClick={() => onChange(code)} className={`min-h-11 rounded-lg border px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${value === code ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-800'}`}>{size === 'short' ? 'Short' : 'Long'}{disabled ? <span className="ml-2 text-xs">{unavailable ? 'NOT AVAILABLE' : 'OUT OF STOCK'}</span> : null}</button>
+        return <button key={size} type="button" disabled={disabled} aria-pressed={value === code} onClick={() => onChange(code)} className={`min-h-11 rounded-lg border px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${value === code ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-800'}`}>{size === 'short' ? 'Short' : 'Long'}{price(code) && <span className="ml-2 text-sm">{price(code)}</span>}{disabled ? <span className="ml-2 text-xs">{unavailable ? 'NOT AVAILABLE' : 'OUT OF STOCK'}</span> : null}</button>
       })}</div></fieldset>
       <label htmlFor={`${id}-quantity`} className="mt-4 block text-sm font-semibold text-slate-900">Quantity</label>
       <div className="mt-3 flex w-full max-w-56 items-stretch">

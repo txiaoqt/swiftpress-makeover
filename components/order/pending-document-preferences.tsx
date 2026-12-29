@@ -49,7 +49,9 @@ export function PendingDocumentPreferences({ actor, id, service, contract, finis
   return <UnifiedPendingPreferences service={service} staged={preferences} onStage={onStage} disabled={disabled || (pending && !automatic)}
     finishingAvailability={baseline?.finishing_availability ?? finishingAvailability}
     footer={<div className="sm:col-span-2">{feedback}{message && <p role="alert" className="mb-3 text-sm text-red-800">{message}</p>}
-      {automatic && <p className="mb-2 text-sm text-slate-600">Changes save automatically.</p>}
-      <button type="button" onClick={save} disabled={!!stockIssue || !baseline || pending || disabled || workflow?.preferencesReady === false || !needsSave || !validPreferenceSelection(service, preferences)}
-        className="min-h-11 w-full rounded-lg border border-[#4774f6] bg-white px-5 font-semibold text-[#315fdc] focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 sm:w-1/2">{pending ? 'Saving…' : 'Save'}</button></div>} />
+      {automatic && <p role="status" className="text-sm text-slate-600">
+        {pending ? 'Saving preferences...' : !needsSave && baseline ? 'Preferences saved' : 'Changes save automatically.'}
+      </p>}
+      {(!automatic || (message && !pending && !stockIssue)) && <button type="button" onClick={save} disabled={!!stockIssue || !baseline || pending || disabled || workflow?.preferencesReady === false || !needsSave || !validPreferenceSelection(service, preferences)}
+        className="min-h-11 w-full rounded-lg border border-[#4774f6] bg-white px-5 font-semibold text-[#315fdc] focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 sm:w-1/2">{pending ? 'Saving…' : automatic ? 'Retry' : 'Save'}</button>}</div>} />
 }

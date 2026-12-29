@@ -198,16 +198,17 @@ test('uncertain analysis admission cannot resubmit on rerender/remount; a second
 })
 
 test('an old server render cannot clear newer edits; only a post-save refresh admits its quotation', () => {
-  const slots = []
+  const slots = [], ref = {}
   let cursor = 0
   let refreshes = 0
   const mockReact = { ...React,
     useState: initial => { const index = cursor++; if (!(index in slots)) slots[index] = initial; return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value }] },
+    useRef: () => ref, useLayoutEffect: callback => callback(),
     useTransition: () => [false, callback => callback()], useEffect() {},
   }
   const { load } = fixtureLoader(fixture(), { react: mockReact, router: { refresh: () => refreshes++ } })
   const Component = load('components/order/unified-order-workflow.tsx').LegacyUnifiedOrderWorkflow
-  const render = revision => { cursor = 0; return Component({ revision, children: null }).props.value }
+  const render = (revision, props) => { cursor = 0; return Component({ revision, ...props, children: null }).props.value }
   let state = render('read-1')
   assert.equal(state.current, true)
   state.invalidate()
@@ -226,6 +227,24 @@ test('an old server render cannot clear newer edits; only a post-save refresh ad
   assert.equal(state.frozen, false)
   state.invalidate()
   assert.equal(render('read-4').current, false)
+  const scope = { submissionId: 'id', service: 'bw_print', context: { branch: 'b', files: 'f' } }
+  const props = { scope, autosave: true }
+  const quote = { ...scope.context, submissionId: 'id', service: 'bw_print', verified: true }
+  const old = render('read-4', props)
+  state = render('read-5', props)
+  assert.equal(old.acceptQuote(quote), false)
+  for (const mismatch of [{verified:false}, {files:'old'}, {branch:'other'}, {submissionId:'other'}, {service:'colored_print'}]) {
+    assert.equal(state.acceptQuote({ ...quote, ...mismatch }), false)
+  }
+  assert.equal(render('read-5', props).current, false)
+  assert.equal(state.acceptQuote(quote), true)
+  state = render('read-5', props)
+  assert.equal(state.current, true)
+  assert.equal(state.preview, quote)
+  state.invalidate()
+  assert.equal(render('read-5', props).current, false)
+  assert.equal(render('read-6', props).preview, undefined)
+  assert.equal(refreshes, 1)
 })
 
 test('document explicit Save never submits on mount or preference clicks', () => {

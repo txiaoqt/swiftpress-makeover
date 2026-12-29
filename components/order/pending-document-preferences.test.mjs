@@ -80,6 +80,24 @@ try{
  for(const role of ['registered','guest','manual'])for(const service of ['bw_print','colored_print','book_binding']){
   const id='00000000-0000-4000-8000-'+String(results.length+501).padStart(12,'0');
   await evaluate(`mount(${JSON.stringify(role)},${JSON.stringify(service)},${JSON.stringify(id)})`);
+  if(role==='registered'){
+    await until('!!document.querySelector("#unified-staged-copies")&&!document.querySelector("fieldset[disabled]")')
+    assert.equal(await evaluate('!!saveButton()'),false)
+    const before=await evaluate('actionCalls')
+    await evaluate('choosePaper()')
+    await evaluate('changeCopies()')
+    await until(`db[${JSON.stringify(id)}].preferences.copies==="2"&&document.body.innerText.includes("Preferences saved")`)
+    assert.equal(await evaluate('actionCalls'),before+1)
+    await evaluate('window.failure=true;changeCopies()')
+    await until('!!document.querySelector("[role=alert]")')
+    assert.equal(await evaluate('document.querySelector("#unified-staged-copies").value'),'3')
+    await evaluate(`window.failure=false;window.hold=true;[...document.querySelectorAll("button")].find(x=>x.textContent==="Retry").click()`)
+    await until('document.body.innerText.includes("Saving preferences")')
+    assert.equal(await evaluate('!!saveButton()'),false)
+    await evaluate('window.hold=false;release()')
+    await until('document.body.innerText.includes("Preferences saved")')
+    assert.equal(await evaluate('actionCalls'),before+3)
+  }else{
   await until('!!saveButton()&&!document.querySelector("fieldset[disabled]")');
   assert.equal(await evaluate('saveButton().disabled'),true);
   await evaluate('choosePaper()');await until('!saveButton().disabled');
@@ -95,6 +113,7 @@ try{
   await evaluate('window.failure=false;window.hold=true;saveButton().click()');await until('saveButton().textContent.startsWith("Saving")');
   const inflight=await evaluate('actionCalls');await evaluate('saveButton().click()');assert.equal(await evaluate('actionCalls'),inflight);
   await evaluate('window.hold=false;release()');await until('saveButton()?.disabled&&saveButton()?.textContent==="Save"');
+  }
   await evaluate('complete()');
   if(role==='registered') await until('document.body.innerText.includes("Preferences saved")')
   else await until('!!document.querySelector("button[type=submit]")');
@@ -124,7 +143,7 @@ try{
     }
     if(service==='bw_print'){
       await evaluate('window.failure=true;more()')
-      await until('document.body.innerText.includes("Retry save")')
+      await until('document.body.innerText.includes("Retry")')
       await new Promise(resolve=>setTimeout(resolve,550))
       assert.equal(await evaluate('writes.length'),3)
       await evaluate('window.failure=false;document.querySelector("button[type=submit]").click()')

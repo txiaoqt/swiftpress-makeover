@@ -29,7 +29,14 @@ type TarpaulinStaging = {
   clearTarpaulin: () => void
 }
 
+type DocumentScope = DocumentPreferenceScope & {
+  context?: { branch: string; files: string }
+  prices?: Record<string, number>
+}
+
 type Workflow = {
+  prices?: Record<string, number>
+  acceptQuote?: (quote?: DocumentCostDisplay) => boolean
   autosave?: boolean
   preview?: DocumentCostDisplay
   showPreview?: (preview?: DocumentCostDisplay) => void
@@ -57,7 +64,7 @@ type Workflow = {
 const Context = createContext<Workflow | null>(null)
 export function useUnifiedOrder() { return useContext(Context) }
 
-export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin, documentScope, hasSavedConfiguration = false }: { children: ReactNode; revision: string; hasSavedConfiguration?: boolean; photo?: UnifiedPhotoAuthority; tarpaulin?: UnifiedPhotoAuthority; documentScope?: DocumentPreferenceScope }) {
+export function UnifiedOrderWorkflow({ children, revision, photo, tarpaulin, documentScope, hasSavedConfiguration = false }: { children: ReactNode; revision: string; hasSavedConfiguration?: boolean; photo?: UnifiedPhotoAuthority; tarpaulin?: UnifiedPhotoAuthority; documentScope?: DocumentScope }) {
   // This parent stays mounted while file validation switches the active workflow.
   // Keep unsaved Tarpaulin edits here rather than in the transient form component.
   const [tarpaulinDraft, setTarpaulinDraft] = useState<TarpaulinDraft | null>(null)
@@ -197,14 +204,27 @@ function UnifiedPhotoWorkflow({ children, revision, authority, service, staging 
   </Context.Provider>
 }
 
-function DocumentUnifiedOrderWorkflow({ children, revision, staging, scope }: { children: ReactNode; revision: string; staging: TarpaulinStaging; scope: DocumentPreferenceScope }) {
+function DocumentUnifiedOrderWorkflow({ children, revision, staging, scope }: { children: ReactNode; revision: string; staging: TarpaulinStaging; scope: DocumentScope }) {
   const retained = useDocumentPreferences(scope)
-  return <LegacyUnifiedOrderWorkflow revision={revision} staging={staging} retained={retained} autosave={scope.role === 'registered'}>{children}</LegacyUnifiedOrderWorkflow>
+  return <LegacyUnifiedOrderWorkflow revision={revision} staging={staging} retained={retained} scope={scope} autosave={scope.role === 'registered'}>{children}</LegacyUnifiedOrderWorkflow>
 }
 
-export function LegacyUnifiedOrderWorkflow({ children, revision, staging, retained, autosave = false }: { autosave?: boolean; children: ReactNode; revision: string; staging?: TarpaulinStaging; retained?: ReturnType<typeof useDocumentPreferences> }) {
+export function LegacyUnifiedOrderWorkflow({ children, revision, staging, retained, scope, autosave = false }: { scope?: DocumentScope; autosave?: boolean; children: ReactNode; revision: string; staging?: TarpaulinStaging; retained?: ReturnType<typeof useDocumentPreferences> }) {
   const router = useRouter()
   const [preview, showPreview] = useState<DocumentCostDisplay>()
+  const [accepted, setAccepted] = useState<{ revision: string; quote: DocumentCostDisplay }>()
+  const latestRevision = useRef(revision)
+  useLayoutEffect(() => { latestRevision.current = revision }, [revision])
+  const acceptedQuote = accepted?.revision === revision ? accepted.quote : undefined
+  function acceptQuote(quote?: DocumentCostDisplay) {
+    if (!autosave || !scope?.context || !quote?.verified || latestRevision.current !== revision ||
+        quote.submissionId !== scope.submissionId || quote.service !== scope.service ||
+        quote.branch !== scope.context.branch || quote.files !== scope.context.files) return false
+    retained?.clear()
+    setAccepted({ revision, quote })
+    setEdit({ dirty: false, awaiting: null })
+    return true
+  }
   const [savingPreferences, setSavingPreferences] = useState(false)
   const [localPreferences, stageLocal] = useState<UnifiedPreferences>({})
   const preferences = retained?.preferences ?? localPreferences
@@ -238,7 +258,7 @@ export function LegacyUnifiedOrderWorkflow({ children, revision, staging, retain
   }, [revision, router, writing, savingPreferences, autosave])
   const updating = refreshing || edit.awaiting === revision
   const frozen = !preferencesReady || writing || (!autosave && updating)
-  return <Context.Provider value={{ autosave, showPreview, preview: edit.awaiting === revision ? preview : undefined, savingPreferences: savingPreferences || updating,
+  return <Context.Provider value={{ autosave, prices: scope?.prices, acceptQuote, showPreview, preview: edit.awaiting === revision ? preview : acceptedQuote, savingPreferences: savingPreferences || updating,
     beginPreferences: () => { invalidate(); setSavingPreferences(true) },
     preferences, preferencesReady, stage, saved, recheck: saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => { setWriting(false); setSavingPreferences(false) }, ...staging }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
 }
@@ -327,7 +347,7 @@ export function UnifiedPendingPreferences({ service, staged, onStage, disabled =
         const stock = (event.target.value || null) as UnifiedPreferences['paperStock']
         stage({ paperStock: stock, ...(preferences.paperSize && !isValidColoredStockSize(stock ?? null, preferences.paperSize) ? { paperSize: 'a4' as const } : {}) })
       }} className="order-select mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
-      {service !== 'book_binding' && <div className="sm:col-span-2">{finishingAvailability ? <FinishingSelection value={preferences.finishingCode ?? 'none'} onChange={finishingCode => stage({ finishingCode: finishingCode as UnifiedPreferences['finishingCode'] })} availability={finishingAvailability} quantity={preferences.finishingQuantity ?? '1'} onQuantityChange={finishingQuantity => stage({ finishingQuantity })} /> : <p role="status" className="text-sm text-slate-600">Finishing options are temporarily unavailable.</p>}</div>}
+      {service !== 'book_binding' && <div className="sm:col-span-2">{finishingAvailability ? <FinishingSelection prices={workflow?.prices} value={preferences.finishingCode ?? 'none'} onChange={finishingCode => stage({ finishingCode: finishingCode as UnifiedPreferences['finishingCode'] })} availability={finishingAvailability} quantity={preferences.finishingQuantity ?? '1'} onQuantityChange={finishingQuantity => stage({ finishingQuantity })} /> : <p role="status" className="text-sm text-slate-600">Finishing options are temporarily unavailable.</p>}</div>}
       {footer}
     </fieldset>
   </UnifiedOrderSection>
@@ -344,7 +364,7 @@ export function UnifiedOrderCost({ children, payable, submissionId, service, act
     candidate.files === documentContext.files && candidate.submissionId === submissionId && candidate.service === service
     ? candidate : null
   const updatingCost = workflow?.autosave && workflow.preferencesReady && !workflow.current && !locked
-  const current = payable && workflow?.current && !workflow.frozen && !locked
+  const current = (payable || preview?.verified === true) && workflow?.current && !workflow.frozen && !locked
   async function proceed() {
     if (!current || inFlight.current) return
     inFlight.current = true
@@ -359,10 +379,10 @@ export function UnifiedOrderCost({ children, payable, submissionId, service, act
     // An uncertain lock never re-enables editing or submits a second lock automatically.
   }
   return <>
-    <UnifiedOrderSection step={3} title="Itemized Cost" description="Review your order cost." status={<span className={'shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ' + (current ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{current ? 'Current quote' : preview ? 'Verifying quote' : updatingCost && payable ? 'Previous quote' : 'Cost pending'}</span>}>
+    <UnifiedOrderSection step={3} title="Itemized Cost" description="Review your order cost." status={<span className={'shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ' + (current ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{current ? 'Current quote' : preview && !preview.verified ? 'Verifying quote' : updatingCost && (payable || preview) ? 'Previous quote' : 'Cost pending'}</span>}>
       {preview ? <ItemizedLines quote={preview} pageCosts={preview.pageCosts} /> : current || (updatingCost && payable) ? children : <div role="status" className="py-5 text-sm text-slate-600"><table className="w-full text-left text-xs"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody><tr><td colSpan={3} className="border border-slate-200 p-4">Your order cost will appear here.</td></tr></tbody></table><div className="mt-6 flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>—</span></div></div>}
     </UnifiedOrderSection>
-    <div className="mx-auto mt-6 max-w-[540px]">{action ? <fieldset disabled={!current}>{action}</fieldset> : <button type="button" disabled={!current || !!action} onClick={() => void proceed()} className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-5 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Proceed to Payment</button>}{message || (!current && payable) ? <p role="status" className="mt-2.5 text-center text-xs leading-5 text-slate-500">{message || (updatingCost ? 'Payment is paused until your latest preferences and price are verified.' : 'Save your changes to update the cost.')}</p> : null}</div>
+    <div className="mx-auto mt-6 max-w-[540px]">{action ? <fieldset disabled={!current}>{action}</fieldset> : <button type="button" disabled={!current || !!action} onClick={() => void proceed()} className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-5 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Proceed to Payment</button>}{message || (!current && (payable || !!preview)) ? <p role="status" className="mt-2.5 text-center text-xs leading-5 text-slate-500">{message || (updatingCost ? 'Payment is paused until your latest preferences and price are verified.' : 'Save your changes to update the cost.')}</p> : null}</div>
     {locked && createPortal(<div className="fixed inset-0 z-50 grid place-items-center bg-white/90 p-5" role="status"><div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center"><p>{message}</p><button type="button" onClick={() => window.location.reload()} className="mt-4 min-h-11 rounded-lg border border-slate-300 px-4 font-semibold">Refresh order status</button></div></div>, document.body)}
   </>
 }

@@ -134,6 +134,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
       if (result.status === 'error') { setMessageTone('error'); setMessage(result.message); return }
       saveState.markSaved()
       setMessage('')
+      if (automatic && unified?.acceptQuote?.(result.preview)) return
       if (automatic) unified?.showPreview?.(result.preview)
       if (unified) unified.saved()
       else router.push(result.reviewPath)
@@ -176,12 +177,12 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
           </div>
         </div>
 
-        <div className={unified ? 'order-3 sm:col-span-2' : undefined}><FinishingSelection value={finishing} onChange={value => { setFinishing(value as BwFinishingCode); unified?.stage({ finishingCode: value as NonNullable<typeof unified>['preferences']['finishingCode'] }) }} availability={initialConfiguration.finishing_availability} quantity={folderQuantity} onQuantityChange={value => { setFolderQuantity(value); unified?.stage({ finishingQuantity: value }) }} /></div>
+        <div className={unified ? 'order-3 sm:col-span-2' : undefined}><FinishingSelection prices={unified?.prices} value={finishing} onChange={value => { setFinishing(value as BwFinishingCode); unified?.stage({ finishingCode: value as NonNullable<typeof unified>['preferences']['finishingCode'] }) }} availability={initialConfiguration.finishing_availability} quantity={folderQuantity} onQuantityChange={value => { setFolderQuantity(value); unified?.stage({ finishingQuantity: value }) }} /></div>
 
 
       </fieldset>
       {message && !stockIssue ? saving && messageTone === 'info' ? <OrderProcessingStatus className="mt-5" label="Saving" /> : <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-5 font-medium">{message}</StatusNotice> : null}
-      {stockIssue ? null : automatic && !(message && messageTone === 'error') ? <p role="status" className="mt-3 text-sm text-slate-600">{saving ? '' : unified?.savingPreferences ? 'Updating cost…' : saveState.needsSave ? 'Changes save automatically.' : 'Preferences saved'}</p> : unified ? <button type="submit" disabled={saving || !saveState.needsSave} aria-busy={saving} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{saving ? 'Savingâ€¦' : automatic ? 'Retry save' : 'Save'}</button> : null}
+      {stockIssue ? null : automatic && !(message && messageTone === 'error') ? <p role="status" className="mt-3 text-sm text-slate-600">{saving ? '' : unified?.savingPreferences ? 'Updating cost…' : saveState.needsSave ? 'Changes save automatically.' : 'Preferences saved'}</p> : unified ? <button type="submit" disabled={saving || !saveState.needsSave} aria-busy={saving} className="ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10">{saving ? 'Savingâ€¦' : automatic ? 'Retry' : 'Save'}</button> : null}
     </section>
     {!unified ? <div className="mx-auto mt-4 flex w-full max-w-xl flex-col gap-3">
       <button disabled={saving || !!stockIssue} aria-busy={saving} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 text-sm font-semibold !text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Calculating Cost...' : 'Proceed to Cost Summary'}</button>

@@ -183,6 +183,7 @@ export function BookBindingConfigurationForm({
       saveState.markSaved()
       setStatus('idle')
       setStatusMessage('')
+      if (automatic && unified?.acceptQuote?.(result.preview)) return
       if (automatic) unified?.showPreview?.(result.preview)
       if (unified) unified.saved()
       else router.push(result.reviewPath)
@@ -313,7 +314,7 @@ export function BookBindingConfigurationForm({
       </div>
 
       {automatic && status !== 'error' ? <p role="status" className="mt-3 text-sm text-slate-600">{status === 'saving' ? '' : unified?.savingPreferences ? 'Updating cost�' : saveState.needsSave ? 'Changes save automatically.' : 'Preferences saved'}</p> : <button type="submit" disabled={isSaving || !saveState.needsSave} aria-busy={isSaving} className={unified ? "ml-0 mt-5 flex h-9 w-[75%] max-w-[21rem] items-center justify-center rounded-md border border-[#2563eb] bg-white px-4 text-sm font-semibold text-[#2563eb] outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10" : "mx-auto mt-6 flex min-h-12 w-full max-w-sm items-center justify-center rounded-lg bg-[#4774f6] px-6 py-3 text-sm font-semibold text-white outline-none transition hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"}>
-        {isSaving ? 'Saving…' : automatic ? 'Retry save' : unified ? 'Save' : 'Save and Review Cost'}
+        {isSaving ? 'Saving…' : automatic ? 'Retry' : unified ? 'Save' : 'Save and Review Cost'}
       </button>}
     </form>
   )

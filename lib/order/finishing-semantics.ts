@@ -4,6 +4,10 @@ export type FinishingAvailability = { code: PhysicalFinishingCode; is_active: bo
 export function isPhysicalFinishing(code: unknown): code is PhysicalFinishingCode {
   return typeof code === 'string' && (physicalFinishingCodes as readonly string[]).includes(code)
 }
+export function finishingForPaper(code: unknown, paper: string | null | undefined) {
+  if (!isPhysicalFinishing(code) || !paper) return undefined
+  return code.replace(/_(short|long)$/, paper === 'long' ? '_long' : '_short') as PhysicalFinishingCode
+}
 export function parseFinishingAvailability(value: unknown): FinishingAvailability[] | null {
   if (!Array.isArray(value) || value.length !== physicalFinishingCodes.length) return null
   const codes = new Set<string>()

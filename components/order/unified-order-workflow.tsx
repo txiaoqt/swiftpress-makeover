@@ -3,7 +3,7 @@
 import { ItemizedLines } from './itemized-lines'
 import type { DocumentCostDisplay } from '../../lib/order/document-cost-display'
 import { FinishingSelection } from './finishing-selection'
-import type { FinishingAvailability } from '../../lib/order/finishing-semantics'
+import { finishingForPaper, type FinishingAvailability } from '../../lib/order/finishing-semantics'
 import { ConfigurationSaveProvider } from './configuration-save-state'
 import { createContext, useContext, useEffect, useLayoutEffect, useCallback, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from '@/web/nav'
@@ -337,7 +337,13 @@ export function UnifiedPendingPreferences({ service, staged, onStage, disabled =
     </UnifiedOrderSection>
   }
   const preferences = staged ?? workflow?.preferences ?? {}
-  const stage = (next: UnifiedPreferences) => { if (disabled || workflow?.frozen) return; workflow?.invalidate(); (onStage ?? workflow?.stage)?.(next) }
+  const stage = (next: UnifiedPreferences) => {
+    if (disabled || workflow?.frozen) return
+    const matched = workflow?.autosave ? finishingForPaper(preferences.finishingCode, next.paperSize) : undefined
+    const apply = onStage ?? workflow?.stage
+    workflow?.invalidate()
+    apply?.(matched ? { ...next, finishingCode: matched } : next)
+  }
   return <UnifiedOrderSection step={2} title="Print Preferences" description="Choose your printing options.">
     <fieldset disabled={disabled || workflow?.preferencesReady === false} className="grid min-w-0 gap-6 [&>fieldset]:min-w-0 [&>label]:min-w-0 [&>div]:min-w-0 rounded-lg border border-[#d8def1] bg-[#edf0ff] p-5 sm:grid-cols-2"><legend className="sr-only">Pending document preferences</legend>
       <fieldset className="min-w-0"><legend className="text-sm font-semibold">Paper Size</legend><div className="mt-3 grid grid-cols-3 gap-2">{(['short', 'a4', 'long', ...(service === 'colored_print' ? ['a5'] as const : [])] as const).map(size => <button key={size} type="button" disabled={service === 'colored_print' && !isValidColoredStockSize(preferences.paperStock ?? null, size)} aria-pressed={preferences.paperSize === size} onClick={() => stage({ paperSize: size })} className={'min-h-11 rounded-lg border px-3 font-semibold focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 ' + (preferences.paperSize === size ? 'border-[#315fdc] bg-[#315fdc] text-white' : 'border-slate-300 bg-white text-slate-700')}>{size === 'a4' || size === 'a5' ? size.toUpperCase() : size === 'short' ? 'Short' : 'Long'}</button>)}</div></fieldset>
@@ -347,7 +353,7 @@ export function UnifiedPendingPreferences({ service, staged, onStage, disabled =
         const stock = (event.target.value || null) as UnifiedPreferences['paperStock']
         stage({ paperStock: stock, ...(preferences.paperSize && !isValidColoredStockSize(stock ?? null, preferences.paperSize) ? { paperSize: 'a4' as const } : {}) })
       }} className="order-select mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Standard Bond</option><option value="c2s_glossy_120">C2S Glossy — 120 gsm</option><option value="c2s_glossy_150">C2S Glossy — 150 gsm</option><option value="c2s_matte_150">C2S Matte — 150 gsm</option></select></label>}
-      {service !== 'book_binding' && <div className="sm:col-span-2">{finishingAvailability ? <FinishingSelection prices={workflow?.prices} value={preferences.finishingCode ?? 'none'} onChange={finishingCode => stage({ finishingCode: finishingCode as UnifiedPreferences['finishingCode'] })} availability={finishingAvailability} quantity={preferences.finishingQuantity ?? '1'} onQuantityChange={finishingQuantity => stage({ finishingQuantity })} /> : <p role="status" className="text-sm text-slate-600">Finishing options are temporarily unavailable.</p>}</div>}
+      {service !== 'book_binding' && <div className="sm:col-span-2">{finishingAvailability ? <FinishingSelection paperSize={workflow?.autosave ? preferences.paperSize : undefined} prices={workflow?.prices} value={preferences.finishingCode ?? 'none'} onChange={finishingCode => stage({ finishingCode: finishingCode as UnifiedPreferences['finishingCode'] })} availability={finishingAvailability} quantity={preferences.finishingQuantity ?? '1'} onQuantityChange={finishingQuantity => stage({ finishingQuantity })} /> : <p role="status" className="text-sm text-slate-600">Finishing options are temporarily unavailable.</p>}</div>}
       {footer}
     </fieldset>
   </UnifiedOrderSection>

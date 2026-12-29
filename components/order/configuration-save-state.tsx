@@ -9,7 +9,7 @@ export function ConfigurationSaveProvider({ saved, revision, children }: { saved
 }
 /** Per-mounted-order state. Only a successful action or authoritative quote acknowledges a save. */
 export function useConfigurationSave(scope: string, selection: unknown, serverSelection: unknown, options?: {
-  initiallySaved?: boolean; revision?: string; confirmedCurrent?: boolean; reconcile?: () => void; invalidate?: () => void
+  deferRecheck?: boolean; initiallySaved?: boolean; revision?: string; confirmedCurrent?: boolean; reconcile?: () => void; invalidate?: () => void
 }) {
   const quotation = useContext(SavedQuotation)
   const quoted = options?.initiallySaved ?? quotation.saved
@@ -28,7 +28,13 @@ export function useConfigurationSave(scope: string, selection: unknown, serverSe
     // Never turn an unverifiable response into an automatic read/retry loop.
     if (needsSave || confirmedCurrent) { rechecked.current = null; return }
     const attempt = configurationSelectionKey([scope, key])
-    if (reconcile && rechecked.current !== attempt) { rechecked.current = attempt; reconcile() }
-  }, [needsSave, confirmedCurrent, reconcile, scope, key])
+    if (!reconcile || rechecked.current === attempt) return
+    const check = () => { rechecked.current = attempt; reconcile() }
+    // A click can invalidate the old selection before the new control value commits.
+    // Only re-read a genuine revert that survives the edit.
+    if (!options?.deferRecheck) { check(); return }
+    const timer = setTimeout(check, 180)
+    return () => clearTimeout(timer)
+  }, [needsSave, confirmedCurrent, reconcile, scope, key, options?.deferRecheck])
   return { needsSave, key, requireSave: () => setSaved(previous => ({ ...previous, key: null })), markSaved: () => setSaved(previous => previous.source === source ? { source, key } : previous) }
 }

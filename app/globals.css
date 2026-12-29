@@ -402,3 +402,22 @@ details[open] > summary.order-disclosure::after {
     page-break-inside: avoid;
   }
 }
+
+/* Keep the browser picker inside the finishing field, including at mobile zoom. */
+@supports (appearance: base-select) {
+  select.finishing-picker, select.finishing-picker::picker(select) { appearance: base-select; }
+  select.finishing-picker { background-image: none; padding-inline-end: 1rem; align-items: center; }
+  select.finishing-picker::picker(select) {
+    inline-size: anchor-size(width);
+    min-inline-size: 0;
+    max-inline-size: calc(100vw - 2rem);
+    border: 1px solid #cbd5e1;
+    border-radius: .5rem;
+    background: white;
+    color: #0f172a;
+    box-shadow: 0 6px 16px #19285f18;
+  }
+  select.finishing-picker option { white-space: normal; overflow-wrap: anywhere; padding: .65rem .75rem; }
+  select.finishing-picker option:checked { background: #edf0ff; color: #19285f; }
+  select.finishing-picker option:enabled:is(:hover,:focus-visible) { background: #315fdc; color: white; }
+}

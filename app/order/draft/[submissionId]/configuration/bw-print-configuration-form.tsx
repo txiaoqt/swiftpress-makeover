@@ -9,7 +9,7 @@ import { PositiveQuantityInput } from '@/components/order/positive-quantity-inpu
 import { initialQuantity } from '@/lib/order/positive-quantity'
 
 import { FinishingSelection } from '@/components/order/finishing-selection'
-import { finishingIssue, isPhysicalFinishing } from '@/lib/order/finishing-semantics'
+import { finishingForPaper, finishingIssue, isPhysicalFinishing } from '@/lib/order/finishing-semantics'
 
 import { useRef, useState, type FormEvent } from 'react'
 import { useRouter } from '@/web/nav'
@@ -67,7 +67,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
     printSelection(initialConfiguration.paper_size, 'paper_stock' in initialConfiguration ? initialConfiguration.paper_stock : null,
       initialConfiguration.quantity, savedFinishing, initialConfiguration.finishing_items[0]?.quantity ?? 1,
       Object.fromEntries(initialConfiguration.finishing_items.filter(item => item.finishing_code === 'lamination').map(item => [`${item.target_file_id}:${item.target_page_number}`, item.quantity]))),
-    { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen && !unified.savingPreferences ? unified.recheck : undefined })
+    { deferRecheck: unified?.autosave, confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen && !unified.savingPreferences ? unified.recheck : undefined })
   const stockIssue = finishingIssue(initialConfiguration.finishing_availability, finishing, folderQuantity)
   const automatic = !!unified?.autosave
   const autosave = useDocumentAutosave(automatic, saveState.key,
@@ -97,11 +97,17 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
 
 
 
+  function choosePaper(next: NonNullable<typeof paperSize>, stock = paperStock) {
+    setPaperSize(next)
+    const matched = automatic ? finishingForPaper(finishing, next) : undefined
+    if (matched) setFinishing(matched)
+    unified?.stage?.({ paperSize: next, ...(isColored ? { paperStock: stock } : {}), ...(matched ? { finishingCode: matched } : {}) })
+  }
+
   function changePaperStock(nextStock: ColoredPaperStock | null) {
     const nextSize = paperSize && isValidColoredStockSize(nextStock, paperSize as ColoredPaperSize) ? paperSize : nextStock === null ? 'short' : 'a4'
     setPaperStock(nextStock)
-    setPaperSize(nextSize)
-    unified?.stage?.({ paperStock: nextStock, paperSize: nextSize })
+    choosePaper(nextSize, nextStock)
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -153,7 +159,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
             {(isColored ? coloredPaperSizes : paperSizes).map((option) => {
               const disabled = isColored && !isValidColoredStockSize(paperStock, option.value as ColoredPaperSize)
               return <label key={option.value} className={`min-w-0 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
-                <input className="peer sr-only" type="radio" name="paper_size" disabled={disabled} checked={paperSize === option.value} onChange={() => { setPaperSize(option.value); unified?.stage?.({ paperSize: option.value, ...(isColored ? { paperStock } : {}) }) }} />
+                <input className="peer sr-only" type="radio" name="paper_size" disabled={disabled} checked={paperSize === option.value} onChange={() => choosePaper(option.value)} />
                 <span className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 outline-none transition-colors peer-checked:border-[#315fdc] peer-checked:bg-[#315fdc] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[#315fdc] peer-focus-visible:ring-offset-2 peer-disabled:border-slate-200 peer-disabled:bg-slate-100 peer-disabled:text-slate-400">{option.label}</span>
               </label>
             })}
@@ -177,7 +183,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
           </div>
         </div>
 
-        <div className={unified ? 'order-3 sm:col-span-2' : undefined}><FinishingSelection prices={unified?.prices} value={finishing} onChange={value => { setFinishing(value as BwFinishingCode); unified?.stage({ finishingCode: value as NonNullable<typeof unified>['preferences']['finishingCode'] }) }} availability={initialConfiguration.finishing_availability} quantity={folderQuantity} onQuantityChange={value => { setFolderQuantity(value); unified?.stage({ finishingQuantity: value }) }} /></div>
+        <div className={unified ? 'order-3 sm:col-span-2' : undefined}><FinishingSelection paperSize={automatic ? paperSize : undefined} prices={unified?.prices} value={finishing} onChange={value => { setFinishing(value as BwFinishingCode); unified?.stage({ finishingCode: value as NonNullable<typeof unified>['preferences']['finishingCode'] }) }} availability={initialConfiguration.finishing_availability} quantity={folderQuantity} onQuantityChange={value => { setFolderQuantity(value); unified?.stage({ finishingQuantity: value }) }} /></div>
 
 
       </fieldset>

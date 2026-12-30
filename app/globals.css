@@ -992,3 +992,114 @@ details[open] > summary.order-disclosure::after {
   .customer-payment > p { margin-top: .75rem; font-size: .8125rem; line-height: 1.5; }
   .customer-payment > [role] { overflow-wrap: anywhere; font-size: .875rem; }
 }
+
+/* Desktop workspace polish. Keep the existing phone and tablet layouts. */
+@media screen and (min-width: 1024px) {
+  :is(.admin-workspace,.customer-workspace-header) {
+    --desktop-teal: #0a776d;
+  }
+  .customer-workspace-header, .admin-workspace > header {
+    background: linear-gradient(112deg, #122e4a, #154964);
+    box-shadow: 0 3px 14px #122e4a12;
+  }
+  .customer-workspace-nav { gap: .5rem; }
+  .customer-workspace-nav > a { padding: .625rem 1rem; border-radius: .75rem; }
+  .customer-workspace-nav > a[aria-current="page"] {
+    background: #fff; color: #12344e; box-shadow: 0 2px 6px #00183024;
+  }
+  main:has(#customer-dashboard-heading), main:has(#service-selection-heading),
+  .admin-workspace { background: #f3f6fa; }
+  main:has(#customer-dashboard-heading) > div {
+    display: grid; grid-template-columns: minmax(0,1.75fr) minmax(18rem,1fr);
+    gap: 1.5rem; align-items: stretch;
+  }
+  main:has(#customer-dashboard-heading) > div > :is(section,div) { margin-top: 0; }
+  [aria-labelledby="customer-dashboard-heading"],
+  main:has(#customer-dashboard-heading) > div > div { grid-column: 1 / -1; }
+  #customer-dashboard-heading { font-size: 2rem; letter-spacing: -.035em; }
+  #customer-dashboard-heading + p { margin-top: .375rem; font-size: 1rem; color: #51647a; }
+  [aria-label="Order shortcuts"] { gap: 1.25rem; }
+  [aria-label="Order shortcuts"] > a {
+    position: relative; align-items: flex-start; flex-direction: column;
+    justify-content: center; border-radius: 1rem; padding: 1.5rem; gap: 1rem;
+    box-shadow: 0 4px 14px #112e5008;
+  }
+  [aria-label="Order shortcuts"] > a::after {
+    content: "↗"; position: absolute; right: 1.5rem; top: 1.5rem; font-size: 1.25rem;
+  }
+  [aria-label="Order shortcuts"] > a:first-child {
+    background: radial-gradient(ellipse at top right,#435fd8,transparent 72%), #2144af;
+    color: white; border-color: transparent;
+  }
+  [aria-label="Order shortcuts"] > a:first-child > span:nth-child(2) > span { color: white; }
+  [aria-label="Order shortcuts"] > a > span:nth-child(2) > span:first-child { font-size: 1.25rem; }
+  [aria-label="Order shortcuts"] > a > span:nth-child(2) > span + span { margin-top: .35rem; }
+  [aria-labelledby="branch-heading"] {
+    flex-direction: column; align-items: start; justify-content: space-between;
+    padding: 1.5rem; border-radius: 1rem; background: #e4f4f2; border-color: #c6e4df;
+  }
+  #branch-heading { color: #0b7065; font-size: .75rem; letter-spacing: .09em; text-transform: uppercase; }
+  [aria-labelledby="branch-heading"] a { border-color: #9ccbc3; color: #125e58; }
+  main:has(#service-selection-heading) > div { max-width: 68rem; }
+  #service-selection-heading { letter-spacing: -.035em; }
+  main:has(#service-selection-heading) fieldset > .grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 1.25rem; }
+  main:has(#service-selection-heading) fieldset > .grid > button {
+    grid-column: span 2; border-radius: 1rem; padding: 1.5rem; box-shadow: 0 4px 18px #1936520a;
+  }
+  main:has(#service-selection-heading) fieldset > .grid > button:hover {
+    box-shadow: 0 8px 24px #244b8220; border-color: #6893e9;
+  }
+  .admin-workspace > aside { background: white; box-shadow: 4px 0 20px #16334d05; }
+  .admin-workspace > aside nav a { min-height: 2.85rem; font-size: .9rem; border-radius: .625rem; }
+  .admin-workspace > aside nav a[aria-current="page"] {
+    background: #e1f3ef; color: #075d57; box-shadow: inset 3px 0 var(--desktop-teal);
+  }
+  .admin-content main h1 {
+    font-size: clamp(1.75rem,2.25vw,2.25rem); line-height: 1.18; letter-spacing: -.035em;
+    color: #132e50;
+  }
+  .admin-content main h1 + p { margin-top: .375rem; font-size: .96rem; color: #52667d; }
+  .admin-content :is(section,article,div).bg-white:is(.rounded-xl,.rounded-2xl,.rounded-lg) {
+    border-color: #dde5ee; box-shadow: 0 3px 12px #1b395009;
+  }
+  .admin-content :is([aria-label="Enterprise summary"],[aria-label="Order summary"],[aria-labelledby="metrics-heading"]) > :is(article,div,section) {
+    border-radius: .875rem; box-shadow: 0 4px 14px #17314f09; font-variant-numeric: tabular-nums;
+  }
+  .admin-content main table { font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .admin-content main thead th { background: #f0f5fa; color: #405570; font-size: .75rem; letter-spacing: .035em; }
+  .admin-content main tbody tr:hover { background-color: #f1f8fc; }
+  .admin-content main:has([aria-label="Search transactions"]) article {
+    grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr);
+    align-items: center; padding: 1.25rem 1.5rem; border-radius: .875rem; overflow-wrap: anywhere;
+  }
+  .admin-content main:has([aria-label="Search transactions"]) article > div + div {
+    border-left: 1px solid #e2e8f0; padding-left: 1.25rem;
+  }
+  .admin-content main:has([aria-label="Search transactions"]) article p { margin-top: .25rem; color: #536880; }
+  .admin-content main:has([aria-label="Search transactions"]) article strong { color: #143960; }
+  .admin-content main:has([aria-label="Search transactions"]) article > div:last-child strong {
+    color: #08695f; font-size: 1.25rem; font-variant-numeric: tabular-nums;
+  }
+
+  main:has(#service-selection-heading) fieldset > .grid > button:nth-child(4):nth-last-child(2) {
+    grid-column: 2 / span 2;
+  }
+  main:has(#orders-search), .customer-order-setup { background: #f3f6fa; }
+  main:has(#orders-search) h1, .customer-order-setup h1 {
+    font-size: 2.1rem; line-height: 1.2; letter-spacing: -.035em; color: #132e50;
+  }
+  main:has(#orders-search) [aria-label="Filter orders by status"] {
+    gap: .25rem; padding: .25rem; border-radius: .875rem; background: #e6edf6;
+  }
+  main:has(#orders-search) [aria-pressed] { border: 0; font-size: .875rem; }
+  main:has(#orders-search) [aria-pressed="false"]:not(:hover) { background: transparent; color: #405570; }
+  main:has(#orders-search) a[href^="/orders/"] { background: white; }
+  main:has(#orders-search) a[href^="/orders/"]:hover { background: #f4faff; }
+  .customer-order-setup .printing-branch { border-inline-start: 4px solid #087a71; }
+  .customer-order-setup :is(.printing-branch,section.bg-white), .customer-payment {
+    border-radius: 1rem; box-shadow: 0 4px 16px #102e5109;
+  }
+  .customer-order-setup [aria-labelledby="file-upload-heading"] [class~="border-dashed"]:hover {
+    background: #e9efff; border-color: #5478dd;
+  }
+}

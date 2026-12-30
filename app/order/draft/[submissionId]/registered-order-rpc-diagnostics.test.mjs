@@ -65,11 +65,12 @@ function loadReviewAction(rpcResult, parseResult) {
 }
 
 function loadPaymentAction(rpcResult) {
-  const supabase = { rpc: async () => rpcResult }
+  const supabase = { rpc: async name => name==='gcash_simulation_mode' ? {data:false,error:null} : rpcResult }
   return loadCommonJs(new URL('./payment/actions.ts', import.meta.url), (specifier) => {
     if (specifier.endsWith('/lib/auth/registered-customer')) {
       return { requireRegisteredCustomer: async () => ({ supabase }) }
     }
+    if (specifier.endsWith('/lib/supabase/admin')) return {createAdminClient:()=>{throw Error('Simulation must not be reached')}}
     if (specifier.endsWith('/lib/payments/paymongo')) {
       return { createPayMongoCheckout: async () => { throw new Error('PayMongo must not be reached') } }
     }

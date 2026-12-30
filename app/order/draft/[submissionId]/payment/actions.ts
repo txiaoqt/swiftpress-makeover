@@ -1,6 +1,8 @@
 'use server'
 
+import { createAdminClient } from '../../../../../lib/supabase/admin'
 import { requireRegisteredCustomer } from '../../../../../lib/auth/registered-customer'
+import { PayMongoCheckoutError } from '../../../../../lib/payments/paymongo'
 import { createCustomerCheckout, customerCheckoutOpen } from '../../../../../lib/payments/customer-checkout'
 import { getSiteUrl } from '../../../../../lib/supabase/config'
 import {
@@ -86,6 +88,8 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
   if (!normalized) return { status: 'error', message: 'This payment is unavailable.' }
 
   const { supabase } = await requireRegisteredCustomer()
+  const mode=await supabase.rpc('gcash_simulation_mode')
+  if (mode.error || mode.data!==false) return {status:'error',message:'Refresh the checkout to verify the current payment mode.'}
   let financial: FinancialState | null
   try { financial=await readFinancialState(supabase,normalized) } catch {
     return {status:'error',message:'Payment information could not be verified. Please refresh or contact the branch.'}
@@ -159,7 +163,10 @@ export async function startPayMongoCheckout(submissionId: unknown): Promise<
     }
 
     return { status: 'success', checkoutUrl: checkout.checkoutUrl }
-  } catch {
+  } catch (error) {
+    if (error instanceof PayMongoCheckoutError && (error.httpStatus === 401 || error.category === 'configuration')) {
+      return { status: 'error', message: 'The shop could not connect to PayMongo. Checkout did not open. Please contact the branch for help.' }
+    }
     return { status: 'error', message: 'PayMongo is temporarily unavailable. Your order remains safely locked.' }
   }
 }
@@ -172,4 +179,22 @@ export async function selectPaymentArrangement(submissionId:string, arrangement:
  const state=error?null:parseFinancialState(data)
  if (!state) return {status:'error' as const,message:'The arrangement could not be changed. Earlier attempts must be resolved before switching.'}
  return {status:'success' as const,state}
+}
+
+export async function simulateGcash(submissionId: string, expected: number, kind: string): Promise<string|null> {
+  const id=normalizeRegisteredCustomerSubmissionId(submissionId)
+  if (!id || !Number.isSafeInteger(expected) || expected<=0 || !['full','deposit','balance'].includes(kind)) return null
+  const {supabase,customerId}=await requireRegisteredCustomer()
+  const mode=await supabase.rpc('gcash_simulation_mode')
+  if(mode.error || mode.data!==true) return null
+  const state=await readFinancialState(supabase,id)
+  if(!state || state.collection_blocked || state.settled || (state.order_id && !state.balance_due)) return null
+  const attempt=await supabase.rpc('get_or_create_registered_customer_paymongo_payment',{p_submission_id:id})
+  const p=attempt.data
+  if(attempt.error || !isRecord(p) || p.amount_centavos!==expected || p.installment_kind!==kind ||
+    typeof p.payment_id!=='string' || !uuidPattern.test(p.payment_id) || p.provider_reference || p.checkout_url) return null
+  const result=await createAdminClient().rpc('settle_gcash_simulation',{
+    p_customer:customerId,p_submission:id,p_payment:p.payment_id,
+  })
+  return !result.error && typeof result.data==='string' && uuidPattern.test(result.data) ? result.data : null
 }

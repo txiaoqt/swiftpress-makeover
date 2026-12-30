@@ -1,4 +1,5 @@
 'use client'
+import { PaymentSandbox,useSimulationMode } from './payment-sandbox'
 import { useRef, useState } from 'react'
 import { useRouter } from '@/web/nav'
 import type { FinancialState } from '../../lib/payments/mr08-financial-state'
@@ -9,6 +10,7 @@ import { settlementRefreshMessage } from '../../lib/payments/financial-display'
 import { formatPhp } from '../../lib/order/registered-customer-book-binding-cost'
 const button='min-h-11 rounded-lg bg-[#315fdc] px-4 py-2 font-semibold text-white disabled:opacity-60'
 export function FinancialActions({state,role,onRecorded,onState}: {state:FinancialState;role:'customer'|'branch_admin'|'super_admin';onRecorded?:()=>Promise<void>;onState?:(state:FinancialState)=>void}) {
+ const simulation=useSimulationMode()
  const router=useRouter(),lock=useRef(false),requestId=useRef<string|null>(null)
  const [pending,setPending]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false)
  async function perform(task:()=>Promise<{ok:boolean;message:string;state?:FinancialState|null}>) {
@@ -27,7 +29,7 @@ export function FinancialActions({state,role,onRecorded,onState}: {state:Financi
  const orderId=state.order_id
  return <section className="mt-4 space-y-4" aria-busy={pending}>
   {role==='customer' && !state.closed_at ? <div className="pt-2"><button type="button" className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-[#315fdc] disabled:opacity-60" disabled={pending} onClick={()=>void perform(async()=>{const result=await refreshOrderSettlement(orderId);return result.ok?{ok:true,message:settlementRefreshMessage(state,result.state)}:{ok:false,message:result.message}})}>{pending?'Checking settlement...':'Refresh settlement status'}</button></div>:null}
-  {role==='customer' && state.balance_due && !state.collection_blocked ? <button type="button" className={button} disabled={pending} onClick={()=>void pay()}>Pay remaining balance with online GCash</button>:null}
+  {role==='customer' && state.balance_due && !state.collection_blocked ? simulation===true ? <PaymentSandbox submissionId={state.submission_id} label="Pay remaining balance with online GCash" amount={state.remaining_centavos} kind="balance" disabled={pending}/> : <button type="button" className={button} disabled={pending||simulation===null} onClick={()=>void pay()}>Pay remaining balance with online GCash</button>:null}
   {role==='branch_admin' && state.balance_due && state.order_status==='ready_for_claiming' && !state.settled && !state.collection_blocked && state.deposit_paid_centavos===state.deposit_centavos && state.deposit_centavos>0 ? <form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);const method=data.get('method');if(method!=='cash'&&method!=='gcash_counter')return
    requestId.current??=crypto.randomUUID();void perform(()=>collectCounterBalance(orderId,method,requestId.current!))}} className="rounded-xl border border-slate-200 p-4">
    <h3 className="font-bold text-[#19285f]">Collect Remaining Balance</h3><p className="mt-1 text-sm text-slate-600">Remaining Balance: {formatPhp(state.remaining_centavos/100)}. Confirm only after receiving this full amount at the assigned branch.</p>

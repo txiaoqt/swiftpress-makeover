@@ -32,7 +32,7 @@ export default async function PaymentPage({
             <h1 className="mt-3 text-4xl font-bold text-[#19285f]">Payment</h1>
             <p className="mt-3 text-lg text-slate-700">Complete your payment using GCash.</p>
           </header>
-          <PaymentPanel submissionId={submissionId} initialState={state} returnedFromPayMongo={query.returned === 'success'} />
+          <PaymentPanel key={submissionId} submissionId={submissionId} initialState={state} returnedFromPayMongo={query.returned === 'success'} />
         </div>
       </main>
     </>

@@ -68,7 +68,8 @@
     "/super-admin/notifications",
     "/super-admin/reports",
     "/super-admin/reports/print",
-    "/super-admin/staff"
+    "/super-admin/staff",
+    "/super-admin/transactions"
   ],
   "api": [
     "GET /api/files/:fileId/canonical",
@@ -217,6 +218,7 @@
     "setStaffInvitePasswordAction",
     "settlePhysicalPackageReturn",
     "signOutRegisteredCustomerAction",
+    "simulateGcash",
     "startBookBindingOrderAction",
     "startBwPrintOrderAction",
     "startColoredPrintOrderAction",

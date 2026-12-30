@@ -94,6 +94,7 @@
   "app/super-admin/notifications/page.tsx": "/super-admin/notifications",
   "app/super-admin/page.tsx": "/super-admin",
   "app/super-admin/reports/export/route.ts": "/super-admin/reports/export",
+  "app/super-admin/transactions/page.tsx": "/super-admin/transactions",
   "app/super-admin/reports/page.tsx": "/super-admin/reports",
   "app/super-admin/reports/print/page.tsx": "/super-admin/reports/print",
   "app/super-admin/staff/page.tsx": "/super-admin/staff"

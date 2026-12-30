@@ -45,6 +45,7 @@ const navigation = [
     { href: '/super-admin/inventory', label: 'Inventory Administration', icon: 'inventory' as const },
   ] },
   { section: 'Reports', links: [
+    { href: '/super-admin/transactions', label: 'Transactions', icon: 'reports' as const },
     { href: '/super-admin/reports', label: 'Reporting & Export', icon: 'reports' as const },
   ] },
 ]

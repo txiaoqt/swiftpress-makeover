@@ -252,7 +252,7 @@ def _exact_white_pixel_count(pixmap: fitz.Pixmap) -> int:
         pixmap.height, pixmap.stride
     )
     pixels = rows[:, :row_pixel_bytes].reshape(pixmap.height, pixmap.width, 3)
-    return int(np.count_nonzero(np.all(pixels == SOURCE_WHITE_MINIMUM, axis=2)))
+    return int(np.count_nonzero((pixels[..., 0] & pixels[..., 1] & pixels[..., 2]) == SOURCE_WHITE_MINIMUM))
 
 
 def _pixmap_has_qualifying_source_pixels(pixmap: fitz.Pixmap) -> bool:
@@ -426,8 +426,10 @@ def _count_vectorized_color_pixels(
     if pixels.shape[2] != 3:
         raise ColoredPrintProcessingError("rendered RGB evidence is incomplete")
 
-    channel_min = pixels.min(axis=2)
-    channel_max = pixels.max(axis=2)
+    # Element-wise operations avoid a reduction over the three interleaved channels.
+    red, green, blue = pixels[..., 0], pixels[..., 1], pixels[..., 2]
+    channel_min = np.minimum(np.minimum(red, green), blue)
+    channel_max = np.maximum(np.maximum(red, green), blue)
     chroma = (
         (channel_max > SOURCE_BLACK_MAXIMUM)
         & (channel_min < SOURCE_WHITE_MINIMUM)
@@ -791,8 +793,10 @@ def _isolated_pixel_partition(
     _exact_white_pixel_count(isolated)
     if original_white != exact_white_pixel_count:
         raise ColoredPrintProcessingError("rendered v4 pricing coverage is inconsistent")
-    printed = np.any(_pixmap_pixels(original) != 255, axis=2)
-    visual = np.any(_pixmap_pixels(isolated) != 255, axis=2)
+    original_pixels = _pixmap_pixels(original)
+    isolated_pixels = _pixmap_pixels(isolated)
+    printed = (original_pixels[..., 0] & original_pixels[..., 1] & original_pixels[..., 2]) != 255
+    visual = (isolated_pixels[..., 0] & isolated_pixels[..., 1] & isolated_pixels[..., 2]) != 255
     def region_mask(regions: list[LayoutRegion]) -> NDArray[np.bool_]:
         mask = np.zeros(printed.shape, dtype=bool)
         for region in regions:

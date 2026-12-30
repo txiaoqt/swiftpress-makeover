@@ -9,12 +9,14 @@ import { SignOutForm } from './sign-out-form'
 type CustomerAccountMenuProps = {
   shopName: string
   active: boolean
+  signOutOnly?: boolean
   activeSubmissionId?: string
 }
 
 export function CustomerAccountMenu({
   shopName,
   active,
+  signOutOnly,
   activeSubmissionId,
 }: CustomerAccountMenuProps) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -94,6 +96,12 @@ export function CustomerAccountMenu({
 
   return (
     <>
+      {signOutOnly ? (
+        <button ref={triggerRef} type="button" onClick={() => setConfirmationOpen(true)}
+          className="mt-4 min-h-11 w-full rounded-lg border border-red-200 bg-white font-semibold text-red-700 sm:hidden">
+          Sign out
+        </button>
+      ) : (
       <div ref={menuContainerRef} className="customer-workspace-account sm:relative">
         <button
           ref={triggerRef}
@@ -110,6 +118,10 @@ export function CustomerAccountMenu({
           <svg aria-hidden="true" viewBox="0 0 20 20" className={`customer-account-chevron size-3.5 transition-transform ${menuOpen ? 'rotate-180' : ''}`} fill="currentColor"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd"/></svg>
         </button>
 
+        <Link href="/account" aria-current={active ? 'page' : undefined} className="flex h-full flex-col items-center justify-center gap-1 text-xs sm:hidden">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+          Account
+        </Link>
         {menuOpen ? (
           <div
             id="customer-account-menu"
@@ -141,6 +153,7 @@ export function CustomerAccountMenu({
           </div>
         ) : null}
       </div>
+      )}
 
       {confirmationOpen ? (
         <div

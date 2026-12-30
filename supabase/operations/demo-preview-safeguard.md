@@ -6,6 +6,8 @@ The fixture covers the customer order list/detail lifecycle, Branch Admin order 
 
 The rows are illustrative UI data. Payment references start with `SWP-DEMO-`; they do not represent real PayMongo payments or production fulfillment. The staff out-of-stock notice is explicitly a preview notice and does not change stock.
 
+The Tarpaulin preview (SWP-DEMO-2026-005) starts closed as Cancelled — Not Fulfilled. It has no artwork and no active queue entry. To test production operations, upload real test artwork through the customer workflow.
+
 ## Seed and remove
 
 From the repository root in PowerShell:

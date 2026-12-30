@@ -126,12 +126,21 @@ BEGIN
       pg_catalog.jsonb_build_object('version',1,'swiftpress_demo_fixture',v_fixture,'service_code','photo_print','preview_only',true,
         'photo_configuration',pg_catalog.jsonb_build_object('mode','loose_print','material','glossy'),
         'cost_items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('description','DEMO Photo Print','quantity',8,'unit_amount',40,'line_amount',320))),
-      v_now-interval '4 days',v_now-interval '3 days 23 hours 50 minutes',v_now-interval '3 days 23 hours',v_now-interval '3 days 22 hours',v_now-interval '3 days 21 hours'),
+      v_now-interval '4 days',v_now-interval '3 days 23 hours 50 minutes',v_now-interval '3 days 23 hours',v_now-interval '3 days 22 hours',v_now-interval '3 days 21 hours');
+
+  -- Fileless previews must never enter the production artwork queue.
+  INSERT INTO public.orders (
+    id, order_reference, submission_id, branch_id, customer_id, service_code,
+    order_type, status, queue_lane, quantity, paper_size, total_pages, total_amount,
+    customer_display_name_snapshot, service_display_name_snapshot, pricing_snapshot,
+    created_at, confirmed_at, processing_started_at, ready_at, completed_at, closed_at, closure_actor, closure_reason
+  ) VALUES
     ('f0000000-2026-4000-8000-000000000005','SWP-DEMO-2026-005','e0000000-2026-4000-8000-000000000005',v_branch,v_customer,'tarpaulin_printing',
       'registered','confirmed','tarpaulin',1,NULL,1,2150,'Test Customer','Tarpaulin Printing',
       pg_catalog.jsonb_build_object('version',1,'swiftpress_demo_fixture',v_fixture,'service_code','tarpaulin_printing','preview_only',true,
         'cost_items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('description','DEMO Tarpaulin Printing','quantity',1,'unit_amount',2150,'line_amount',2150))),
-      v_now-interval '1 hour',v_now-interval '59 minutes',NULL,NULL,NULL);
+      v_now-interval '1 hour',v_now-interval '59 minutes',NULL,NULL,NULL,
+      v_now-interval '58 minutes',v_branch_admin,'Demo preview only. No artwork supplied for production.');
 
   INSERT INTO public.payments (
     id, submission_id, order_id, branch_id, method, status, amount, provider,
@@ -144,8 +153,7 @@ BEGIN
     ('c0000000-2026-4000-8000-000000000005','e0000000-2026-4000-8000-000000000005','f0000000-2026-4000-8000-000000000005',v_branch,'gcash_online','successful',2150,'paymongo','SWP-DEMO-PAY-005','swiftpress-demo-preview-v1-pay-005',v_now-interval '59 minutes',pg_catalog.jsonb_build_object('swiftpress_demo_fixture',v_fixture));
 
   INSERT INTO public.queue_entries(id,order_id,branch_id,queue_lane,position,enqueued_at) VALUES
-    ('d0000000-2026-4000-8000-000000000001','f0000000-2026-4000-8000-000000000001',v_branch,'standard',1,v_now-interval '29 minutes'),
-    ('d0000000-2026-4000-8000-000000000002','f0000000-2026-4000-8000-000000000005',v_branch,'tarpaulin',1,v_now-interval '59 minutes');
+    ('d0000000-2026-4000-8000-000000000001','f0000000-2026-4000-8000-000000000001',v_branch,'standard',1,v_now-interval '29 minutes');
 
   INSERT INTO public.order_status_history(order_id,from_status,to_status,actor_type,changed_by,reason,changed_at) VALUES
     ('f0000000-2026-4000-8000-000000000001',NULL,'confirmed','payment_gateway',NULL,'DEMO preview fixture',v_now-interval '29 minutes'),
@@ -158,7 +166,9 @@ BEGIN
     ('f0000000-2026-4000-8000-000000000004','confirmed','processing','admin',v_branch_admin,'DEMO preview fixture',v_now-interval '3 days 23 hours'),
     ('f0000000-2026-4000-8000-000000000004','processing','ready_for_claiming','admin',v_branch_admin,'DEMO preview fixture',v_now-interval '3 days 22 hours'),
     ('f0000000-2026-4000-8000-000000000004','ready_for_claiming','completed','admin',v_branch_admin,'DEMO preview fixture',v_now-interval '3 days 21 hours'),
-    ('f0000000-2026-4000-8000-000000000005',NULL,'confirmed','payment_gateway',NULL,'DEMO preview fixture',v_now-interval '59 minutes');
+    ('f0000000-2026-4000-8000-000000000005',NULL,'confirmed','payment_gateway',NULL,'DEMO preview fixture',v_now-interval '59 minutes'),
+    ('f0000000-2026-4000-8000-000000000005','confirmed','confirmed','admin',v_branch_admin,
+      'Cancelled — Not Fulfilled; reason: Demo preview only. No artwork supplied for production.',v_now-interval '58 minutes');
 
   INSERT INTO public.notifications(id,customer_id,order_id,type,title,body,data,created_at) VALUES
     ('b0000000-2026-4000-8000-000000000001',v_customer,'f0000000-2026-4000-8000-000000000001','confirmed','DEMO: Order confirmed','Preview notice for SWP-DEMO-2026-001. This is sample data, not a real order.',pg_catalog.jsonb_build_object('swiftpress_demo_fixture',v_fixture,'order_reference','SWP-DEMO-2026-001'),v_now-interval '29 minutes'),

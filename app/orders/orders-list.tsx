@@ -39,7 +39,12 @@ export function OrdersList({ orders }: { orders: CustomerOrderSummary[] }) {
 
   return (
     <>
-      <div className="mt-8 flex flex-col gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="customer-order-tools mt-8 flex flex-col gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <select id="mobile-order-status" aria-label="Order status" value={statusFilter}
+          onChange={event => setStatusFilter(event.target.value as StatusFilter)}
+          className="min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-2 text-slate-800 sm:hidden">
+          {statusTabs.map(tab => <option key={tab.value} value={tab.value}>{tab.value === 'all' ? 'All statuses' : tab.label}</option>)}
+        </select>
         <div aria-label="Filter orders by status" className="flex flex-wrap gap-2">
           {statusTabs.map((tab) => {
             const isSelected = statusFilter === tab.value
@@ -82,7 +87,7 @@ export function OrdersList({ orders }: { orders: CustomerOrderSummary[] }) {
       ) : visibleOrders.length === 0 ? (
         <div className="mt-8 rounded-lg border border-slate-200 px-5 py-10 text-center"><h2 className="text-xl font-bold text-[#19285f]">No matching orders</h2><p className="mt-2 text-slate-600">Try changing your search or status filter.</p></div>
       ) : (
-        <div className="mt-8 overflow-hidden rounded-lg border border-slate-200">
+        <div className="customer-order-results mt-8 overflow-hidden rounded-lg border border-slate-200">
           {visibleOrders.map((order) => (
             <Link key={order.id} href={`/orders/${order.id}`} className="group grid gap-4 border-b border-slate-200 p-5 outline-none transition last:border-0 hover:bg-[#f7f8ff] focus-visible:bg-[#f7f8ff] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#315fdc] sm:p-6 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:items-center md:gap-6">
               <div className="min-w-0"><p className="truncate text-lg font-bold text-slate-950">{order.order_reference}</p><BulkOrderBadge eligible={order.bulk_eligible??false}/><p className="mt-1 text-sm text-slate-600">{order.service_display_name} <span aria-hidden="true">·</span> {formatOrderDate(order.created_at)}</p><p className="mt-2 text-sm font-medium text-slate-700">Branch: {order.branch_name}</p></div>

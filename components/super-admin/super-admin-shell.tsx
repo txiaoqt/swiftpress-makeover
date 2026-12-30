@@ -241,11 +241,12 @@ export function SuperAdminShell({ shopName, displayName, signOutAction, children
     }
   }, [accountMenuOpen])
 
-  return <div className={`min-h-screen bg-[#f7f9fc] transition-[padding] duration-200 motion-reduce:transition-none ${desktopCollapsed ? 'lg:pl-24' : 'lg:pl-72'}`}>
+  return <div className={`admin-workspace min-h-screen bg-[#f7f9fc] transition-[padding] duration-200 motion-reduce:transition-none ${desktopCollapsed ? 'lg:pl-24' : 'lg:pl-72'}`}>
     <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 transition-[width] duration-200 motion-reduce:transition-none lg:block ${desktopCollapsed ? 'w-24' : 'w-72'}`}><Sidebar shopName={shopName} openLogout={openLogout} collapsed={desktopCollapsed} toggleCollapsed={toggleDesktopSidebar} /></aside>
-    {mobileOpen ? <div className="fixed inset-0 z-40 lg:hidden"><button type="button" aria-label="Close navigation overlay" className="absolute inset-0 bg-slate-950/45" onClick={() => setMobileOpen(false)} /><aside className="relative h-full w-[min(20rem,88vw)] border-r border-slate-200 shadow-2xl"><Sidebar shopName={shopName} close={() => setMobileOpen(false)} openLogout={openLogout} /></aside></div> : null}
+    {mobileOpen ? <div className="admin-drawer fixed inset-0 z-40 lg:hidden"><button type="button" aria-label="Close navigation overlay" className="absolute inset-0 bg-slate-950/45" onClick={() => setMobileOpen(false)} /><aside className="relative h-full w-[min(20rem,88vw)] border-r border-slate-200 shadow-2xl"><Sidebar shopName={shopName} close={() => setMobileOpen(false)} openLogout={openLogout} /></aside></div> : null}
     <header className="sticky top-0 z-20 flex min-h-[4.5rem] items-center gap-3 border-b border-white/10 bg-[#103955]/[0.94] px-4 text-white shadow-sm backdrop-blur-sm supports-[backdrop-filter]:bg-[#103955]/[0.92] sm:gap-4 sm:px-6 lg:px-8">
       <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen} className="grid size-11 shrink-0 place-items-center rounded-lg outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955] lg:hidden"><Icon name="menu" /></button>
+      <span className="truncate text-sm font-bold sm:hidden">Super Admin</span>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <div ref={notificationButtonRef} className="relative"><button type="button" onClick={toggleNotifications} aria-label="Notifications" aria-expanded={notificationsOpen} aria-controls="super-admin-notifications" className="relative grid size-11 shrink-0 place-items-center rounded-lg text-blue-100 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#103955]"><Icon name="bell" /><NotificationBadge count={staffNotifications.snapshot.unreadCount} /></button></div>
         <span aria-hidden="true" className="h-7 w-px bg-white/20"/>
@@ -263,7 +264,7 @@ export function SuperAdminShell({ shopName, displayName, signOutAction, children
       <div className="flex items-center justify-between gap-3"><h2 id="super-admin-notifications-title" className="text-base font-extrabold text-[#19285f]">Notifications</h2><button type="button" onClick={closeNotifications} aria-label="Close notifications" className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 outline-none transition-colors hover:bg-slate-100 hover:text-[#19285f] focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"><Icon name="close" /></button></div>
       <NotificationList snapshot={staffNotifications.snapshot} role="super_admin" compact onNavigate={closeNotifications} onMarkedAll={staffNotifications.invalidate} />
     </section></> : null}
-    <div>{children}</div>
+    <div className="admin-content">{children}</div>
     <dialog ref={dialogRef} aria-labelledby="super-admin-logout-title" className="m-auto w-[min(22rem,calc(100%-2rem))] rounded-xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60">
       <div className="p-6 text-center"><h2 id="super-admin-logout-title" className="text-lg font-bold text-slate-950">Are you sure you want to log out?</h2></div><div className="grid grid-cols-2 border-t border-slate-200"><form method="dialog" className="border-r border-slate-200"><button className="min-h-14 w-full font-semibold text-slate-600 hover:bg-slate-50">Cancel</button></form><SignOutForm action={signOutAction} onSubmit={() => window.sessionStorage.removeItem(desktopSidebarStorageKey)} className="min-h-14 w-full font-semibold text-blue-600 hover:bg-blue-50" /></div>
     </dialog>

@@ -1,3 +1,5 @@
+import Link from '@/web/link'
+import { CustomerAccountMenu } from '../../components/layout/customer-account-menu'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import { Suspense } from 'react'
 
@@ -42,6 +44,10 @@ export default async function AccountPage() {
           <Suspense fallback={<p role="status" className="mt-5 text-sm text-slate-600">Loading account details…</p>}>
             <AccountDetails shopName={shopName} supabase={supabase} />
           </Suspense>
+          <Link href="/branch-selection" className="mt-4 flex min-h-11 items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 font-semibold text-[#1f306f] sm:hidden">
+            Change branch <span aria-hidden="true">→</span>
+          </Link>
+          <CustomerAccountMenu shopName={shopName} active signOutOnly />
         </div>
       </main>
     </div>

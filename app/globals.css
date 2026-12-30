@@ -465,7 +465,7 @@ details[open] > summary.order-disclosure::after {
   .customer-workspace-nav > a[href="/orders"] { inset-inline-start: 50%; }
   .customer-workspace-account { inset-inline-start: 75%; }
   .customer-workspace-nav > a,
-  .customer-workspace-account > button {
+  .customer-workspace-account > a {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -474,23 +474,12 @@ details[open] > summary.order-disclosure::after {
     font-size: .75rem;
     line-height: 1rem;
   }
-  .customer-workspace-account > button { width: 100%; height: 100%; }
+  .customer-workspace-account > :is(button, [role="menu"]) { display: none; }
   .customer-workspace-nav > a[aria-current="page"],
-  .customer-workspace-account > button[data-active="true"],
-  .customer-workspace-account > button[aria-expanded="true"] { color: #254cba; background: #eef3ff; }
+  .customer-workspace-account > a[aria-current="page"] { color: #254cba; background: #eef3ff; }
   .customer-workspace-nav > a:focus-visible,
-  .customer-workspace-account > button:focus-visible { outline: 2px solid #315fdc; outline-offset: -3px; }
-  .customer-workspace-nav > a > svg,
-  .customer-workspace-account > button > svg:first-child { width: 1.375rem; height: 1.375rem; }
-  .customer-account-chevron { display: none; }
-  .customer-workspace-account > [role="menu"] {
-    position: fixed;
-    right: 1rem;
-    bottom: calc(var(--customer-tab-height, 4rem) + .5rem);
-    width: min(22rem, calc(100vw - 2rem));
-    margin: 0;
-  }
-  .customer-workspace-account [role="menuitem"] { min-height: 2.75rem; }
+  .customer-workspace-account > a:focus-visible { outline: 2px solid #315fdc; outline-offset: -3px; }
+  .customer-workspace-nav > a > svg { width: 1.375rem; height: 1.375rem; }
   .customer-workspace-bell { position: absolute; inset-inline-end: 0; top: .375rem; }
   .customer-workspace-bell section {
     width: min(22rem, calc(100vw - 2rem));
@@ -596,4 +585,139 @@ details[open] > summary.order-disclosure::after {
 @media (max-width: 639px) {
   .customer-workspace main dl.grid { grid-template-columns: minmax(0, 1fr); }
   .customer-workspace main dl dd { overflow-wrap: anywhere; }
+}
+
+@media screen and (max-width: 639px) {
+  :is(.admin-content, .customer-workspace) main,
+  .customer-order-setup { font-size: .875rem; line-height: 1.45; }
+  :is(.admin-content, .customer-workspace) main h1,
+  main.customer-order-setup h1 { font-size: 1.375rem; line-height: 1.25; }
+  :is(.admin-content, .customer-workspace) main h2:not(#branch-heading),
+  main.customer-order-setup section h2 { font-size: 1rem; line-height: 1.35; }
+  :is(.admin-content, .customer-workspace) main h1 + p,
+  :is(.admin-content, .customer-workspace) main p.text-base { font-size: .875rem; line-height: 1.45; }
+  .customer-order-tools {
+    margin-top: 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .625rem;
+    padding-bottom: .875rem;
+  }
+  .customer-order-tools > [aria-label="Filter orders by status"] { display: none; }
+  .customer-order-tools > div:last-child { display: contents; }
+  #orders-search { grid-column: 1 / -1; grid-row: 1; padding-inline: .75rem; }
+  .customer-order-tools a { padding-inline: .75rem; color: #243b81; }
+  .customer-order-tools + div { margin-top: .875rem; }
+  .customer-order-results > a { padding: .875rem; gap: .625rem; }
+  .customer-order-results p.truncate { font-size: .9375rem; line-height: 1.35; }
+  .customer-order-results p.text-sm { font-size: .8125rem; margin-top: .25rem; line-height: 1.4; }
+
+  .admin-workspace > header {
+    min-height: calc(3.5rem + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) .625rem 0;
+    gap: .5rem;
+  }
+  .admin-workspace > header .ml-auto { gap: .25rem; }
+  .admin-workspace [role="menuitem"],
+  .admin-workspace button[aria-label="Notifications"],
+  .admin-drawer nav a { min-height: 2.75rem; font-size: .875rem; }
+  body:has(.admin-drawer) { overflow: hidden; }
+  .admin-drawer aside {
+    padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+    background: white;
+  }
+  .admin-drawer aside > div > div:first-child { height: 3.5rem; }
+  .admin-drawer nav { padding: .875rem .75rem; overscroll-behavior: contain; }
+  .admin-drawer nav section { margin-bottom: 1rem; }
+  .admin-drawer nav ul { gap: .125rem; }
+  .admin-workspace > section[id$="-notifications"] {
+    top: calc(3.875rem + env(safe-area-inset-top, 0px));
+    right: .75rem;
+    max-height: calc(100dvh - 5rem - env(safe-area-inset-top, 0px));
+    overflow-y: auto;
+    padding: .875rem;
+  }
+  .admin-content main { padding: 1rem; overflow-wrap: anywhere; }
+  .admin-content main :is(.p-5, .p-6):is(section, article, form, div) { padding: .875rem; }
+  .admin-content main :is(.gap-6, .gap-5) { gap: .875rem; }
+  .admin-content main :is(.mt-6, .mt-5) { margin-top: 1rem; }
+  .admin-content main :is(.space-y-6, .space-y-5) > :not(:last-child) { margin-bottom: 1rem; }
+  .admin-content :is(input:not([type="checkbox"],[type="radio"],[type="hidden"],[type="file"]),select,textarea) {
+    font-size: 1rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.75rem;
+  }
+  .admin-content main :is(button, a.inline-flex):not(.sr-only) { min-height: 2.75rem; font-size: .875rem; }
+  .admin-content main button[aria-label] { min-width: 2.75rem; }
+  .admin-content main :is(th, td) { font-size: .8125rem; padding: .625rem .75rem; overflow-wrap: normal; }
+  .admin-content main :is(.grid, .flex) > :is(section, div, article, fieldset) { min-width: 0; }
+  .admin-content main :is(section.grid[aria-label$="summary"], [aria-labelledby="metrics-heading"] > .grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .625rem;
+  }
+  .admin-content main :is(section.grid[aria-label$="summary"], [aria-labelledby="metrics-heading"] > .grid) > * {
+    min-height: 0;
+    padding: .75rem;
+    gap: .375rem;
+    align-items: start;
+    flex-direction: column;
+  }
+  .admin-content main :is(section.grid[aria-label$="summary"], [aria-labelledby="metrics-heading"]) :is(.text-3xl,.text-2xl) {
+    font-size: 1.375rem;
+    line-height: 1.25;
+    margin-top: .375rem;
+  }
+  .admin-content main :is(section.grid[aria-label$="summary"], [aria-labelledby="metrics-heading"]) :is(.size-14,.size-12,.size-11,.size-9)[aria-hidden="true"],
+  .admin-content main :is([aria-label="Order summary"], [aria-labelledby="metrics-heading"]) span.grid:has(svg) { display: none; }
+  .admin-content main :is(section.grid[aria-label$="summary"], [aria-labelledby="metrics-heading"]) .text-sm { font-size: .8125rem; }
+}
+@media screen and (max-width: 639px) {
+  .admin-content [aria-label="Enterprise summary"] span.size-9 { display: none; }
+  .admin-content [aria-label="Enterprise summary"] > :last-child:nth-child(odd),
+  .admin-content [aria-label="Staff summary"] > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .admin-content [aria-label="Inventory overview"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .5rem;
+  }
+  .admin-content [aria-label="Inventory overview"] article { padding: .625rem .5rem; }
+  .admin-content main [aria-label="Inventory overview"] h2 { font-size: .6875rem; line-height: 1rem; min-height: 2rem; }
+  .admin-content [aria-label="Inventory overview"] p { font-size: 1.375rem; margin-top: .25rem; }
+  .admin-content [aria-label="Reporting period controls"] > div > div:first-child {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-content [aria-label="Reporting period controls"] a {
+    text-align: center;
+    justify-content: center;
+    padding: .375rem;
+    line-height: 1.25;
+  }
+  .admin-content input[name="q"]::placeholder { font-size: .8125rem; }
+  .admin-content .grid:has(> [role="img"] + span.min-w-16) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .375rem;
+  }
+  .admin-content .grid > [role="img"]:has(+ span.min-w-16) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: .875rem;
+  }
+}
+@media screen and (max-width: 639px) {
+  .admin-content [aria-label="Enterprise summary"] > div > div:first-child,
+  .admin-content [aria-label="Staff summary"] > div > div:first-child {
+    min-height: 2.5rem;
+  }
+  .admin-content main header > div:has(> a[href="/staff/orders/create-manual"]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+  }
+  .admin-content main header > div:has(> a[href="/staff/orders/create-manual"]) > a {
+    height: 100%;
+    padding: .375rem;
+    font-size: .8125rem;
+    text-align: center;
+  }
 }

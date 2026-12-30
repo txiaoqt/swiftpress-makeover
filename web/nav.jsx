@@ -23,9 +23,16 @@ export const cache = new QueryClient({
   },
 })
 export const router = {
-  refresh: () => cache.invalidateQueries(),
+  refresh: () => {
+    cache.removeQueries({ queryKey: ['admin', 'tab'], type: 'inactive' })
+    return cache.invalidateQueries()
+  },
   refreshPage: () => cache.invalidateQueries({
-    queryKey: ['page', location.pathname + location.search], exact: true,
+    predicate: ({ queryKey: key }) => {
+      const path = location.pathname + location.search
+      return (key[0] === 'page' && key[1] === path) ||
+        ((key[0] === 'customer' || key[0] === 'admin') && key[1] === 'tab' && key[3] === path)
+    },
   }),
   push: (url) => router.navigate(url),
   replace: (url) => router.navigate(url, { replace: true }),

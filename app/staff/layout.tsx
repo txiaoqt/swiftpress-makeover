@@ -1,3 +1,4 @@
+import { AdminTabs } from '@/web/admin-tabs'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import { B3BroadcastRoute } from '../../components/b3-broadcast-route'
 import { requireBranchAdmin } from '../../lib/auth/branch-admin'
@@ -16,6 +17,8 @@ export default async function StaffLayout({ children }: Readonly<{ children: Rea
   const { data: claims, error: claimsError } = await supabase.auth.getClaims()
   if (claimsError || !claims?.claims?.sub) throw new Error('SwiftPress could not verify Branch Admin access.')
   return <BranchAdminShell shopName={shopName} context={context} notifications={notifications} signOutAction={branchAdminSignOutAction}>
-    <B3BroadcastRoute accountId={claims.claims.sub} branchId={branchId} role="branch_admin">{children}</B3BroadcastRoute>
+    <AdminTabs key={claims.claims.sub + ":" + branchId}>
+      <B3BroadcastRoute accountId={claims.claims.sub} branchId={branchId} role="branch_admin">{children}</B3BroadcastRoute>
+    </AdminTabs>
   </BranchAdminShell>
 }

@@ -1,9 +1,10 @@
-import { ProtectedScreen } from '@/components/layout/protected-screen'
-import { RememberSummary } from '@/components/layout/screen-preview'
+import { Suspense } from 'react'
+import { createPublicClient } from '../../lib/supabase/public'
+import { parseNotificationSnapshot } from '../../lib/notifications/types'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import Link from '@/web/link'
 import { notFound } from '@/web/nav'
-import { CustomerHeader } from '../../components/layout/customer-notification-header'
+import { CustomerHeader } from '../../components/layout/customer-header'
 import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
 import { getSelectedBranchId } from '../../lib/auth/selected-branch'
 import {
@@ -24,18 +25,29 @@ type BranchSelectionPageProps = {
   }>
 }
 
-export default function BranchSelectionPage({ searchParams }: BranchSelectionPageProps) {
-  return (
-    <ProtectedScreen role="customer" title="Choose a branch" filters={searchParams}>
-      <Content searchParams={searchParams} />
-    </ProtectedScreen>
-  )
+type Customer = Awaited<ReturnType<typeof requireRegisteredCustomer>>
+
+async function BranchHeader({ customer, shopName }: { customer: Customer; shopName: string }) {
+  const { data, error } = await customer.supabase.rpc('get_my_notifications', { p_limit: 20 })
+  const notifications = error
+    ? { status: error.code === 'PGRST202' || error.code === '42883' ? 'missing' as const : 'error' as const, notifications: [], unreadCount: 0 }
+    : parseNotificationSnapshot(data, 'customer', 20)
+  return <CustomerHeader shopName={shopName} showBranchLink={false}
+    notificationProfileId={customer.customerId} notifications={notifications} />
 }
 
-async function Content({ searchParams }: BranchSelectionPageProps) {
-  const [{ shop_name: shopName }, { supabase }, query, selectedBranchId] = await Promise.all([
+export default async function BranchSelectionPage({ searchParams }: BranchSelectionPageProps) {
+  // The public list can load alongside authorization. Never expose the form
+  // until customer identity, recovery state and the selected branch are known.
+  const [{ shop_name: shopName }, customer, query, selectedBranchId, { data, error }] = await Promise.all([
     getPublicShopBranding(), requireRegisteredCustomer(), searchParams, getSelectedBranchId(),
+    createPublicClient().from('public_active_branches').select('id, name, address').order('name', { ascending: true }),
   ])
+  const header = (
+    <Suspense fallback={<CustomerHeader shopName={shopName} showBranchLink={false} />}>
+      <BranchHeader customer={customer} shopName={shopName} />
+    </Suspense>
+  )
   const submissionParameterPresent =
     query.submissionId !== undefined
   const submissionId =
@@ -50,22 +62,10 @@ async function Content({ searchParams }: BranchSelectionPageProps) {
     notFound()
   }
 
-  const {
-    data,
-    error,
-  } = await supabase
-    .from('public_active_branches')
-    .select('id, name, address')
-    .order('name', {
-      ascending: true,
-    })
-
   if (error) {
     return (
       <div className="font-inter">
-        <CustomerHeader
-          showBranchLink={false}
-        />
+        {header}
 
         <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-10">
           <div className="mx-auto w-full max-w-xl">
@@ -109,12 +109,9 @@ async function Content({ searchParams }: BranchSelectionPageProps) {
 
   return (
     <div className="font-inter">
-      <CustomerHeader
-        showBranchLink={false}
-      />
+      {header}
 
       <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-12">
-        <RememberSummary facts={{ 'Active branches': branches.length, Locations: branches.slice(0, 3).map(branch => branch.name).join(', ') || 'None' }} />
         <div className="mx-auto w-full max-w-2xl">
           {!submissionId ? (
             <Link

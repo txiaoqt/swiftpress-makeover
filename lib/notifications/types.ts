@@ -40,7 +40,15 @@ export function parseNotificationSnapshot(value: unknown, role: NotificationRole
       if (typeof data.order_reference !== 'string' || item.order_id === null) return invalid
       if (role !== 'customer' && (!Number.isSafeInteger(data.revision_version) || (data.revision_version as number) < 1 || data.order_id !== item.order_id || data.event_type !== type || (type === 'tarpaulin_changes_requested' && typeof data.change_request !== 'string'))) return invalid
     }
-    if (type.startsWith('inventory_')) {
+    // The original demo seed contains display-only alerts without a stock snapshot.
+    // Match both the event and recipient fixture before using that smaller contract.
+    const preview = type === 'inventory_out_of_stock' && item.order_id === null &&
+      item.event_id === 'a0000000-2026-4000-8000-000000000099' &&
+      item.id === (role === 'branch_admin' ? 'a0000000-2026-4000-8000-000000000001' : 'a0000000-2026-4000-8000-000000000002') &&
+      item.title === 'DEMO: Out-of-stock alert' && item.inventory_item_id !== null &&
+      data.swiftpress_demo_fixture === 'swiftpress-demo-preview-v1' && data.preview_only === true &&
+      typeof data.inventory_item_name === 'string' && data.inventory_item_name.trim().length > 0
+    if (type.startsWith('inventory_') && !preview) {
       if (data.branch_id !== item.branch_id || data.inventory_item_id !== item.inventory_item_id || typeof data.branch_name !== 'string' || typeof data.item_code !== 'string' || typeof data.item_display_name !== 'string' || typeof data.base_unit !== 'string' || typeof data.quantity_on_hand !== 'number' || data.quantity_on_hand < 0 || typeof data.minimum_threshold !== 'number' || data.minimum_threshold < 0 || data.stock_status !== type.slice(10)) return invalid
     }
     if (type === 'global_configuration_changed') {
@@ -68,7 +76,7 @@ export function parseNotificationSnapshot(value: unknown, role: NotificationRole
         !nullableId(data[actorKey]) || data[actorKey] === null) return invalid
     }
     ids.add(item.id)
-    notifications.push({ id: item.id, orderId: item.order_id, type, title: item.title, body: item.body, data, changes, readAt: item.read_at, createdAt: item.created_at, createdLabel: dateTime.format(new Date(item.created_at)) })
+    notifications.push({ id: item.id, orderId: item.order_id, type: preview ? 'demo_preview' : type, title: item.title, body: item.body, data, changes, readAt: item.read_at, createdAt: item.created_at, createdLabel: dateTime.format(new Date(item.created_at)) })
   }
   if (notifications.some((n, i) => i > 0 && Date.parse(notifications[i - 1].createdAt) < Date.parse(n.createdAt)) || (value.unread_count as number) < notifications.filter(n => n.readAt === null).length) return invalid
   return { status: 'loaded', notifications, unreadCount: value.unread_count as number }

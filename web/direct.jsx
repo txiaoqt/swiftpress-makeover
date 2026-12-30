@@ -46,12 +46,12 @@ async function resolve(node, signal, defer) {
   }
   return cloneElement(node, {}, await resolve(node.props.children, signal, defer))
 }
-export async function render(load, search, params, pattern, signal) {
+export async function render(load, search, params, pattern, signal, refreshing = false) {
   const customer = /^\/(account|dashboard|branch-selection|notifications|orders|order)(\/|$)/.test(pattern ?? '')
   const close = customer ? openCustomerRead(signal) : undefined
   // These read-only pages await route authorization before returning their
   // layout. Their existing Suspense regions can then load independently.
-  const sections = customerWorkspaceRoutes.includes(pattern) ? [] : undefined
+  const sections = customerWorkspaceRoutes.includes(pattern) || pattern === '/branch-selection' ? [] : undefined
   const query = Object.create(null)
   for (const [key, val] of new URLSearchParams(search)) {
     query[key] = key in query ? [].concat(query[key], val) : val
@@ -69,7 +69,11 @@ export async function render(load, search, params, pattern, signal) {
       signal.throwIfAborted()
       return await resolve(await layout({ ...props, children: <DraftPage page={page} inputs={props} /> }), signal)
     }
-    return await resolve(await page(props), signal, sections)
+    const tree = await resolve(await page(props), signal, sections)
+    // Resolve refreshed sections before replacing a visible tab.
+    if (refreshing && sections?.length) await Promise.all(sections)
+    signal.throwIfAborted()
+    return tree
   } catch (e) {
     signal.throwIfAborted()
     if (!(e instanceof Navigation)) throw e

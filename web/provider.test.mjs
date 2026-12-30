@@ -76,3 +76,16 @@ test('no replay of password exchange, state changes, or cancelled checks', async
     assert.equal(calls, 1)
   }
 })
+
+test('allowlisted role reads recover once from a transport error but never replay a denial', async () => {
+  for (const status of [0, 403, 503]) {
+    let calls = 0
+    const send = providerTransport(async () => {
+      if (++calls === 1 && !status) throw new TypeError('connection reset')
+      return new Response(null, { status: calls === 1 ? status : 200 })
+    }, origin)
+    const result = await send(origin + '/rest/v1/rpc/current_user_role', { method: 'POST', body: '{}' })
+    assert.equal(calls, status === 403 ? 1 : 2)
+    assert.equal(result.status, status === 403 ? 403 : 200)
+  }
+})

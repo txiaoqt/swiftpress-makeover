@@ -11,15 +11,17 @@ export const AdminScope = createContext<Scope | null>(null)
 type Directory = { staff: StaffManagement; branches: BranchManagement }
 type BranchReader = (profileId: string) => Promise<BranchManagement | null>
 let branchReader: BranchReader | undefined
+class TemporaryDirectoryError extends Error {}
 export function configureBrowserBranchSource(reader: BranchReader) {
   branchReader = reader
 }
 export function directoryQuery<K extends keyof Directory>(profileId: string, directory: K) {
   return queryOptions({
     queryKey: ['super_admin', profileId, directory] as const,
-    gcTime: 30_000,
+    gcTime: 60_000,
     staleTime: 5_000,
-    retry: false,
+    retry: (failures, error) => failures === 0 && error instanceof TemporaryDirectoryError,
+    retryDelay: 250,
     queryFn: async ({ signal }): Promise<Directory[K]> => {
       if (directory === 'branches' && branchReader) {
         const branches = await branchReader(profileId)
@@ -29,7 +31,11 @@ export function directoryQuery<K extends keyof Directory>(profileId: string, dir
       const response = await fetch('/api/super-admin/' + directory, {
         headers: { 'x-staff-profile': profileId },
         cache: 'no-store', redirect: 'error', signal,
+      }).catch(error => {
+        if (signal.aborted || !(error instanceof TypeError)) throw error
+        throw new TemporaryDirectoryError('Directory connection failed')
       })
+      if (response.status >= 500) throw new TemporaryDirectoryError('Directory unavailable')
       if (!response.ok) throw new Error('Directory unavailable')
       return response.json()
     },

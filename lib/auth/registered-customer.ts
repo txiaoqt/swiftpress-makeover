@@ -8,7 +8,7 @@ import { isTemporaryDependencyFailure } from '../backend/rpc-failure'
 const passwordRecoveryCookieName =
   'swiftpress_password_recovery'
 
-async function verifiedSession() {
+async function verifiedIdentity() {
   const supabase = await createClient()
 
   const {
@@ -28,6 +28,10 @@ async function verifiedSession() {
     redirect('/login')
   }
 
+  return { supabase, customerId: subject }
+}
+
+async function checkRecovery() {
   const cookieStore = await cookies()
   const recoveryMarker =
     cookieStore.get(passwordRecoveryCookieName)?.value
@@ -36,7 +40,6 @@ async function verifiedSession() {
     redirect('/reset-password')
   }
 
-  return { supabase, customerId: subject }
 }
 
 function assertCustomer({ data: profileRole, error: profileRoleError }: { data: unknown; error: unknown }) {
@@ -48,9 +51,11 @@ function assertCustomer({ data: profileRole, error: profileRoleError }: { data: 
 
 // Cache only within one React server request; never share positive authority across requests.
 export const requireRegisteredCustomer = cache(async () => {
-  const session = await verifiedSession()
+  const session = await verifiedIdentity()
   if (!session) throw new Error('Session verification is temporarily unavailable. Please retry.')
-  assertCustomer(await session.supabase.rpc('current_user_role'))
+  // Both reads must succeed before returning the authorized session.
+  const [, role] = await Promise.all([checkRecovery(), session.supabase.rpc('current_user_role')])
+  assertCustomer(role)
   return session
 })
 
@@ -60,8 +65,9 @@ export async function requireCustomerForBranchSelection(branchId: string) {
   // A dependency outage must leave the form retryable, without authorizing
   // a write, clearing the session, or swallowing a navigation redirect.
   try {
-    const session = await verifiedSession()
+    const session = await verifiedIdentity()
     if (!session) return null
+    await checkRecovery()
     return await verifyBranch(session.supabase, branchId)
   } catch (error) {
     if (isTemporaryDependencyFailure(error)) return null

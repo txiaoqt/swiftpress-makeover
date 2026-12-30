@@ -21,17 +21,17 @@ export function providerTransport(send, origin, client, deadline = 3000) {
     const signal = options.signal ? AbortSignal.any([options.signal, timer]) : timer
     try {
       const response = await send(input, { ...options, signal })
-      if (!read || options.signal?.aborted) return response
+      if (options.signal?.aborted) return response
       if ([500, 502, 503, 504].includes(response.status)) {
         void response.body?.cancel().catch(() => {})
       } else {
-        // Auth reads are small JSON responses. A dropped body after HTTP 200
+        // Identity reads are small JSON responses. A dropped body after HTTP 200
         // should get the same recovery as a dropped connection before headers.
         if (response.ok && response.body) await response.clone().arrayBuffer()
         return response
       }
     } catch (error) {
-      if (options.signal?.aborted || (!timer.aborted && !(read && error instanceof TypeError))) throw error
+      if (options.signal?.aborted || (!timer.aborted && !(error instanceof TypeError))) throw error
     }
     options.signal?.throwIfAborted()
     const retry = AbortSignal.timeout(budget)

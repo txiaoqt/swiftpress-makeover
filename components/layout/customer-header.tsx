@@ -132,7 +132,7 @@ export function CustomerHeader({
   }
 
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="customer-simple-header border-b border-slate-200 bg-white">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
         <Link prefetch={false}
           href="/dashboard"

@@ -6,7 +6,7 @@ const titles: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/orders': 'Orders',
   '/order/new': 'New Order',
-  '/branch-selection': 'Choose a branch',
+  '/branch-selection': 'Select a branch',
   '/notifications': 'Notifications',
   '/account': 'Account',
   '/super-admin': 'Dashboard',

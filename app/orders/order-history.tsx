@@ -83,8 +83,8 @@ export function BrowserOrderHistory({ customerId }: { customerId: string }) {
   const cached = client.getQueryCache().find({ queryKey, exact: true })
   const showingPrevious = query.isFetching && !!cached && !cached.isStaleByTime(previewWindowMs)
   return <div aria-busy={query.isFetching || undefined}>
-    {query.isFetching && <HistoryStatus showingPrevious={showingPrevious} />}
-    <div inert={query.isFetching || undefined} hidden={query.isFetching && !showingPrevious}>
+    {query.isFetching && !showingPrevious && <HistoryStatus showingPrevious={false} />}
+    <div hidden={query.isFetching && !showingPrevious}>
       <OrdersList orders={query.data} />
     </div>
   </div>

@@ -2,7 +2,7 @@ import { completeRegisteredPhotoQuote } from './photo-actions'
 import { readWithRecovery } from '../../../../lib/backend/read-recovery'
 import { readPhotoPreferences } from '../../../../lib/order/photo-preferences'
 import { PendingDocumentPreferences } from '../../../../components/order/pending-document-preferences'
-import { readPendingDocumentPreferences } from '../../../../lib/order/pending-document-preferences'
+import { parsePendingDocumentPreferences, readPendingDocumentPreferences } from '../../../../lib/order/pending-document-preferences'
 import { readDocumentFinishingOptions } from '../../../../lib/order/document-finishing-options'
 import { DocumentQuoteCompletion } from '../../../../components/order/document-quote-completion'
 import { completeRegisteredDocumentQuote } from './configuration/actions'
@@ -47,6 +47,11 @@ import { PhotoPrintSetup } from './photo-print-setup'
 import { getPublicShopBranding } from '../../../../lib/public/shop-branding'
 
 type DraftUploadPageProps = {
+  // Supplied only by the worker for the transaction that created this draft.
+  initial?: {
+    id: string; upload: unknown; branch: PublicBranch; service: PublicService
+    preferences: unknown; prices: unknown
+  }
   params: Promise<{
     submissionId: string
   }>
@@ -136,7 +141,7 @@ function UnavailableOrderSetup() {
 }
 
 export default async function DraftUploadPage({
-  params,
+  params, initial,
 }: DraftUploadPageProps) {
   const { supabase, customerId } = await requireRegisteredCustomer()
   const { submissionId: routeSubmissionId } = await params
@@ -149,8 +154,10 @@ export default async function DraftUploadPage({
     notFound()
   }
 
+  if (initial && initial.id !== submissionId) notFound()
   const [{ data, error }, branding] = await Promise.all([
-    supabase.rpc('get_registered_customer_upload_context', { p_submission_id: submissionId }),
+    initial ? { data: initial.upload, error: null }
+      : supabase.rpc('get_registered_customer_upload_context', { p_submission_id: submissionId }),
     getPublicShopBranding(),
   ])
 
@@ -207,15 +214,21 @@ export default async function DraftUploadPage({
       : null
     return { status, analyzed, details }
   })
-  const readPending = () => readPendingDocumentPreferences(supabase, 'registered_document_preferences', { p_submission_id: submissionId }, submissionId, context.service_code, context.branch_id)
+  const readPending = () => {
+    if (!initial) return readPendingDocumentPreferences(supabase, 'registered_document_preferences',
+      args, submissionId, context.service_code, context.branch_id)
+    const parsed = parsePendingDocumentPreferences(initial.preferences, submissionId, context.service_code, context.branch_id)
+    if (!parsed) throw new Error('SwiftPress could not verify saved print preferences.')
+    return parsed
+  }
   const [branchResult, serviceResult, documentPreferences, pricing, analysisState, initialPending, photoConfiguration] =
     await Promise.all([
-      supabase
+      initial ? { data: initial.branch, error: null } : supabase
         .from('public_active_branches')
         .select('id, name, address')
         .eq('id', context.branch_id)
         .maybeSingle(),
-      supabase
+      initial ? { data: initial.service, error: null } : supabase
         .from('public_service_catalog')
         .select(
           'code, display_name, allows_registered_orders',
@@ -229,11 +242,11 @@ export default async function DraftUploadPage({
         ? supabase.rpc(`get_registered_customer_${context.service_code}_preferences`, args)
         : null,
       ['bw_print', 'colored_print'].includes(context.service_code)
-        ? supabase.rpc('customer_finishing_prices') : null,
+        ? (initial ? { data: initial.prices, error: null } : supabase.rpc('customer_finishing_prices')) : null,
       analysisRead,
       documentService && !validFiles ? readPending() : null,
       context.service_code === 'photo_print'
-        ? readPhotoPreferences(supabase, 'registered', args)
+        ? (initial ? { data: initial.preferences, error: null } : readPhotoPreferences(supabase, 'registered', args))
         : null,
     ])
 
@@ -257,7 +270,7 @@ export default async function DraftUploadPage({
   const parsedPhotoConfiguration = photoConfiguration && !photoConfiguration.error
     ? parsePhotoConfiguration(photoConfiguration.data)
     : null
-  if (context.service_code === 'photo_print' && !parsedPhotoConfiguration) {
+  if (context.service_code === 'photo_print' && (!parsedPhotoConfiguration || (initial && parsedPhotoConfiguration.photo_preferences_version !== 1))) {
     throw new Error('SwiftPress could not load the Photo Print configuration.')
   }
 

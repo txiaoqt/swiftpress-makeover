@@ -1,6 +1,10 @@
 import { createElement, isValidElement } from 'react'
 import { context, Navigation, requests } from './runtime.mjs'
 import { providerTransport } from './provider.mjs'
+import { requireRegisteredCustomer } from '../../lib/auth/registered-customer'
+import { getSelectedBranchId } from '../../lib/auth/selected-branch'
+import { getPublicShopBranding } from '../../lib/public/shop-branding'
+import { normalizeRegisteredCustomerSubmissionId } from '../../lib/order/registered-customer-submission'
 import { completeLogin } from './login-session.mjs'
 import { getGuestSession } from '../../lib/auth/guest-session'
 import { recoverAnchoredGuestOrder } from '../../lib/guest/anchored-order-recovery'
@@ -113,7 +117,7 @@ export function serve({ pages, layouts, api, actions, localIds, portal }) {
       const fn = Object.hasOwn(handler.module, req.method) && handler.module[req.method]
       return fn ? fn(req, { params: Promise.resolve(handler.params) }) : new Response(null, { status: 405 })
     }
-    const page = match(pages, path)
+    let page = match(pages, path)
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (hosted || development) return new Response(null, { status: 404 })
       const asset = files.has(url.pathname) ? url.pathname : page ? '/index.html' : null
@@ -159,10 +163,38 @@ export function serve({ pages, layouts, api, actions, localIds, portal }) {
       const data = await actions[action](...args)
       return Response.json({ data, refresh: state.refresh })
     }
+    // Only a verified, same-origin customer POST can create the first screen.
+    // Never accept a draft snapshot or a branch override from the browser.
+    let initial
+    if (portal.role === 'customer' && path === '/order/new' && req.headers.has('x-start-order')) {
+      const code = req.headers.get('x-start-order')
+      if (!/^[a-z0-9_]{1,64}$/.test(code)) return new Response(null, { status: 400 })
+      if (process.env.SWIFTPRESS_EXCLUSIVE_DRAFT_WRITER_ENABLED === 'true' &&
+          process.env.SWIFTPRESS_REGISTERED_DRAFT_LIFECYCLE_ENABLED !== 'true') {
+        return new Response(null, { status: 503 })
+      }
+      const [{ supabase }, branch] = await Promise.all([
+        requireRegisteredCustomer(), getSelectedBranchId(), getPublicShopBranding(),
+      ])
+      if (!branch) return Response.json({ redirect: '/branch-selection' })
+      const { data, error } = await supabase.rpc('initialize_customer_draft', {
+        p_branch_id: branch, p_service_code: code,
+        p_lifecycle: process.env.SWIFTPRESS_REGISTERED_DRAFT_LIFECYCLE_ENABLED === 'true',
+      })
+      if (error?.code === 'PGRST202') return Response.json({ legacy: true })
+      if (error?.code === '42501') return Response.json({ redirect: '/auth/error' })
+      if (error || !normalizeRegisteredCustomerSubmissionId(data?.id) ||
+          data.upload?.branch_id !== branch || data.upload?.service_code !== code) {
+        return Response.json({ unavailable: true })
+      }
+      initial = data
+      page = match(pages, '/order/draft/' + data.id)
+    }
     if (!page.module) return new Response(null, { status: 405 })
     const query = Object.create(null)
     for (const [key, val] of url.searchParams) query[key] = key in query ? [].concat(query[key], val) : val
     const props = { params: Promise.resolve(page.params), searchParams: Promise.resolve(query) }
+    if (initial) props.initial = initial
     let tree = createElement(page.module, props)
     for (const [prefix, layout] of layouts) {
       if (!(page.pattern === prefix || page.pattern.startsWith(prefix + '/'))) continue
@@ -173,6 +205,17 @@ export function serve({ pages, layouts, api, actions, localIds, portal }) {
       const session = await getGuestSession()
       const order = session?.status === 'anchored' ? await recoverAnchoredGuestOrder(session) : null
       guest = { canChooseService: session?.status === 'open', orderId: order?.orderId ?? null }
+    }
+    if (initial) {
+      const draft = '/order/draft/' + initial.id
+      try {
+        return Response.json({ draft, tree: await pack(tree) })
+      } catch (error) {
+        // Creation committed. Retry only the existing draft read, never its write.
+        if (error instanceof Navigation) throw error
+        console.error('Initial order render failed', error.name)
+        return Response.json({ draft })
+      }
     }
     return Response.json({ tree: await pack(tree), guest })
   }

@@ -8,7 +8,7 @@ import { ScreenCache } from '@/components/layout/screen-preview'
 import { render, withSiblingKey } from './direct'
 import { prepareDraftComponents } from './draft-components.mjs'
 import { clients, CustomerWorkspace, direct, GuestLayout, paths } from 'virtual:registry'
-import { action, cache, request, router } from './nav'
+import { action, cache, clearDraftOpening, request, router, takeDraftScreen } from './nav'
 import Link from './link'
 import Image from './image'
 import Form from './form'
@@ -17,8 +17,7 @@ import AdminLoading from '@/components/layout/admin-loading'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import { customerWorkspaceRoutes } from '@/lib/presentation/customer-navigation'
 import { CustomerPageLoading } from './customer-page-loading'
-import { earlyUpload } from './early-upload.mjs'
-import { EarlyFileInput, OrderSetupLoading } from './order-setup-loading'
+import { OrderSetupLoading } from './order-setup-loading'
 
 const workspaceRoutes = process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer'
   ? new Set(customerWorkspaceRoutes) : new Set()
@@ -148,8 +147,9 @@ function Screen({ shell, pattern }) {
         return render(load, search, matchPath(pattern || '/*', pathname)?.params || {}, pattern, signal, refreshing)
       }
       const guest = GuestLayout && pathname.startsWith('/guest/')
+      const firstTree = !shell && pattern === '/order/draft/:submissionId' && takeDraftScreen(path)
       const [view, branding] = await Promise.all([
-        request(path, {}, undefined, signal),
+        firstTree ? { tree: firstTree } : request(path, {}, undefined, signal),
         guest ? getPublicShopBranding() : null,
       ])
       if (guest && !view.missing) {
@@ -164,19 +164,13 @@ function Screen({ shell, pattern }) {
           </GuestLayout>
         )
       }
-      if (view.missing) {
-        if (!signal.aborted && earlyUpload.get()?.path === pathname) earlyUpload.clear()
-        return <main className='p-8'>Page not found.</main>
-      }
+      if (view.missing) return <main className='p-8'>Page not found.</main>
       if (!shell && matchPath('/order/draft/:submissionId', pathname)) {
         await prepareDraftComponents(view.tree, clients, components)
       }
       return unpack(view.tree)
     },
   }, cache)
-  useLayoutEffect(() => {
-    if (query.isError && earlyUpload.get()?.path === pathname) earlyUpload.clear()
-  }, [pathname, query.isError])
   if (query.isError) {
     return (
       <main className='p-8' role='alert'>
@@ -205,7 +199,7 @@ function App() {
   }, [location.pathname])
   useLayoutEffect(() => {
     router.navigate = navigate
-    if (earlyUpload.get()?.path !== location.pathname) earlyUpload.clear()
+    if (location.pathname !== '/order/new') clearDraftOpening(location.pathname)
     if (!location.hash) window.scrollTo(0, 0)
   }, [location, navigate])
   function submit(e) {
@@ -241,12 +235,11 @@ function App() {
         ))}
         <Route path='*' element={<main>Page not found.</main>} />
       </Routes>
-      {workspaceRoutes.size > 0 && <EarlyFileInput />}
     </div>
   )
 }
 function clearPortalQueries() {
-  earlyUpload.clear()
+  clearDraftOpening()
   const portalQueries = { queryKey: [process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer' ? 'customer' : 'admin'] }
   void cache.cancelQueries(portalQueries)
   cache.removeQueries(portalQueries)

@@ -5,7 +5,8 @@ import { RegisteredDraftParticipation } from '../../../../components/order/regis
 import { requireRegisteredCustomer } from '../../../../lib/auth/registered-customer'
 import { canContinueRegisteredDraft } from '../../../../lib/files/draft-retention-state'
 
-export default async function DraftLayout({ children, params }: {
+export default async function DraftLayout({ children, params, initial }: {
+  initial?: { id: string; session: string; retention: unknown }
   children: ReactNode; params: Promise<{ submissionId: string }>
 }) {
   const { submissionId } = await params
@@ -15,12 +16,15 @@ export default async function DraftLayout({ children, params }: {
     throw new Error('Secure ordering is temporarily unavailable. Please try again later.')
   }
   // Only an absent additive contract permits the baseline lifecycle below.
-  const current = await openOrderSessionWithContentionRecovery(() => supabase.rpc('open_customer_order_session', {
+  if (initial && initial.id !== submissionId) throw new Error('Draft mismatch')
+  const current = initial ? { data: initial.session, error: null }
+    : await openOrderSessionWithContentionRecovery(() => supabase.rpc('open_customer_order_session', {
     p_submission_id: submissionId,
   }).abortSignal(AbortSignal.timeout(5_000)))
   if (!current.error) {
     if (current.data === 'closed') redirect('/dashboard')
-    const retention = await supabase.rpc('get_registered_draft_retention_state', { p_submission_id: submissionId }).abortSignal(AbortSignal.timeout(5_000))
+    const retention = initial ? { data: initial.retention, error: null }
+      : await supabase.rpc('get_registered_draft_retention_state', { p_submission_id: submissionId }).abortSignal(AbortSignal.timeout(5_000))
     if (!canContinueRegisteredDraft(retention)) throw new Error('This order setup is no longer available. Start a new order when ready.')
     if (current.data === 'protected') return children
     if (current.data !== 'active') throw new Error('This order setup is no longer available. Start a new order when ready.')

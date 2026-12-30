@@ -1,7 +1,6 @@
 import { useLocation, useSearchParams as useParams } from 'react-router-dom'
 import { QueryClient } from '@tanstack/react-query'
 import loaders from 'virtual:actions'
-import { earlyUpload } from './early-upload.mjs'
 let scheduled = false
 /** @param {string} path @param {'page'|'layout'} [scope] */
 export function revalidatePath(path, scope) {
@@ -24,7 +23,6 @@ export const cache = new QueryClient({
   },
 })
 export const router = {
-  earlyUpload,
   refresh: () => {
     cache.removeQueries({ queryKey: ['admin', 'tab'], type: 'inactive' })
     return cache.invalidateQueries()
@@ -73,28 +71,65 @@ export async function request(path, headers, body, signal) {
   }
   return result
 }
+// Hand off the server-rendered tree once, without putting customer data in
+// history, persisted storage or the cache of a subsequent draft visit.
+let opening
+export function clearDraftOpening(destination) {
+  if (!destination || opening?.draft !== destination) opening = undefined
+}
+export function takeDraftScreen(path) {
+  if (opening?.draft !== path) return
+  const tree = opening.tree
+  clearDraftOpening()
+  return tree
+}
+async function startDraft(form) {
+  const codes = form.getAll('serviceCode')
+  if (codes.length !== 1 || typeof codes[0] !== 'string' || !/^[a-z0-9_]{1,64}$/.test(codes[0])) {
+    return { status: 'error', message: 'Select an available SwiftPress service.' }
+  }
+  const attempt = {}
+  opening = attempt
+  let result
+  try {
+    result = await request('/order/new', { 'X-Start-Order': codes[0] })
+  } catch {
+    result = null
+  }
+  if (opening !== attempt || location.pathname !== '/order/new') return { status: 'idle', message: '' }
+  clearDraftOpening()
+  if (result?.legacy) return null
+  if (!/^\/order\/draft\/[a-f0-9-]{36}$/i.test(result?.draft)) {
+    return { status: 'error', message: 'SwiftPress could not start the order. Check your branch and try again.' }
+  }
+  opening = result
+  const shopName = cache.getQueryData(['customer', 'workspace-navigation'])?.shopName
+  router.navigate(result.draft, { replace: true, state: { shopName } })
+  return { status: 'idle', message: '' }
+}
+
 export function action(name) {
   if (Object.hasOwn(loaders, name)) {
     return async (...args) => {
-      const attempt = name === 'createRegisteredCustomerDraftAction' && earlyUpload.get()
+      if (name === 'createRegisteredCustomerDraftAction') {
+        const started = await startDraft(args[1])
+        if (started) return started
+      }
+      const run = await loaders[name]()
       try {
-        const run = await loaders[name]()
         return await run(...args)
       } catch (error) {
         if (!(error instanceof Navigation) || !error.url) throw error
         if (name === 'createRegisteredCustomerDraftAction' &&
             /^\/order\/draft\/[a-f0-9-]{36}$/i.test(error.url)) {
           const shopName = cache.getQueryData(['customer', 'workspace-navigation'])?.shopName
-          if (location.pathname === '/order/new' && (!attempt || earlyUpload.bind(attempt.token, error.url))) {
+          if (location.pathname === '/order/new') {
             router.navigate(error.url, { replace: true, state: { shopName } })
           }
           return args[0]
         }
         location.replace(error.url)
         return new Promise(() => {})
-      } finally {
-        if (attempt && earlyUpload.get()?.token === attempt.token &&
-            earlyUpload.get()?.path === '/order/new') earlyUpload.clear()
       }
     }
   }

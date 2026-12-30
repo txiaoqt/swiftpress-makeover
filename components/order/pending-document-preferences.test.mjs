@@ -41,11 +41,12 @@ window.availability=availability;window.savePreferences=async(role,id,service,br
 window.writes=[];
 window.saveReady=async (id,input)=>{
  const quantity=String(input.quantity)
+ window.lastInput=input
  window.writes.push(quantity)
  if(window.hold)await new Promise(resolve=>window.release=resolve)
  if(window.failure)return {status:'error',message:'Synthetic save failed'}
  const p=window.db[id].preferences
- p.copies=quantity
+ p.copies=quantity; p.paperSize=input.paper_size
  return {status:'success',configuration:{paper_size:p.paperSize,quantity:Number(quantity),book_title_line_count:0,book_name_count:0}}
 };
 function Harness({role,service,id}){
@@ -151,6 +152,23 @@ try{
     }
   }
   results.push({role,service,saveBeforeValidation:true,disabledAfterSave:true,reEnabledAfterChange:true,failedSaveRetainsEdits:true,duplicateClickRejected:true,validatedFormRetainsSavedCopies:true});
+ }
+ for (const service of ['bw_print','colored_print','book_binding']) {
+   const id='00000000-0000-4000-8000-000000000'+String(801+['bw_print','colored_print','book_binding'].indexOf(service))
+   await evaluate(`window.writes=[];window.hold=false;window.failure=false;mount('registered',${JSON.stringify(service)},${JSON.stringify(id)})`)
+   await until('!!document.querySelector("#unified-staged-copies")&&!document.querySelector("fieldset[disabled]")')
+   assert.equal(await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent==="Short").getAttribute("aria-pressed")'),'true')
+   const before=await evaluate('actionCalls')
+   await new Promise(resolve=>setTimeout(resolve,450))
+   assert.equal(await evaluate('actionCalls'),before)
+   await evaluate('complete()')
+   await until('writes.length===1')
+   const input=await evaluate('lastInput')
+   assert.equal(input.paper_size,'short')
+   assert.equal(Number(input.quantity),1)
+   if (service !== 'book_binding') assert.equal(input.finishing_code,'none')
+   await new Promise(resolve=>setTimeout(resolve,500))
+   assert.deepEqual(await evaluate('writes'),['1'])
  }
  console.log(JSON.stringify({browser:'Chromium',actualReact:true,journeys:results}));
 }finally{socket?.close();browser.kill();await new Promise(resolve=>server.close(resolve))}

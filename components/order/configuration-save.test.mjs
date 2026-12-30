@@ -94,6 +94,19 @@ for (const role of ['registered','guest','manual']) {
   }
 }
 
+test('registered unified photo setup waits for an option without showing a manual save', () => {
+  const data = fixture('photo_print')
+  const { load } = fixtureLoader(data, { modules: {
+    [resolve(root,'components/order/unified-order-workflow.tsx')]: { useUnifiedOrder: () => ({ deferWhileRefreshing:true, frozen:false }) },
+  } })
+  const Form = load('app/order/draft/[submissionId]/photo-print-setup.tsx').PhotoPrintSetup
+  const html = renderToStaticMarkup(React.createElement(Form, {
+    configuration: { ...data.configuration, options:data.configuration.options.map(item => ({...item,category:'package'})), selected_option_code:null }, showPricing:false,
+  }))
+  assert.match(html, /name="photo_option"/)
+  assert.doesNotMatch(html, /name="photo_option"[^>]*checked=""|type="submit"/)
+})
+
 test('comparison normalizes numeric inputs and ignores inactive finishing fields', () => {
   const { load }=fixtureLoader(fixture())
   const { bookSelection, printSelection, configurationSelectionKey:key }=load('lib/order/configuration-save.ts')

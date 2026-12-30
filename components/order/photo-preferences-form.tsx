@@ -17,8 +17,9 @@ import { formatPhp } from '../../lib/order/registered-customer-book-binding-cost
 import { photoAddOnLabel, type PhotoAddOnCode, type PhotoConfiguration, type PhotoMaterial, type PhotoMode } from '../../lib/order/registered-customer-photo-print'
 import type { SavePhotoConfigurationInput, SavePhotoConfigurationResult } from '../../app/order/draft/[submissionId]/photo-actions'
 
-export function PhotoPreferencesForm({ configuration, showPricing, saveAction, onSaved, onDirty, onPendingChange }: {
+export function PhotoPreferencesForm({ autoQuote = false, configuration, showPricing, saveAction, onSaved, onDirty, onPendingChange }: {
   configuration: PhotoConfiguration; showPricing: boolean
+  autoQuote?: boolean
   saveAction: (id: string, input: SavePhotoConfigurationInput) => Promise<SavePhotoConfigurationResult>
   onSaved?: () => Promise<void>; onDirty?: () => void; onPendingChange?: (pending: boolean) => void
 }) {
@@ -152,6 +153,24 @@ export function PhotoPreferencesForm({ configuration, showPricing, saveAction, o
     else startTransition(save)
   }
 
+  // Only a customer-selected option may trigger photo pricing. Never pick a package.
+  const attempted = useRef<string | null>(null)
+  const latestReview = useRef(review)
+  useLayoutEffect(() => { latestReview.current = review })
+  const automatic = autoQuote && !!unified?.deferWhileRefreshing
+  const canQuote = automatic && (configuration.photo_preferences_version === 1 || configuration.file?.validation_status === 'valid') &&
+    !!selected && Number.isSafeInteger(quantity) && quantity > 0 &&
+    (mode !== 'loose_print' || !!material) && (!addOns.includes('with_name') || !!nameToDisplay.trim())
+  useEffect(() => {
+    if (!canQuote || !saveState.needsSave) { attempted.current = null; return }
+    if (pending || unified?.frozen || attempted.current === selection) return
+    const timer = setTimeout(() => {
+      attempted.current = selection
+      latestReview.current()
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [canQuote, saveState.needsSave, pending, unified?.frozen, selection])
+
   return (
     <form onChange={() => { setMessage(''); onDirty?.() }} onSubmit={event => { event.preventDefault(); review() }}>
     <fieldset disabled={pending} className="min-w-0 border-0 p-0">
@@ -221,7 +240,7 @@ export function PhotoPreferencesForm({ configuration, showPricing, saveAction, o
     </section>
 
     <div className="mx-auto mt-4 w-full max-w-xl">
-      <button type="submit" disabled={pending || !saveState.needsSave || !optionCode || (configuration.photo_preferences_version !== 1 && configuration.file?.validation_status !== 'valid')} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Saving...' : 'Save'}</button>
+      {(!automatic || !!message) && <button type="submit" disabled={pending || !saveState.needsSave || !optionCode || (configuration.photo_preferences_version !== 1 && configuration.file?.validation_status !== 'valid')} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#4774f6] px-5 py-2.5 font-semibold text-white outline-none transition-colors hover:bg-[#315fdc] focus-visible:ring-2 focus-visible:ring-[#315fdc] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{pending ? 'Saving...' : automatic ? 'Retry' : 'Save'}</button>}
       {message && (!unified || messageTone === 'error' || pending) ? pending && messageTone === 'info' ? <OrderProcessingStatus className="mt-3 justify-center" label="Saving preferences" /> : <StatusNotice tone={messageTone} role={messageTone === 'info' ? 'status' : undefined} className="mt-3 text-center">{message}</StatusNotice> : null}
     </div>
     </fieldset>

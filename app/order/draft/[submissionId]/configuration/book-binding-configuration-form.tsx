@@ -58,8 +58,10 @@ export function BookBindingConfigurationForm({
   const router = useRouter()
   const unified = useUnifiedOrder()
   const inFlightRef = useRef(false)
+  const automatic = !!unified?.autosave
+  const needsInitialQuote = automatic && initialConfiguration.paper_size === null
   const [paperSize, setPaperSize] = useState<BookBindingPaperSize | null>(
-    (unified?.preferences.paperSize === 'a5' ? null : unified?.preferences.paperSize) ?? initialConfiguration.paper_size,
+    (unified?.preferences.paperSize === 'a5' ? null : unified?.preferences.paperSize) ?? initialConfiguration.paper_size ?? (needsInitialQuote ? 'short' : null),
   )
   const [quantity, setQuantity] = useState(unified?.preferences.copies ?? initialQuantity(initialConfiguration.quantity))
   const [titleLineCount, setTitleLineCount] = useState(
@@ -77,9 +79,9 @@ export function BookBindingConfigurationForm({
     bookSelection(paperSize, quantity, titleLineCount, nameCount),
     bookSelection(initialConfiguration.paper_size, initialConfiguration.quantity, initialConfiguration.book_title_line_count, initialConfiguration.book_name_count),
     { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen && !unified.savingPreferences ? unified.recheck : undefined })
-  const automatic = !!unified?.autosave
+
   const autosave = useDocumentAutosave(automatic, saveState.key,
-    saveState.needsSave && !!paperSize && Object.keys(unified?.preferences ?? {}).length > 0, !!(unified?.savingPreferences || unified?.frozen))
+    saveState.needsSave && !!paperSize && (needsInitialQuote || Object.keys(unified?.preferences ?? {}).length > 0), !!(unified?.savingPreferences || unified?.frozen))
 
 
 

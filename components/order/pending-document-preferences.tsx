@@ -20,10 +20,15 @@ export function PendingDocumentPreferences({ actor, id, service, contract, finis
   const flight = useRef(false), mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const baseline = ack && ack.value.submission_id === id && ack.value.branch_id === contract?.branch_id && ack.source === contract.revision ? ack.value : contract
-  const preferences = preferenceSelection(service, { ...baseline?.preferences, ...(staged ?? workflow?.preferences) })
-  const needsSave = !baseline || preferenceSelectionKey(service, preferences) !== preferenceSelectionKey(service, baseline.preferences)
-  const stockIssue = finishingIssue(baseline?.finishing_availability ?? finishingAvailability, preferences.finishingCode, preferences.finishingQuantity)
   const automatic = actor === 'registered' && !!workflow?.autosave
+  // Preview defaults without writing an empty draft or replacing an existing selection.
+  const defaults: UnifiedPreferences = automatic
+    ? { paperSize: service === 'colored_print' && baseline?.preferences.paperStock ? 'a4' : 'short', copies: '1' }
+    : {}
+  const saved = preferenceSelection(service, { ...defaults, ...baseline?.preferences })
+  const preferences = preferenceSelection(service, { ...saved, ...(staged ?? workflow?.preferences) })
+  const needsSave = !baseline || preferenceSelectionKey(service, preferences) !== preferenceSelectionKey(service, saved)
+  const stockIssue = finishingIssue(baseline?.finishing_availability ?? finishingAvailability, preferences.finishingCode, preferences.finishingQuantity)
   const autosave = useDocumentAutosave(automatic, preferenceSelectionKey(service, preferences),
     !stockIssue && !!baseline && needsSave && validPreferenceSelection(service, preferences),
     pending || disabled || !!workflow?.frozen || !!workflow?.savingPreferences, save)
@@ -50,7 +55,7 @@ export function PendingDocumentPreferences({ actor, id, service, contract, finis
     finishingAvailability={baseline?.finishing_availability ?? finishingAvailability}
     footer={<div className="sm:col-span-2">{feedback}{message && <p role="alert" className="mb-3 text-sm text-red-800">{message}</p>}
       {automatic && <p role="status" className="text-sm text-slate-600">
-        {pending ? 'Saving preferences...' : !needsSave && baseline ? 'Preferences saved' : 'Changes save automatically.'}
+        {pending ? 'Saving preferences...' : !needsSave && baseline?.preferences.paperSize ? 'Preferences saved' : 'Changes save automatically.'}
       </p>}
       {(!automatic || (message && !pending && !stockIssue)) && <button type="button" onClick={save} disabled={!!stockIssue || !baseline || pending || disabled || workflow?.preferencesReady === false || !needsSave || !validPreferenceSelection(service, preferences)}
         className="min-h-11 w-full rounded-lg border border-[#4774f6] bg-white px-5 font-semibold text-[#315fdc] focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 sm:w-1/2">{pending ? 'Saving…' : automatic ? 'Retry' : 'Save'}</button>}</div>} />

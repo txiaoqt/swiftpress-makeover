@@ -48,7 +48,9 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
   const unified = useUnifiedOrder()
   const isColored = initialConfiguration.service_code === 'colored_print'
   const inFlight = useRef(false)
-  const [paperSize, setPaperSize] = useState<BwPaperSize | ColoredPaperSize | null>(unified?.preferences.paperSize ?? initialConfiguration.paper_size)
+  const automatic = !!unified?.autosave
+  const needsInitialQuote = automatic && initialConfiguration.paper_size === null
+  const [paperSize, setPaperSize] = useState<BwPaperSize | ColoredPaperSize | null>(unified?.preferences.paperSize ?? initialConfiguration.paper_size ?? (needsInitialQuote ? (isColored && 'paper_stock' in initialConfiguration && initialConfiguration.paper_stock ? 'a4' : 'short') : null))
   const [paperStock, setPaperStock] = useState<ColoredPaperStock | null>(
     unified?.preferences.paperStock !== undefined ? unified.preferences.paperStock : 'paper_stock' in initialConfiguration ? initialConfiguration.paper_stock : null,
   )
@@ -69,9 +71,9 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
       Object.fromEntries(initialConfiguration.finishing_items.filter(item => item.finishing_code === 'lamination').map(item => [`${item.target_file_id}:${item.target_page_number}`, item.quantity]))),
     { deferRecheck: unified?.autosave, confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen && !unified.savingPreferences ? unified.recheck : undefined })
   const stockIssue = finishingIssue(initialConfiguration.finishing_availability, finishing, folderQuantity)
-  const automatic = !!unified?.autosave
+
   const autosave = useDocumentAutosave(automatic, saveState.key,
-    !stockIssue && saveState.needsSave && !!paperSize && Object.keys(unified?.preferences ?? {}).length > 0, !!(unified?.savingPreferences || unified?.frozen))
+    !stockIssue && saveState.needsSave && !!paperSize && (needsInitialQuote || Object.keys(unified?.preferences ?? {}).length > 0), !!(unified?.savingPreferences || unified?.frozen))
 
 
 

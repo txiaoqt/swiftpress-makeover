@@ -1,6 +1,7 @@
 'use server'
 
 import { redirect } from '@/web/nav'
+import { createPublicClient } from '../../../lib/supabase/public'
 import { requireRegisteredCustomerBranch } from '../../../lib/auth/registered-customer-branch'
 import {
   normalizeRegisteredCustomerSubmissionId,
@@ -51,18 +52,15 @@ export async function createRegisteredCustomerDraftAction(
     }
   }
 
-  const { supabase, branch } =
-    await requireRegisteredCustomerBranch()
-
-  const {
-    data: service,
-    error: serviceError,
-  } = await supabase
-    .from('public_service_catalog')
-    .select('code, allows_registered_orders')
-    .eq('code', serviceCode)
-    .eq('allows_registered_orders', true)
-    .maybeSingle()
+  const [{ supabase, branch }, { data: service, error: serviceError }] = await Promise.all([
+    requireRegisteredCustomerBranch(),
+    createPublicClient()
+      .from('public_service_catalog')
+      .select('code, allows_registered_orders')
+      .eq('code', serviceCode)
+      .eq('allows_registered_orders', true)
+      .maybeSingle(),
+  ])
 
   if (serviceError) {
     return {

@@ -1,6 +1,7 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState } from 'react'
+import { OrderSetupLoading } from '@/web/order-setup-loading'
 import {
   createRegisteredCustomerDraftAction,
   type ServiceSelectionActionState,
@@ -193,7 +194,6 @@ const initialState: ServiceSelectionActionState = {
 export function ServiceSelectionForm({
   services,
 }: ServiceSelectionFormProps) {
-  const [selected, setSelected] = useState<string | null>(null)
   const [state, formAction, pending] =
     useActionState(
       createRegisteredCustomerDraftAction,
@@ -205,6 +205,7 @@ export function ServiceSelectionForm({
       ? 'service-selection-error'
       : undefined
 
+  if (pending) return <OrderSetupLoading />
   return (
     <form
       action={formAction}
@@ -232,7 +233,6 @@ export function ServiceSelectionForm({
                 type="submit"
                 name="serviceCode"
                 value={service.code}
-                onClick={() => setSelected(service.code)}
                 disabled={pending}
                 aria-disabled={pending}
                 className={`group relative flex max-sm:min-h-[5rem] min-h-40 w-full items-center gap-3 sm:flex-col sm:items-start sm:gap-0 rounded-lg border border-slate-200 bg-white p-3 pr-9 text-left sm:p-4 shadow-sm outline-none transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 ${isTarpaulin ? 'sm:col-span-2 sm:min-h-32' : ''}`}
@@ -249,9 +249,7 @@ export function ServiceSelectionForm({
                   aria-hidden="true"
                   className="absolute right-3 top-1/2 -translate-y-1/2 sm:right-4 sm:top-5 sm:translate-y-0 text-xl leading-none text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-[#19285f]"
                 >
-                  {pending && selected === service.code
-                    ? <span className="block size-5 rounded-full border-2 border-blue-600 border-t-transparent motion-safe:animate-spin" />
-                    : '›'}
+                  ›
                 </span>
 
                 <span className="min-w-0 sm:contents">
@@ -268,15 +266,6 @@ export function ServiceSelectionForm({
           })}
         </div>
       </fieldset>
-
-      <p
-        aria-live="polite"
-        className={pending ? 'mt-5 text-center text-sm font-semibold text-slate-600' : 'sr-only'}
-      >
-        {pending
-          ? 'Starting your order setup...'
-          : ''}
-      </p>
 
       {state.status === 'error' ? (
         <p

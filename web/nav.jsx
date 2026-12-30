@@ -79,6 +79,14 @@ export function action(name) {
         return await run(...args)
       } catch (error) {
         if (!(error instanceof Navigation) || !error.url) throw error
+        if (name === 'createRegisteredCustomerDraftAction' &&
+            /^\/order\/draft\/[a-f0-9-]{36}$/i.test(error.url)) {
+          const shopName = cache.getQueryData(['customer', 'workspace-navigation'])?.shopName
+          if (location.pathname === '/order/new') {
+            router.navigate(error.url, { replace: true, state: { shopName } })
+          }
+          return args[0]
+        }
         location.replace(error.url)
         return new Promise(() => {})
       }

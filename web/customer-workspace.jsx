@@ -19,6 +19,7 @@ export function CustomerWorkspace() {
   }, [tabScope])
   const navigation = useQuery({
     queryKey: ['customer', 'workspace-navigation'],
+    retry: 3,
     queryFn: async ({ signal }) => {
       const [{ customerId }, branding] = await Promise.all([
         requireRegisteredCustomer(),
@@ -27,7 +28,7 @@ export function CustomerWorkspace() {
       signal.throwIfAborted()
       return { customerId, shopName: branding.shop_name }
     },
-  })
+  }, cache)
   const customerId = navigation.data?.customerId
   useEffect(() => {
     if (!customerId) return

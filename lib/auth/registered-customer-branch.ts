@@ -1,5 +1,6 @@
 import { redirect } from '@/web/nav'
 import { requireRegisteredCustomer } from './registered-customer'
+import { createPublicClient } from '../supabase/public'
 import {
   getSelectedBranchId,
   isBranchUuid,
@@ -21,26 +22,18 @@ function isNonBlankText(
 }
 
 export async function requireRegisteredCustomerBranch() {
-  const {
-    supabase,
-    customerId,
-  } = await requireRegisteredCustomer()
-
-  const selectedBranchId =
-    await getSelectedBranchId()
-
-  if (!selectedBranchId) {
-    redirect('/branch-selection')
-  }
-
-  const {
-    data: branch,
-    error: branchError,
-  } = await supabase
-    .from('public_active_branches')
-    .select('id, name, address')
-    .eq('id', selectedBranchId)
-    .maybeSingle()
+  // The public branch projection can load concurrently with the role check.
+  // Wait for both so recovery and account redirects still take precedence.
+  const [{ supabase, customerId }, result] = await Promise.all([
+    requireRegisteredCustomer(),
+    getSelectedBranchId().then(id => id ? createPublicClient()
+      .from('public_active_branches')
+      .select('id, name, address')
+      .eq('id', id)
+      .maybeSingle() : null),
+  ])
+  if (!result) redirect('/branch-selection')
+  const { data: branch, error: branchError } = result
 
   if (branchError) {
     throw new Error(

@@ -44,6 +44,10 @@ select.order-select {
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
 }
+section[aria-labelledby="service-selection-heading"]:has(> .setup-opening) > :not(.setup-opening) {
+  display: none;
+}
+
 @media (forced-colors: active) {
   #standard-pricing select[name="is_provisional"],
   select.order-select { appearance: auto; background-image: none; }
@@ -603,7 +607,17 @@ details[open] > summary.order-disclosure::after {
     overscroll-behavior: contain;
   }
   .customer-order-setup #order-breakdown section { margin: 0; border-radius: 0; }
-  #order-breakdown :is(td, th) { padding: .5rem .375rem; }
+  #order-breakdown table { min-width: 0; table-layout: auto; }
+  #order-breakdown :is(td, th) { padding: .625rem .375rem; vertical-align: top; }
+  #order-breakdown thead th { font-size: .6875rem; letter-spacing: normal; }
+  #order-breakdown tr > :first-child { overflow-wrap: anywhere; }
+  #order-breakdown tr > :nth-child(n+2) {
+    width: 1%;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
+    padding-inline: .5rem;
+  }
 }
 @media (max-width: 639px) {
   .customer-order-setup .printing-branch:has(a) > div:last-child { flex: 0 0 5.5rem; }

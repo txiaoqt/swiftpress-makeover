@@ -17,6 +17,7 @@ import AdminLoading from '@/components/layout/admin-loading'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import { customerWorkspaceRoutes } from '@/lib/presentation/customer-navigation'
 import { CustomerPageLoading } from './customer-page-loading'
+import { OrderSetupLoading } from './order-setup-loading'
 
 const workspaceRoutes = process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer'
   ? new Set(customerWorkspaceRoutes) : new Set()
@@ -62,8 +63,23 @@ function unpack(value) {
   }
 }
 function Loading() {
-  const { pathname, search } = useLocation()
+  const { pathname, search, state } = useLocation()
   if (process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer') {
+    if (matchPath('/order/draft/:submissionId', pathname)) return (
+      <>
+        <header className="border-b border-white/10 bg-[#123f5b]/95 text-white">
+          <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2 sm:px-8 sm:py-3 lg:px-10">
+            <img src="/branding/swiftpress-logo.png" alt="" className="size-9 rounded-md bg-white p-0.5 sm:size-10" />
+            <span className="truncate text-lg font-bold tracking-tight sm:text-xl">
+              {typeof state?.shopName === 'string' ? state.shopName : 'SwiftPress'}
+            </span>
+          </div>
+        </header>
+        <main className="min-h-screen bg-slate-50 px-4 pt-5 sm:px-8 sm:pt-10">
+          <OrderSetupLoading />
+        </main>
+      </>
+    )
     if (pathname === '/branch-selection' && !search) return (
       <div className="font-inter" aria-busy="true">
         <div className="h-[61px] border-b border-slate-200 bg-white sm:h-[73px]" />
@@ -194,7 +210,15 @@ function App() {
     navigate(url.pathname + url.search)
   }
   return (
-    <div className='contents' onSubmit={submit}>
+    <div className='contents' onSubmit={submit} onSubmitCapture={() => {
+      if (location.pathname !== '/order/new') return
+      // Fetch only code while the authorized draft is created. No speculative writes.
+      for (const file of ['components/order/unified-order-workflow.tsx',
+        'app/order/draft/[submissionId]/registered-customer-file-upload.tsx',
+        'components/order/registered-draft-participation.tsx']) {
+        void clients[file]?.().catch(() => {})
+      }
+    }}>
       <Routes>
         {workspaceRoutes.size > 0 && <Route element={<CustomerWorkspace />}>
           {paths.filter((p) => workspaceRoutes.has(p))

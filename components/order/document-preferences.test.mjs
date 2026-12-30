@@ -8,20 +8,31 @@ import {fixture,fixtureLoader,renderDraft,id} from './unified-order-fixtures.mjs
 const names={bw_print:'BwPrint',colored_print:'ColoredPrint',book_binding:'BookBinding'}
 for(const role of ['registered','guest'])for(const service of Object.keys(names)) {
  test(`${role} ${service}: preferences save while analysis is processing, without treating other failures as success`,async()=>{
-  for(const pending of [true,false]){
-   const data=fixture(service,'processing'),{load,calls}=fixtureLoader(data,{rpc:name=>name.startsWith('set_')?{data:data.configuration,error:null}:name.startsWith('calculate_')?{data:null,error:{code:pending?'55000':'57014',message:pending?`SwiftPress ${service==='bw_print'?'B&W':service==='colored_print'?'Colored':'Book Binding'} analysis is incomplete`:'Temporary failure'}}:undefined})
+  for(const combined of role==='registered'?[true,false]:[false])for(const pending of [true,false]){
+   const data=fixture(service,'processing'),{load,calls}=fixtureLoader(data,{rpc:name=>{
+    if(name==='save_and_quote_customer_document'){
+     if(!combined)return {data:null,error:{code:'PGRST202'}}
+     return {data:{configuration:data.configuration,pending,quote:null,pricing_error:pending?null:'57014'},error:null}
+    }
+    return name.startsWith('set_')?{data:data.configuration,error:null}:name.startsWith('calculate_')?{data:null,error:{code:pending?'55000':'57014',message:pending?`SwiftPress ${service==='bw_print'?'B&W':service==='colored_print'?'Colored':'Book Binding'} analysis is incomplete`:'Temporary failure'}}:undefined}})
    const path=role==='registered'?'app/order/draft/[submissionId]/configuration/actions.ts':'app/guest/order/draft/[submissionId]/configuration/actions.ts'
    const actions=load(path)
    let result
    if(role==='registered')result=await actions[`saveRegisteredCustomer${names[service]}Configuration`](id(1),{paper_size:'a4',paper_stock:null,quantity:'2',book_title_line_count:'1',book_name_count:'1',finishing_code:'none',folder_quantity:null,lamination_targets:[]})
    else{const input=new FormData();for(const[k,v]of Object.entries({paper_size:'a4',paper_stock:'',quantity:'2',book_title_line_count:'1',book_name_count:'1',finishing_code:'none'}))input.set(k,v);result=await actions[`saveGuest${names[service]}ConfigurationInline`](id(1),input)}
    assert.equal(result.status,pending?(role==='registered'?'success':'accepted'):(role==='registered'&&service==='book_binding'?'unavailable':'error'))
-   assert.equal(calls.filter(x=>x.startsWith('set_')).length,1)
+   assert.equal(calls.filter(x=>x.startsWith('set_')).length,combined?0:1)
+   assert.equal(calls.filter(x=>x==='save_and_quote_customer_document').length,role==='registered'?1:0)
   }
  })
  test(`${role} ${service}: pending analysis renders saved preferences, no Lamination, no amount and no payment`,async()=>{
   const data=fixture(service,'processing'),{html,calls}=await renderDraft(role,data)
-  assert.match(html,/>Save<\/button>/);assert.doesNotMatch(html,/<option[^>]*value="lamination"|Pages to laminate|Printable pages for Lamination/)
+  if(role==='registered'){
+    assert.match(html,/Print Preferences/)
+    assert.match(html,/Increase copies/)
+    assert.doesNotMatch(html,/>Save<\/button>/)
+  }else assert.match(html,/>Save<\/button>/)
+  assert.doesNotMatch(html,/<option[^>]*value="lamination"|Pages to laminate|Printable pages for Lamination/)
   assert.doesNotMatch(html,/Synthetic authoritative line/)
   assert.ok(calls.some(x=>x.endsWith('_preferences')));assert.ok(!calls.some(x=>x.includes('_cost_')))
  })

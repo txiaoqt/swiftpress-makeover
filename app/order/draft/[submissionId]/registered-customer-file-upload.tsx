@@ -1160,7 +1160,11 @@ export function RegisteredCustomerFileUpload({
               window.sessionStorage.removeItem(reconciliationAttemptKey)
             } catch {}
             setStatusMessage(completionMessage)
-            if (!alreadyRendered && !analysisNavigationStartedRef.current) { analysisNavigationStartedRef.current = true; router.refresh() }
+            if (!alreadyRendered && !analysisNavigationStartedRef.current) {
+              analysisNavigationStartedRef.current = true
+              if (router.refreshPage) void router.refreshPage()
+              else router.refresh()
+            }
             return false
           }
           const shouldRedirect =

@@ -62,6 +62,7 @@ export function observeRegisteredCustomerAnalysis(options: {
           // Count network time toward the interval. Keep a gap even on slow
           // connections and never start another request while one is pending.
           if (processing && activeReads <= 6) schedule(Math.max(150, 500 - (now() - started)))
+          else if (processing && activeReads <= 24) schedule(Math.max(250, 1_000 - (now() - started)))
           else schedule(activeReads <= 6 ? 1_500 : activeReads <= 10 ? 4_000 : 10_000)
         }
       }

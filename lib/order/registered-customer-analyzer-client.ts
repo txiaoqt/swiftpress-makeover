@@ -195,7 +195,7 @@ export async function checkRegisteredCustomerAnalyzerReadiness():
 
 export async function analyzeRegisteredCustomerFile(
   fileId: string,
-): Promise<{ available: boolean }> {
+): Promise<{ available: boolean; dispatched?: boolean }> {
   if (!canonicalUuidPattern.test(fileId)) {
     return { available: false }
   }
@@ -262,6 +262,7 @@ export async function analyzeRegisteredCustomerFile(
 
     return {
       available: accepted,
+      ...(accepted && response.status === 202 && body.analysis_id !== null ? { dispatched: true } : {}),
     }
   } catch {
     return {

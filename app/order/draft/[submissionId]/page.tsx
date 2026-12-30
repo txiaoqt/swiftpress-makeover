@@ -194,7 +194,22 @@ export default async function DraftUploadPage({
   }
   const validFiles = (context.photo_lifecycle_version === 1 || context.pending_removals.length === 0) && context.files.length > 0 && context.files.every(file => file.validation_status === 'valid')
   const args = { p_submission_id: submissionId }
-  const [branchResult, serviceResult, statusResult, documentPreferences, pricing] =
+  const sameFiles = (ids: string[]) => unifiedFileSetKey(ids.map(id => ({ id }))) === unifiedFileSetKey(context.files)
+  const statusRead = documentService && validFiles
+    ? readWithRecovery('get_registered_customer_file_analysis_status', () =>
+        supabase.rpc('get_registered_customer_file_analysis_status', args))
+    : Promise.resolve(null)
+  const analysisRead = statusRead.then(async result => {
+    const status = result && !result.error ? parseRegisteredCustomerAnalysisStatus(result.data) : null
+    const analyzed = !!status && status.submission_id === submissionId &&
+      sameFiles(status.files.map(file => file.file_id)) &&
+      status.files.every(file => file.analysis?.status === 'completed')
+    const details = analyzed && ['bw_print', 'colored_print'].includes(context.service_code)
+      ? await supabase.rpc(`get_registered_customer_${context.service_code}_analysis_results`, args)
+      : null
+    return { status, analyzed, details }
+  })
+  const [branchResult, serviceResult, documentPreferences, pricing, analysisState] =
     await Promise.all([
       supabase
         .from('public_active_branches')
@@ -209,10 +224,6 @@ export default async function DraftUploadPage({
         .eq('code', context.service_code)
         .eq('allows_registered_orders', true)
         .maybeSingle(),
-      documentService && validFiles
-        ? readWithRecovery('get_registered_customer_file_analysis_status', () =>
-            supabase.rpc('get_registered_customer_file_analysis_status', args))
-        : null,
       // Both protected projections depend only on the authorized draft.
       // Keep the file-set and configuration checks below before using either.
       documentService && validFiles
@@ -220,6 +231,7 @@ export default async function DraftUploadPage({
         : null,
       ['bw_print', 'colored_print'].includes(context.service_code)
         ? supabase.rpc('customer_finishing_prices') : null,
+      analysisRead,
     ])
 
   if (
@@ -251,9 +263,7 @@ export default async function DraftUploadPage({
   const branding = parsedPhotoConfiguration ? await getPublicShopBranding() : null
 
 
-  const status = statusResult && !statusResult.error ? parseRegisteredCustomerAnalysisStatus(statusResult.data) : null
-  const sameFiles = (ids: string[]) => unifiedFileSetKey(ids.map(id => ({ id }))) === unifiedFileSetKey(context.files)
-  const analyzed = !!status && status.submission_id === submissionId && sameFiles(status.files.map(file => file.file_id)) && status.files.every(file => file.analysis?.status === 'completed')
+  const { status, analyzed, details: documentAnalysis } = analysisState
   let ready = validFiles
   let deferredConfiguration = false
   let quotationUnavailable = false
@@ -263,13 +273,10 @@ export default async function DraftUploadPage({
   configurationRead: if (ready) {
     const code = context.service_code
     const configurationRpc = code === 'tarpaulin_printing' ? 'get_registered_customer_tarpaulin_configuration' : `get_registered_customer_${code}_configuration`
-    const [preferences, analysisResult] = await Promise.all([
-      code === 'photo_print' ? photoConfiguration! : documentPreferences ?? supabase.rpc(configurationRpc, args),
-      analyzed && (code === 'bw_print' || code === 'colored_print')
-        ? supabase.rpc(`get_registered_customer_${code}_analysis_results`, args)
-        : { data: null, error: null },
-    ])
-    let configurationResult = preferences
+    const analysisResult = analyzed && documentAnalysis ? documentAnalysis : { data: null, error: null }
+    let configurationResult = code === 'photo_print'
+      ? photoConfiguration!
+      : documentPreferences ?? await supabase.rpc(configurationRpc, args)
     if (documentService && ['PGRST202','42883'].includes(configurationResult.error?.code ?? '')) configurationResult = await supabase.rpc(configurationRpc, args)
     // A later protected read can observe an additional file before its AFA completes.
     if (documentService && isUnifiedAnalysisIncomplete(configurationResult.error)) {
@@ -301,7 +308,11 @@ export default async function DraftUploadPage({
       if (!catalog || catalog.submission_id !== submissionId) throw new Error('SwiftPress could not verify Tarpaulin preferences.')
       form = <TarpaulinConfigurationForm catalog={catalog} fileId={context.files[0]?.id ?? null} />
     }
-    if (documentService && !analyzed) break configurationRead
+    // A new document has no saved price inputs yet. Its automatic save will
+    // calculate and verify the first quote in the same database transaction.
+    if (documentService && (!analyzed || !(currentConfiguration as { paper_size?: string | null }).paper_size)) {
+      break configurationRead
+    }
     const previewResult = await supabase.rpc(code === 'tarpaulin_printing' ? 'get_registered_customer_tarpaulin_cost_preview' : `get_registered_customer_${code}_cost_preview`, args)
     if (documentService && isUnifiedAnalysisIncomplete(previewResult.error)) { deferredConfiguration = true; break configurationRead }
     if (!previewResult.error) {
@@ -356,7 +367,7 @@ export default async function DraftUploadPage({
         {context.service_code==='photo_print'&&validFiles&&parsedPhotoConfiguration?.selected_option_code&&!quote?<DocumentQuoteCompletion scope={JSON.stringify([submissionId,parsedPhotoConfiguration])} complete={completeRegisteredPhotoQuote.bind(null,submissionId)}/>:null}
           <UnifiedOrderWorkflow key={`${customerId}:${submissionId}:${context.service_code}`} revision={randomUUID()} hasSavedConfiguration={documentService ? !!(currentConfiguration as { paper_size?: string } | null)?.paper_size : !!quote} documentScope={documentService ? { role: 'registered', submissionId, service: context.service_code, context: quotationUnavailable ? undefined : documentContext, prices: pricing?.error ? undefined : pricing?.data } : undefined} photo={context.service_code === 'photo_print' ? unifiedPhotoAuthority(context.branch_id, parsedPhotoConfiguration!, ready ? quote as PhotoCostPreview | null : null) : undefined} tarpaulin={tarpaulinCatalog ? unifiedTarpaulinAuthority(context.branch_id, tarpaulinCatalog, quote as ReturnType<typeof parseTarpaulinCost>, context.files) : undefined}>
           <DocumentFileControls><RegisteredCustomerFileUpload customerId={customerId} key={`${customerId}:${documentService ? unifiedFileSetKey(context.files) : context.file_count}:${context.next_storage_object_name ?? 'full'}`} context={context} unified
-            initialCompletionConfirmed={context.service_code === 'bw_print' && analyzed && !!form && !deferredConfiguration && !quotationUnavailable}
+            initialCompletionConfirmed={analyzed && !!form && !deferredConfiguration && !quotationUnavailable}
             initialAnalysisState={status ? registeredCustomerAnalysisObservationState(status) : 'idle'} analysisFiles={status?.files} cardHeader={(                <div key="printing-branch" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-[18px] shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">

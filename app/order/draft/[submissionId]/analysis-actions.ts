@@ -168,18 +168,23 @@ export async function proceedToRegisteredCustomerAnalysis(
     }
   }
 
-  await Promise.all(initial.files.map(async file => {
+  const dispatched = await Promise.all(initial.files.map(async file => {
       if (
         file.analysis === null ||
         file.analysis.status === 'queued' ||
         file.analysis.status ===
           'processing'
       ) {
-        await analyzeRegisteredCustomerFile(
-          file.file_id,
-        )
+        return analyzeRegisteredCustomerFile(file.file_id)
       }
   }))
+
+  // The single-file path already verified the live draft and persisted its queue
+  // identity. A confirmed dispatch can return that snapshot to the scoped observer.
+  // Uncertain responses and multi-file dispatch still reconcile below.
+  if (firstDocumentId !== undefined && dispatched[0]?.dispatched) {
+    return { status: 'ready', admittedContext: uploadContext }
+  }
 
   const reconciled =
     await readResults(

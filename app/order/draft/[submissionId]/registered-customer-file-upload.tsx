@@ -1288,7 +1288,7 @@ export function RegisteredCustomerFileUpload({
 
             <label
               htmlFor="registered-customer-file"
-              className={`flex min-h-28 flex-wrap items-center gap-4 rounded-lg border-2 border-dashed px-5 py-5 outline-none transition sm:px-6 ${
+              className={`grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-3 rounded-lg border-2 border-dashed px-3 py-3 outline-none transition sm:flex sm:min-h-28 sm:flex-wrap sm:gap-4 sm:px-6 sm:py-5 ${
                 isDragging
                   ? 'border-[#315fdc] bg-[#e3e9ff]'
                   : 'border-[#b9c4e7] bg-[#edf0ff]'
@@ -1296,7 +1296,7 @@ export function RegisteredCustomerFileUpload({
             >
               <span
                 aria-hidden="true"
-                className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-[#c5d2ff] text-[#315fdc]"
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg sm:size-12 bg-[#c5d2ff] text-[#315fdc]"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -1312,7 +1312,8 @@ export function RegisteredCustomerFileUpload({
 
               <span className="min-w-0 text-left">
                 <span className="block text-base font-semibold text-[#19285f]">
-                  Choose files or drag them here
+                  <span className="sm:hidden">Add files</span>
+                  <span className="hidden sm:inline">Choose files or drag them here</span>
                 </span>
                 <span className="mt-1 block text-sm leading-5 text-slate-600">
                   {context.allowed_extensions
@@ -1321,7 +1322,7 @@ export function RegisteredCustomerFileUpload({
                   · Up to <strong>50 MB</strong> each
                 </span>
               </span>
-              <span className="inline-flex min-h-11 items-center rounded-lg border border-[#9ab0fc] bg-white px-4 text-sm font-bold text-[#315fdc] sm:ml-auto">Choose file</span>
+              <span className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-lg border border-[#9ab0fc] bg-white px-4 text-sm font-bold text-[#315fdc] sm:ml-auto">Choose file</span>
             </label>
           </div>
         ) : !removalBlocks ? (

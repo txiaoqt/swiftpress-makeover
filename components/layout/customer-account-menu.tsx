@@ -94,19 +94,20 @@ export function CustomerAccountMenu({
 
   return (
     <>
-      <div ref={menuContainerRef} className="sm:relative">
+      <div ref={menuContainerRef} className="customer-workspace-account sm:relative">
         <button
           ref={triggerRef}
           type="button"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
+          data-active={active}
           aria-controls="customer-account-menu"
           onClick={() => setMenuOpen((open) => !open)}
           className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#123f5b] ${active ? 'bg-white/10' : ''}`}
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
           Account
-          <svg aria-hidden="true" viewBox="0 0 20 20" className={`size-3.5 transition-transform ${menuOpen ? 'rotate-180' : ''}`} fill="currentColor"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd"/></svg>
+          <svg aria-hidden="true" viewBox="0 0 20 20" className={`customer-account-chevron size-3.5 transition-transform ${menuOpen ? 'rotate-180' : ''}`} fill="currentColor"><path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd"/></svg>
         </button>
 
         {menuOpen ? (

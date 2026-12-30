@@ -47,9 +47,9 @@ export function CustomerHeader({
   if (variant === 'order') {
     return (
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#123f5b]/95 text-white backdrop-blur-sm">
-        <div className="mx-auto flex w-full max-w-7xl items-center px-5 py-3 sm:px-8 lg:px-10">
+        <div className="mx-auto flex w-full max-w-7xl items-center px-4 py-2 sm:px-8 sm:py-3 lg:px-10">
           <div aria-label={shopName} className="flex w-fit items-center gap-2">
-            <span className="grid size-10 place-items-center rounded-md bg-white p-0.5">
+            <span className="grid size-9 place-items-center sm:size-10 rounded-md bg-white p-0.5">
               <Image
                 src="/branding/swiftpress-logo.png"
                 alt=""
@@ -58,7 +58,7 @@ export function CustomerHeader({
                 priority
               />
             </span>
-            <span className="min-w-0 break-words text-xl font-bold tracking-tight text-white">
+            <span className="min-w-0 break-words text-lg sm:text-xl font-bold tracking-tight text-white">
               {shopName}
             </span>
           </div>
@@ -69,9 +69,9 @@ export function CustomerHeader({
 
   if (variant === 'dashboard') {
     return (
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#123f5b]/95 text-white backdrop-blur-sm">
+      <header className="customer-workspace-header sticky top-0 z-40 border-b border-white/10 bg-[#123f5b]/95 text-white backdrop-blur-sm">
         <div className="px-5 sm:px-8">
-          <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="customer-workspace-toolbar mx-auto flex w-full max-w-7xl flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <Link prefetch={false}
               href="/dashboard"
               aria-label={`${shopName} home`}
@@ -93,7 +93,7 @@ export function CustomerHeader({
 
             <nav
               aria-label="Customer navigation"
-              className="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:justify-end"
+              className="customer-workspace-nav flex w-full flex-wrap items-center gap-1 sm:w-auto sm:justify-end"
             >
               <Link prefetch={false}
                 href="/order/new"
@@ -119,7 +119,7 @@ export function CustomerHeader({
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 6h16l-2 8H7L5 3H2"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>
                 Orders
               <LinkProgress /></Link>
-              {notificationProfileId && notifications ? <NotificationBell key={notificationProfileId} profileId={notificationProfileId} initial={notifications} /> : null}
+              {notificationProfileId && notifications ? <div className="customer-workspace-bell" key={notificationProfileId}><NotificationBell profileId={notificationProfileId} initial={notifications} /></div> : null}
               <CustomerAccountMenu shopName={shopName}
                 active={resolvedActiveItem === 'account'}
                 activeSubmissionId={activeSubmissionId}

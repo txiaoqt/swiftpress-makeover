@@ -217,7 +217,7 @@ export function ServiceSelectionForm({
           Available services
         </legend>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2">
           {services.map((service) => {
             const presentation =
               servicePresentation[service.code] ??
@@ -235,10 +235,10 @@ export function ServiceSelectionForm({
                 onClick={() => setSelected(service.code)}
                 disabled={pending}
                 aria-disabled={pending}
-                className={`group relative flex min-h-40 w-full flex-col items-start rounded-lg border border-slate-200 bg-white p-4 text-left shadow-sm outline-none transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 ${isTarpaulin ? 'sm:col-span-2 sm:min-h-32' : ''}`}
+                className={`group relative flex min-h-[5rem] w-full items-center gap-3 sm:min-h-40 sm:flex-col sm:items-start sm:gap-0 rounded-lg border border-slate-200 bg-white p-3 pr-9 text-left sm:p-4 shadow-sm outline-none transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 ${isTarpaulin ? 'sm:col-span-2 sm:min-h-32' : ''}`}
               >
                 <span
-                  className={`grid size-12 place-items-center rounded-lg ${presentation.iconClassName}`}
+                  className={`grid size-10 shrink-0 place-items-center sm:size-12 rounded-lg ${presentation.iconClassName}`}
                 >
                   <ServiceIcon
                     icon={presentation.icon}
@@ -247,19 +247,21 @@ export function ServiceSelectionForm({
 
                 <span
                   aria-hidden="true"
-                  className="absolute right-4 top-5 text-xl leading-none text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-[#19285f]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 sm:right-4 sm:top-5 sm:translate-y-0 text-xl leading-none text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-[#19285f]"
                 >
                   {pending && selected === service.code
                     ? <span className="block size-5 rounded-full border-2 border-blue-600 border-t-transparent motion-safe:animate-spin" />
                     : '›'}
                 </span>
 
-                <span className="mt-4 block text-xl font-bold leading-tight text-[#19285f]">
-                  {service.displayName}
-                </span>
+                <span className="min-w-0 sm:contents">
+                  <span className="block text-base font-bold sm:mt-4 sm:text-xl leading-tight text-[#19285f]">
+                    {service.displayName}
+                  </span>
 
-                <span className="mt-1.5 block text-sm leading-6 text-slate-600">
-                  {presentation.description}
+                  <span className="mt-1 block text-sm leading-snug sm:mt-1.5 sm:leading-6 text-slate-600">
+                    {presentation.description}
+                  </span>
                 </span>
               </button>
             )

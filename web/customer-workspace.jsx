@@ -35,7 +35,7 @@ export function CustomerWorkspace() {
     },
   })
 
-  return <>
+  return <div className="customer-workspace">
     {navigation.data ? (
       <CustomerHeader
         variant="dashboard"
@@ -43,7 +43,7 @@ export function CustomerWorkspace() {
         notificationProfileId={customerId}
         notifications={notifications.data ?? emptyNotifications}
       />
-    ) : <div aria-hidden="true" className="h-[68px] bg-[#123f5b]" />}
+    ) : <div aria-hidden="true" className="h-14 bg-[#123f5b] sm:h-[68px]" />}
     <Outlet />
-  </>
+  </div>
 }

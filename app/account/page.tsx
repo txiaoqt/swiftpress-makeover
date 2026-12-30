@@ -24,12 +24,12 @@ export default async function AccountPage() {
     <div className="font-inter">
       <CustomerHeader variant="dashboard" activeItem="account" />
 
-      <main className="min-h-screen bg-[#edf1ff] px-5 py-8 sm:px-8 sm:py-10">
+      <main className="min-h-screen bg-[#edf1ff] px-4 py-5 sm:px-8 sm:py-10">
         <div className="mx-auto w-full max-w-2xl">
           <section aria-labelledby="account-heading">
             <h1
               id="account-heading"
-              className="text-3xl font-bold tracking-tight text-[#1f306f] sm:text-4xl"
+              className="text-[1.75rem] font-bold tracking-tight text-[#1f306f] sm:text-4xl"
             >
               Account Settings
             </h1>
@@ -61,7 +61,7 @@ async function AccountDetails({ shopName, supabase }: {
       <section
         id="personal-details"
         aria-labelledby="personal-details-heading"
-        className="mt-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+        className="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
       >
         <h2
           id="personal-details-heading"
@@ -88,7 +88,7 @@ async function AccountDetails({ shopName, supabase }: {
 
       <section
         aria-labelledby="security-heading"
-        className="mt-4 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6"
+        className="mt-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6"
       >
         <div>
           <h2

@@ -19,10 +19,10 @@ export default async function OrdersPage() {
   return (
     <>
       <CustomerHeader variant="dashboard" />
-      <main className="min-h-screen bg-white px-5 pb-20 pt-10 sm:px-8 sm:pt-12">
+      <main className="min-h-screen bg-white px-4 pb-8 pt-5 sm:pb-20 sm:px-8 sm:pt-12">
         <div className="mx-auto max-w-6xl">
           <div>
-            <div><h1 className="text-4xl font-bold tracking-tight text-[#19285f] sm:text-5xl">Orders</h1><p className="mt-3 text-lg text-slate-700">Manage and track all your print orders.</p></div>
+            <div><h1 className="text-[1.75rem] max-sm:leading-tight font-bold tracking-tight text-[#19285f] sm:text-5xl">Orders</h1><p className="mt-2 text-base text-slate-700 sm:mt-3 sm:text-lg">Manage and track all your print orders.</p></div>
           </div>
 
           {process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer'

@@ -58,7 +58,7 @@ export default async function NewOrderPage() {
       <div className="font-inter">
         <CustomerHeader variant="dashboard" />
 
-        <main className="min-h-screen bg-[#edf1ff] px-5 py-8 sm:px-8 sm:py-10">
+        <main className="min-h-screen bg-[#edf1ff] px-4 py-5 sm:px-8 sm:py-10">
           <div className="mx-auto w-full max-w-xl">
             <section className="rounded-lg border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
               <h1 className="text-2xl font-bold tracking-tight text-[#19285f]">
@@ -93,7 +93,7 @@ export default async function NewOrderPage() {
     <div className="font-inter">
       <CustomerHeader variant="dashboard" />
 
-      <main className="min-h-screen bg-slate-50 px-5 py-8 sm:px-8 sm:py-10">
+      <main className="min-h-screen bg-slate-50 px-4 py-5 sm:px-8 sm:py-10">
         <div className="mx-auto w-full max-w-3xl">
           <section
             aria-labelledby="service-selection-heading"
@@ -109,12 +109,12 @@ export default async function NewOrderPage() {
 
             <h1
               id="service-selection-heading"
-              className="mt-4 text-center text-3xl font-bold tracking-tight text-[#1f306f] sm:text-4xl"
+              className="mt-2 text-left text-[1.75rem] max-sm:leading-tight sm:mt-4 sm:text-center font-bold tracking-tight text-[#1f306f] sm:text-4xl"
             >
               Choose a Service
             </h1>
 
-            <p className="mt-2 text-center text-base leading-7 text-slate-700 sm:text-lg">
+            <p className="mt-2 text-left text-base sm:text-center leading-7 text-slate-700 sm:text-lg">
               Select a printing service to get started
             </p>
 

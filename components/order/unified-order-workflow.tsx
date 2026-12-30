@@ -1,5 +1,6 @@
 'use client'
 
+import { formatPhp } from '../../lib/order/registered-customer-book-binding-cost'
 import { ItemizedLines } from './itemized-lines'
 import type { DocumentCostDisplay } from '../../lib/order/document-cost-display'
 import { FinishingSelection } from './finishing-selection'
@@ -360,7 +361,7 @@ export function UnifiedPendingPreferences({ service, staged, onStage, disabled =
   </UnifiedOrderSection>
 }
 
-export function UnifiedOrderCost({ children, payable, submissionId, service, action, documentContext }: { documentContext?: { branch: string; files: string }; children: ReactNode; payable: boolean; submissionId: string; service: RegisteredCustomerServiceCode; action?: ReactNode }) {
+export function UnifiedOrderCost({ children, mobileTotal, payable, submissionId, service, action, documentContext }: { mobileTotal?: number | null; documentContext?: { branch: string; files: string }; children: ReactNode; payable: boolean; submissionId: string; service: RegisteredCustomerServiceCode; action?: ReactNode }) {
   const workflow = useUnifiedOrder()
   const router = useRouter()
   const inFlight = useRef(false)
@@ -385,11 +386,49 @@ export function UnifiedOrderCost({ children, payable, submissionId, service, act
     } catch { setMessage('The lock result could not be confirmed. Refresh this draft before continuing.') }
     // An uncertain lock never re-enables editing or submits a second lock automatically.
   }
-  return <>
+  const breakdown = (
     <UnifiedOrderSection step={3} title="Itemized Cost" description="Review your order cost." status={<span className={'shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ' + (current ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{current ? 'Current quote' : preview && !preview.verified ? 'Verifying quote' : updatingCost && (payable || preview) ? 'Previous quote' : 'Cost pending'}</span>}>
       {preview ? <ItemizedLines quote={preview} pageCosts={preview.pageCosts} /> : current || (updatingCost && payable) ? children : <div role="status" className="py-5 text-sm text-slate-600"><table className="w-full text-left text-xs"><thead className="bg-[#c7d4ff] text-[11px] uppercase text-[#19285f]"><tr><th className="p-3">Description</th><th className="p-3 text-right">Quantity</th><th className="p-3 text-right">Amount</th></tr></thead><tbody><tr><td colSpan={3} className="border border-slate-200 p-4">Your order cost will appear here.</td></tr></tbody></table><div className="mt-6 flex justify-between border-t border-slate-200 pt-5 text-xl font-bold text-[#19285f]"><span>Total Amount</span><span>—</span></div></div>}
     </UnifiedOrderSection>
+  )
+  return <>
+    {mobileTotal === undefined ? breakdown : (
+      <MobileOrderSummary total={current ? preview?.total_amount ?? mobileTotal : null}>
+        {breakdown}
+      </MobileOrderSummary>
+    )}
     <div className="mx-auto mt-6 max-w-[540px]">{action ? <fieldset disabled={!current}>{action}</fieldset> : <button type="button" disabled={!current || !!action} onClick={() => void proceed()} className="min-h-[52px] w-full rounded-lg bg-[#4774f6] px-5 font-bold text-white focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Proceed to Payment</button>}{message || (!current && (payable || !!preview)) ? <p role="status" className="mt-2.5 text-center text-xs leading-5 text-slate-500">{message || (updatingCost ? 'Payment is paused until your latest preferences and price are verified.' : 'Save your changes to update the cost.')}</p> : null}</div>
     {locked && createPortal(<div className="fixed inset-0 z-50 grid place-items-center bg-white/90 p-5" role="status"><div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center"><p>{message}</p><button type="button" onClick={() => window.location.reload()} className="mt-4 min-h-11 rounded-lg border border-slate-300 px-4 font-semibold">Refresh order status</button></div></div>, document.body)}
   </>
+}
+
+
+function MobileOrderSummary({ total, children }: { total: number | null; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false)
+  const toggle = useRef<HTMLButtonElement>(null)
+  return (
+    <div className="order-summary contents"
+      onBlur={event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setExpanded(false)
+      }}
+      onKeyDown={event => {
+        if (expanded && event.key === 'Escape') {
+          setExpanded(false)
+          toggle.current?.focus()
+        }
+      }}>
+      <button type="button" ref={toggle} className="hidden" aria-expanded={expanded}
+        aria-controls="order-breakdown" onClick={() => setExpanded(open => !open)}>
+        <span className="text-left text-sm font-semibold">
+          Total Amount
+          <span className="block text-xs text-blue-700">{expanded ? 'Hide' : 'View'} breakdown</span>
+        </span>
+        <strong aria-live="polite" className="ml-auto">{total == null ? 'Pending' : formatPhp(total)}</strong>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d={expanded ? 'M4 7l6 6 6-6' : 'M4 13l6-6 6 6'} />
+        </svg>
+      </button>
+      <div id="order-breakdown" className="contents">{children}</div>
+    </div>
+  )
 }

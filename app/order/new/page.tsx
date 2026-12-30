@@ -44,7 +44,7 @@ export default async function NewOrderPage() {
     .eq('allows_registered_orders', true)
     .order('sort_order', { ascending: true })
     .order('code', { ascending: true })
-  const [, { data, error }] = await Promise.all([
+  const [{ customerId, branch }, { data, error }] = await Promise.all([
     requireRegisteredCustomerBranch(),
     catalog,
   ])
@@ -120,6 +120,8 @@ export default async function NewOrderPage() {
 
             {services.length > 0 ? (
               <ServiceSelectionForm
+                customerId={customerId}
+                branchId={branch.id}
                 services={services}
               />
             ) : (

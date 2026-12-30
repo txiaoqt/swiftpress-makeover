@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
+import { earlyUpload } from '@/web/early-upload.mjs'
 import { OrderSetupLoading } from '@/web/order-setup-loading'
 import {
   createRegisteredCustomerDraftAction,
@@ -13,6 +14,8 @@ type ServiceOption = {
 }
 
 type ServiceSelectionFormProps = {
+  customerId: string
+  branchId: string
   services: ServiceOption[]
 }
 
@@ -192,7 +195,7 @@ const initialState: ServiceSelectionActionState = {
 }
 
 export function ServiceSelectionForm({
-  services,
+  customerId, branchId, services,
 }: ServiceSelectionFormProps) {
   const [state, formAction, pending] =
     useActionState(
@@ -208,6 +211,10 @@ export function ServiceSelectionForm({
   if (pending) return <OrderSetupLoading />
   return (
     <form
+      onSubmitCapture={event => {
+        const button = (event.nativeEvent as SubmitEvent).submitter
+        if (button instanceof HTMLButtonElement) earlyUpload.begin(customerId, branchId, button.value)
+      }}
       action={formAction}
       className="mt-6"
       aria-describedby={errorId}

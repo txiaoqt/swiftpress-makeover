@@ -17,7 +17,8 @@ import AdminLoading from '@/components/layout/admin-loading'
 import { getPublicShopBranding } from '@/lib/public/shop-branding'
 import { customerWorkspaceRoutes } from '@/lib/presentation/customer-navigation'
 import { CustomerPageLoading } from './customer-page-loading'
-import { OrderSetupLoading } from './order-setup-loading'
+import { earlyUpload } from './early-upload.mjs'
+import { EarlyFileInput, OrderSetupLoading } from './order-setup-loading'
 
 const workspaceRoutes = process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer'
   ? new Set(customerWorkspaceRoutes) : new Set()
@@ -163,13 +164,19 @@ function Screen({ shell, pattern }) {
           </GuestLayout>
         )
       }
-      if (view.missing) return <main className='p-8'>Page not found.</main>
+      if (view.missing) {
+        if (!signal.aborted && earlyUpload.get()?.path === pathname) earlyUpload.clear()
+        return <main className='p-8'>Page not found.</main>
+      }
       if (!shell && matchPath('/order/draft/:submissionId', pathname)) {
         await prepareDraftComponents(view.tree, clients, components)
       }
       return unpack(view.tree)
     },
   }, cache)
+  useLayoutEffect(() => {
+    if (query.isError && earlyUpload.get()?.path === pathname) earlyUpload.clear()
+  }, [pathname, query.isError])
   if (query.isError) {
     return (
       <main className='p-8' role='alert'>
@@ -198,6 +205,7 @@ function App() {
   }, [location.pathname])
   useLayoutEffect(() => {
     router.navigate = navigate
+    if (earlyUpload.get()?.path !== location.pathname) earlyUpload.clear()
     if (!location.hash) window.scrollTo(0, 0)
   }, [location, navigate])
   function submit(e) {
@@ -233,10 +241,12 @@ function App() {
         ))}
         <Route path='*' element={<main>Page not found.</main>} />
       </Routes>
+      {workspaceRoutes.size > 0 && <EarlyFileInput />}
     </div>
   )
 }
 function clearPortalQueries() {
+  earlyUpload.clear()
   const portalQueries = { queryKey: [process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer' ? 'customer' : 'admin'] }
   void cache.cancelQueries(portalQueries)
   cache.removeQueries(portalQueries)

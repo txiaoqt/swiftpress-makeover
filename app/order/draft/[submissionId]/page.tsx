@@ -149,12 +149,10 @@ export default async function DraftUploadPage({
     notFound()
   }
 
-  const { data, error } = await supabase.rpc(
-    'get_registered_customer_upload_context',
-    {
-      p_submission_id: submissionId,
-    },
-  )
+  const [{ data, error }, branding] = await Promise.all([
+    supabase.rpc('get_registered_customer_upload_context', { p_submission_id: submissionId }),
+    getPublicShopBranding(),
+  ])
 
   if (error) {
     if (error.code === 'P0002') {
@@ -209,7 +207,8 @@ export default async function DraftUploadPage({
       : null
     return { status, analyzed, details }
   })
-  const [branchResult, serviceResult, documentPreferences, pricing, analysisState] =
+  const readPending = () => readPendingDocumentPreferences(supabase, 'registered_document_preferences', { p_submission_id: submissionId }, submissionId, context.service_code, context.branch_id)
+  const [branchResult, serviceResult, documentPreferences, pricing, analysisState, initialPending, photoConfiguration] =
     await Promise.all([
       supabase
         .from('public_active_branches')
@@ -232,6 +231,10 @@ export default async function DraftUploadPage({
       ['bw_print', 'colored_print'].includes(context.service_code)
         ? supabase.rpc('customer_finishing_prices') : null,
       analysisRead,
+      documentService && !validFiles ? readPending() : null,
+      context.service_code === 'photo_print'
+        ? readPhotoPreferences(supabase, 'registered', args)
+        : null,
     ])
 
   if (
@@ -251,16 +254,13 @@ export default async function DraftUploadPage({
     )
   }
 
-  const photoConfiguration = context.service_code === 'photo_print'
-    ? await readPhotoPreferences(supabase, 'registered', { p_submission_id: submissionId })
-    : null
   const parsedPhotoConfiguration = photoConfiguration && !photoConfiguration.error
     ? parsePhotoConfiguration(photoConfiguration.data)
     : null
   if (context.service_code === 'photo_print' && !parsedPhotoConfiguration) {
     throw new Error('SwiftPress could not load the Photo Print configuration.')
   }
-  const branding = parsedPhotoConfiguration ? await getPublicShopBranding() : null
+
 
 
   const { status, analyzed, details: documentAnalysis } = analysisState
@@ -349,7 +349,9 @@ export default async function DraftUploadPage({
   if (quotationUnavailable) quote = null
   const tarpaulinCatalog = context.service_code === 'tarpaulin_printing' && ready ? parseTarpaulinCatalog(currentConfiguration) : null
 
-  const pendingPreferences = !form && documentService ? await readPendingDocumentPreferences(supabase, 'registered_document_preferences', { p_submission_id: submissionId }, submissionId, context.service_code, context.branch_id) : null
+  const pendingPreferences = !form && documentService
+    ? (validFiles ? await readPending() : initialPending)
+    : null
   const finishingAvailability = !pendingPreferences && !form && ['bw_print','colored_print'].includes(context.service_code)
     ? await readDocumentFinishingOptions(supabase, 'get_registered_customer_document_finishing_options', { p_submission_id: submissionId }, submissionId, context.service_code, context.branch_id) : null
   return <div className="font-inter">

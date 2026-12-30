@@ -480,6 +480,12 @@ export function RegisteredCustomerFileUpload({
     return 'unresolved'
   }
 
+  // Always hand off to the latest verified context and normal preflight checks.
+  useEffect(() => router?.earlyUpload?.receive(
+    customerId, context, canChooseFile && !operationInFlightRef.current,
+    (file: File) => { void processFile(file) },
+  ), [router, customerId, context, canChooseFile, processFile])
+
   async function processFile(file: File) {
     if (
       !canChooseFile ||

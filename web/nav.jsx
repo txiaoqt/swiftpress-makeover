@@ -1,6 +1,7 @@
 import { useLocation, useSearchParams as useParams } from 'react-router-dom'
 import { QueryClient } from '@tanstack/react-query'
 import loaders from 'virtual:actions'
+import { earlyUpload } from './early-upload.mjs'
 let scheduled = false
 /** @param {string} path @param {'page'|'layout'} [scope] */
 export function revalidatePath(path, scope) {
@@ -23,6 +24,7 @@ export const cache = new QueryClient({
   },
 })
 export const router = {
+  earlyUpload,
   refresh: () => {
     cache.removeQueries({ queryKey: ['admin', 'tab'], type: 'inactive' })
     return cache.invalidateQueries()
@@ -74,21 +76,25 @@ export async function request(path, headers, body, signal) {
 export function action(name) {
   if (Object.hasOwn(loaders, name)) {
     return async (...args) => {
-      const run = await loaders[name]()
+      const attempt = name === 'createRegisteredCustomerDraftAction' && earlyUpload.get()
       try {
+        const run = await loaders[name]()
         return await run(...args)
       } catch (error) {
         if (!(error instanceof Navigation) || !error.url) throw error
         if (name === 'createRegisteredCustomerDraftAction' &&
             /^\/order\/draft\/[a-f0-9-]{36}$/i.test(error.url)) {
           const shopName = cache.getQueryData(['customer', 'workspace-navigation'])?.shopName
-          if (location.pathname === '/order/new') {
+          if (location.pathname === '/order/new' && (!attempt || earlyUpload.bind(attempt.token, error.url))) {
             router.navigate(error.url, { replace: true, state: { shopName } })
           }
           return args[0]
         }
         location.replace(error.url)
         return new Promise(() => {})
+      } finally {
+        if (attempt && earlyUpload.get()?.token === attempt.token &&
+            earlyUpload.get()?.path === '/order/new') earlyUpload.clear()
       }
     }
   }

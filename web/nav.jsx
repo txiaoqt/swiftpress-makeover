@@ -1,6 +1,9 @@
 import { useLocation, useSearchParams as useParams } from 'react-router-dom'
 import { QueryClient } from '@tanstack/react-query'
 import loaders from 'virtual:actions'
+import { draftTransport } from './draft-region.mjs'
+
+const send = draftTransport(process.env.NEXT_PUBLIC_SUPABASE_URL, (path, options) => fetch(path, options))
 let scheduled = false
 /** @param {string} path @param {'page'|'layout'} [scope] */
 export function revalidatePath(path, scope) {
@@ -53,13 +56,13 @@ export function rethrowNavigation(error) {
   if (error instanceof Navigation || error?.name === 'AbortError') throw error
 }
 export async function request(path, headers, body, signal) {
-  const res = await fetch(path, {
+  const res = await send(path, {
     method: 'POST',
     headers: { 'X-SwiftPress': '1', ...headers },
     body,
     signal,
     redirect: 'error',
-  })
+  }, location.pathname)
   if (!res.ok) throw Error('SwiftPress could not complete this request.')
   const result = await res.json()
   signal?.throwIfAborted()

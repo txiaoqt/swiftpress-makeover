@@ -193,6 +193,17 @@ function App() {
   const location = useLocation()
   const navigate = useNavigate()
   useLayoutEffect(() => {
+    if (location.pathname === '/order/new' && process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer') {
+      // Only import UI code. A draft is created exclusively on service selection.
+      for (const file of [
+        'components/order/unified-order-workflow.tsx',
+        'app/order/draft/[submissionId]/registered-customer-file-upload.tsx',
+        'components/order/registered-draft-participation.tsx',
+        'components/order/active-order-exit.tsx',
+        'components/order/pending-document-preferences.tsx',
+        'app/order/draft/[submissionId]/photo-print-setup.tsx',
+      ]) void clients[file]?.().catch(() => {})
+    }
     if (location.pathname === '/login' && process.env.NEXT_PUBLIC_SWIFTPRESS_PORTAL === 'customer') {
       void direct['/branch-selection']?.().catch(() => {})
     }
@@ -212,15 +223,7 @@ function App() {
     navigate(url.pathname + url.search)
   }
   return (
-    <div className='contents' onSubmit={submit} onSubmitCapture={() => {
-      if (location.pathname !== '/order/new') return
-      // Fetch only code while the authorized draft is created. No speculative writes.
-      for (const file of ['components/order/unified-order-workflow.tsx',
-        'app/order/draft/[submissionId]/registered-customer-file-upload.tsx',
-        'components/order/registered-draft-participation.tsx']) {
-        void clients[file]?.().catch(() => {})
-      }
-    }}>
+    <div className='contents' onSubmit={submit}>
       <Routes>
         {workspaceRoutes.size > 0 && <Route element={<CustomerWorkspace />}>
           {paths.filter((p) => workspaceRoutes.has(p))

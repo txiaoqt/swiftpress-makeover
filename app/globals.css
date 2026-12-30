@@ -766,3 +766,111 @@ details[open] > summary.order-disclosure::after {
     text-align: center;
   }
 }
+
+/* One mobile card for both staged and verified document preferences. */
+@media screen and (max-width: 639px) {
+  .customer-order-setup section:has(> header):has(:is(#unified-staged-copies, #bw-copies, #book-binding-quantity)) {
+    & > header {
+      align-items: center;
+      padding-bottom: .875rem;
+      border-bottom: 1px solid #e6ebf3;
+    }
+    & > header p { display: none; }
+    & > fieldset.grid, & form > section {
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+    & fieldset.grid { gap: .875rem; }
+    & :is(legend, label).font-semibold { color: #19285f; }
+    & fieldset:has(> legend) > .grid:has([aria-pressed], [name="paper_size"]),
+    & select.order-select { margin-top: .5rem; }
+    & fieldset:has(> legend) > .grid:has([name="paper_size"]),
+    & fieldset.grid > fieldset:first-of-type > .grid:has(> button[aria-pressed]) {
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      grid-template-columns: none;
+      padding: .25rem;
+      gap: .25rem;
+      background: #eef2fa;
+      border-radius: .875rem;
+      & > button, & > label > span {
+        border: 0;
+        border-radius: .625rem;
+        padding-inline: .125rem;
+        min-height: 44px;
+        font-size: .875rem;
+        font-weight: 600;
+      }
+      & > button[aria-pressed="false"], & input:not(:checked) + span {
+        background: transparent;
+        color: #40516c;
+      }
+      & > button[aria-pressed="true"], & input:checked + span {
+        background: #315fdc;
+        color: white;
+        box-shadow: 0 2px 4px #18378f29;
+      }
+    }
+    & div:has(> div > input[name="folder_quantity"]),
+    & div:has(> label:is([for="unified-staged-copies"], [for="bw-copies"], [for="book-binding-quantity"])) {
+      display: grid;
+      grid-template-columns: 1fr min(62%, 11rem);
+      align-items: center;
+      gap: .375rem;
+      padding-block: .125rem .875rem;
+      border-bottom: 1px solid #e6ebf3;
+      & > div:has(input) {
+        min-width: 0;
+        margin: 0;
+        align-items: center;
+        background: #f1f5fc;
+        border-radius: .75rem;
+        padding: .125rem;
+        & button {
+          width: 44px;
+          height: 44px;
+          border: none;
+          background: transparent;
+          color: #2455cd;
+          font-size: 1.25rem;
+          font-weight: 600;
+        }
+        & button:disabled { opacity: .35; }
+        & input {
+          min-height: 44px;
+          padding-inline: .125rem;
+          border: 1px solid #dbe3f3;
+          border-radius: .625rem;
+          font-size: 1rem;
+          font-weight: 600;
+          color: #19285f;
+        }
+      }
+      & > p { grid-column: 1 / -1; }
+      & input[type="number"] { appearance: textfield; }
+      & input::-webkit-inner-spin-button { appearance: none; }
+    }
+    & div:has(> div > input[name="folder_quantity"]) {
+      padding: 0;
+      background: transparent;
+      border: 0;
+      & > fieldset { grid-column: 1 / -1; }
+      & > label { margin: 0; }
+    }
+    & .finishing-picker::picker-icon {
+      content: "";
+      width: .5rem;
+      height: .5rem;
+      border: solid #475569;
+      border-width: 0 1.5px 1.5px 0;
+      transform: translateY(-2px) rotate(45deg);
+    }
+    & select.order-select { min-height: 46px; border-radius: .625rem; }
+    & p[role="status"].text-slate-600:not(:empty) {
+      color: #52617a;
+      font-size: .8125rem;
+      text-align: center;
+    }
+  }
+}

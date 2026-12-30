@@ -874,3 +874,55 @@ details[open] > summary.order-disclosure::after {
     }
   }
 }
+
+@media (width < 640px) {
+  .customer-order-setup .printing-branch {
+    overflow-wrap: anywhere;
+    align-items: center;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .customer-order-setup .printing-branch > div:first-child { min-width: 0; }
+  .customer-order-setup .printing-branch > div:first-child > p:first-child { font-size: .65rem; letter-spacing: .1em; }
+  .customer-order-setup .printing-branch h2 { line-height: 1.25; }
+  .customer-order-setup .printing-branch > div:first-child > p:last-child { font-size: .8125rem; }
+  .customer-order-setup .printing-branch > div:last-child { flex-shrink: 0; }
+  .customer-order-setup .printing-branch:not(:has(a)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .125rem .375rem;
+  }
+  .customer-order-setup .printing-branch:not(:has(a)) > div:first-child { display: contents; }
+  .customer-order-setup .printing-branch:not(:has(a)) > div:last-child { grid-area: 1 / 2; }
+  .customer-order-setup .printing-branch:not(:has(a)) > div:first-child > :is(h2, p:last-child) { grid-column: 1 / -1; margin-top: 0; }
+  .customer-order-setup .printing-branch > div:last-child > div {
+    align-items: center;
+    gap: .25rem;
+    background: #edf3ff;
+    padding: .375rem .5rem;
+    border-radius: 2rem;
+  }
+  .customer-order-setup .printing-branch span[aria-hidden] { width: .875rem; height: .875rem; background: transparent; }
+  .customer-order-setup .printing-branch div:last-child > div > div > p:first-child { font-size: .75rem; color: #224ba9; }
+  .customer-order-setup .printing-branch div:last-child > div > div > p:last-child {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .customer-order-setup section[aria-labelledby="file-upload-heading"] > div:first-child > p {
+    font-size: .75rem; color: #475a78; background: #f1f5fa; border-radius: 1rem; padding: .25rem .625rem;
+  }
+  .customer-order-setup label[for="registered-customer-file"] {
+    border-width: 1px; border-radius: .75rem; gap: .625rem; border-color: #8ca9fb;
+  }
+  .customer-order-setup label[for="registered-customer-file"] > span:first-child { background: #315fdc; color: white; border-radius: .625rem; }
+  .customer-order-setup label[for="registered-customer-file"] .text-base { color: #224cb8; font-size: .9375rem; }
+  .customer-order-setup label[for="registered-customer-file"] .mt-1 { margin-top: .125rem; font-size: .8125rem; text-wrap: balance; }
+  .customer-order-setup section[aria-labelledby="current-files-heading"] ol { margin-top: .75rem; }
+  .customer-order-setup section[aria-labelledby="current-files-heading"] ol li {
+    padding: .75rem .75rem .25rem; gap: .25rem; background: white; border-radius: .75rem;
+  }
+  .customer-order-setup section[aria-labelledby="current-files-heading"] ol li p:first-child { overflow-wrap: anywhere; color: #19285f; }
+  .customer-order-setup section[aria-labelledby="current-files-heading"] ol li p:nth-child(2) { font-size: .8125rem; }
+  .customer-order-setup section[aria-labelledby="current-files-heading"] ol li > div:last-child { justify-content: space-between; gap: .25rem; }
+  .customer-order-setup section[aria-labelledby="current-files-heading"] ol li span.rounded-full { font-size: .75rem; padding: .1875rem .625rem; }
+  .customer-order-setup section[aria-labelledby="current-files-heading"] ol li button { padding-inline: .5rem; font-size: .8125rem; }
+}

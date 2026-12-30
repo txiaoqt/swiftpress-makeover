@@ -24,7 +24,7 @@ export function useDocumentAutosave(enabled: boolean, key: string, dirty: boolea
         if (callback.current) callback.current()
         else form.current?.requestSubmit()
       }
-    }, 300)
+    }, 140)
     return () => clearTimeout(timer)
   }, [enabled, dirty, busy, key])
 

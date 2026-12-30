@@ -46,7 +46,9 @@ export function PendingDocumentPreferences({ actor, id, service, contract, finis
         if (!result.ok) { if (autosave.isLatest()) setMessage(result.message); return }
         setAck({ source: contract!.revision, value: result.value })
         if (!autosave.isLatest()) return
-        if (onSaved) onSaved(); else workflow?.saved()
+        if (onSaved) onSaved()
+        else if (automatic && workflow?.acknowledgePending) workflow.acknowledgePending()
+        else workflow?.saved()
       } catch { if (mounted.current && autosave.isLatest()) setMessage('Print preferences could not be saved. Your selections are retained; try again.') }
       finally { flight.current = false; if (automatic) workflow?.finish() }
     })
@@ -55,7 +57,7 @@ export function PendingDocumentPreferences({ actor, id, service, contract, finis
     finishingAvailability={baseline?.finishing_availability ?? finishingAvailability}
     footer={<div className="sm:col-span-2">{feedback}{message && <p role="alert" className="mb-3 text-sm text-red-800">{message}</p>}
       {automatic && <p role="status" className="text-sm text-slate-600">
-        {pending ? 'Saving preferences...' : !needsSave && baseline?.preferences.paperSize ? 'Preferences saved' : 'Changes save automatically.'}
+        {pending || (automatic && needsSave && !stockIssue && !message && validPreferenceSelection(service, preferences)) ? 'Saving preferences…' : !needsSave && baseline?.preferences.paperSize ? 'Preferences saved' : 'Changes save automatically.'}
       </p>}
       {(!automatic || (message && !pending && !stockIssue)) && <button type="button" onClick={save} disabled={!!stockIssue || !baseline || pending || disabled || workflow?.preferencesReady === false || !needsSave || !validPreferenceSelection(service, preferences)}
         className="min-h-11 w-full rounded-lg border border-[#4774f6] bg-white px-5 font-semibold text-[#315fdc] focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40 sm:w-1/2">{pending ? 'Saving…' : automatic ? 'Retry' : 'Save'}</button>}</div>} />

@@ -49,7 +49,12 @@ import {
   recoverRegisteredCustomerAnalysis,
 } from './analysis-actions'
 
+import { completeDocumentDisplay } from '../../../../lib/order/complete-document-display'
+import type { DocumentCostDisplay } from '../../../../lib/order/document-cost-display'
+
 type RegisteredCustomerFileUploadProps = {
+  onRemoval?: (id: string | null) => void
+  beginPricing?: () => (quote?: DocumentCostDisplay) => void
   customerId: string
   context: RegisteredCustomerUploadContext
   unified?: boolean
@@ -116,6 +121,8 @@ function wait(milliseconds: number) {
 export function RegisteredCustomerFileUpload({
   customerId,
   context: renderedContext,
+  beginPricing,
+  onRemoval,
   unified = false,
   initialAnalysisState = 'idle',
   initialCompletionConfirmed = false,
@@ -125,6 +132,9 @@ export function RegisteredCustomerFileUpload({
   cancelAction,
 }: RegisteredCustomerFileUploadProps) {
   const router = useRouter()
+  const pricingCallback = useRef(beginPricing)
+  useEffect(() => { pricingCallback.current = beginPricing }, [beginPricing])
+  const [pricingFiles, setPricingFiles] = useState<string | null>(null)
   // Bridge the empty draft only until the keyed page refresh arrives. Use
   // the server-verified file set so the normal status observer can start now.
   const [handoff, setHandoff] = useState<{
@@ -191,7 +201,18 @@ export function RegisteredCustomerFileUpload({
   const [statusMessage, setStatusMessage] = useState(initialCompletionConfirmed ? completionMessage : '')
   // Photo only: show selected file while upload/validation is still in-flight;
   // do not pretend the file is already registered or valid.
-  const [photoPendingName, setPhotoPendingName] = useState<string | null>(null)
+  const [incoming, setIncoming] = useState<{ name: string; size: number; id?: string } | null>(null)
+  const [removedId, setRemovedId] = useState<string | null>(null)
+  // A confirmed deletion must not reappear while the old page is still mounted.
+  const visibleFiles = context.files.filter(file => file.id !== removedId)
+  const waitingForRemoval = removedId !== null && visibleFiles.length !== context.files.length
+  const pendingFile = incoming && !context.files.some(file => file.id === incoming.id) &&
+    (incoming.id || ['uploading', 'registering', 'validating'].includes(operationState)) ? incoming : null
+  useEffect(() => {
+    if (operationState === 'idle' && !waitingForRemoval) onRemoval?.(null)
+    if (incoming && context.files.some(file => file.id === incoming.id)) setIncoming(null)
+  }, [context.files, incoming, operationState, waitingForRemoval, onRemoval])
+  useEffect(() => () => onRemoval?.(null), [onRemoval])
   const [isDragging, setIsDragging] =
     useState(false)
   const [isProceeding, setIsProceeding] =
@@ -262,7 +283,7 @@ export function RegisteredCustomerFileUpload({
   const photoLifecycle = context.photo_lifecycle_version === 1
   const removalBlocks = !photoLifecycle && context.pending_removals.length > 0
   const canChooseFile =
-    context.can_upload_more &&
+    context.can_upload_more && !waitingForRemoval && !pendingFile &&
     !uploadRecoveryPending && (uploadRecoveryKey === null || failedUploadRecovery !== uploadRecoveryKey) &&
     !removalBlocks &&
     operationState === 'idle' &&
@@ -299,6 +320,9 @@ export function RegisteredCustomerFileUpload({
   const validateRegisteredFile =
     useCallback(
       async (fileId: string, newlyRegistered = false) => {
+        if (!context.files.some(file => file.id === fileId)) {
+          setIncoming(previous => previous ? { ...previous, id: fileId } : null)
+        }
         validationAttemptsRef.current.add(
           fileId,
         )
@@ -528,7 +552,7 @@ export function RegisteredCustomerFileUpload({
     }
 
     const supabase = createClient()
-    if (context.service_code === 'photo_print') setPhotoPendingName(file.name)
+    setIncoming({ name: file.name, size: file.size })
     setOperationState('uploading')
 
     if (exclusiveWritesEnabled) {
@@ -732,20 +756,38 @@ export function RegisteredCustomerFileUpload({
     operationInFlightRef.current = true
     if (photoLifecycle) notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'pending' })
     setOperationState('removing')
+    setStatusMessage('')
+    onRemoval?.(fileId)
     setErrorMessage('')
     removalDialogRef.current?.close()
     try {
       const result = await removeRegisteredCustomerDraftFile(context.submission_id, fileId)
       if (result.status === 'removed' || result.status === 'already_removed') {
-        setStatusMessage('File removed. You can upload another file.')
+        setRemovedId(fileId)
+        setHandoff(null)
+        setIncoming(null)
+        setStatusMessage('File removed.')
+        const remaining = context.files.filter(file => file.id !== fileId)
+        // Removal invalidates the persisted quote even when all remaining
+        // analyses are complete. Price that exact set before reading the page.
+        if (initialCompletionConfirmed && remaining.length && remaining.length < context.files.length &&
+            pricingCallback.current && isUnifiedDocumentService(context.service_code)) {
+          const scope = analysisScope.current
+          const publish = pricingCallback.current()
+          const quote = await completeDocumentDisplay(customerId, context.submission_id, context.service_code,
+            context.branch_id, unifiedFileSetKey(remaining)).catch(() => undefined)
+          if (scope.active && scope === analysisScope.current && quote) publish(quote)
+        }
         setOperationState('idle')
       } else {
+        onRemoval?.(null)
         setOperationState(result.status === 'retryable' ? 'halted' : 'idle')
         showError(result.status === 'protected'
           ? 'This file can no longer be removed because the order has already moved to the next step.'
           : 'Removal could not be completed yet. Retry removal before uploading a replacement.')
       }
     } catch {
+      onRemoval?.(null)
       setOperationState('halted')
       showError('Removal could not be completed yet. Retry removal before uploading a replacement.')
     } finally {
@@ -753,7 +795,10 @@ export function RegisteredCustomerFileUpload({
       if (photoLifecycle) notifyPhotoFileChange({ submissionId: context.submission_id, phase: 'changed' })
       setSelectedRemovalId(null)
       // The unified Photo coordinator serializes the changed event's refresh.
-      if (!photoLifecycle || !unified) router.refresh()
+      if (!photoLifecycle || !unified) {
+        if (onRemoval && router.refreshPage) void router.refreshPage()
+        else router.refresh()
+      }
     }
   }
 
@@ -1167,8 +1212,19 @@ export function RegisteredCustomerFileUpload({
             setStatusMessage(completionMessage)
             if (!alreadyRendered && !analysisNavigationStartedRef.current) {
               analysisNavigationStartedRef.current = true
-              if (router.refreshPage) void router.refreshPage()
-              else router.refresh()
+              const refresh = () => router.refreshPage ? router.refreshPage() : router.refresh()
+              if (pricingCallback.current && isUnifiedDocumentService(context.service_code)) {
+                const scope = analysisScope.current
+                const publish = pricingCallback.current()
+                setPricingFiles(analysisFileSet)
+                void completeDocumentDisplay(customerId, context.submission_id, context.service_code,
+                  context.branch_id, analysisFileSet).catch(() => undefined).then(quote => {
+                  if (!scope.active || scope !== analysisScope.current) return
+                  if (!operationInFlightRef.current) publish(quote)
+                  setPricingFiles(null)
+                  void refresh()
+                })
+              } else void refresh()
             }
             return false
           }
@@ -1250,7 +1306,7 @@ export function RegisteredCustomerFileUpload({
           </div>
 
           <p className="text-sm font-semibold text-slate-700">
-            {context.file_count} of{' '}
+            {visibleFiles.length + (pendingFile ? 1 : 0)} of{' '}
             {context.maximum_files}{' '}
             file
             {context.maximum_files === 1
@@ -1312,7 +1368,7 @@ export function RegisteredCustomerFileUpload({
 
               <span className="min-w-0 text-left">
                 <span className="block text-base font-semibold text-[#19285f]">
-                  <span className="sm:hidden">Add files</span>
+                  <span className="sm:hidden">Choose file</span>
                   <span className="hidden sm:inline">Choose files or drag them here</span>
                 </span>
                 <span className="mt-1 block text-sm leading-5 text-slate-600">
@@ -1322,7 +1378,7 @@ export function RegisteredCustomerFileUpload({
                   · Up to <strong>50 MB</strong> each
                 </span>
               </span>
-              <span className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-lg border border-[#9ab0fc] bg-white px-4 text-sm font-bold text-[#315fdc] sm:ml-auto">Choose file</span>
+              <span className="col-span-2 hidden sm:inline-flex min-h-11 items-center justify-center rounded-lg border border-[#9ab0fc] bg-white px-4 text-sm font-bold text-[#315fdc] sm:ml-auto">Choose file</span>
             </label>
           </div>
         ) : !removalBlocks ? (
@@ -1362,7 +1418,7 @@ export function RegisteredCustomerFileUpload({
           {analysisObservationState === 'queued' || analysisObservationState === 'processing' ?
             <OrderProcessingStatus className="mt-4" indicator="spinner" label={analysisObservationState === 'queued' ? 'Starting analysis' : 'Analysis in progress'} /> :
             statusMessage || statusLabels[operationState] ?
-            <OrderProcessingStatus className="mt-4" indicator={isProceeding || (operationState !== 'idle' && operationState !== 'halted') ? 'dots' : 'none'} label={statusMessage || statusLabels[operationState] || ''} /> : null}
+            <OrderProcessingStatus className={pendingFile && !cancelUploadRequested && ['uploading', 'registering', 'validating'].includes(operationState) ? "sr-only" : statusMessage === completionMessage ? "mt-4 max-sm:sr-only" : "mt-4"} indicator={isProceeding || (operationState !== 'idle' && operationState !== 'halted') ? 'dots' : 'none'} label={statusMessage || statusLabels[operationState] || ''} /> : null}
           {unified && recoveryExhausted && <p role="status" className="mt-2 text-xs text-orange-700">Analysis is taking longer than expected. Refresh to check its status or contact staff.</p>}
         </div>
 
@@ -1381,26 +1437,26 @@ export function RegisteredCustomerFileUpload({
 
       <section
         aria-labelledby="current-files-heading"
-        className="mt-6 border-t border-slate-200 pt-5"
+        className="mt-6 border-t border-slate-200 pt-5 max-sm:mt-0 max-sm:border-0 max-sm:pt-0"
       >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2
               id="current-files-heading"
-              className="text-xl font-bold text-[#19285f]"
+              className="max-sm:sr-only text-xl font-bold text-[#19285f]"
             >
               Current files
             </h2>
 
-            <p className="mt-1 text-sm leading-6 text-slate-600">
+            <p className="max-sm:sr-only mt-1 text-sm leading-6 text-slate-600">
               Files are validated automatically.
             </p>
           </div>
         </div>
 
-        {context.files.length > 0 ? (
+        {visibleFiles.length || pendingFile ? (
           <ol className="mt-4 space-y-3">
-            {context.files.map(
+            {visibleFiles.map(
               (file) => (
                 <li
                   key={file.id}
@@ -1447,30 +1503,45 @@ export function RegisteredCustomerFileUpload({
                     }`}
                   >
                     {
-                      file.validation_status === 'pending' && operationState === 'halted'
+                      pricingFiles === analysisFileSet && file.validation_status === 'valid' &&
+                        !analysisFiles.some(item => item.file_id === file.id && item.analysis?.status === 'completed')
+                        ? 'Pricing…'
+                        : file.validation_status === 'pending' && operationState === 'halted'
                         ? 'Validation pending'
                         : unified && !(analysisObservationState === 'completed' && analysisObservedFileSetRef.current === analysisFileSet) &&
-                          ['queued', 'processing'].includes(analysisFiles.find(result => result.file_id === file.id)?.analysis?.status ?? '') ? 'Analyzing…' : validationLabels[file.validation_status]
+                          (['queued', 'processing'].includes(analysisFiles.find(result => result.file_id === file.id)?.analysis?.status ?? '') ||
+                            (handoff?.draft === context && file.validation_status === 'valid' && analysisObservationState !== 'failed'))
+                          ? 'Analyzing…' : validationLabels[file.validation_status]
                     }
                   </span>
-                  <button type="button" disabled={isBusy || isProceeding}
+                  <button type="button" disabled={isBusy || isProceeding || waitingForRemoval}
                     onClick={() => {
                       setSelectedRemovalId(file.id)
                       removalDialogRef.current?.showModal()
                     }}
                     className="min-h-11 rounded-lg px-4 text-sm font-semibold text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50">
-                    Remove
+                    {operationState === 'removing' && file.id === selectedRemovalId ? 'Removing…' : 'Remove'}
                   </button>
                   </div>
                 </li>
               ),
             )}
+            {pendingFile && (
+              <li key="incoming" className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-slate-950">{pendingFile.name}</p>
+                  <p className="mt-1 text-sm text-slate-600">{formatBytes(pendingFile.size)}</p>
+                </div>
+                <div className="flex min-h-11 items-center">
+                  <span role="status" className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-800">
+                    {cancelUploadRequested ? 'Canceling…' : operationState === 'uploading' ? 'Uploading…'
+                      : operationState === 'registering' ? 'Adding file…' : operationState === 'validating' ? 'Checking file…'
+                      : operationState === 'halted' ? 'Validation pending' : 'Updating status…'}
+                  </span>
+                </div>
+              </li>
+            )}
           </ol>
-        ) : photoPendingName && context.service_code === 'photo_print' && isBusy ? (
-          <div role="status" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-            <span className="break-all font-semibold text-slate-900">{photoPendingName}</span>
-            <span className="ml-2 text-slate-600">Being added to your order</span>
-          </div>
         ) : (
           <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
             No files added yet.

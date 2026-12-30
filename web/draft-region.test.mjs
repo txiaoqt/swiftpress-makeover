@@ -48,3 +48,17 @@ test('cookie reads can recover from an unavailable region but cancellation stops
   await assert.rejects(abort('/', { ...read, signal: AbortSignal.abort() }, path), /cancelled/)
   assert.equal(count, 1)
 })
+
+test('draft reads and pending edits use the nearby worker without replaying writes', async () => {
+  const draft = '/order/draft/12345678-1234-1234-1234-123456789abc'
+  const calls = []
+  const send = draftTransport(project, async (_, opts) => {
+    calls.push(opts.headers['x-region'])
+    return { status: opts.headers['X-Action'] ? 503 : 200 }
+  })
+  await send(draft, { headers: {} }, draft)
+  await send(draft, { headers: { 'X-Action': 'savePendingDocumentPreferences' } }, draft)
+  assert.deepEqual(calls, ['eu-west-1', 'eu-west-1'])
+  await send(draft, { headers: {} }, draft)
+  assert.equal(calls[2], undefined)
+})

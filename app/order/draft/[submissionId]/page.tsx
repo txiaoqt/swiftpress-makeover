@@ -277,7 +277,8 @@ export default async function DraftUploadPage({
 
 
   const { status, analyzed, details: documentAnalysis } = analysisState
-  let ready = validFiles
+  // Keep the same revision-checked editor mounted through validation and analysis.
+  let ready = validFiles && (!documentService || analyzed)
   let deferredConfiguration = false
   let quotationUnavailable = false
   let form = null

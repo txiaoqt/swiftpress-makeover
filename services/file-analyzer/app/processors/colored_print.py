@@ -234,7 +234,7 @@ def _pixmap_pixels(pixmap: fitz.Pixmap) -> NDArray[np.uint8]:
     )
 
 
-def _exact_white_pixel_count(pixmap: fitz.Pixmap) -> int:
+def _rgb_printed_mask(pixmap: fitz.Pixmap) -> NDArray[np.bool_]:
     channel_count = pixmap.n - int(pixmap.alpha)
     row_pixel_bytes = pixmap.width * channel_count
     if (
@@ -252,7 +252,12 @@ def _exact_white_pixel_count(pixmap: fitz.Pixmap) -> int:
         pixmap.height, pixmap.stride
     )
     pixels = rows[:, :row_pixel_bytes].reshape(pixmap.height, pixmap.width, 3)
-    return int(np.count_nonzero((pixels[..., 0] & pixels[..., 1] & pixels[..., 2]) == SOURCE_WHITE_MINIMUM))
+    return (pixels[..., 0] & pixels[..., 1] & pixels[..., 2]) != SOURCE_WHITE_MINIMUM
+
+
+def _exact_white_pixel_count(pixmap: fitz.Pixmap) -> int:
+    printed = _rgb_printed_mask(pixmap)
+    return printed.size - int(np.count_nonzero(printed))
 
 
 def _pixmap_has_qualifying_source_pixels(pixmap: fitz.Pixmap) -> bool:
@@ -652,6 +657,11 @@ def _visible_native_text_regions(
         chars = span.get("chars")
         if not isinstance(chars, (tuple, list)):
             continue
+        # Sequence eligibility depends on the span, so select candidate fills once.
+        covering_fills = tuple(
+            fill_region for sequence, fill_region in later_opaque_fills
+            if isinstance(span_sequence, int) and sequence > span_sequence and fill_region is not None
+        )
         current_run: list[LayoutRegion] = []
         for char in chars:
             if not isinstance(char, (tuple, list)) or len(char) < 4:
@@ -679,14 +689,12 @@ def _visible_native_text_regions(
                     eligible_near_black_runs.append(current_run)
                     current_run = []
                 continue
-            hidden_by_later_fill = isinstance(span_sequence, int) and any(
-                sequence > span_sequence
-                and fill_region is not None
-                and fill_region.x0 <= region.x0
+            hidden_by_later_fill = any(
+                fill_region.x0 <= region.x0
                 and fill_region.y0 <= region.y0
                 and fill_region.x1 >= region.x1
                 and fill_region.y1 >= region.y1
-                for sequence, fill_region in later_opaque_fills
+                for fill_region in covering_fills
             )
             if not source_is_visible or hidden_by_later_fill:
                 protected_text_regions.append(region)
@@ -786,17 +794,18 @@ def _isolated_pixel_partition(
         != (isolated.width, isolated.height, isolated.x, isolated.y)
         or original.n != 3 or isolated.n != 3
         or original.alpha or isolated.alpha
+        or original.stride != original.width * 3 or isolated.stride != isolated.width * 3
     ):
         raise ColoredPrintProcessingError("native text isolation render is inconsistent")
-    # Validate both complete RGB buffers before exposing their sample views.
-    original_white = _exact_white_pixel_count(original)
-    _exact_white_pixel_count(isolated)
+    # Validate and derive each mask once. The same count proves the original
+    # white-pixel invariant and supplies the final partition total.
+    printed = _rgb_printed_mask(original)
+    visual = _rgb_printed_mask(isolated)
+    printed_count = int(np.count_nonzero(printed))
+    original_white = printed.size - printed_count
     if original_white != exact_white_pixel_count:
         raise ColoredPrintProcessingError("rendered v4 pricing coverage is inconsistent")
-    original_pixels = _pixmap_pixels(original)
-    isolated_pixels = _pixmap_pixels(isolated)
-    printed = (original_pixels[..., 0] & original_pixels[..., 1] & original_pixels[..., 2]) != 255
-    visual = (isolated_pixels[..., 0] & isolated_pixels[..., 1] & isolated_pixels[..., 2]) != 255
+
     def region_mask(regions: list[LayoutRegion]) -> NDArray[np.bool_]:
         mask = np.zeros(printed.shape, dtype=bool)
         for region in regions:
@@ -812,7 +821,7 @@ def _isolated_pixel_partition(
     if np.any((printed != visual) & ~allowed):
         raise ColoredPrintProcessingError("rendered v4 pricing coverage is inconsistent")
     excluded = int(np.count_nonzero(printed & ~visual & text_mask))
-    qualifying = int(np.count_nonzero(printed)) - excluded
+    qualifying = printed_count - excluded
     if qualifying + excluded + original_white != original.width * original.height:
         raise ColoredPrintProcessingError("rendered v4 pricing coverage is inconsistent")
     return qualifying, excluded

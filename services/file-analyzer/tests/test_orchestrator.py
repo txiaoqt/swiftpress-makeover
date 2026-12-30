@@ -213,3 +213,34 @@ def test_definite_completion_timeout_retries_same_result_once(settings):
     attempts = [call[1] for call in gateway.calls if call[0] == "complete"]
     assert len(attempts) == 2 and attempts[0] == attempts[1]
     assert processor.checkpoints == 1
+
+
+def test_colored_prefetch_detects_cancellation_before_next_page_or_publish(settings, monkeypatch):
+    from threading import Event
+    from app.supabase_gateway import SupabaseGateway
+
+    clock = [0.0]
+    monkeypatch.setattr("app.orchestrator.monotonic", lambda: clock[0])
+    received = Event()
+
+    class NetworkGateway(Gateway, SupabaseGateway):
+        def is_cancellation_requested(self, analysis_id):
+            super().is_cancellation_requested(analysis_id)
+            if len(self.calls) >= 3:
+                received.set()
+                return True
+            return False
+
+    class ColoredProcessor(Processor):
+        def process(self, claim, artifact=None, cancellation_checkpoint=None):
+            clock[0] = 0.3
+            cancellation_checkpoint()
+            assert received.wait(1), "the worker should read while the page is still running"
+            clock[0] = 0.51
+            cancellation_checkpoint()
+            pytest.fail("processing continued after cancellation")
+
+    gateway = NetworkGateway()
+    subject = AnalysisOrchestrator(gateway, settings, {"colored_print": ColoredProcessor()})
+    assert subject.execute_claimed(context("colored_print")).status is AnalyzeOutcome.CANCELED
+    assert not any(name == "complete" for name, _ in gateway.calls)

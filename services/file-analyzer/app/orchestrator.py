@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
 from time import monotonic
 from typing import Protocol
 from uuid import UUID
@@ -144,11 +145,43 @@ class AnalysisOrchestrator:
 
         try:
             checkpoint(force=True)
-            result = processor.process(
-                context,
-                artifact,
-                cancellation_checkpoint=checkpoint,
-            )
+            if context.service_code == "colored_print" and isinstance(self._gateway, SupabaseGateway):
+                # Start the next read inside the existing 500 ms negative-cache window.
+                # At its deadline, wait for an answer before processing more pages.
+                with ThreadPoolExecutor(max_workers=1) as checks:
+                    pending: Future[tuple[bool, float]] | None = None
+
+                    def read_cancellation() -> tuple[bool, float]:
+                        # Use the request start as the freshness bound for prefetched reads.
+                        started = monotonic()
+                        return self._gateway.is_cancellation_requested(context.analysis_id), started
+
+                    def processing_checkpoint() -> None:
+                        nonlocal pending, next_check
+                        if should_stop is not None and should_stop():
+                            raise WorkerStopping
+                        now = monotonic()
+                        if pending is not None and (pending.done() or now >= next_check):
+                            try:
+                                canceled, started = pending.result()
+                            except GatewayUnavailable:
+                                next_check = 0.0
+                            else:
+                                if canceled:
+                                    raise AnalysisCancelled
+                                next_check = started + 0.5
+                            finally:
+                                pending = None
+                            now = monotonic()
+                        if now >= next_check:
+                            checkpoint()
+                        elif pending is None and now + 0.25 >= next_check:
+                            pending = checks.submit(read_cancellation)
+
+                    result = processor.process(context, artifact, cancellation_checkpoint=processing_checkpoint)
+                    processing_checkpoint()
+            else:
+                result = processor.process(context, artifact, cancellation_checkpoint=checkpoint)
             checkpoint(force=True)
             try:
                 self._gateway.complete_analysis(

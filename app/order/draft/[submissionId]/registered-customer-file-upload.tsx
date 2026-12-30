@@ -327,6 +327,7 @@ export function RegisteredCustomerFileUpload({
         let validatedFiles: Array<{ id: string }> | undefined
         let validatedNewArtwork = false
         let validationUnavailable = false
+        let observingAdmittedColorFile = false
         const reportUnavailable = () => {
           validationUnavailable = true
           showError(context.service_code === 'tarpaulin_printing'
@@ -351,6 +352,7 @@ export function RegisteredCustomerFileUpload({
             if (admitted && admitted.files.length === 1 && admitted.files[0].id === fileId &&
                 admitted.files[0].validation_status === 'valid' && !admitted.pending_removals.length) {
               setHandoff({ owner: customerId, previous: context, draft: admitted })
+              observingAdmittedColorFile = context.service_code === 'colored_print'
             }
             const key = unifiedAnalysisAttemptKey('registered', context.submission_id,
               context.service_code, unifiedFileSetKey([{ id: fileId }]), customerId)
@@ -401,6 +403,9 @@ export function RegisteredCustomerFileUpload({
           } else if (validationUnavailable) {
             // Keep uncertainty visible and do not resend validation or hide it
             // behind a second automatic router transition.
+          } else if (observingAdmittedColorFile) {
+            // The confirmed local snapshot can show the file and observe the
+            // queue immediately. Completion will refresh the protected draft.
           } else if (validatedNewArtwork) {
             // First artwork validation replaces the empty upload/coordinator tree.
             // Re-enter the same protected draft after leaving that transition;

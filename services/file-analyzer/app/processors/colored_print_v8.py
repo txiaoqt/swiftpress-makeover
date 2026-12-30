@@ -25,15 +25,16 @@ class _CommercialTextPage:
     This view changes neither the PDF nor V5's physical observations. Chromatic
     characters stay protected during native-text selector coalescing.
     """
-    def __init__(self, page: fitz.Page):
+    def __init__(self, page: fitz.Page, texttrace: list[dict] | None = None):
         self.page = page
         self.rect = page.rect
+        self.texttrace = texttrace
 
     def get_drawings(self):
         return self.page.get_drawings()
 
     def get_texttrace(self):
-        for original in self.page.get_texttrace():
+        for original in self.texttrace if self.texttrace is not None else self.page.get_texttrace():
             span = dict(original)
             rgb = v5._trace_source_rgb(span.get("color"))
             if rgb is not None and max(rgb) - min(rgb) > 0:
@@ -57,9 +58,10 @@ class ColoredPrintV8Processor:
                 evidence = payload["evidence"]
                 # Ordinary V7 pages retain identical commercial counts. Only a
                 # dark chromatic native span can change the former suppression.
+                texttrace = page.get_texttrace()
                 suspect = any(rgb is not None and v5._near_black(rgb)
                               and max(rgb) - min(rgb) > 0
-                              for span in page.get_texttrace()
+                              for span in texttrace
                               for rgb in [v5._trace_source_rgb(span.get("color"))])
                 if suspect:
                     rotation = page.rotation
@@ -68,7 +70,7 @@ class ColoredPrintV8Processor:
                         pixmap = page.get_pixmap(matrix=fitz.Matrix(v5.RENDER_SCALE, v5.RENDER_SCALE), colorspace=fitz.csRGB, alpha=False)
                         white = v5._exact_white_pixel_count(pixmap)
                         n = pixmap.width * pixmap.height
-                        regions, _, _ = v5._visible_native_text_regions(_CommercialTextPage(page))
+                        regions, _, _ = v5._visible_native_text_regions(_CommercialTextPage(page, texttrace if rotation == 0 else None))
                         if regions:
                             without = v5._render_without_eligible_native_text(page, regions)
                             if (without.width, without.height) != (pixmap.width, pixmap.height):

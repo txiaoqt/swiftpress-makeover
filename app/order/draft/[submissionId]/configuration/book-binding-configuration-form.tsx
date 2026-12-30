@@ -81,7 +81,7 @@ export function BookBindingConfigurationForm({
     { confirmedCurrent: unified?.current, invalidate: unified?.current ? unified.invalidate : undefined, reconcile: unified && !unified.current && !unified.frozen && !unified.savingPreferences ? unified.recheck : undefined })
 
   const autosave = useDocumentAutosave(automatic, saveState.key,
-    saveState.needsSave && !!paperSize && (needsInitialQuote || Object.keys(unified?.preferences ?? {}).length > 0), !!(unified?.savingPreferences || unified?.frozen))
+    saveState.needsSave && !!paperSize && ((needsInitialQuote && !!unified?.analysisReady) || Object.keys(unified?.preferences ?? {}).length > 0), !!(unified?.savingPreferences || unified?.frozen))
 
 
 

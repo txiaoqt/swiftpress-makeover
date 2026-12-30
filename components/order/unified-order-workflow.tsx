@@ -37,6 +37,7 @@ type DocumentScope = DocumentPreferenceScope & {
 type Workflow = {
   prices?: Record<string, number>
   acceptQuote?: (quote?: DocumentCostDisplay) => boolean
+  analysisReady?: boolean
   autosave?: boolean
   preview?: DocumentCostDisplay
   showPreview?: (preview?: DocumentCostDisplay) => void
@@ -258,7 +259,7 @@ export function LegacyUnifiedOrderWorkflow({ children, revision, staging, retain
   }, [revision, router, writing, savingPreferences, autosave])
   const updating = refreshing || edit.awaiting === revision
   const frozen = !preferencesReady || writing || (!autosave && updating)
-  return <Context.Provider value={{ autosave, prices: scope?.prices, acceptQuote, showPreview, preview: edit.awaiting === revision ? preview : acceptedQuote, savingPreferences: savingPreferences || updating,
+  return <Context.Provider value={{ autosave, analysisReady: !!scope?.context, prices: scope?.prices, acceptQuote, showPreview, preview: edit.awaiting === revision ? preview : acceptedQuote, savingPreferences: savingPreferences || updating,
     beginPreferences: () => { invalidate(); setSavingPreferences(true) },
     preferences, preferencesReady, stage, saved, recheck: saved, invalidate, current, frozen, revision, start: () => { invalidate(); setWriting(true) }, finish: () => { setWriting(false); setSavingPreferences(false) }, ...staging }}><fieldset disabled={frozen} onSubmitCapture={invalidate} onChangeCapture={invalidate} className="min-w-0 border-0 p-0"><legend className="sr-only">Order setup</legend>{children}</fieldset></Context.Provider>
 }

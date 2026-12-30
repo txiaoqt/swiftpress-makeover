@@ -73,7 +73,7 @@ export function BwPrintConfigurationForm({ initialConfiguration, printablePageKe
   const stockIssue = finishingIssue(initialConfiguration.finishing_availability, finishing, folderQuantity)
 
   const autosave = useDocumentAutosave(automatic, saveState.key,
-    !stockIssue && saveState.needsSave && !!paperSize && (needsInitialQuote || Object.keys(unified?.preferences ?? {}).length > 0), !!(unified?.savingPreferences || unified?.frozen))
+    !stockIssue && saveState.needsSave && !!paperSize && ((needsInitialQuote && !!unified?.analysisReady) || Object.keys(unified?.preferences ?? {}).length > 0), !!(unified?.savingPreferences || unified?.frozen))
 
 
 

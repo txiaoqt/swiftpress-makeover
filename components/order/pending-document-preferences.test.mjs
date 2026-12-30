@@ -51,7 +51,7 @@ window.saveReady=async (id,input)=>{
 };
 function Harness({role,service,id}){
  const [ready,setReady]=React.useState(false);const [cycle,setCycle]=React.useState(0);window.refreshOrder=()=>setCycle(x=>x+1);window.complete=()=>setReady(true);window.empty=()=>setReady(false);
- const contract=window.db[id],p=contract.preferences,scope={role,submissionId:id,service};
+ const contract=window.db[id],p=contract.preferences,scope={role,submissionId:id,service,context:ready&&cycle>0?{branch:contract.branch_id,files:'synthetic'}:undefined};
  const retained=exportsByKey.retention.useDocumentPreferences(role==='manual'?scope:null);
  const c={submission_id:id,service_code:service,paper_size:p.paperSize??null,paper_stock:p.paperStock??null,quantity:Number(p.copies),book_title_line_count:Number(p.titleLines??0),book_name_count:Number(p.names??0),files:[{id:'00000000-0000-4000-8000-000000000002',file_sequence:1,original_file_name:'synthetic.pdf',page_count:1}],finishing_items:p.finishingCode&&p.finishingCode!=='none'?[{finishing_code:p.finishingCode,quantity:Number(p.finishingQuantity),target_file_id:null,target_page_number:null}]:[],finishing_availability:availability};
  const Pending=exportsByKey.pending.PendingDocumentPreferences;
@@ -162,6 +162,9 @@ try{
    await new Promise(resolve=>setTimeout(resolve,450))
    assert.equal(await evaluate('actionCalls'),before)
    await evaluate('complete()')
+   await new Promise(resolve=>setTimeout(resolve,520))
+   assert.deepEqual(await evaluate('writes'),[])
+   await evaluate('refreshOrder()')
    await until('writes.length===1')
    const input=await evaluate('lastInput')
    assert.equal(input.paper_size,'short')

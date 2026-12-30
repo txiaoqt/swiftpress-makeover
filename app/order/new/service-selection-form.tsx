@@ -235,7 +235,7 @@ export function ServiceSelectionForm({
                 onClick={() => setSelected(service.code)}
                 disabled={pending}
                 aria-disabled={pending}
-                className={`group relative flex min-h-[5rem] w-full items-center gap-3 sm:min-h-40 sm:flex-col sm:items-start sm:gap-0 rounded-lg border border-slate-200 bg-white p-3 pr-9 text-left sm:p-4 shadow-sm outline-none transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 ${isTarpaulin ? 'sm:col-span-2 sm:min-h-32' : ''}`}
+                className={`group relative flex max-sm:min-h-[5rem] min-h-40 w-full items-center gap-3 sm:flex-col sm:items-start sm:gap-0 rounded-lg border border-slate-200 bg-white p-3 pr-9 text-left sm:p-4 shadow-sm outline-none transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 ${isTarpaulin ? 'sm:col-span-2 sm:min-h-32' : ''}`}
               >
                 <span
                   className={`grid size-10 shrink-0 place-items-center sm:size-12 rounded-lg ${presentation.iconClassName}`}
